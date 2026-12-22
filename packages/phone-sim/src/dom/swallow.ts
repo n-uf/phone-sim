@@ -7,10 +7,12 @@
 // an element holding the shadow host (or root) it encloses, or on the surface itself. A click on the host itself is
 // swallowed only if the swipe's release made it: the release was under that host and outside the inner shadow tree's
 // elements that hold the surface, so the browser's click lands on the host. That host is worked out from where the
-// release was let go, hit-testing the page whatever box the host draws, before the release goes on, then from the
-// release itself as it goes through the roots; no other event changes it, and a release an element on the surface
-// holds by pointer capture lands on no host. A click elsewhere in a shadow root the surface sits in, open or closed,
-// passes and keeps the claim. A claim armed by a release from the browser is never taken by a click made by script.
+// release was let go, hit-testing the page whatever box the host draws, before the sink hears the swipe end (which may
+// lay the page out again), then from the release itself as it goes through the roots; no other event changes it. A
+// release held by pointer capture lands where the capture is: on no host when an element on the surface holds it, on
+// the host that holds it, or on an element around them that holds it. A click elsewhere in a shadow root the surface
+// sits in, open or closed, passes and keeps the claim. A claim armed by a release from the browser is never taken, nor
+// spent, by a click made by script.
 
 import { composedParent, inComposedSubtree, slotsIn } from "./composed.js";
 import { isShadowRoot } from "./exclusions.js";
@@ -22,7 +24,7 @@ export const CLICK_SWALLOW_MS = 100;
 const EXPIRY_SLACK_MS = 16;
 
 /** A shadow root the surface sits in, and its host. */
-interface Boundary {
+export interface Boundary {
   readonly root: ShadowRoot;
   readonly host: Element;
 }
@@ -158,8 +160,7 @@ function landing(root: ShadowRoot, host: Element, inner: Element, node: Node, sl
  * on that element), or else on that root's host; with nothing of a root under the release, on that host only if its
  * own box holds the release.
  */
-function swallowHostAt(claim: Claim, up: PointerEvent): Element | null | undefined {
-  const { chain, surface } = claim;
+function swallowHostAt(surface: HTMLElement, chain: readonly Boundary[], up: PointerEvent): Element | null | undefined {
   const target = up.target;
   if (!isNode(target)) return null;
   let outer = -1;
@@ -194,16 +195,56 @@ function swallowHostAt(claim: Claim, up: PointerEvent): Element | null | undefin
   return null;
 }
 
+/** What the click guard needs to know of a swipe's release, read before the sink hears the swipe end. */
+export interface ReleasePlan {
+  /** The surface's root node then. */
+  readonly surfaceRoot: Node;
+  /** The shadow roots the surface sat in then, its own first. */
+  readonly chain: readonly Boundary[];
+  /** The host the click lands on, from where the release was let go: `null` for none, `undefined` if not told yet. */
+  readonly known: Element | null | undefined;
+  /** An element held the pointer by capture: the click goes to it, and nothing more is worked out. */
+  readonly captured: boolean;
+}
+
+/** Whether `node` is an element holding pointer `pointerId` by capture. */
+const holdsCapture = (node: unknown, pointerId: number): boolean =>
+  isNode(node) && node.nodeType === 1 && typeof (node as Element).hasPointerCapture === "function" && (node as Element).hasPointerCapture(pointerId);
+
+/** Whether `start` or one of its ancestors in its own root holds pointer `pointerId` by capture. */
+function ancestorHoldsCapture(start: Element, pointerId: number): boolean {
+  for (let p = start.parentElement; p !== null; p = p.parentElement) if (holdsCapture(p, pointerId)) return true;
+  return false;
+}
+
 /**
- * Works out which host the swipe's click lands on from its release `up`, seen on the window: at once, from where it
- * was let go (so a click made while a page listener stops the release is told apart), then from the release itself as
- * it goes through each shadow root. Only `up` itself counts there: another pointer's release, while this one is under
- * way, changes nothing.
+ * Reads what the click guard needs of the release `up` (its composed `path` from the pressed node out to `surface`)
+ * while the release is still where it was let go: before the sink hears the swipe end, which may lay the page out
+ * again, move the surface, or take it out. The browser lets go of a capture once its `pointerup` is done, and the
+ * page's hit test then may find something else, so both are read now. A capture held on the way to the surface keeps
+ * the click there; one held by a shadow host the surface sits in puts the click on that host; one held by an element
+ * around the surface or one of its hosts puts the click on that element, which holds the surface.
  */
-function refineSwallowHost(view: Window, claim: Claim, up: PointerEvent): void {
+export function prepareSwallow(surface: HTMLElement, path: readonly EventTarget[], up: PointerEvent | undefined): ReleasePlan {
+  const surfaceRoot = surface.getRootNode();
+  const chain = chainOf(surface);
+  if (up == null) return { surfaceRoot, chain, known: null, captured: false };
+  const id = up.pointerId;
+  if (path.some((node) => holdsCapture(node, id))) return { surfaceRoot, chain, known: null, captured: true };
+  for (const { host } of chain) if (holdsCapture(host, id)) return { surfaceRoot, chain, known: host, captured: true };
+  if (ancestorHoldsCapture(surface, id) || chain.some(({ host }) => ancestorHoldsCapture(host, id))) return { surfaceRoot, chain, known: null, captured: true };
+  return { surfaceRoot, chain, known: chain.length > 0 ? swallowHostAt(surface, chain, up) : null, captured: false };
+}
+
+/**
+ * Works out which host the swipe's click lands on from its release `up`, seen on the window: `known`, from where it
+ * was let go before the sink heard the swipe end (so a click made while a page listener stops the release is told
+ * apart, whatever the sink does to the page), then from the release itself as it goes through each shadow root. Only
+ * `up` itself counts there: another pointer's release, while this one is under way, changes nothing.
+ */
+function refineSwallowHost(view: Window, claim: Claim, up: PointerEvent, known: Element | null | undefined): void {
   const { chain, surface, refine } = claim;
   if (refine === null) return;
-  const known = swallowHostAt(claim, up);
   claim.swallowHost = known ?? null;
   const target = up.target;
   // A release outside every host, or on a light-DOM element of the outermost one, needs nothing more.
@@ -278,26 +319,26 @@ function listenAt(view: Window, guard: Guard, boundary: EventTarget): void {
   boundary.addEventListener(
     "click",
     (event: Event) => {
-      // A claim whose limit has passed is spent: a click after it is the user's own.
+      // A click from the keyboard or from `element.click()` has no count; the release's own click may still come.
+      if ((event as MouseEvent).detail === 0) return;
+      let ours = false;
       for (const c of guard.claims) {
+        // A release from the browser makes its click from the browser: a click made by script is not that one, and
+        // its time (late, after a sink kept the page busy) says nothing of when the browser's click comes.
+        if (c.upTrusted && event.isTrusted !== true) continue;
+        // A claim whose limit has passed is spent: a click after it is the user's own.
         if (c.until < event.timeStamp) {
           guard.claims.delete(c);
           c.refine?.abort();
+          continue;
         }
+        if (matches(c, event as MouseEvent, boundary, view)) ours = true;
       }
       if (guard.claims.size === 0) {
         dispose(view, guard);
         return;
       }
       guard.until = Math.max(...Array.from(guard.claims, (c) => c.until));
-      // A click from the keyboard or from `element.click()` has no count; the release's own click may still come.
-      if ((event as MouseEvent).detail === 0) return;
-      let ours = false;
-      for (const c of guard.claims) {
-        // A release from the browser makes its click from the browser: a click made by script is not that one.
-        if (c.upTrusted && event.isTrusted !== true) continue;
-        if (matches(c, event as MouseEvent, boundary, view)) ours = true;
-      }
       // A click on something else passes, and the claims stay for the swipe's own click.
       if (!ours) return;
       dispose(view, guard);
@@ -320,25 +361,26 @@ function listenAtRoots(view: Window, guard: Guard, claim: Claim): void {
 /**
  * Swallows the next counted click on `surface` (or on an element holding it, where the browser sends a click whose
  * press and release were on different elements) if it comes by `until` (an event timestamp). `up`, the swipe's release
- * as the window saw it, tells a click on a shadow host the swipe made from one it did not; `captured`, that an element
- * on the surface held the pointer at the release, so the click goes there and never to a host. A click from the
- * keyboard or from `element.click()` (no count) passes and leaves the guard armed; a click elsewhere passes too, and so
- * does a click made by script when the release came from the browser. The guard removes itself on the click it
- * swallows, on the first click after all its claims' `until`, on the next left mouse press, and a little after its
- * window passes. Returns this binding's claim, so its owner can let go of it alone.
+ * as the window saw it, tells a click on a shadow host the swipe made from one it did not; `plan`, read from that
+ * release by {@link prepareSwallow} before the sink heard the swipe end, says where the click lands (read now without
+ * it). A click from the keyboard or from `element.click()` (no count) passes and leaves the guard armed; a click
+ * elsewhere passes too, and so does a click made by script when the release came from the browser, which never spends
+ * that claim however late it comes. The guard removes itself on the click it swallows, on the first click after all
+ * its claims' `until`, on the next left mouse press, and a little after its window passes. Returns this binding's
+ * claim, so its owner can let go of it alone.
  */
-export function armClickSwallow(view: Window, until: number, surface: HTMLElement, up?: PointerEvent, captured = false): Claim {
-  const chain = chainOf(surface);
+export function armClickSwallow(view: Window, until: number, surface: HTMLElement, up?: PointerEvent, plan?: ReleasePlan): Claim {
+  const resolved = plan ?? prepareSwallow(surface, [], up);
   const claim: Claim = {
     surface,
     until,
-    surfaceRoot: surface.getRootNode(),
-    chain,
-    swallowHost: null,
+    surfaceRoot: resolved.surfaceRoot,
+    chain: resolved.chain,
+    swallowHost: resolved.known ?? null,
     upTrusted: up?.isTrusted === true,
-    refine: chain.length > 0 && up != null && !captured ? new AbortController() : null,
+    refine: resolved.chain.length > 0 && up != null && !resolved.captured ? new AbortController() : null,
   };
-  if (up != null && !captured) refineSwallowHost(view, claim, up);
+  if (up != null && !resolved.captured) refineSwallowHost(view, claim, up, resolved.known);
   const existing = guards.get(view);
   if (existing !== undefined) {
     existing.claims.add(claim);

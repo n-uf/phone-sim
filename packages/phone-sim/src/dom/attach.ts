@@ -3,7 +3,7 @@ import type { MouseSwipeThresholds, SwipeAxis } from "../core/types.js";
 import { inComposedSubtree, isSlot } from "./composed.js";
 import { isElement, isPressExcluded, type MouseSwipeExclusions } from "./exclusions.js";
 import { holdSwiping, markSwipeSurface } from "./markers.js";
-import { CLICK_SWALLOW_MS, armClickSwallow, clearClickSwallow, type Claim } from "./swallow.js";
+import { CLICK_SWALLOW_MS, armClickSwallow, clearClickSwallow, prepareSwallow, type Claim, type ReleasePlan } from "./swallow.js";
 
 /** Why a swipe went back. */
 export type MouseSwipeCancelReason = "short-drag" | "escape" | "blur" | "leave-viewport" | "buttons-lost" | "pointercancel" | "teardown";
@@ -109,7 +109,10 @@ const isPrimaryMouse = (event: PointerEvent): boolean => event.pointerType === "
  * under `minCommitPx` along the axis, or ended by Escape, a window blur, leaving the viewport, losing the button, a
  * `pointercancel` or teardown, is cancelled. Pen and touch pointers and other buttons never interrupt it. A window blur
  * also ends the press at once (its release may never reach the page). The press keeps the sink it started with, and
- * the press is over before its last call (`onEnd` or `onCancel`) is made, so that call may tear the swipe down.
+ * the press is over before its last call (`onEnd` or `onCancel`) is made, so that call may tear the swipe down. Where
+ * the release's click lands is read before that call, so laying the page out again there changes nothing, and the
+ * click guard is armed after it even if it throws (the error goes on). Tearing down there lets go of this binding's
+ * claim: with no other binding holding one, no listener or timer is left, and the release's click goes through.
  * Thresholds use screen px; the sink's coordinates are divided by `getScale()`. Without a sink it attaches nothing.
  */
 export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipeOptions): () => void {
@@ -133,11 +136,12 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
 
   /**
    * Swallows the click the browser makes of a swipe's press and release on this surface, if it comes by
-   * `timeStamp + 100`. `up` is the release, which tells a click on a shadow host the swipe made from one it did not;
-   * `captured`: a pressed element holds the pointer, so the click goes to it whatever is under the release.
+   * `timeStamp + 100`, in place of any claim this binding still holds. `up` is the release, which tells a click on a
+   * shadow host the swipe made from one it did not; `plan`, what was read of it before the sink heard the swipe end.
    */
-  const armGuard = (timeStamp: number, up: PointerEvent | undefined, captured: boolean): void => {
-    guard = armClickSwallow(view, timeStamp + CLICK_SWALLOW_MS, surface, up, captured);
+  const armGuard = (timeStamp: number, up: PointerEvent | undefined, plan: ReleasePlan): void => {
+    clearGuard();
+    guard = armClickSwallow(view, timeStamp + CLICK_SWALLOW_MS, surface, up, plan);
   };
 
   /**
@@ -180,8 +184,11 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
   /**
    * The press is over: the button is up at `at`, or lost (`at === null`, a swipe is cancelled with `lost`). The press
    * ends (window listeners off, the swiping mark released) before the sink hears of it, so the sink may tear down.
-   * The click guard is armed after the sink's last call, so a click the sink makes there is never taken for the
-   * swipe's own, and a sink that tears down leaves no claim behind.
+   * Where the release's click lands (which element or shadow host holds the pointer by capture, what the page's hit
+   * test finds under it) is read before that last call, which may lay the page out again. The click guard is armed
+   * after the call, even if it throws, so a click the sink makes there is never taken for the swipe's own. It is not
+   * armed if the sink tore this binding down (detaching the only binding leaves no listener or timer behind, and the
+   * release's click then goes through) or began a new press there.
    */
   const finish = (timeStamp: number | null, at: { readonly x: number; readonly y: number } | null, lost: MouseSwipeCancelReason, up?: PointerEvent): void => {
     const p = press;
@@ -205,12 +212,15 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
         last = () => p.sink.onEnd?.(event);
       }
     }
-    // Read before the release goes on: the browser lets go of a capture once its `pointerup` is done.
-    const captured =
-      up != null && p.path.some((node) => isElement(node) && typeof node.hasPointerCapture === "function" && node.hasPointerCapture(up.pointerId));
+    // Read before the release goes on (the browser lets go of a capture once its `pointerup` is done) and before the
+    // sink hears of it.
+    const plan = decided && timeStamp !== null ? prepareSwallow(surface, p.path, up) : null;
     endPress();
-    last?.();
-    if (decided && timeStamp !== null && !torn) armGuard(timeStamp, up, captured);
+    try {
+      last?.();
+    } finally {
+      if (plan !== null && timeStamp !== null && !torn && press === null) armGuard(timeStamp, up, plan);
+    }
   };
 
   const onMove = (event: PointerEvent): void => {
