@@ -20,7 +20,8 @@
 // mid-swipe), the click guard's host settled from the release (clicks made while the sink hears the end, a stopped
 // release, another pointer let go meanwhile, clicks made by script while a real release ends a swipe, pointer capture,
 // an outer host drawn as display: contents or overflowed by its content), the click guard against a sink that throws,
-// lays the page out again or keeps it busy past the swallow window, and a shadow host holding the pointer, where a
+// lays the page out again or keeps it busy past the swallow window, and a shadow host holding the pointer, concurrent
+// bindings and script input during a real release, where a
 // swipe's events go when a slotted pressed element moves or the pager sits in a shadow root under the surface, and
 // scrollbar gutters on both edges under a scale.
 import { existsSync, readdirSync } from "node:fs";
@@ -843,6 +844,85 @@ await scene("click guard against the sink and the page", "/edges.html", async (p
     const label = `${which} holding the pointer by capture, released over the submit button`;
     check(`${label}: the swipe ended`, s.calls.at(-1), "end");
     swallowed(label, s, sent);
+  }
+
+  await reset();
+  const sent = (await state()).submits;
+  await page.mouse.click(submit.x + 20, submit.y + submit.height / 2);
+  const plain = await state();
+  check("then a plain click on the submit button submits", [plain.clicks, plain.submits - sent], [["submit:1", "host:1"], 1]);
+});
+
+// 8f. Concurrent bindings and script input during a real release: (1) a synchronous synthetic primary mouse
+// pointerdown inside onEnd (100 px) or a short drag's onCancel (14 px), left open, still swallows the real release's
+// click (0 submissions) while the open synthetic press's own click counts; (2) two bindings on the same surface with
+// pointer capture, the first busy-waiting 130 ms and ending the second with a synthetic pointerup, then a counted
+// composed script click on the surface at mouseup, still swallows the real release's click (0 submissions); (3) nested
+// shadow roots with two bindings (same-element on surface, and surface + form), dragged onto the outer sibling with
+// pointerup stopped at document capture, the first translating the inner host down 90 px and detaching itself inside
+// onEnd, still swallows the outer-host click (0 escaped clicks, 0 submissions).
+await scene("concurrent bindings and script input during a real release", "/edges.html", async (page) => {
+  await scrollTo(page, "#shared-stage");
+  const state = () =>
+    page.evaluate(() => {
+      const s = window.phoneSimEdges.shared;
+      return { clicks: s.clicks.slice(), calls: s.calls.slice(), hits: s.hits.slice(), submits: s.submits() };
+    });
+  const reset = () =>
+    page.evaluate(() => {
+      window.phoneSimEdges.shared.clicks.length = 0;
+      window.phoneSimEdges.shared.calls.length = 0;
+    });
+  const plan = (p) => page.evaluate((x) => window.phoneSimEdges.shared.plan(x), p);
+  const sharedBox = (part) => page.evaluate((p) => window.phoneSimEdges.shared.box(p), part);
+  const submit = await sharedBox("submit");
+  const from = { x: submit.x + submit.width - 30, y: submit.y + submit.height / 2 };
+
+  for (const [inWhat, how, dx, last] of [
+    ["end", "onEnd (100 px drag)", -100, "end"],
+    ["cancel", "a short drag's onCancel (14 px)", -14, "cancel:short-drag"],
+  ]) {
+    await reset();
+    const sent = (await state()).submits;
+    await plan({ mode: "repress", in: inWhat });
+    await drag(page, from, dx, 0);
+    const s = await state();
+    const label = `synthetic pointerdown left open inside ${how}`;
+    check(`${label}: the swipe's last call`, s.calls.at(-1), last);
+    check(`${label}: real release click swallowed, 0 submissions`, [s.clicks, s.submits - sent], [[], 0]);
+    await page.evaluate(() => window.phoneSimEdges.shared.finishScriptClick());
+    const after = await state();
+    check(`${label}: subsequent synthetic press's own click still counts`, [after.clicks, after.submits - sent], [["submit:1:script", "host:1:script"], 1]);
+    await page.evaluate(() => window.phoneSimEdges.shared.cleanup());
+  }
+
+  {
+    await reset();
+    const sent = (await state()).submits;
+    await plan({ mode: "mixed-claims" });
+    await drag(page, from, -100, 0);
+    const s = await state();
+    const label = "two bindings on the same surface with capture, busy-wait 130 ms + synthetic pointerup + script click at mouseup";
+    check(`${label}: both bindings ended`, [s.calls.includes("first:end"), s.calls.includes("second:end")], [true, true]);
+    check(`${label}: script click and real click swallowed, 0 submissions`, [s.clicks, s.submits - sent], [[], 0]);
+  }
+
+  for (const [secondOn, where] of [
+    ["surface", "same element (surface + surface)"],
+    ["form", "nested (surface + form)"],
+  ]) {
+    await reset();
+    const sent = (await state()).submits;
+    const sibling = center(await sharedBox("sibling"));
+    await plan({ mode: "relayout-detach", secondOn });
+    await drag(page, from, -40, 0, 4, async () => {
+      for (let i = 1; i <= 8; i++) await page.mouse.move(from.x - 40 + ((sibling.x - from.x + 40) * i) / 8, from.y + ((sibling.y - from.y) * i) / 8);
+    });
+    const s = await state();
+    const label = `two bindings (${where}), dragged onto outer sibling, pointerup stopped at document, first shifts innerHost 90 px and detaches`;
+    check(`${label}: both bindings ended`, [s.calls.includes("first:end"), s.calls.includes("second:end")], [true, true]);
+    check(`${label}: hit test moved from sibling to inner-host`, s.hits, ["sibling", "inner-host"]);
+    check(`${label}: surviving binding swallows outer-host click, 0 submissions`, [s.clicks, s.submits - sent], [[], 0]);
   }
 
   await reset();
