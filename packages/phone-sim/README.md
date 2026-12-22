@@ -1,0 +1,208 @@
+# @n-uf/phone-sim
+
+A phone frame for web pages, and mouse drags that swipe as a finger does. Device presets with a status bar,
+island / notch / punch-hole cutouts and a home indicator; portrait and landscape; plain CSS you theme with custom
+properties. One package, zero dependencies, for vanilla DOM, a light-DOM custom element, React, Vue, Svelte and Astro.
+
+```sh
+npm install @n-uf/phone-sim
+```
+
+Every framework is an optional peer: install only the one you use. `@n-uf/motion` is an optional peer too, for the
+motion bridge.
+
+| Import | What | Needs |
+|---|---|---|
+| `@n-uf/phone-sim` | Presets, geometry, CSS custom properties, icons, press rules. No DOM. | — |
+| `@n-uf/phone-sim/dom` | `attachMouseSwipe`, `lockOverscroll`, `composeSinks` | a DOM |
+| `@n-uf/phone-sim/motion` | `motionSwipeSink`, `connectPhoneSimMotion` | `@n-uf/motion` |
+| `@n-uf/phone-sim/element` | `<phone-sim>` (`PhoneSimElement`, `definePhoneSimElement`) | a DOM |
+| `@n-uf/phone-sim/element/register` | defines `<phone-sim>` | a DOM |
+| `@n-uf/phone-sim/react` | `<PhoneSim>`, `useMouseSwipe` | `react` 18 or 19 |
+| `@n-uf/phone-sim/vue` | `<PhoneSim>`, `useMouseSwipe` | `vue` 3.3+ |
+| `@n-uf/phone-sim/svelte` | `<PhoneSim>`, `mouseSwipe` action | `svelte` 5 |
+| `@n-uf/phone-sim/astro` | `<PhoneSim>` (zero client JS when `interactive={false}`) | `astro` 5–7 |
+| `@n-uf/phone-sim/astro/motion` | `<MotionPhoneSim>` | `astro`, `@n-uf/motion` |
+| `@n-uf/phone-sim/styles.css` | the frame's CSS | — |
+
+Import the CSS once, wherever your app loads global styles:
+
+```js
+import "@n-uf/phone-sim/styles.css";
+```
+
+## Usage
+
+### React
+
+```tsx
+import { PhoneSim } from "@n-uf/phone-sim/react";
+
+<PhoneSim preset="iphone" className="my-auto" header={<nav>Menu</nav>}>
+  <App />
+</PhoneSim>;
+```
+
+`PhoneSim` forwards its ref to the root `<div>` and any other `<div>` attribute (`className`, `style`, `id`,
+`data-*`, `aria-*`) onto it. `useMouseSwipe(ref, { sink })` adds the mouse swipe to any element of your own.
+
+### Vue
+
+```vue
+<script setup>
+import { PhoneSim } from "@n-uf/phone-sim/vue";
+</script>
+
+<template>
+  <PhoneSim preset="android" orientation="landscape">
+    <template #header><nav>Menu</nav></template>
+    <App />
+  </PhoneSim>
+</template>
+```
+
+Compiled to render functions: no `.vue` files ship, so it works in Vite, Nuxt, webpack and on the server.
+
+### Svelte
+
+```svelte
+<script>
+  import { PhoneSim } from "@n-uf/phone-sim/svelte";
+  let element = $state(null);
+</script>
+
+<PhoneSim preset="iphone-max" bind:element>
+  {#snippet header()}<nav>Menu</nav>{/snippet}
+  <App />
+</PhoneSim>
+```
+
+`use:mouseSwipe={{ sink }}` adds the mouse swipe to any element.
+
+### Astro
+
+```astro
+---
+import PhoneSim from "@n-uf/phone-sim/astro";
+---
+
+<PhoneSim preset="iphone" interactive={false}>
+  <nav slot="header">Menu</nav>
+  <main>…</main>
+</PhoneSim>
+```
+
+Server-rendered `<phone-sim>`. With `interactive={false}` the page gets no script at all. Otherwise a small module
+script defines `<phone-sim>`, which keeps the server's markup in place.
+
+### Custom element (any page, any framework)
+
+```html
+<script type="module">
+  import "@n-uf/phone-sim/element/register";
+</script>
+
+<phone-sim preset="iphone" surface="dark">
+  <nav slot="header">Menu</nav>
+  <main>…</main>
+</phone-sim>
+```
+
+`<phone-sim>` renders in the light DOM (no shadow root), so your CSS, `querySelector`, `contains` and
+`parentElement` reach its children as on any element. It never moves your nodes: the status bar and home indicator
+are added around them and ordered with CSS. Boolean attributes take `"true"` / `"false"`; `sink`, `exclusions`,
+`thresholds` and custom presets are also properties.
+
+### Vanilla DOM
+
+```js
+import { attachMouseSwipe, lockOverscroll } from "@n-uf/phone-sim/dom";
+
+const detach = attachMouseSwipe(element, {
+  axis: "x",
+  sink: { onStart(e) {}, onMove(e) {}, onEnd(e) {}, onCancel(e) {} },
+});
+const unlock = lockOverscroll("x");
+```
+
+## Props
+
+The same props, with the same defaults, on every renderer (`<phone-sim>` takes kebab-case attributes):
+
+| Prop | Default | |
+|---|---|---|
+| `active` | `true` | Draw the frame. Toggling it never remounts the children. |
+| `preset` | `"iphone"` | `"iphone"` (390 × 844), `"iphone-max"` (430 × 932), `"iphone-notch"` (390 × 844), `"iphone-se"` (375 × 667), `"android"` (412 × 915), or a preset from `defineDevicePreset`. |
+| `orientation` | `"portrait"` | `"landscape"` swaps the sides and moves the cutout to the left edge. |
+| `fit` | `"contain"` | `"contain"` clamps with CSS; `"scale"` scales down to the parent after mount; `"none"` keeps the full size. |
+| `surface` | `"auto"` | `"dark"` gives the cutout a faint ring against a dark page. |
+| `time` | `"9:41"` | The status bar's clock. Fixed, so server and client match. |
+| `statusBar` | `true` | |
+| `homeIndicator` | the preset's | |
+| `interactive` | `true` | Allow the mouse swipe at all. |
+| `sink` | — | Where mouse swipes go. The swipe attaches only when `active && interactive && sink`. |
+| `axis` | `"x"` | |
+| `thresholds` | `{ decidePx: 8, holdToSelectMs: 500, minCommitPx: 24, axisRatio: 2 }` | |
+| `exclusions` | semantic defaults | `{ selector, includeDefaults, shouldExclude, keepAttributes, excludeAxisScrollers, excludeScrollbarGutters }` |
+| `overscroll` | the axis | Locks the page's overscroll while active, independent of `sink` (trackpad swipes inside the frame never go back a page). `"none"` or `false` turns it off. |
+| `header` | — | Drawn under the status bar while active. |
+
+## The mouse swipe
+
+Desktop browsers have no finger. `attachMouseSwipe` turns a mouse drag into a swipe the way a phone would:
+
+- A press decides in its first 8 px: mostly along the axis (more than twice its travel across) is a swipe; slantwise,
+  across, or after holding 500 ms, it stays the browser's (text selection, scrolling).
+- Presses on fields, code, editable text, dividers, tab lists, sliders, scrollbars, elements that scroll along the
+  axis, native scrollbar gutters, and anything marked `data-swipe-keep` or `data-phone-sim-keep` (empty or `"both"`
+  for both axes, `"x"` or `"y"` for one) stay native. So do presses with a modifier key, other buttons, pens and
+  fingers, and the second press of a double click.
+- The sink gets `onStart` and the first `onMove` in the same frame; text selection is cleared; the click at the end
+  is swallowed (only that click, within 100 ms). Let go under 24 px, press Escape, leave the window or lose the
+  button, and the swipe is cancelled.
+- Idle, it adds one listener on the element and none on the window. `<html>` gets `data-phone-sim-swiping` while a
+  swipe runs and `data-phone-sim-overscroll` while a lock holds, counted per document so frames never clear each
+  other's marks.
+- Under `transform: scale(s)`, pass `getScale` (the frame does with `fit="scale"`): thresholds stay in screen px and
+  the sink gets unscaled coordinates.
+
+## With @n-uf/motion
+
+`@n-uf/motion`'s `pagedSwipeOn` pages content under a finger. `motionSwipeSink()` hands it mouse swipes too:
+
+```tsx
+import { motionSwipeSink } from "@n-uf/phone-sim/motion";
+
+const sink = motionSwipeSink();
+<PhoneSim sink={sink} exclusions={{ selector: ".cursor-grab" }}>…</PhoneSim>;
+```
+
+On Astro, `<MotionPhoneSim>` from `@n-uf/phone-sim/astro/motion` does the same for its own frames only. The plain
+`@n-uf/phone-sim/astro` never imports `@n-uf/motion`.
+
+## Theming
+
+`styles.css` is unlayered on purpose: a reset outside any layer (Tailwind v3's Preflight) would beat a layered border.
+Its attribute selectors beat a `*` reset and `@layer base`, and take custom properties set on the frame or any
+ancestor:
+
+| Property | Default |
+|---|---|
+| `--phone-sim-bg` | `transparent` |
+| `--phone-sim-ink` | `currentColor` |
+| `--phone-sim-border-color` | `currentColor` at 20 % |
+| `--phone-sim-cutout-bg` | `#050506` |
+| `--phone-sim-cutout-ring` | `transparent` (`rgba(255, 255, 255, 0.2)` with `surface="dark"`) |
+| `--phone-sim-gap` | `2px` |
+
+The frame is `box-sizing: border-box` (exactly 390 × 844 without any reset). Centring it is yours: nothing sets
+`margin: auto` or `align-self`. While inactive the root has no box rules at all.
+
+## Versions
+
+Calendar versions, `YY.M.R`: the year, the month of the release, and a counter within the month. Releases publish
+from CI with npm provenance.
+
+## License
+
+MIT
