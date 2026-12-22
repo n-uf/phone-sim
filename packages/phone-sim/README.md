@@ -167,12 +167,14 @@ Desktop browsers have no finger. `attachMouseSwipe` turns a mouse drag into a sw
   sits in passes and keeps the guard armed, even when it is made inside `onEnd` or `onCancel`, or while a page
   listener stops the release; another pointer let go meanwhile changes nothing. A click or press made by script never
   takes the place of a real release's click, nor clears its guard however late it comes or even when mixed with a
-  script-made claim, and a new press made by script inside `onEnd` or `onCancel` does not bypass a real release's
-  click guard. The guard is armed only after `onEnd` or `onCancel` returns, or throws (the error goes on). Where the
+  script-made claim; a press made by script never interrupts a real one, in any binding, and one made inside `onEnd`
+  or `onCancel` does not bypass a real release's click guard. A drag made by script keeps its own guard: its click is
+  swallowed even when the real release's click comes first. The guard is armed only after `onEnd` or `onCancel` returns, or throws (the error goes on). Where the
   click lands is snapshotted across all active bindings before any sink's last call runs, so laying the page out again
   or detaching a binding there changes nothing for surviving bindings. An element holding the pointer by capture gets the
   click wherever it is let go, a shadow host or an element around the swipe element too, and a shadow host drawn as
-  `display: contents`, or one its content overflows, is told apart the same way. Nested swipe elements or several on
+  `display: contents`, or one its content overflows, is told apart the same way. A form whose controls are named like
+  its own members (`<input name="parentElement">`) swipes as any element does. Nested swipe elements or several on
   one element each hold their own claim, so one detaching keeps the others' click swallowed; detaching the only one,
   in `onEnd` or `onCancel` too, lets go of the guard at once and leaves no listener or timer behind, so that
   release's click goes through. Let go under 24 px, press Escape, leave the window or lose the button, and the swipe
