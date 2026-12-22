@@ -67,7 +67,11 @@ const px = (value: string): number => {
 /** The smallest gutter (layout px) that counts as a native scrollbar; less is rounding. */
 const MIN_GUTTER = 2;
 
-/** Whether the screen point lies on `element`'s native scrollbar (vertical or horizontal), scale included. */
+/**
+ * Whether the screen point lies on `element`'s native scrollbar or a gutter kept for one, scale included. Each edge is
+ * measured on its own from `clientLeft` / `clientTop` and the client box, so a scrollbar on the left (right-to-left
+ * text) and `scrollbar-gutter: stable both-edges` count on both sides.
+ */
 export function inScrollbarGutter(element: Element, x: number, y: number, win: Window): boolean {
   const html = element as HTMLElement;
   if (!(html.clientWidth > 0) && !(html.clientHeight > 0)) return false;
@@ -83,15 +87,22 @@ export function inScrollbarGutter(element: Element, x: number, y: number, win: W
   const offsetHeight = typeof html.offsetHeight === "number" && html.offsetHeight > 0 ? html.offsetHeight : rect.height;
   const sx = rect.width / offsetWidth;
   const sy = rect.height / offsetHeight;
-  const vertical = offsetWidth - bl - br - html.clientWidth;
-  if (html.clientWidth > 0 && vertical >= MIN_GUTTER) {
-    const start = style.direction === "rtl" ? rect.left + bl * sx : rect.right - (br + vertical) * sx;
-    if (x >= start && x < start + vertical * sx) return true;
+  // The client box's edges in layout px from the border box's top left; without `clientLeft` / `clientTop`, the border.
+  const clientLeft = typeof html.clientLeft === "number" && Number.isFinite(html.clientLeft) ? html.clientLeft : bl;
+  const clientTop = typeof html.clientTop === "number" && Number.isFinite(html.clientTop) ? html.clientTop : bt;
+  if (html.clientWidth > 0) {
+    const clientRight = clientLeft + html.clientWidth;
+    const leftGutter = clientLeft - bl;
+    if (leftGutter >= MIN_GUTTER && x >= rect.left + bl * sx && x < rect.left + clientLeft * sx) return true;
+    const rightGutter = offsetWidth - br - clientRight;
+    if (rightGutter >= MIN_GUTTER && x >= rect.left + clientRight * sx && x < rect.right - br * sx) return true;
   }
-  const horizontal = offsetHeight - bt - bb - html.clientHeight;
-  if (html.clientHeight > 0 && horizontal >= MIN_GUTTER) {
-    const start = rect.bottom - (bb + horizontal) * sy;
-    if (y >= start && y < start + horizontal * sy) return true;
+  if (html.clientHeight > 0) {
+    const clientBottom = clientTop + html.clientHeight;
+    const topGutter = clientTop - bt;
+    if (topGutter >= MIN_GUTTER && y >= rect.top + bt * sy && y < rect.top + clientTop * sy) return true;
+    const bottomGutter = offsetHeight - bb - clientBottom;
+    if (bottomGutter >= MIN_GUTTER && y >= rect.top + clientBottom * sy && y < rect.bottom - bb * sy) return true;
   }
   return false;
 }

@@ -2,7 +2,7 @@ import { decidePress, resolveSwipeThresholds, shouldCommitSwipe } from "../core/
 import type { MouseSwipeThresholds, SwipeAxis } from "../core/types.js";
 import { isElement, isPressExcluded, type MouseSwipeExclusions } from "./exclusions.js";
 import { holdSwiping, markSwipeSurface } from "./markers.js";
-import { armClickSwallow, clearClickSwallow } from "./swallow.js";
+import { CLICK_SWALLOW_MS, armClickSwallow, clearClickSwallow } from "./swallow.js";
 
 /** Why a swipe went back. */
 export type MouseSwipeCancelReason = "short-drag" | "escape" | "blur" | "leave-viewport" | "buttons-lost" | "pointercancel" | "teardown";
@@ -51,15 +51,18 @@ export interface AttachMouseSwipeOptions extends MouseSwipeThresholds {
   /** Default `"x"`. */
   readonly axis?: SwipeAxis;
   readonly exclusions?: MouseSwipeExclusions;
+  /**
+   * Read when a press goes down: every call of that press (to its end or cancel, teardown included) goes to the sink
+   * read then, even if this one changes meanwhile; the next press reads it again. A press with no sink stays native.
+   */
   readonly sink: MouseSwipeSink;
   /** The surface's CSS scale when it sits under `transform: scale(s)`. Default `() => 1`. */
   readonly getScale?: () => number;
 }
 
-/** ms after a swipe's release during which its click is swallowed. */
-const CLICK_SWALLOW_MS = 100;
-
 interface Press {
+  /** The sink read when the press went down: all of this press's calls go to it. */
+  readonly sink: MouseSwipeSink;
   readonly pointerId: number;
   readonly x: number;
   readonly y: number;
@@ -75,6 +78,9 @@ interface Press {
 
 const noop = (): void => {};
 
+/** A plain left mouse press: the only kind that starts, ends or interrupts a mouse swipe. */
+const isPrimaryMouse = (event: PointerEvent): boolean => event.pointerType === "mouse" && event.button === 0;
+
 /**
  * Turns mouse drags on `surface` into swipes for `options.sink`, until the returned function is called.
  *
@@ -83,8 +89,10 @@ const noop = (): void => {};
  * the axis, a swipe (the sink gets `onStart` and the first `onMove` in the same frame; text selection is cleared and the
  * click at its end is swallowed); slantwise, across, or after `holdToSelectMs`, the browser's own drag. A swipe let go
  * under `minCommitPx` along the axis, or ended by Escape, a window blur, leaving the viewport, losing the button, a
- * `pointercancel` or teardown, is cancelled. Thresholds use screen px; the sink's coordinates are divided by
- * `getScale()`. Without a sink it attaches nothing.
+ * `pointercancel` or teardown, is cancelled. Pen and touch pointers and other buttons never interrupt it. A window blur
+ * also ends the press at once (its release may never reach the page). The press keeps the sink it started with, and
+ * the press is over before its last call (`onEnd` or `onCancel`) is made, so that call may tear the swipe down.
+ * Thresholds use screen px; the sink's coordinates are divided by `getScale()`. Without a sink it attaches nothing.
  */
 export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipeOptions): () => void {
   const doc = surface.ownerDocument;
@@ -100,16 +108,14 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
   let torn = false;
   const unmark = markSwipeSurface(surface);
 
-  const sink = (): MouseSwipeSink | null | undefined => options.sink;
-
   const clearGuard = (): void => {
     if (guard !== null) clearClickSwallow(view, guard);
     guard = null;
   };
 
-  /** Swallows the click the browser makes of a swipe's press and release, if it comes by `timeStamp + 100`. */
+  /** Swallows the click the browser makes of a swipe's press and release on this surface, if it comes by `timeStamp + 100`. */
   const armGuard = (timeStamp: number): void => {
-    guard = armClickSwallow(view, timeStamp + CLICK_SWALLOW_MS);
+    guard = armClickSwallow(view, timeStamp + CLICK_SWALLOW_MS, surface);
   };
 
   const targetOf = (p: Press): Element => {
@@ -125,46 +131,58 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     press = null;
   };
 
-  /** The swipe goes back and the press is spent; an undecided press is simply dropped. */
+  const cancelEvent = (p: Press, reason: MouseSwipeCancelReason): MouseSwipeCancelEvent => ({ target: targetOf(p), surface, axis: p.axis, reason });
+
+  /** The swipe goes back and the press is spent (the button is still down); an undecided press is simply dropped. */
   const cancel = (reason: MouseSwipeCancelReason): void => {
     const p = press;
     if (p === null) return;
     if (p.phase === "swiping") {
       p.phase = "spent";
-      sink()?.onCancel?.({ target: targetOf(p), surface, axis: p.axis, reason });
+      p.sink.onCancel?.(cancelEvent(p, reason));
     } else if (p.phase === "undecided") endPress();
   };
 
-  /** The button is up at `at`, or lost (`at === null`, cancelled with `lost`). */
+  /**
+   * The press is over: the button is up at `at`, or lost (`at === null`, a swipe is cancelled with `lost`). The press
+   * ends (window listeners off, the swiping mark released) before the sink hears of it, so the sink may tear down.
+   */
   const finish = (timeStamp: number | null, at: { readonly x: number; readonly y: number } | null, lost: MouseSwipeCancelReason): void => {
     const p = press;
     if (p === null) return;
-    if (p.phase === "swiping") {
-      if (at === null) cancel(lost);
-      else {
-        const dx = at.x - p.x;
-        const dy = at.y - p.y;
-        if (!shouldCommitSwipe({ dx, dy, axis: p.axis }, p.thresholds)) cancel("short-drag");
-        else {
-          const along = p.axis === "y" ? dy : dx;
-          const s = p.scale;
-          sink()?.onEnd?.({
-            target: targetOf(p),
-            surface,
-            axis: p.axis,
-            x: at.x / s,
-            y: at.y / s,
-            dx: dx / s,
-            dy: dy / s,
-            elapsed: timeStamp === null ? 0 : timeStamp - p.at,
-            direction: along < 0 ? -1 : 1,
-          });
-        }
+    const wasSwiping = p.phase === "swiping";
+    const decided = p.phase !== "undecided";
+    let last: (() => void) | null = null;
+    if (wasSwiping) {
+      p.phase = "spent";
+      const dx = at === null ? 0 : at.x - p.x;
+      const dy = at === null ? 0 : at.y - p.y;
+      if (at === null) {
+        const event = cancelEvent(p, lost);
+        last = () => p.sink.onCancel?.(event);
+      } else if (!shouldCommitSwipe({ dx, dy, axis: p.axis }, p.thresholds)) {
+        const event = cancelEvent(p, "short-drag");
+        last = () => p.sink.onCancel?.(event);
+      } else {
+        const along = p.axis === "y" ? dy : dx;
+        const s = p.scale;
+        const event: MouseSwipeEndEvent = {
+          target: targetOf(p),
+          surface,
+          axis: p.axis,
+          x: at.x / s,
+          y: at.y / s,
+          dx: dx / s,
+          dy: dy / s,
+          elapsed: timeStamp === null ? 0 : timeStamp - p.at,
+          direction: along < 0 ? -1 : 1,
+        };
+        last = () => p.sink.onEnd?.(event);
       }
     }
-    const decided = p.phase !== "undecided";
     endPress();
     if (decided && timeStamp !== null && !torn) armGuard(timeStamp);
+    last?.();
   };
 
   const onMove = (event: PointerEvent): void => {
@@ -192,16 +210,16 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
       p.phase = "swiping";
       releaseSwiping = holdSwiping(doc);
       view.getSelection?.()?.removeAllRanges();
-      sink()?.onStart?.({ target: targetOf(p), surface, axis: p.axis, x: p.x / s, y: p.y / s, elapsed });
+      p.sink.onStart?.({ target: targetOf(p), surface, axis: p.axis, x: p.x / s, y: p.y / s, elapsed });
       // The sink may have torn the swipe down.
       if (press !== p || p.phase !== "swiping") return;
-      sink()?.onMove?.({ target: targetOf(p), surface, axis: p.axis, x: x / s, y: y / s, dx: (x - p.x) / s, dy: (y - p.y) / s, elapsed });
+      p.sink.onMove?.({ target: targetOf(p), surface, axis: p.axis, x: x / s, y: y / s, dx: (x - p.x) / s, dy: (y - p.y) / s, elapsed });
       return;
     }
     // The browser began to select at the press.
     view.getSelection?.()?.removeAllRanges();
     if (p.phase === "swiping") {
-      sink()?.onMove?.({ target: targetOf(p), surface, axis: p.axis, x: x / s, y: y / s, dx: (x - p.x) / s, dy: (y - p.y) / s, elapsed });
+      p.sink.onMove?.({ target: targetOf(p), surface, axis: p.axis, x: x / s, y: y / s, dx: (x - p.x) / s, dy: (y - p.y) / s, elapsed });
     }
   };
 
@@ -223,8 +241,14 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     view.addEventListener("pointermove", onMove, opts);
     view.addEventListener("pointerup", onUp, opts);
     view.addEventListener("pointercancel", onPointerCancel, opts);
-    // A press whose release the page never saw.
-    view.addEventListener("pointerdown", () => finish(null, null, "buttons-lost"), opts);
+    // A new left mouse press: this press's release never reached the page. Pens, fingers and other buttons leave it be.
+    view.addEventListener(
+      "pointerdown",
+      (event: PointerEvent) => {
+        if (isPrimaryMouse(event)) finish(null, null, "buttons-lost");
+      },
+      opts,
+    );
     view.addEventListener(
       "mousedown",
       (event: MouseEvent) => {
@@ -247,9 +271,10 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     view.addEventListener(
       "blur",
       (event: FocusEvent) => {
-        // The window's own blur, not an element's (those have a node as their target).
+        // The window's own blur, not an element's (those have a node as their target). The release may never reach
+        // this window, so the press ends now.
         const target = event.target as { readonly nodeType?: unknown } | null;
-        if (target === view || target == null || typeof target.nodeType !== "number") cancel("blur");
+        if (target === view || target == null || typeof target.nodeType !== "number") finish(null, null, "blur");
       },
       opts,
     );
@@ -271,9 +296,13 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
   };
 
   const onPointerDown = (event: PointerEvent): void => {
+    // Pens, fingers and other buttons neither interrupt a mouse swipe nor disarm its click guard.
+    if (!isPrimaryMouse(event)) return;
     clearGuard();
     if (press !== null) finish(null, null, "buttons-lost");
-    if (event.pointerType !== "mouse" || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const pressSink = options.sink;
+    if (pressSink == null) return;
     const full = event.composedPath();
     const index = full.indexOf(surface);
     if (index < 0) return;
@@ -282,6 +311,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     if (isPressExcluded(path, surface, axis, options.exclusions, event, view)) return;
     const scale = options.getScale?.() ?? 1;
     press = {
+      sink: pressSink,
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
@@ -301,11 +331,14 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     if (torn) return;
     torn = true;
     const p = press;
-    if (p?.phase === "swiping") sink()?.onCancel?.({ target: targetOf(p), surface, axis: p.axis, reason: "teardown" });
+    const swiping = p?.phase === "swiping";
+    const event = p !== null && swiping ? cancelEvent(p, "teardown") : null;
+    if (p !== null) p.phase = "spent";
     endPress();
     clearGuard();
     surface.removeEventListener("pointerdown", onPointerDown, { capture: true });
     unmark();
+    if (p !== null && event !== null) p.sink.onCancel?.(event);
   };
 }
 

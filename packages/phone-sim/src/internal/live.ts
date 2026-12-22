@@ -34,11 +34,10 @@ export function liveSwipeOptions(read: () => MouseSwipeBinding): AttachMouseSwip
       return read().axisRatio;
     },
     getScale: () => read().getScale?.() ?? 1,
-    sink: {
-      onStart: (e) => read().sink?.onStart?.(e),
-      onMove: (e) => read().sink?.onMove?.(e),
-      onEnd: (e) => read().sink?.onEnd?.(e),
-      onCancel: (e) => read().sink?.onCancel?.(e),
+    // The sink itself, not a wrapper that reads it at each call: attachMouseSwipe keeps the one read at the press, so a
+    // swipe ends on the sink it started with. Nullish here means the press stays native.
+    get sink(): MouseSwipeSink {
+      return read().sink as MouseSwipeSink;
     },
   };
 }
@@ -59,11 +58,11 @@ export function createSwipeBinding(): { update(element: HTMLElement | null | und
   };
   return {
     update(element, binding) {
-      current = binding ?? {};
       const target = bindingWants(binding) && element != null ? element : null;
-      if (target === attachedTo) return;
-      destroy();
-      if (target !== null) {
+      // Detach before the new options apply: a swipe under way is cancelled on the sink it started with.
+      if (target !== attachedTo) destroy();
+      current = binding ?? {};
+      if (target !== null && target !== attachedTo) {
         detach = attachMouseSwipe(target, live);
         attachedTo = target;
       }

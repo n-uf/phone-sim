@@ -48,14 +48,15 @@ export function createFrameController(root: HTMLElement): FrameController {
 
   return {
     update(next: PhoneSimOptions): void {
-      options = next;
       const active = next.active !== false;
       const wantSwipe = active && next.interactive !== false && next.sink != null;
-      if (wantSwipe && detach === null) detach = attachMouseSwipe(root, live);
-      else if (!wantSwipe && detach !== null) {
+      // Detach before the new options apply: a swipe under way is cancelled on the sink it started with.
+      if (!wantSwipe && detach !== null) {
         detach();
         detach = null;
       }
+      options = next;
+      if (wantSwipe && detach === null) detach = attachMouseSwipe(root, live);
 
       const lock = active ? overscrollLock(next) : null;
       if (lock !== locked) {
