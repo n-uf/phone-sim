@@ -154,8 +154,8 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
   let releaseSwiping: (() => void) | null = null;
   /** This binding's claims on the window's click guard, all let go of at teardown (other bindings' stay armed). */
   const claims = new Set<Claim>();
-  /** The release plan snapshotted before any binding's last call ran for `up`. */
-  let prepared: { readonly up: PointerEvent; readonly plan: ReleasePlan } | null = null;
+  /** The release plan snapshotted before any binding's last call ran for `up`; its `plan` is `null` if that threw. */
+  let prepared: { readonly up: PointerEvent; readonly plan: ReleasePlan | null } | null = null;
   let torn = false;
   const unmark = markSwipeSurface(surface);
 
@@ -183,10 +183,15 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
 
   /** Snapshots this binding's release plan before any sink's last call mutates layout or detaches. */
   const snapshot = (up: PointerEvent): void => {
-    // Never taken again within one dispatch: a sink may have laid the page out again since.
+    // Never taken again within one dispatch, also when it threw: a sink may have laid the page out again since.
     if (prepared?.up === up) return;
     if (press === null || up.pointerId !== press.pointerId || up.button !== 0 || press.phase === "undecided" || (press.trusted && up.isTrusted !== true)) return;
-    prepared = { up, plan: prepareSwallow(surface, press.path, up) };
+    try {
+      prepared = { up, plan: prepareSwallow(surface, press.path, up) };
+    } catch {
+      // This binding ends without a guard.
+      prepared = { up, plan: null };
+    }
   };
 
   /**
