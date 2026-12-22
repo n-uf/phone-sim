@@ -104,16 +104,20 @@ const isPrimaryMouse = (event: PointerEvent): boolean => event.pointerType === "
 /** Active bindings on each window that need a release snapshot before any sink's last call runs. */
 const activePreps = new WeakMap<Window, Set<(up: PointerEvent) => void>>();
 
-/** Releases already snapshotted across every active binding on their window. */
-const snapshotted = new WeakSet<PointerEvent>();
-
-/** Snapshots `up` for every active binding on `view` before any sink mutates layout, releases capture, or detaches. */
+/**
+ * Snapshots `up` for every active binding on `view` that has none of it yet, before any sink mutates layout, releases
+ * capture, or detaches. A snapshot that throws leaves the other bindings' alone.
+ */
 function snapshotAll(view: Window, up: PointerEvent): void {
-  if (snapshotted.has(up)) return;
-  snapshotted.add(up);
   const preps = activePreps.get(view);
   if (preps === undefined) return;
-  for (const prep of preps) prep(up);
+  for (const prep of Array.from(preps)) {
+    try {
+      prep(up);
+    } catch {
+      // That binding ends without a guard; the others go on.
+    }
+  }
 }
 
 /**
@@ -175,6 +179,8 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
 
   /** Snapshots this binding's release plan before any sink's last call mutates layout or detaches. */
   const snapshot = (up: PointerEvent): void => {
+    // Never taken again within one dispatch: a sink may have laid the page out again since.
+    if (prepared?.up === up) return;
     if (press === null || up.pointerId !== press.pointerId || up.button !== 0 || press.phase === "undecided") return;
     prepared = { up, plan: prepareSwallow(surface, press.path, up) };
   };
@@ -255,8 +261,13 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
       }
     }
     // Read before the release goes on (the browser lets go of a capture once its `pointerup` is done) and before any
-    // binding's sink hears of it.
-    const plan = decided && timeStamp !== null ? (up != null && prepared?.up === up ? prepared.plan : prepareSwallow(surface, p.path, up)) : null;
+    // binding's sink hears of it. Whatever an element throws there, the press ends and the sink hears of it.
+    let plan: ReleasePlan | null = null;
+    try {
+      if (decided && timeStamp !== null) plan = up != null && prepared?.up === up ? prepared.plan : prepareSwallow(surface, p.path, up);
+    } catch {
+      plan = null;
+    }
     endPress();
     try {
       last?.();
@@ -303,7 +314,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
 
   const onUp = (event: PointerEvent): void => {
     if (press === null || event.pointerId !== press.pointerId || event.button !== 0) return;
-    snapshotAll(view, event);
+    if (prepared?.up !== event) snapshotAll(view, event);
     finish(event.timeStamp, { x: event.clientX, y: event.clientY }, "short-drag", event);
   };
 
