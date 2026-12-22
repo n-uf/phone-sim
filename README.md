@@ -166,12 +166,16 @@ Desktop browsers have no finger. `attachMouseSwipe` turns a mouse drag into a sw
   click the swipe made on a shadow host is swallowed, while a click on another element in a root the swipe element
   sits in passes and keeps the guard armed, even when it is made inside `onEnd` or `onCancel`, or while a page
   listener stops the release; another pointer let go meanwhile changes nothing. A click made by script never takes
-  the place of a real release's click, and the guard is armed only after `onEnd` or `onCancel` returns. An element
-  holding the pointer by capture gets the click wherever it is let go, and a shadow host drawn as
+  the place of a real release's click, nor uses up its guard however late it comes, and the guard is armed only
+  after `onEnd` or `onCancel` returns, or throws (the error goes on). Where the click lands is read before those
+  calls, so laying the page out again there changes nothing. An element holding the pointer by capture gets the
+  click wherever it is let go, a shadow host or an element around the swipe element too, and a shadow host drawn as
   `display: contents`, or one its content overflows, is told apart the same way. Nested swipe elements or several on
-  one element each hold their own claim, so one detaching keeps the others' click swallowed. Let go under 24 px,
-  press Escape, leave the window or lose the button, and the swipe is cancelled. A window blur cancels it and ends
-  the press at once. Pens, fingers, other buttons and non-primary mouse pointers pressed meanwhile leave it alone.
+  one element each hold their own claim, so one detaching keeps the others' click swallowed; detaching the only one,
+  in `onEnd` or `onCancel` too, lets go of the guard at once and leaves no listener or timer behind, so that
+  release's click goes through. Let go under 24 px, press Escape, leave the window or lose the button, and the swipe
+  is cancelled. A window blur cancels it and ends the press at once. Pens, fingers, other buttons and non-primary
+  mouse pointers pressed meanwhile leave it alone.
 - Each press keeps the sink it started with: changing or clearing `sink` mid-swipe sends the rest of that swipe
   (or its `onCancel` with `"teardown"`) to the old sink, and the next press goes to the new one. The swipe is over
   before its last call, so `onEnd` or `onCancel` may detach it, set a new sink or remove the frame; what it does
