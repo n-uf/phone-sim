@@ -18,7 +18,8 @@
 // release, expiry with no click, sibling surfaces, a release outside the surface), the lifecycle of a press (bindings
 // sharing a composed sink, nested and closed shadow roots, slotted buttons, frames and hosts removed or put back
 // mid-swipe), the click guard's host settled from the release (clicks made while the sink hears the end, a stopped
-// release, another pointer let go meanwhile), where a swipe's events go when a slotted pressed element moves or the
+// release, another pointer let go meanwhile, clicks made by script while a real release ends a swipe, pointer capture,
+// an outer host drawn as display: contents or overflowed by its content), where a swipe's events go when a slotted pressed element moves or the
 // pager sits in a shadow root under the surface, and scrollbar gutters on both edges under a scale.
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -624,7 +625,7 @@ await scene("release and reach", "/edges.html", async (page) => {
       const s = await guardState();
       const label = `submit button dragged, a counted click on the ${on} sibling ${how}`;
       check(`${label}: the swipe's last call`, s.calls.at(-1), last);
-      check(`${label}: it passes, the button's own click is swallowed, the form not submitted`, [s.clicks, s.submits - sent], [[`${on}-sibling:1`, "host:1"], 0]);
+      check(`${label}: it passes, the button's own click is swallowed, the form not submitted`, [s.clicks, s.submits - sent], [[`${on}-sibling:1:script`, "host:1:script"], 0]);
     }
   }
 
@@ -644,6 +645,80 @@ await scene("release and reach", "/edges.html", async (page) => {
   await page.mouse.click(submit.x + 20, submit.y + submit.height / 2);
   const plain = await guardState();
   check("then a plain click on the submit button submits", [plain.clicks, plain.submits - sent], [["submit:1", "host:1"], 1]);
+
+  // A counted click made by script while the swipe ends never takes the place of the swipe's own click from the mouse,
+  // whichever binding makes it and wherever the pointer is captured; and the host that click lands on is told from
+  // the page's hit test, also when the outer host draws no box of its own or what it holds overflows its box.
+  const layoutGuard = async (kind) => {
+    await page.evaluate((k) => window.phoneSimEdges.guard.layout(k), kind);
+    await scrollTo(page, "#release-reach");
+  };
+  /** A swipe from `start` 40 px to the left, then on to `to`, released there. */
+  const dragTo = (start, to) =>
+    drag(page, start, -40, 0, 4, async () => {
+      for (let i = 1; i <= 8; i++) await page.mouse.move(start.x - 40 + ((to.x - start.x + 40) * i) / 8, start.y + ((to.y - start.y) * i) / 8);
+    });
+  const fromIn = (r) => ({ x: r.x + r.width - 30, y: r.y + r.height / 2 });
+  const inside = (r, p) => p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height;
+  const passesAndSwallows = (label, s, sent) =>
+    check(`${label}: the script's click passes, the swipe's own click is swallowed, the form not submitted`, [s.clicks, s.submits - sent], [["inner-sibling:1:script", "host:1:script"], 0]);
+
+  for (const [extra, how] of [
+    [{ click: { on: "inner", when: "end" } }, "inside onEnd"],
+    [{ click: { on: "inner", when: "end" }, capture: true }, "inside onEnd, the button capturing the pointer at its press"],
+    [{ click: { on: "inner", when: "second-end" }, secondBinding: "surface" }, "inside the onEnd of a second binding on the surface"],
+    [{ click: { on: "inner", when: "second-end" }, secondBinding: "form" }, "inside the onEnd of a second binding on the form under the surface"],
+    [{ click: { on: "inner", when: "second-end" }, secondBinding: "form", capture: true }, "inside the onEnd of a second binding on the form, the button capturing the pointer"],
+  ]) {
+    await resetGuard();
+    const sent = (await guardState()).submits;
+    const start = fromIn(await guardBox("submit"));
+    await plan(extra);
+    await dragTo(start, center(await guardBox("outer-sibling")));
+    const s = await guardState();
+    const label = `submit button dragged onto the closed root's sibling, a counted click on the inner sibling made by script ${how}`;
+    check(`${label}: the swipe ended`, s.calls.includes("end"), true);
+    passesAndSwallows(label, s, sent);
+  }
+
+  for (const [kind, what] of [
+    ["contents", "an outer host drawn as display: contents"],
+    ["overflow", "an outer host whose content overflows its box"],
+  ]) {
+    await layoutGuard(kind);
+    const host = await guardBox("host");
+    const submitBox = await guardBox("submit");
+    const start = fromIn(submitBox);
+    const end = { x: start.x - 150, y: start.y };
+    const sibling = center(await guardBox("outer-sibling"));
+    if (kind === "contents") check(`${what}: it has no box`, [host.width, host.height], [0, 0]);
+    else check(`${what}: the release on the submit button and on the sibling are outside its box`, [inside(host, end), inside(host, sibling)], [false, false]);
+
+    for (const [stopAt, stopWhere] of [
+      ["inner-host", "the inner host, capturing,"],
+      ["document", "the document, capturing,"],
+    ]) {
+      for (const round of [1, 2]) {
+        await resetGuard();
+        const sent = (await guardState()).submits;
+        await plan({ click: { on: "inner", when: "mouseup" }, stopAt });
+        await drag(page, start, end.x - start.x, 0);
+        const s = await guardState();
+        const label = `${what}: submit button dragged and released on it, ${stopWhere} stopping the release, a counted click on the inner sibling made by script at the mouseup (round ${round})`;
+        check(`${label}: the swipe ended`, s.calls.at(-1), "end");
+        passesAndSwallows(label, s, sent);
+      }
+    }
+
+    await resetGuard();
+    await plan({ stopAt: "document" });
+    await dragTo(start, sibling);
+    const s = await guardState();
+    const label = `${what}: submit button dragged onto the closed root's sibling, the document stopping the release`;
+    check(`${label}: the swipe ended`, s.calls.at(-1), "end");
+    check(`${label}: the click on the host is swallowed`, s.clicks, []);
+  }
+  await layoutGuard("default");
 
   // A slotted pager whose pressed card moves mid-swipe.
   const movedOf = () => page.evaluate(() => ({ heard: window.phoneSimEdges.moved.heard.slice(), phase: window.phoneSimEdges.moved.phase() }));

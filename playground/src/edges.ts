@@ -199,8 +199,11 @@ lifePhone.sink = composeSinks(
 
 // The click guard's host, settled from the release: a submit button in a form on a surface in an open root inside a
 // closed one, with a sibling button in each root. For the next release, a counted click on a sibling can be made
-// inside the sink's onEnd or a short drag's onCancel, or at the mouseup after it; a page listener can stop the
-// release at the document or at the closed root's sibling; and another pointer can be let go on the submit button.
+// inside the sink's onEnd or a short drag's onCancel, inside the onEnd of a second binding on the surface or on the
+// form, or at the mouseup after it; a page listener can stop the release at the document, the inner host or the
+// closed root's sibling; the submit button can capture the pointer at its press; and another pointer can be let go on
+// the submit button. The outer host can be laid out as `display: contents`, or smaller than what it holds, which
+// then overflows it. A click made by script is counted with a `:script` mark.
 const guardOuter = byId("guard-host").attachShadow({ mode: "closed" });
 guardOuter.innerHTML = `<style>:host { display: flex; align-items: center; gap: 16px; } .sibling { width: 140px; height: 48px; }</style><div class="inner-host"></div><button class="sibling" type="button">Sibling in the closed root</button>`;
 const guardInnerHost = guardOuter.querySelector(".inner-host") as HTMLElement;
@@ -226,14 +229,21 @@ for (const [element, name] of [
   [guard.innerSibling, "inner-sibling"],
   [guard.submit, "submit"],
 ] as const) {
-  element.addEventListener("click", (event) => guardClicks.push(`${name}:${(event as MouseEvent).detail}`));
+  element.addEventListener("click", (event) => guardClicks.push(`${name}:${(event as MouseEvent).detail}${event.isTrusted ? "" : ":script"}`));
 }
 
 interface GuardPlan {
-  /** A counted click on this sibling, made inside the sink's onEnd or short-drag onCancel, or at the mouseup. */
-  readonly click?: { readonly on: "outer" | "inner"; readonly when: "end" | "cancel" | "mouseup" };
+  /**
+   * A counted click on this sibling, made inside the sink's onEnd or short-drag onCancel, inside the second binding's
+   * onEnd, or at the mouseup.
+   */
+  readonly click?: { readonly on: "outer" | "inner"; readonly when: "end" | "cancel" | "second-end" | "mouseup" };
   /** Where a page listener stops the release. */
-  readonly stopAt?: "document" | "outer-sibling";
+  readonly stopAt?: "document" | "inner-host" | "outer-sibling";
+  /** The submit button captures the pointer at its press. */
+  readonly capture?: boolean;
+  /** A second binding for this swipe only, on the surface itself or on the form inside it. */
+  readonly secondBinding?: "surface" | "form";
   /** Another pointer let go on the submit button at the mouseup. */
   readonly second?: "pen" | "touch" | "mouse";
 }
@@ -260,13 +270,29 @@ attachMouseSwipe(guard.surface, {
   },
 });
 const stopRelease = (event: Event): void => event.stopPropagation();
+const captureAtPress = (event: PointerEvent): void => guard.submit.setPointerCapture(event.pointerId);
 const planGuard = (plan: GuardPlan): void => {
   guardPlan = plan;
   if (plan.stopAt === "document") document.addEventListener("pointerup", stopRelease, { capture: true });
+  if (plan.stopAt === "inner-host") guardInnerHost.addEventListener("pointerup", stopRelease, { capture: true });
   if (plan.stopAt === "outer-sibling") guard.outerSibling.addEventListener("pointerup", stopRelease);
+  if (plan.capture === true) guard.submit.addEventListener("pointerdown", captureAtPress);
+  const detachSecond =
+    plan.secondBinding === undefined
+      ? null
+      : attachMouseSwipe(plan.secondBinding === "surface" ? guard.surface : (guardInner.querySelector("form") as HTMLFormElement), {
+          sink: {
+            onEnd: () => {
+              guardCalls.push("second:end");
+              if (plan.click?.when === "second-end") countedClick(plan.click.on);
+            },
+          },
+        });
   window.addEventListener(
     "mouseup",
     () => {
+      // The second binding is let go of once the swipe's own click has come (it follows the mouseup in the same task).
+      if (detachSecond !== null) setTimeout(detachSecond, 0);
       const { click, second } = guardPlan;
       if (click?.when === "mouseup") countedClick(click.on);
       if (second !== undefined) {
@@ -274,7 +300,9 @@ const planGuard = (plan: GuardPlan): void => {
         guard.submit.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true, composed: true, clientX: r.x + 10, clientY: r.y + 10, button: 0, buttons: 0, ...SECOND_POINTERS[second] }));
       }
       document.removeEventListener("pointerup", stopRelease, { capture: true });
+      guardInnerHost.removeEventListener("pointerup", stopRelease, { capture: true });
       guard.outerSibling.removeEventListener("pointerup", stopRelease);
+      guard.submit.removeEventListener("pointerdown", captureAtPress);
       guardPlan = {};
     },
     { capture: true, once: true },
@@ -374,8 +402,13 @@ Object.assign(window, {
       calls: guardCalls,
       clicks: guardClicks,
       submits: () => guardSubmits,
-      box: (part: "submit" | "outer-sibling" | "inner-sibling") => box({ submit: guard.submit, "outer-sibling": guard.outerSibling, "inner-sibling": guard.innerSibling }[part]),
+      box: (part: "host" | "submit" | "outer-sibling" | "inner-sibling") =>
+        box({ host: guard.host, submit: guard.submit, "outer-sibling": guard.outerSibling, "inner-sibling": guard.innerSibling }[part]),
       plan: planGuard,
+      /** The outer host as laid out by default, as `display: contents`, or smaller than what it holds. */
+      layout: (kind: "default" | "contents" | "overflow") => {
+        guard.host.className = kind === "default" ? "" : `guard-host-${kind}`;
+      },
     },
     moved: {
       heard: movedPager.heard,
