@@ -133,10 +133,11 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
 
   /**
    * Swallows the click the browser makes of a swipe's press and release on this surface, if it comes by
-   * `timeStamp + 100`. `up` is the release, which tells a click on a shadow host the swipe made from one it did not.
+   * `timeStamp + 100`. `up` is the release, which tells a click on a shadow host the swipe made from one it did not;
+   * `captured`: a pressed element holds the pointer, so the click goes to it whatever is under the release.
    */
-  const armGuard = (timeStamp: number, up: PointerEvent | undefined): void => {
-    guard = armClickSwallow(view, timeStamp + CLICK_SWALLOW_MS, surface, up);
+  const armGuard = (timeStamp: number, up: PointerEvent | undefined, captured: boolean): void => {
+    guard = armClickSwallow(view, timeStamp + CLICK_SWALLOW_MS, surface, up, captured);
   };
 
   /**
@@ -179,6 +180,8 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
   /**
    * The press is over: the button is up at `at`, or lost (`at === null`, a swipe is cancelled with `lost`). The press
    * ends (window listeners off, the swiping mark released) before the sink hears of it, so the sink may tear down.
+   * The click guard is armed after the sink's last call, so a click the sink makes there is never taken for the
+   * swipe's own, and a sink that tears down leaves no claim behind.
    */
   const finish = (timeStamp: number | null, at: { readonly x: number; readonly y: number } | null, lost: MouseSwipeCancelReason, up?: PointerEvent): void => {
     const p = press;
@@ -202,9 +205,12 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
         last = () => p.sink.onEnd?.(event);
       }
     }
+    // Read before the release goes on: the browser lets go of a capture once its `pointerup` is done.
+    const captured =
+      up != null && p.path.some((node) => isElement(node) && typeof node.hasPointerCapture === "function" && node.hasPointerCapture(up.pointerId));
     endPress();
-    if (decided && timeStamp !== null && !torn) armGuard(timeStamp, up);
     last?.();
+    if (decided && timeStamp !== null && !torn) armGuard(timeStamp, up, captured);
   };
 
   const onMove = (event: PointerEvent): void => {

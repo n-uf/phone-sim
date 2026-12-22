@@ -4,8 +4,10 @@ import type { MouseSwipeCancelReason, MouseSwipeSink } from "../../src/dom.js";
 
 export type Win = Window & typeof globalThis;
 
-const stamp = <E extends Event>(event: E, t: number): E => {
+const stamp = <E extends Event>(event: E, t: number, trusted = false): E => {
   Object.defineProperty(event, "timeStamp", { value: t, configurable: true });
+  // As the browser's own input is; an event made by script is not.
+  if (trusted) Object.defineProperty(event, "isTrusted", { value: true, configurable: true });
   return event;
 };
 
@@ -29,6 +31,8 @@ export interface PointerInit {
   readonly ctrlKey?: boolean;
   readonly altKey?: boolean;
   readonly metaKey?: boolean;
+  /** Default `false`: made by script. `true`: as if from the browser's own input. */
+  readonly trusted?: boolean;
 }
 
 export function pointer(target: EventTarget, type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel", init: PointerInit): PointerEvent {
@@ -50,7 +54,7 @@ export function pointer(target: EventTarget, type: "pointerdown" | "pointermove"
     altKey: init.altKey ?? false,
     metaKey: init.metaKey ?? false,
   });
-  target.dispatchEvent(stamp(event, init.t));
+  target.dispatchEvent(stamp(event, init.t, init.trusted));
   return event;
 }
 
@@ -61,10 +65,11 @@ export function mouseDown(target: EventTarget, detail: number, t: number): Mouse
   return event;
 }
 
-export function click(target: EventTarget, detail: number, t: number): MouseEvent {
+/** A click at `t`; `trusted`, as if from the browser's own input. */
+export function click(target: EventTarget, detail: number, t: number, trusted = false): MouseEvent {
   const W = winOf(target);
   const event = new W.MouseEvent("click", { bubbles: true, cancelable: true, composed: true, detail, button: 0 });
-  target.dispatchEvent(stamp(event, t));
+  target.dispatchEvent(stamp(event, t, trusted));
   return event;
 }
 

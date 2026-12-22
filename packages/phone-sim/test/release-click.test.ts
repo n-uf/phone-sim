@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
-// The host a swipe's click lands on is settled from the swipe's own release, before the sink hears the swipe end:
-// a counted click elsewhere made inside `onEnd` or a short drag's `onCancel`, or while a page listener stops the
-// release, passes and keeps the guard armed for the dragged submit button's own click, so the form is not submitted.
-// Another pointer's release while the swipe's is stopped changes nothing: the click on the host is still swallowed.
+// The host a swipe's click lands on is settled from the swipe's own release, and the guard is armed after the sink
+// hears the swipe end: a counted click elsewhere made inside `onEnd` or a short drag's `onCancel`, or while a page
+// listener stops the release, passes and keeps the guard armed for the dragged submit button's own click, so the form
+// is not submitted. A click made by script never takes a real release's click, whichever binding makes it; a pressed
+// element holding the pointer gets the click whatever is under the release. The release's place is hit-tested
+// whatever box the outer host draws. Another pointer's release while the swipe's is stopped changes nothing: the
+// click on the host is still swallowed.
 import { afterEach, describe, expect, it } from "vitest";
 import { attachMouseSwipe, type MouseSwipeSink } from "../src/dom.js";
 import { clearClickSwallow, pendingSwallow } from "../src/dom/swallow.js";
@@ -32,14 +35,14 @@ function stopReleasesAt(target: EventTarget, capture: boolean): void {
   cleanups.push(() => target.removeEventListener("pointerup", stop, { capture }));
 }
 
-/** Did a counted click at `t` reach `target`? */
-function clickReaches(target: Element, t: number): boolean {
+/** Did a counted click at `t` (made by script, or `trusted`: from the browser) reach `target`? */
+function clickReaches(target: Element, t: number, trusted = false): boolean {
   let reached = false;
   const listener = (): void => {
     reached = true;
   };
   target.addEventListener("click", listener);
-  click(target, 1, t);
+  click(target, 1, t, trusted);
   target.removeEventListener("click", listener);
   return reached;
 }
@@ -83,12 +86,28 @@ function scene(): Scene {
   };
 }
 
-/** A left drag from the submit button, `dx` px to the left, released on `upOn` at t = 48. */
-function drag(s: Scene, dx: number, upOn: Element = s.submit): void {
-  pointer(s.submit, "pointerdown", { x: 400, y: 300, t: 0 });
-  pointer(s.submit, "pointermove", { x: 400 - dx / 2, y: 300, t: 16 });
-  pointer(s.submit, "pointermove", { x: 400 - dx, y: 300, t: 32 });
-  pointer(upOn, "pointerup", { x: 400 - dx, y: 300, t: 48, buttons: 0 });
+/** A left drag from the submit button, `dx` px to the left, released on `upOn` at t = 48 (`trusted`: by the browser). */
+function drag(s: Scene, dx: number, upOn: Element = s.submit, trusted = false): void {
+  pointer(s.submit, "pointerdown", { x: 400, y: 300, t: 0, trusted });
+  pointer(s.submit, "pointermove", { x: 400 - dx / 2, y: 300, t: 16, trusted });
+  pointer(s.submit, "pointermove", { x: 400 - dx, y: 300, t: 32, trusted });
+  pointer(upOn, "pointerup", { x: 400 - dx, y: 300, t: 48, buttons: 0, trusted });
+}
+
+type Rect = { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
+/** The outer host's box, holding every release of {@link drag}. */
+const FULL_BOX: Rect = { left: 0, top: 0, right: 800, bottom: 600 };
+/** No box: the outer host is drawn as `display: contents`. */
+const NO_BOX: Rect = { left: 0, top: 0, right: 0, bottom: 0 };
+/** A box smaller than what the outer host holds, which overflows it: no release of {@link drag} is inside it. */
+const SMALL_BOX: Rect = { left: 0, top: 0, right: 120, bottom: 24 };
+
+/** Lays the outer host out at `box` and hit-tests both roots with `hits`, as a browser's page would. */
+function laidOut(s: Scene, hits: { outer: Element | null; inner: Element | null }, box: Rect = FULL_BOX): void {
+  const rect = { ...box, width: box.right - box.left, height: box.bottom - box.top, x: box.left, y: box.top };
+  s.host.getBoundingClientRect = () => ({ ...rect, toJSON: () => rect }) as DOMRect;
+  Object.defineProperty(s.outerRoot, "elementFromPoint", { value: () => hits.outer });
+  Object.defineProperty(s.innerRoot, "elementFromPoint", { value: () => hits.inner });
 }
 
 /** The release's own click on the submit button: swallowed, the form not submitted; the next click submits. */
@@ -168,14 +187,6 @@ describe("another pointer's release while the swipe's is stopped", () => {
 });
 
 describe("the release's place, where the page can be hit-tested", () => {
-  /** Lays the host out at (0, 0, 800, 600) and hit-tests both roots with `hits`. */
-  function laidOut(s: Scene, hits: { outer: Element | null; inner: Element | null }): void {
-    const rect = { left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0 };
-    s.host.getBoundingClientRect = () => ({ ...rect, toJSON: () => rect }) as DOMRect;
-    Object.defineProperty(s.outerRoot, "elementFromPoint", { value: () => hits.outer });
-    Object.defineProperty(s.innerRoot, "elementFromPoint", { value: () => hits.inner });
-  }
-
   it("on the outer sibling, the release stopped before any root, a pen let go on the surface: the click on the host is swallowed", () => {
     const s = scene();
     laidOut(s, { outer: s.outerSibling, inner: null });
@@ -213,5 +224,143 @@ describe("the release's place, where the page can be hit-tested", () => {
     swipeOn(s.surface, {});
     drag(s, 40, s.host);
     expect(clickReaches(s.host, 56)).toBe(false);
+  });
+
+  it("the hit test finds nothing of the outer host there, and it draws no box: no host is guessed, the click on the host passes", () => {
+    for (const outer of [null, document.body]) {
+      const s = scene();
+      laidOut(s, { outer, inner: null }, NO_BOX);
+      stopReleasesAt(document, true);
+      swipeOn(s.surface, {});
+      drag(s, 40, s.host);
+      expect(clickReaches(s.host, 56)).toBe(true);
+      for (const undo of cleanups.splice(0).reverse()) undo();
+      clearClickSwallow(win);
+    }
+  });
+});
+
+// happy-dom does not retarget an event's target across shadow roots: a click on the outer host stands for what the
+// window sees of a click anywhere in the closed root, and one on the inner host for what the closed root sees of a
+// click in the open one.
+describe("a counted click made by script while a release from the browser ends a swipe", () => {
+  it("dragged onto the outer sibling, a click on the outer host made inside onEnd: it passes; the browser's click on the host is swallowed", () => {
+    const s = scene();
+    laidOut(s, { outer: s.outerSibling, inner: null });
+    const reached: boolean[] = [];
+    swipeOn(s.surface, { onEnd: () => reached.push(clickReaches(s.host, 50)) });
+    drag(s, 40, s.outerSibling, true);
+    expect(reached).toEqual([true]);
+    expect(pendingSwallow(win)).toBeDefined();
+    expect(clickReaches(s.host, 56, true)).toBe(false);
+    expect(pendingSwallow(win)).toBeUndefined();
+  });
+
+  it("dragged onto the outer sibling, a click on the outer host made at the mouseup: it passes and keeps the guard for the browser's click", () => {
+    const s = scene();
+    laidOut(s, { outer: s.outerSibling, inner: null });
+    swipeOn(s.surface, {});
+    drag(s, 40, s.outerSibling, true);
+    expect(clickReaches(s.host, 50)).toBe(true);
+    expect(pendingSwallow(win)).toBeDefined();
+    expect(clickReaches(s.host, 56, true)).toBe(false);
+    expect(pendingSwallow(win)).toBeUndefined();
+  });
+
+  it("after a release made by script, the same click on the outer host is taken for the swipe's own", () => {
+    const s = scene();
+    laidOut(s, { outer: s.outerSibling, inner: null });
+    swipeOn(s.surface, {});
+    drag(s, 40, s.outerSibling);
+    expect(clickReaches(s.host, 50)).toBe(false);
+    expect(pendingSwallow(win)).toBeUndefined();
+  });
+
+  for (const [name, on] of [
+    ["the surface itself", (s: Scene): HTMLElement => s.surface],
+    ["the form under the surface", (s: Scene): HTMLElement => s.innerRoot.getElementById("form") as HTMLElement],
+  ] as const) {
+    it(`a second binding on ${name} makes it inside its onEnd: it passes; the browser's click on the host is swallowed`, () => {
+      const s = scene();
+      laidOut(s, { outer: s.outerSibling, inner: null });
+      const reached: boolean[] = [];
+      swipeOn(s.surface, {});
+      swipeOn(on(s), { onEnd: () => reached.push(clickReaches(s.host, 50)) });
+      drag(s, 40, s.outerSibling, true);
+      expect(reached).toEqual([true]);
+      expect(pendingSwallow(win)).toBeDefined();
+      expect(clickReaches(s.host, 56, true)).toBe(false);
+      expect(pendingSwallow(win)).toBeUndefined();
+    });
+  }
+});
+
+describe("the submit button holding the pointer by capture, released over the outer sibling", () => {
+  /** The browser sends the release to the button holding the pointer, whatever is under it. */
+  function captured(s: Scene): void {
+    laidOut(s, { outer: s.outerSibling, inner: null });
+    Object.defineProperty(s.submit, "hasPointerCapture", { value: (id: number) => id === 1 });
+  }
+
+  for (const trusted of [true, false]) {
+    it(`${trusted ? "from the browser" : "made by script"}: a click on the outer host inside onEnd and at the mouseup passes; the button's own click is swallowed, the form not submitted`, () => {
+      const s = scene();
+      captured(s);
+      const reached: boolean[] = [];
+      swipeOn(s.surface, { onEnd: () => reached.push(clickReaches(s.host, 50)) });
+      drag(s, 40, s.submit, trusted);
+      expect(reached).toEqual([true]);
+      expect(clickReaches(s.host, 52)).toBe(true);
+      expect(pendingSwallow(win)).toBeDefined();
+      expect(clickReaches(s.submit, 56, trusted)).toBe(false);
+      expect(s.submits()).toBe(0);
+      expect(pendingSwallow(win)).toBeUndefined();
+    });
+  }
+});
+
+describe("an outer host that draws no box, or a box its content overflows", () => {
+  for (const [name, box] of [
+    ["drawn as display: contents", NO_BOX],
+    ["overflowed by its content", SMALL_BOX],
+  ] as const) {
+    it(`${name}, dragged on the submit button, the inner host stopping the release: a click on the inner host at the mouseup passes; the button's click is swallowed, twice over`, () => {
+      const s = scene();
+      laidOut(s, { outer: s.innerHost, inner: s.submit }, box);
+      stopReleasesAt(s.innerHost, true);
+      swipeOn(s.surface, {});
+      for (let round = 0; round < 2; round += 1) {
+        const t = round * 1000;
+        pointer(s.submit, "pointerdown", { x: 400, y: 300, t });
+        pointer(s.submit, "pointermove", { x: 380, y: 300, t: t + 16 });
+        pointer(s.submit, "pointermove", { x: 360, y: 300, t: t + 32 });
+        pointer(s.submit, "pointerup", { x: 360, y: 300, t: t + 48, buttons: 0 });
+        expect(clickReaches(s.innerHost, t + 50)).toBe(true);
+        expect(pendingSwallow(win)).toBeDefined();
+        expect(clickReaches(s.submit, t + 56)).toBe(false);
+        expect(s.submits()).toBe(0);
+        expect(pendingSwallow(win)).toBeUndefined();
+      }
+    });
+
+    it(`${name}, dragged onto the outer sibling, the document stopping the release: the click on the host is swallowed`, () => {
+      const s = scene();
+      laidOut(s, { outer: s.outerSibling, inner: null }, box);
+      stopReleasesAt(document, true);
+      swipeOn(s.surface, {});
+      drag(s, 40, s.outerSibling);
+      expect(clickReaches(s.host, 56)).toBe(false);
+    });
+  }
+});
+
+describe("a release going into the inner host, stopped there, where the page cannot be hit-tested", () => {
+  it("a click on the inner host passes: going into it does not put the swipe's click on it; the submit button's click is swallowed", () => {
+    const s = scene();
+    stopReleasesAt(s.innerHost, true);
+    swipeOn(s.surface, {});
+    drag(s, 40);
+    expect(clickReaches(s.innerHost, 50)).toBe(true);
+    expectSubmitSwallowed(s);
   });
 });
