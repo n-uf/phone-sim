@@ -6,9 +6,10 @@
 // hears the end, a stopped release, another pointer let go meanwhile), the click guard against a sink that throws,
 // lays the page out again or keeps it busy, and a shadow host holding the pointer, concurrent bindings and script
 // input during a real release (pointer events sharing the real pointer's id too), a real click and a script drag's
-// click in shadow roots, a form whose controls shadow its own members, where a swipe's events go (a slotted
-// pressed card moved to another slot or out of every slot, a pager in a shadow root under the surface) and a scaled
-// list with scrollbar gutters on both edges. The spec reads `window.phoneSimEdges`.
+// click in shadow roots, a release that cannot be read for one binding, a form whose controls shadow its own members
+// (focused at the press too), where a swipe's events go (a slotted pressed card moved to another slot or out of every
+// slot, a pager in a shadow root under the surface) and a scaled list with scrollbar gutters on both edges. The spec
+// reads `window.phoneSimEdges`.
 import "@n-uf/phone-sim/styles.css";
 import "@n-uf/phone-sim/element/register";
 import { createBrowserClock, pagedSwipeOn } from "@n-uf/motion/browser";
@@ -891,11 +892,111 @@ const planOrder = (kind: OrderKind, via: "sibling" | "wrapper"): void => {
   };
 };
 
+// A release that cannot be read for one of two bindings: a submit button in a form on a surface in a closed root, a
+// binding on the surface and one on the form, a sibling button under them. The root's second hit test throws, once.
+const unreadHost = byId("unread-host");
+const unreadRoot = unreadHost.attachShadow({ mode: "closed" });
+unreadRoot.innerHTML = `<style>:host { display: block; } .surface { padding: 16px; background: #fff; } form { margin: 0; } .wide { display: block; width: 360px; height: 48px; } .sibling { display: block; width: 140px; height: 48px; margin: 10px 0 0; }</style><div class="surface"><form><button class="wide" type="submit">Submit, its release read once: drag me</button></form></div><button class="sibling" type="button">Sibling</button>`;
+const unread = {
+  surface: unreadRoot.querySelector(".surface") as HTMLElement,
+  form: unreadRoot.querySelector("form") as HTMLFormElement,
+  submit: unreadRoot.querySelector(".wide") as HTMLElement,
+  sibling: unreadRoot.querySelector(".sibling") as HTMLElement,
+};
+const unreadClicks: string[] = [];
+let unreadSubmits = 0;
+unread.form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  unreadSubmits += 1;
+});
+unreadHost.addEventListener("click", () => unreadClicks.push("host"));
+unread.submit.addEventListener("click", () => unreadClicks.push("submit"));
+
+interface UnreadRound {
+  /** The sinks' last calls. */
+  readonly calls: string[];
+  /** What the closed root's hit test finds under the release in the first binding's onEnd: before and after the move. */
+  readonly under: string[];
+  /** The hit tests the bindings made so far, the one that threw too. */
+  readonly hitTests: number;
+  /** What the outer host and the submit button heard of the two clicks. */
+  readonly clicks: string[];
+  readonly submits: number;
+}
+
+/**
+ * Two drags made by script, 100 px to the left on the submit button, both ended by the same `pointerup` event, which
+ * the document stops; the root's second hit test throws. In its onEnd the first binding moves the sibling over the
+ * release. A counted click on the outer host comes after each, then one on the submit button. In one go, as the event
+ * keeps the time it was made at.
+ */
+const releaseUnread = (): UnreadRound[] => {
+  const { x, y } = middleOf(unread.submit);
+  const end = x - 100;
+  const up = scriptPointer("pointerup", end, y);
+  const part = (): string => {
+    const hit = ShadowRoot.prototype.elementFromPoint.call(unreadRoot, end, y);
+    return hit === unread.submit ? "submit" : hit === unread.sibling ? "sibling" : (hit?.localName ?? "none");
+  };
+  let hitTests = 0;
+  Object.defineProperty(unreadRoot, "elementFromPoint", {
+    configurable: true,
+    value: (left: number, top: number) => {
+      hitTests += 1;
+      if (hitTests === 2) throw new Error("no hit test this once");
+      return ShadowRoot.prototype.elementFromPoint.call(unreadRoot, left, top);
+    },
+  });
+  document.addEventListener("pointerup", stopRelease, { capture: true });
+  let calls: string[] = [];
+  let under: string[] = [];
+  const detach = [
+    attachMouseSwipe(unread.surface, {
+      sink: {
+        onEnd: () => {
+          calls.push("surface:end");
+          under.push(part());
+          const at = middleOf(unread.sibling);
+          unread.sibling.style.transform = `translate(${end - at.x}px, ${y - at.y}px)`;
+          under.push(part());
+        },
+      },
+    }),
+    attachMouseSwipe(unread.form, { sink: { onEnd: () => calls.push("form:end") } }),
+  ];
+  try {
+    return [0, 1].map(() => {
+      calls = [];
+      under = [];
+      unread.sibling.style.transform = "";
+      unreadClicks.length = 0;
+      const sent = unreadSubmits;
+      unread.submit.dispatchEvent(scriptPointer("pointerdown", x, y));
+      unread.submit.dispatchEvent(scriptPointer("pointermove", x - 50, y));
+      unread.submit.dispatchEvent(scriptPointer("pointermove", end, y));
+      unread.submit.dispatchEvent(up);
+      unreadHost.dispatchEvent(scriptClick());
+      unread.submit.dispatchEvent(scriptClick());
+      return { calls, under, hitTests, clicks: unreadClicks.slice(), submits: unreadSubmits - sent };
+    });
+  } finally {
+    for (const fn of detach) fn();
+    document.removeEventListener("pointerup", stopRelease, { capture: true });
+    delete (unreadRoot as { elementFromPoint?: unknown }).elementFromPoint;
+    unread.sibling.style.transform = "";
+  }
+};
+
 // A submit button in a form on a surface, a binding on each, the form holding hidden controls named like its own
-// members: `form.parentElement` is then the control of that name.
+// members: `form.parentElement` is then the control of that name. The form can hold the focus, which a press on its
+// button takes from it.
 const shadowedForm = byId<HTMLFormElement>("shadowed-form");
 const shadowedCalls: string[] = [];
 let shadowedSubmits = 0;
+let shadowedBlurs = 0;
+shadowedForm.addEventListener("blur", () => {
+  shadowedBlurs += 1;
+});
 shadowedForm.addEventListener("submit", (event) => {
   event.preventDefault();
   shadowedSubmits += 1;
@@ -1068,8 +1169,20 @@ Object.assign(window, {
       shadow: shadowMembers,
       /** Whether the form carries the mark of a swipe surface. */
       marked: () => Element.prototype.hasAttribute.call(shadowedForm, "data-phone-sim-swipe"),
-      cleanup: () => cleanupShadowed(),
+      /** Gives the form the focus; whether it has it. */
+      focus: () => {
+        shadowedForm.tabIndex = -1;
+        shadowedForm.focus();
+        return document.activeElement === shadowedForm;
+      },
+      /** How often the form lost the focus. */
+      blurs: () => shadowedBlurs,
+      cleanup: () => {
+        Element.prototype.removeAttribute.call(shadowedForm, "tabindex");
+        cleanupShadowed();
+      },
     },
+    unread: { release: releaseUnread },
     moved: {
       heard: movedPager.heard,
       phase: movedPager.phase,

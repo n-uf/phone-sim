@@ -22,9 +22,9 @@
 // an outer host drawn as display: contents or overflowed by its content), the click guard against a sink that throws,
 // lays the page out again or keeps it busy past the swallow window, and a shadow host holding the pointer, concurrent
 // bindings and script input during a real release (pointer events sharing the real pointer's id too), a real click and
-// a script drag's click in shadow roots, forms whose controls shadow their own members, where a swipe's
-// events go when a slotted pressed element moves or the pager sits in a shadow root under the surface, and scrollbar
-// gutters on both edges under a scale.
+// a script drag's click in shadow roots, a release that cannot be read for one binding, forms whose controls shadow
+// their own members (one focused at the press too), where a swipe's events go when a slotted pressed element moves or
+// the pager sits in a shadow root under the surface, and scrollbar gutters on both edges under a scale.
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
@@ -1213,6 +1213,50 @@ await scene("forms that shadow the members a binding attaches with", "/edges.htm
       { thrown: [attached, detached], errors: errors.splice(0), marked: [before.marked, on.marked, off.marked], calls: [after.calls, off.calls], submits: after.submits - before.submits, listeners: off.listeners },
       { thrown: [null, null], errors: [], marked: [false, true, false], calls: [calls, calls], submits: 0, listeners: before.listeners },
     );
+  }
+});
+
+// 8k. (1) A release that cannot be read for one of two bindings, in a closed shadow root: the root's second hit test
+// throws, once, and the first binding moves the sibling over the release in its onEnd, the document stopping the
+// release. It is not read again after that: a counted click on the outer host passes and the submit button's is
+// swallowed; the same release event ending a second drag is read afresh for both bindings. (2) A focused form with a
+// hidden control named nodeType, dragged by its submit button 100 px and 14 px with the real mouse: the press takes the
+// focus from the form, whose blur is not the window's, so both bindings end as usual and the click is swallowed.
+await scene("a release that cannot be read once, and a focused form that shadows nodeType", "/edges.html", async (page) => {
+  await scrollTo(page, "#unread-stage");
+  const rounds = await page.evaluate(() => window.phoneSimEdges.unread.release());
+  const round = { calls: ["surface:end", "form:end"], under: ["submit", "sibling"], clicks: ["host"], submits: 0 };
+  check(
+    "two bindings (surface + form) in a closed root, the second's hit test throwing once, the first moving the sibling over the release: read once per binding and drag, the outer host's click passes, the submit button's is swallowed, 0 submissions",
+    rounds,
+    [2, 4].map((hitTests) => ({ calls: round.calls, under: round.under, hitTests, clicks: round.clicks, submits: round.submits })),
+  );
+
+  await scrollTo(page, "#shadowed-stage");
+  const button = await rectOf(page, "#shadowed-submit");
+  const start = { x: button.x + button.width - 30, y: button.y + button.height / 2 };
+  const state = () =>
+    page.evaluate(() => {
+      const s = window.phoneSimEdges.shadowed;
+      return { calls: s.calls.slice(), submits: s.submits(), blurs: s.blurs(), listeners: window.phoneSimWindowListeners() };
+    });
+  for (const [how, dx, last] of [
+    ["100 px", -100, "end"],
+    ["14 px", -14, "cancel:short-drag"],
+  ]) {
+    const before = await state();
+    await page.evaluate(() => window.phoneSimEdges.shadowed.shadow(["nodeType"]));
+    const focused = await page.evaluate(() => window.phoneSimEdges.shadowed.focus());
+    await drag(page, start, dx, 0);
+    const after = await state();
+    await page.mouse.click(button.x + 20, start.y);
+    const plain = await state();
+    check(
+      `a focused form with a hidden control named nodeType, dragged ${how} by its submit button: the form's blur ends nothing, both bindings end as usual, 0 submissions, then a plain click submits`,
+      { focused, blurs: after.blurs - before.blurs, calls: after.calls, submits: [after.submits - before.submits, plain.submits - after.submits], listeners: after.listeners },
+      { focused: true, blurs: 1, calls: ["surface:start", "form:start", `surface:${last}`, `form:${last}`], submits: [0, 1], listeners: before.listeners },
+    );
+    await page.evaluate(() => window.phoneSimEdges.shadowed.cleanup());
   }
 });
 
