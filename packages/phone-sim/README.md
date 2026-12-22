@@ -93,7 +93,9 @@ import PhoneSim from "@n-uf/phone-sim/astro";
 ```
 
 Server-rendered `<phone-sim>`. With `interactive={false}` the page gets no script at all. Otherwise a small module
-script defines `<phone-sim>`, which keeps the server's markup in place.
+script defines `<phone-sim>`, which keeps the server's markup in place. `exclusions` takes every field but
+`shouldExclude` (a server cannot send functions): they reach the element as its `exclusions` attribute (JSON). Set
+`shouldExclude` on the client through the element's `exclusions` property.
 
 ### Custom element (any page, any framework)
 
@@ -110,8 +112,9 @@ script defines `<phone-sim>`, which keeps the server's markup in place.
 
 `<phone-sim>` renders in the light DOM (no shadow root), so your CSS, `querySelector`, `contains` and
 `parentElement` reach its children as on any element. It never moves your nodes: the status bar and home indicator
-are added around them and ordered with CSS. Boolean attributes take `"true"` / `"false"`; `sink`, `exclusions`,
-`thresholds` and custom presets are also properties.
+are added around them and ordered with CSS. Boolean attributes take `"true"` / `"false"`; `thresholds` and
+`exclusions` take JSON (`exclude-selector` adds a selector); `sink`, `exclusions`, `thresholds` and custom presets are
+also properties. A property overrides its attribute until the attribute is set again.
 
 ### Vanilla DOM
 
@@ -144,7 +147,7 @@ The same props, with the same defaults, on every renderer (`<phone-sim>` takes k
 | `axis` | `"x"` | |
 | `thresholds` | `{ decidePx: 8, holdToSelectMs: 500, minCommitPx: 24, axisRatio: 2 }` | |
 | `exclusions` | semantic defaults | `{ selector, includeDefaults, shouldExclude, keepAttributes, excludeAxisScrollers, excludeScrollbarGutters }` |
-| `overscroll` | the axis | Locks the page's overscroll while active, independent of `sink` (trackpad swipes inside the frame never go back a page). `"none"` or `false` turns it off. |
+| `overscroll` | `"x"` | Locks the page's overscroll while active, independent of `sink` (trackpad swipes inside the frame never go back a page). The default is `"x"` whatever the `axis`; `true` locks the swipe's axis, `"y"` or `"both"` lock those, and `"none"` or `false` turns it off. |
 | `header` | — | Drawn under the status bar while active. |
 
 ## The mouse swipe
@@ -158,8 +161,13 @@ Desktop browsers have no finger. `attachMouseSwipe` turns a mouse drag into a sw
   for both axes, `"x"` or `"y"` for one) stay native. So do presses with a modifier key, other buttons, pens and
   fingers, and the second press of a double click.
 - The sink gets `onStart` and the first `onMove` in the same frame; text selection is cleared; the click at the end
-  is swallowed (only that click, within 100 ms). Let go under 24 px, press Escape, leave the window or lose the
-  button, and the swipe is cancelled.
+  is swallowed (only that click, on the swiped element or one holding it, within 100 ms; `element.click()` and
+  keyboard clicks pass). Let go under 24 px, press Escape, leave the window or lose the button, and the swipe is
+  cancelled. A window blur cancels it and ends the press at once. Pens, fingers and other buttons pressed meanwhile
+  leave it alone.
+- Each press keeps the sink it started with: changing or clearing `sink` mid-swipe sends the rest of that swipe
+  (or its `onCancel` with `"teardown"`) to the old sink, and the next press goes to the new one. The swipe is over
+  before its last call, so `onEnd` or `onCancel` may detach it.
 - Idle, it adds one listener on the element and none on the window. `<html>` gets `data-phone-sim-swiping` while a
   swipe runs and `data-phone-sim-overscroll` while a lock holds, counted per document so frames never clear each
   other's marks.
