@@ -78,6 +78,21 @@ interface Press {
 
 const noop = (): void => {};
 
+/** Hidden on every event a binding sends: the press it belongs to, so a composed sink keeps two presses on one surface apart. */
+const PRESS_TOKEN = Symbol("phone-sim.press");
+
+/** Hidden on a composed sink: the sinks it calls, so composing it again calls them directly. */
+const COMPOSED_SINKS = Symbol("phone-sim.composed");
+
+/** `event`, carrying `token` as its press, out of sight of `Object.keys`, spreads and JSON. */
+function withPress<E extends object>(event: E, token: object): E {
+  Object.defineProperty(event, PRESS_TOKEN, { value: token });
+  return event;
+}
+
+/** The press an event belongs to: its binding's, or for an event made by hand, its surface. */
+const pressOf = (event: SwipeEventBase): object => (event as { readonly [PRESS_TOKEN]?: object })[PRESS_TOKEN] ?? event.surface;
+
 /** A plain primary left mouse press: the only kind that starts, ends or interrupts a mouse swipe. */
 const isPrimaryMouse = (event: PointerEvent): boolean => event.pointerType === "mouse" && event.button === 0 && event.isPrimary !== false;
 
@@ -131,7 +146,12 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     press = null;
   };
 
-  const cancelEvent = (p: Press, reason: MouseSwipeCancelReason): MouseSwipeCancelEvent => ({ target: targetOf(p), surface, axis: p.axis, reason });
+  const cancelEvent = (p: Press, reason: MouseSwipeCancelReason): MouseSwipeCancelEvent => withPress({ target: targetOf(p), surface, axis: p.axis, reason }, p);
+
+  const moveEvent = (p: Press, x: number, y: number, elapsed: number): MouseSwipeMoveEvent => {
+    const s = p.scale;
+    return withPress({ target: targetOf(p), surface, axis: p.axis, x: x / s, y: y / s, dx: (x - p.x) / s, dy: (y - p.y) / s, elapsed }, p);
+  };
 
   /** The swipe goes back and the press is spent (the button is still down); an undecided press is simply dropped. */
   const cancel = (reason: MouseSwipeCancelReason): void => {
@@ -165,18 +185,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
         last = () => p.sink.onCancel?.(event);
       } else {
         const along = p.axis === "y" ? dy : dx;
-        const s = p.scale;
-        const event: MouseSwipeEndEvent = {
-          target: targetOf(p),
-          surface,
-          axis: p.axis,
-          x: at.x / s,
-          y: at.y / s,
-          dx: dx / s,
-          dy: dy / s,
-          elapsed: timeStamp === null ? 0 : timeStamp - p.at,
-          direction: along < 0 ? -1 : 1,
-        };
+        const event: MouseSwipeEndEvent = withPress({ ...moveEvent(p, at.x, at.y, timeStamp === null ? 0 : timeStamp - p.at), direction: along < 0 ? -1 : 1 }, p);
         last = () => p.sink.onEnd?.(event);
       }
     }
@@ -210,17 +219,15 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
       p.phase = "swiping";
       releaseSwiping = holdSwiping(doc);
       view.getSelection?.()?.removeAllRanges();
-      p.sink.onStart?.({ target: targetOf(p), surface, axis: p.axis, x: p.x / s, y: p.y / s, elapsed });
+      p.sink.onStart?.(withPress({ target: targetOf(p), surface, axis: p.axis, x: p.x / s, y: p.y / s, elapsed }, p));
       // The sink may have torn the swipe down.
       if (press !== p || p.phase !== "swiping") return;
-      p.sink.onMove?.({ target: targetOf(p), surface, axis: p.axis, x: x / s, y: y / s, dx: (x - p.x) / s, dy: (y - p.y) / s, elapsed });
+      p.sink.onMove?.(moveEvent(p, x, y, elapsed));
       return;
     }
     // The browser began to select at the press.
     view.getSelection?.()?.removeAllRanges();
-    if (p.phase === "swiping") {
-      p.sink.onMove?.({ target: targetOf(p), surface, axis: p.axis, x: x / s, y: y / s, dx: (x - p.x) / s, dy: (y - p.y) / s, elapsed });
-    }
+    if (p.phase === "swiping") p.sink.onMove?.(moveEvent(p, x, y, elapsed));
   };
 
   const onUp = (event: PointerEvent): void => {
@@ -342,47 +349,96 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
   };
 }
 
-/** A composed sink's swipe under way on one surface: which sinks heard its start, and whether it has ended. */
-interface ComposedSwipe {
-  readonly started: Set<MouseSwipeSink>;
-  terminated: boolean;
+/** One press as a composed sink sees it: how many of its slots heard the start, and whether it has ended. */
+interface PressState {
+  /** Slots `0 .. started - 1` heard the start, in order. */
+  started: number;
+  closed: boolean;
+  /** The cancel that ended it, kept for a slot whose start was still running when it came. */
+  closedEvent?: MouseSwipeCancelEvent;
 }
 
 /**
- * One sink that calls each of `sinks` in turn (nullish ones are skipped), keeping each one's swipe whole: a sink hears
- * a swipe's moves and its end or cancel only if it heard its start. A swipe that ends inside a call (a sink that tears
- * the swipe down, so the cancel comes at once) ends there: later sinks never hear its start, and no move follows.
+ * One sink that calls each of `sinks` in turn (nullish ones are skipped; a composed sink given here is spread into
+ * its own sinks), keeping each one's swipe whole: a sink hears a swipe's moves and its end or cancel only if it heard
+ * its start. Presses are kept apart, so two bindings on one surface may share it. A swipe that ends inside a call (a
+ * sink that tears the swipe down, so the cancel comes at once) ends there: the sink whose start was running hears the
+ * cancel when its start returns, later sinks never hear the start, and no move follows. A sink whose start throws
+ * cancels the swipe ("teardown") for the sinks that heard it, and the error goes on.
  */
 export function composeSinks(...sinks: ReadonlyArray<MouseSwipeSink | null | undefined>): MouseSwipeSink {
-  const list = sinks.filter((s): s is MouseSwipeSink => s != null);
-  const swipes = new WeakMap<HTMLElement, ComposedSwipe>();
-  const live = (surface: HTMLElement, swipe: ComposedSwipe): boolean => !swipe.terminated && swipes.get(surface) === swipe;
-  const finish = (surface: HTMLElement, call: (s: MouseSwipeSink) => void): void => {
-    const swipe = swipes.get(surface);
-    if (swipe === undefined || swipe.terminated) return;
-    swipe.terminated = true;
-    swipes.delete(surface);
-    for (const s of list) if (swipe.started.has(s)) call(s);
+  const list: MouseSwipeSink[] = [];
+  for (const s of sinks) {
+    if (s == null) continue;
+    const inner = (s as { readonly [COMPOSED_SINKS]?: readonly MouseSwipeSink[] })[COMPOSED_SINKS];
+    if (inner === undefined) list.push(s);
+    else list.push(...inner);
+  }
+  Object.freeze(list);
+  const states = new WeakMap<object, PressState>();
+
+  /** Ends `key`'s press, if it is still under way, and returns how many slots heard its start. */
+  const close = (key: object, event?: MouseSwipeCancelEvent): number => {
+    const state = states.get(key);
+    if (state === undefined || state.closed) return 0;
+    state.closed = true;
+    if (event !== undefined) state.closedEvent = event;
+    states.delete(key);
+    return state.started;
   };
-  return {
+
+  const sink: MouseSwipeSink = {
     onStart: (event) => {
-      const swipe: ComposedSwipe = { started: new Set(), terminated: false };
-      swipes.set(event.surface, swipe);
-      for (const s of list) {
-        if (!live(event.surface, swipe)) break;
-        swipe.started.add(s);
-        s.onStart?.(event);
+      const key = pressOf(event);
+      const state: PressState = { started: 0, closed: false };
+      states.set(key, state);
+      for (let i = 0; i < list.length; i += 1) {
+        if (state.closed || states.get(key) !== state) break;
+        try {
+          list[i]!.onStart?.(event);
+        } catch (error) {
+          if (!state.closed) {
+            state.closed = true;
+            states.delete(key);
+            const rollback: MouseSwipeCancelEvent = { target: event.target, surface: event.surface, axis: event.axis, reason: "teardown" };
+            const token = (event as { readonly [PRESS_TOKEN]?: object })[PRESS_TOKEN];
+            if (token !== undefined) withPress(rollback, token);
+            for (let j = 0; j < state.started; j += 1) {
+              try {
+                list[j]!.onCancel?.(rollback);
+              } catch {
+                // The start's error is the one that goes on.
+              }
+            }
+          }
+          throw error;
+        }
+        state.started = i + 1;
+        // The swipe was cancelled inside this start: this slot heard the start, so it hears the cancel too.
+        if (state.closed) {
+          if (state.closedEvent !== undefined) list[i]!.onCancel?.(state.closedEvent);
+          break;
+        }
       }
     },
     onMove: (event) => {
-      const swipe = swipes.get(event.surface);
-      if (swipe === undefined) return;
-      for (const s of list) {
-        if (!live(event.surface, swipe)) break;
-        if (swipe.started.has(s)) s.onMove?.(event);
+      const key = pressOf(event);
+      const state = states.get(key);
+      if (state === undefined || state.closed) return;
+      for (let i = 0; i < state.started; i += 1) {
+        if (state.closed || states.get(key) !== state) break;
+        list[i]!.onMove?.(event);
       }
     },
-    onEnd: (event) => finish(event.surface, (s) => s.onEnd?.(event)),
-    onCancel: (event) => finish(event.surface, (s) => s.onCancel?.(event)),
+    onEnd: (event) => {
+      const started = close(pressOf(event));
+      for (let i = 0; i < started; i += 1) list[i]!.onEnd?.(event);
+    },
+    onCancel: (event) => {
+      const started = close(pressOf(event), event);
+      for (let i = 0; i < started; i += 1) list[i]!.onCancel?.(event);
+    },
   };
+  Object.defineProperty(sink, COMPOSED_SINKS, { value: list });
+  return sink;
 }
