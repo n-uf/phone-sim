@@ -94,6 +94,7 @@
     "release:next-version": "node scripts/calendar-version-bump.mjs --dry-run",
     "version:bump": "node scripts/calendar-version-bump.mjs --apply"
   },
+  "dependencies": {},
   "peerDependencies": {
     "@n-uf/motion": ">=26.12.20",
     "astro": "^5.0.0 || ^6.0.0 || ^7.0.0",
