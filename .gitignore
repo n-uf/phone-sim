@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.type-fixtures/
+*.tgz
+.DS_Store
+.vite/
+.astro/
+playground/test-results/
+.svelte-kit/

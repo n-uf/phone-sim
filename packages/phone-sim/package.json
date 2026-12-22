@@ -1,0 +1,140 @@
+{
+  "name": "@n-uf/phone-sim",
+  "version": "26.12.0",
+  "description": "A phone frame and desktop mouse-swipe for web pages: device presets, a status bar with cutouts, and mouse drags that swipe as a finger does. Zero dependencies; vanilla DOM, a Light-DOM custom element, React, Vue, Svelte and Astro.",
+  "keywords": [
+    "phone",
+    "mobile",
+    "simulator",
+    "device-frame",
+    "mockup",
+    "swipe",
+    "mouse-swipe",
+    "pointer-events",
+    "custom-element",
+    "react",
+    "vue",
+    "svelte",
+    "astro"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/n-uf/phone-sim.git",
+    "directory": "packages/phone-sim"
+  },
+  "bugs": {
+    "url": "https://github.com/n-uf/phone-sim/issues"
+  },
+  "type": "module",
+  "sideEffects": [
+    "*.css",
+    "./dist/element/register.js"
+  ],
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./dom": {
+      "types": "./dist/dom.d.ts",
+      "default": "./dist/dom.js"
+    },
+    "./motion": {
+      "types": "./dist/motion.d.ts",
+      "default": "./dist/motion.js"
+    },
+    "./element": {
+      "types": "./dist/element.d.ts",
+      "default": "./dist/element.js"
+    },
+    "./element/register": {
+      "types": "./dist/element/register.d.ts",
+      "default": "./dist/element/register.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
+    },
+    "./vue": {
+      "types": "./dist/vue.d.ts",
+      "default": "./dist/vue.js"
+    },
+    "./svelte": {
+      "types": "./dist/svelte/index.d.ts",
+      "svelte": "./dist/svelte/index.js",
+      "default": "./dist/svelte/index.js"
+    },
+    "./astro": {
+      "types": "./dist/astro/PhoneSim.d.ts",
+      "default": "./dist/astro/PhoneSim.astro"
+    },
+    "./astro/motion": {
+      "types": "./dist/astro/MotionPhoneSim.d.ts",
+      "default": "./dist/astro/MotionPhoneSim.astro"
+    },
+    "./styles.css": "./dist/styles.css",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core.json --noEmit && svelte-check --tsconfig ./tsconfig.svelte.json --threshold error --fail-on-warnings",
+    "test": "vitest run && vitest run -c vitest.astro.config.ts",
+    "check:dist": "node scripts/check-dist.mjs",
+    "prepack": "pnpm run build",
+    "release:next-version": "node scripts/calendar-version-bump.mjs --dry-run",
+    "version:bump": "node scripts/calendar-version-bump.mjs --apply"
+  },
+  "peerDependencies": {
+    "@n-uf/motion": ">=26.12.20",
+    "astro": "^5.0.0 || ^6.0.0 || ^7.0.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "svelte": "^5.0.0",
+    "vue": "^3.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@n-uf/motion": {
+      "optional": true
+    },
+    "astro": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "svelte": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@n-uf/motion": "26.12.21",
+    "@sveltejs/package": "3.0.3",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "astro": "7.5.3",
+    "fast-check": "5.0.1",
+    "happy-dom": "21.0.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "svelte": "5.63.0",
+    "svelte-check": "4.8.2",
+    "typescript": "6.0.3",
+    "vite": "8.4.5",
+    "vitest": "4.1.12",
+    "vue": "3.5.48"
+  }
+}

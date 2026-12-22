@@ -1,0 +1,30 @@
+{
+  "name": "phone-sim-workspace",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Workspace for @n-uf/phone-sim: a phone frame and desktop mouse-swipe for web pages, for vanilla DOM, custom elements, React, Vue, Svelte and Astro.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm --filter @n-uf/phone-sim build",
+    "typecheck": "pnpm --filter @n-uf/phone-sim typecheck && pnpm --filter phone-sim-playground typecheck",
+    "test": "pnpm build && pnpm --filter @n-uf/phone-sim test",
+    "lint": "eslint . --max-warnings 0 && node scripts/public-words.mjs",
+    "check": "pnpm lint && pnpm build && pnpm typecheck && pnpm --filter @n-uf/phone-sim test && pnpm --filter @n-uf/phone-sim check:dist",
+    "spec:browser": "pnpm build && pnpm --filter phone-sim-playground spec",
+    "playground": "pnpm build && pnpm --filter phone-sim-playground dev",
+    "release:next-version": "pnpm --filter @n-uf/phone-sim release:next-version",
+    "version:bump": "pnpm --filter @n-uf/phone-sim version:bump"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0"
+  }
+}
