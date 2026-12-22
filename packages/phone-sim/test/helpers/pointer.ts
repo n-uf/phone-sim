@@ -58,10 +58,11 @@ export function pointer(target: EventTarget, type: "pointerdown" | "pointermove"
   return event;
 }
 
-export function mouseDown(target: EventTarget, detail: number, t: number): MouseEvent {
+/** A mouse press at `t`; `trusted`, as if from the browser's own input. */
+export function mouseDown(target: EventTarget, detail: number, t: number, trusted = false): MouseEvent {
   const W = winOf(target);
   const event = new W.MouseEvent("mousedown", { bubbles: true, cancelable: true, composed: true, detail, button: 0, buttons: 1 });
-  target.dispatchEvent(stamp(event, t));
+  target.dispatchEvent(stamp(event, t, trusted));
   return event;
 }
 
@@ -69,6 +70,28 @@ export function mouseDown(target: EventTarget, detail: number, t: number): Mouse
 export function click(target: EventTarget, detail: number, t: number, trusted = false): MouseEvent {
   const W = winOf(target);
   const event = new W.MouseEvent("click", { bubbles: true, cancelable: true, composed: true, detail, button: 0 });
+  target.dispatchEvent(stamp(event, t, trusted));
+  return event;
+}
+
+/** `node` as a listener at `at` sees it: the host of the outermost shadow root holding `node` and not `at`. */
+function seenFrom(node: Node, at: EventTarget | null): Node {
+  for (let cur = node; ; ) {
+    const root = cur.getRootNode() as Node & { readonly host?: Element };
+    if (root.host == null) return cur;
+    for (let a = (at as Partial<Node> | null)?.nodeType === undefined ? null : (at as Node); a !== null; ) {
+      if (root === a || root.contains(a)) return cur;
+      a = (a.getRootNode() as Node & { readonly host?: Element }).host ?? null;
+    }
+    cur = root.host;
+  }
+}
+
+/** {@link click}, its target retargeted at each shadow root on its way, as a browser does and happy-dom does not. */
+export function retargetedClick(target: Node, detail: number, t: number, trusted = false): MouseEvent {
+  const W = winOf(target);
+  const event = new W.MouseEvent("click", { bubbles: true, cancelable: true, composed: true, detail, button: 0 });
+  Object.defineProperty(event, "target", { get: () => seenFrom(target, event.currentTarget), configurable: true });
   target.dispatchEvent(stamp(event, t, trusted));
   return event;
 }

@@ -13,12 +13,14 @@
 // click or script press never clears a real release's claim even when mixed with a script-made claim; a first
 // binding laying the page out again and detaching inside `onEnd` leaves a surviving binding's release snapshot intact,
 // also when one release event made by script is dispatched again; a press made by script never interrupts a real one;
-// a browser click leaves a script drag's claim for that drag's own click; and form controls named like the form's own
-// members, or a release that cannot be read for one binding, stop no binding from ending.
+// a browser click leaves a script drag's claim for that drag's own click, also when the script's claim waits at the
+// window and the browser's in a shadow root; pointer events made by script never move, end or drop a real press whose
+// pointer id they share, nor count as captured; and form controls named like the form's own members, or a release that
+// cannot be read for one binding, stop no binding from attaching, ending or detaching.
 import { afterEach, describe, expect, it } from "vitest";
 import { attachMouseSwipe, type MouseSwipeSink } from "../src/dom.js";
-import { clearClickSwallow, pendingSwallow } from "../src/dom/swallow.js";
-import { click, pointer, spyListeners, type Win } from "./helpers/pointer.js";
+import { clearClickSwallow, pendingSwallow, prepareSwallow } from "../src/dom/swallow.js";
+import { click, mouseDown, pointer, retargetedClick, spyListeners, type Win } from "./helpers/pointer.js";
 
 const win = document.defaultView as unknown as Win;
 
@@ -102,6 +104,24 @@ function drag(s: Scene, dx: number, upOn: Element = s.submit, trusted = false): 
   pointer(s.submit, "pointermove", { x: 400 - dx, y: 300, t: 32, trusted });
   pointer(upOn, "pointerup", { x: 400 - dx, y: 300, t: 48, buttons: 0, trusted });
 }
+
+/** A whole left drag made by script, sharing the real mouse's pointer id: 60 px left from `on`, released on `upOn` at t = 56. */
+function scriptDrag(on: Element, upOn: Element): void {
+  pointer(on, "pointerdown", { x: 300, y: 300, t: 50 });
+  pointer(on, "pointermove", { x: 270, y: 300, t: 52 });
+  pointer(on, "pointermove", { x: 240, y: 300, t: 54 });
+  pointer(upOn, "pointerup", { x: 240, y: 300, t: 56, buttons: 0 });
+}
+
+/** `run`, the first time only: a script drag made inside `onEnd` ends there too. */
+const once = (run: () => void): (() => void) => {
+  let ran = false;
+  return () => {
+    if (ran) return;
+    ran = true;
+    run();
+  };
+};
 
 type Rect = { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
 /** The outer host's box, holding every release of {@link drag}. */
@@ -311,21 +331,82 @@ describe("the submit button holding the pointer by capture, released over the ou
     Object.defineProperty(s.submit, "hasPointerCapture", { value: (id: number) => id === 1 });
   }
 
-  for (const trusted of [true, false]) {
-    it(`${trusted ? "from the browser" : "made by script"}: a click on the outer host inside onEnd and at the mouseup passes; the button's own click is swallowed, the form not submitted`, () => {
+  it("a click on the outer host inside onEnd and at the mouseup passes; the button's own click is swallowed, the form not submitted", () => {
+    const s = scene();
+    captured(s);
+    const reached: boolean[] = [];
+    swipeOn(s.surface, { onEnd: () => reached.push(clickReaches(s.host, 50)) });
+    drag(s, 40, s.submit, true);
+    expect(reached).toEqual([true]);
+    expect(clickReaches(s.host, 52)).toBe(true);
+    expect(pendingSwallow(win)).toBeDefined();
+    expect(clickReaches(s.submit, 56, true)).toBe(false);
+    expect(s.submits()).toBe(0);
+    expect(pendingSwallow(win)).toBeUndefined();
+  });
+});
+
+// A browser captures its own pointer events only: one made by script goes where it is sent, while the real pointer whose
+// id it shares may still be held.
+describe("a release made by script sharing the id of a pointer held by capture", () => {
+  const HOLDERS = [
+    ["the submit button", (s: Scene): HTMLElement => s.submit],
+    ["the outer host", (s: Scene): HTMLElement => s.host],
+  ] as const;
+  const hold = (element: HTMLElement): void => void Object.defineProperty(element, "hasPointerCapture", { value: (id: number) => id === 1 });
+
+  for (const [name, holder] of HOLDERS) {
+    it(`${name} holding it, released on the outer sibling: not taken for a captured one, its click on the outer host is swallowed; the browser's own release is captured`, () => {
       const s = scene();
-      captured(s);
-      const reached: boolean[] = [];
-      swipeOn(s.surface, { onEnd: () => reached.push(clickReaches(s.host, 50)) });
-      drag(s, 40, s.submit, trusted);
-      expect(reached).toEqual([true]);
-      expect(clickReaches(s.host, 52)).toBe(true);
-      expect(pendingSwallow(win)).toBeDefined();
-      expect(clickReaches(s.submit, 56, trusted)).toBe(false);
-      expect(s.submits()).toBe(0);
+      laidOut(s, { outer: s.outerSibling, inner: null });
+      hold(holder(s));
+      const plans: Array<{ readonly onHost: boolean; readonly captured: boolean }> = [];
+      const read = (event: PointerEvent): void => {
+        const plan = prepareSwallow(s.surface, [s.submit, s.surface], event);
+        plans.push({ onHost: plan.known === s.host, captured: plan.captured });
+      };
+      win.addEventListener("pointerup", read, { capture: true });
+      cleanups.push(() => win.removeEventListener("pointerup", read, { capture: true }));
+      swipeOn(s.surface, {});
+      drag(s, 40, s.outerSibling);
+      expect(clickReaches(s.host, 56)).toBe(false);
       expect(pendingSwallow(win)).toBeUndefined();
+      pointer(holder(s), "pointerup", { x: 360, y: 300, t: 60, buttons: 0, trusted: true });
+      expect(plans).toEqual([
+        { onHost: true, captured: false },
+        { onHost: holder(s) === s.host, captured: true },
+      ]);
     });
   }
+
+  it("the outer host holding it, released on the submit button: a click on the outer host passes, the button's click is swallowed", () => {
+    const s = scene();
+    laidOut(s, { outer: s.innerHost, inner: s.submit });
+    hold(s.host);
+    swipeOn(s.surface, {});
+    drag(s, 40);
+    expect(clickReaches(s.host, 52)).toBe(true);
+    expectSubmitSwallowed(s);
+  });
+
+  it("the submit button holding it, a script drag onto the outer sibling inside onEnd: the script's click on the outer host and the browser's on the button are swallowed", () => {
+    const s = scene();
+    hold(s.submit);
+    laidOut(s, { outer: s.outerSibling, inner: null });
+    const reached: boolean[] = [];
+    swipeOn(s.surface, {
+      onEnd: once(() => {
+        scriptDrag(s.submit, s.outerSibling);
+        reached.push(clickReaches(s.host, 57));
+      }),
+    });
+    drag(s, 100, s.submit, true);
+    expect(reached).toEqual([false]);
+    expect(pendingSwallow(win)).toBeDefined();
+    expect(clickReaches(s.submit, 60, true)).toBe(false);
+    expect(s.submits()).toBe(0);
+    expect(pendingSwallow(win)).toBeUndefined();
+  });
 });
 
 describe("an outer host that draws no box, or a box its content overflows", () => {
@@ -504,20 +585,18 @@ describe("a shadow host or an element around it holding the pointer by capture, 
       return wrapper;
     }],
   ] as const) {
-    for (const trusted of [true, false]) {
-      it(`${name}, ${trusted ? "from the browser" : "made by script"}: the click on it is swallowed, the form not submitted`, () => {
-        const s = scene();
-        const held = holder(s);
-        laidOut(s, { outer: s.innerHost, inner: s.submit });
-        Object.defineProperty(held, "hasPointerCapture", { value: (id: number) => id === 1 });
-        swipeOn(s.surface, {});
-        drag(s, 40, held, trusted);
-        expect(pendingSwallow(win)).toBeDefined();
-        expect(clickReaches(held, 56, trusted)).toBe(false);
-        expect(s.submits()).toBe(0);
-        expect(pendingSwallow(win)).toBeUndefined();
-      });
-    }
+    it(`${name}: the click on it is swallowed, the form not submitted`, () => {
+      const s = scene();
+      const held = holder(s);
+      laidOut(s, { outer: s.innerHost, inner: s.submit });
+      Object.defineProperty(held, "hasPointerCapture", { value: (id: number) => id === 1 });
+      swipeOn(s.surface, {});
+      drag(s, 40, held, true);
+      expect(pendingSwallow(win)).toBeDefined();
+      expect(clickReaches(held, 56, true)).toBe(false);
+      expect(s.submits()).toBe(0);
+      expect(pendingSwallow(win)).toBeUndefined();
+    });
   }
 });
 
@@ -613,27 +692,51 @@ describe("a new press made by script inside onEnd or onCancel", () => {
 });
 
 describe("mixed claims from a real release and a script-made release on the same guard", () => {
-  it("two bindings on the same surface with pointer capture: a script click at mouseup spends only the script claim while the real claim survives", () => {
+  for (const detaches of [false, true]) {
+    it(`two bindings on the same surface with pointer capture, the first making a late script release with the same pointer id${detaches ? " and detaching" : ""}: the second ends on the browser's release and swallows the browser's click`, () => {
+      const s = scene();
+      Object.defineProperty(s.submit, "hasPointerCapture", { value: (id: number) => id === 1 });
+      const ends: number[] = [];
+      let detachFirst = (): void => {};
+      detachFirst = attachMouseSwipe(s.surface, {
+        sink: {
+          onEnd: () => {
+            // Past the release's 100 ms window.
+            pointer(s.submit, "pointerup", { x: 250, y: 300, t: 180, buttons: 0 });
+            if (detaches) detachFirst();
+          },
+        },
+      });
+      cleanups.push(() => detachFirst());
+      swipeOn(s.surface, { onEnd: (e) => ends.push(e.dx) });
+      drag(s, 100, s.submit, true);
+      expect(ends).toEqual([-100]);
+      expect(pendingSwallow(win)).toBeDefined();
+      // No script claim is armed, so a click made by script passes and leaves the browser's claims.
+      expect(clickReaches(s.surface, 182)).toBe(true);
+      expect(pendingSwallow(win)).toBeDefined();
+      expect(clickReaches(s.submit, 56, true)).toBe(false);
+      expect(s.submits()).toBe(0);
+      expect(pendingSwallow(win)).toBeUndefined();
+    });
+  }
+
+  it("two bindings on the same surface, the first running a whole script drag inside onEnd: a script click at the mouseup spends only the script claim, and the browser's click after it is swallowed", () => {
     const s = scene();
-    Object.defineProperty(s.submit, "hasPointerCapture", { value: (id: number) => id === 1 });
-    let secondEnded = false;
+    const ends: string[] = [];
     swipeOn(s.surface, {
-      onEnd: () => {
-        // Past the first release's 100 ms window, ending the second binding with a script release.
-        pointer(s.submit, "pointerup", { x: 300, y: 300, t: 180, buttons: 0 });
+      onStart: () => ends.push("first:start"),
+      onEnd: (e) => {
+        ends.push(`first:${e.dx}`);
+        if (ends.filter((call) => call.startsWith("first:-")).length === 1) scriptDrag(s.submit, s.submit);
       },
     });
-    swipeOn(s.surface, {
-      onEnd: () => {
-        secondEnded = true;
-      },
-    });
+    swipeOn(s.surface, { onEnd: (e) => ends.push(`second:${e.dx}`) });
     drag(s, 100, s.submit, true);
-    expect(secondEnded).toBe(true);
+    expect(ends).toEqual(["first:start", "first:-100", "first:start", "first:-60", "second:-100"]);
+    expect(clickReaches(s.submit, 58)).toBe(false);
     expect(pendingSwallow(win)).toBeDefined();
-    expect(clickReaches(s.submit, 182)).toBe(false);
-    expect(pendingSwallow(win)).toBeDefined();
-    expect(clickReaches(s.submit, 56, true)).toBe(false);
+    expect(clickReaches(s.submit, 60, true)).toBe(false);
     expect(s.submits()).toBe(0);
     expect(pendingSwallow(win)).toBeUndefined();
   });
@@ -751,6 +854,104 @@ describe("a press made by script while a real one is down", () => {
   });
 });
 
+describe("pointer events made by script sharing a real press's pointer id", () => {
+  const SCRIPTS = [
+    ["a pointermove without buttons", (s: Scene): void => void pointer(s.submit, "pointermove", { x: 290, y: 300, t: 50, buttons: 0 })],
+    ["a pointercancel", (s: Scene): void => void pointer(s.submit, "pointercancel", { x: 290, y: 300, t: 50 })],
+    ["a whole drag", (s: Scene): void => scriptDrag(s.submit, s.submit)],
+  ] as const;
+
+  for (const [where, on] of [
+    ["on the surface itself", (s: Scene): HTMLElement => s.surface],
+    ["on the form under the surface", (s: Scene): HTMLElement => s.innerRoot.getElementById("form") as HTMLElement],
+  ] as const) {
+    for (const [what, script] of SCRIPTS) {
+      for (const relayout of [false, true]) {
+        it(`${what} made inside a first binding's onEnd, which ${relayout ? "lays the page out again and " : ""}detaches: a second binding ${where} ends on the browser's release and swallows its click`, () => {
+          const s = scene();
+          const spy = spyListeners(win);
+          cleanups.push(() => spy.restore());
+          const hits: { outer: Element | null; inner: Element | null } = relayout ? { outer: s.outerSibling, inner: null } : { outer: s.innerHost, inner: s.submit };
+          laidOut(s, hits);
+          if (relayout) stopReleasesAt(document, true);
+          const second: string[] = [];
+          const detach: () => void = attachMouseSwipe(s.surface, {
+            sink: {
+              onEnd: once(() => {
+                hits.outer = s.innerHost;
+                hits.inner = s.submit;
+                script(s);
+                detach();
+              }),
+            },
+          });
+          cleanups.push(() => detach());
+          swipeOn(on(s), {
+            onStart: () => second.push("start"),
+            onMove: (e) => second.push(`move:${e.dx}`),
+            onEnd: (e) => second.push(`end:${e.dx}`),
+            onCancel: (e) => second.push(`cancel:${e.reason}`),
+          });
+          drag(s, 100, relayout ? s.outerSibling : s.submit, true);
+          expect(second).toEqual(["start", "move:-50", "move:-100", "end:-100"]);
+          expect(pendingSwallow(win)).toBeDefined();
+          expect(clickReaches(relayout ? s.host : s.submit, 60, true)).toBe(false);
+          expect(s.submits()).toBe(0);
+          expect(pendingSwallow(win)).toBeUndefined();
+          expect(spy.active()).toEqual([]);
+        });
+      }
+    }
+  }
+
+  const undecided = (s: Scene, calls: string[]): void => {
+    swipeOn(s.surface, named(calls));
+    pointer(s.submit, "pointerdown", { x: 400, y: 300, t: 0, trusted: true });
+  };
+
+  it("made before the press decides, or mid-swipe: they neither move, end nor drop it", () => {
+    const s = scene();
+    const calls: string[] = [];
+    undecided(s, calls);
+    const all = (t: number): void => {
+      mouseDown(s.submit, 2, t);
+      pointer(s.submit, "pointermove", { x: 200, y: 300, t: t + 1 });
+      pointer(s.submit, "pointermove", { x: 200, y: 300, t: t + 2, buttons: 0 });
+      pointer(s.submit, "pointercancel", { x: 200, y: 300, t: t + 3 });
+      pointer(s.submit, "pointerup", { x: 200, y: 300, t: t + 4, buttons: 0 });
+    };
+    all(2);
+    expect(calls).toEqual([]);
+    pointer(s.submit, "pointermove", { x: 350, y: 300, t: 16, trusted: true });
+    all(20);
+    expect(calls).toEqual(["start"]);
+    pointer(s.submit, "pointerup", { x: 300, y: 300, t: 48, buttons: 0, trusted: true });
+    expect(calls).toEqual(["start", "end"]);
+    expect(clickReaches(s.submit, 56, true)).toBe(false);
+    expect(s.submits()).toBe(0);
+  });
+
+  it("the browser's own still count: a double click's second press drops an undecided press, a lost button or a pointercancel cancels a swipe", () => {
+    const dropped = scene();
+    const calls: string[] = [];
+    undecided(dropped, calls);
+    mouseDown(dropped.submit, 2, 1, true);
+    pointer(dropped.submit, "pointermove", { x: 350, y: 300, t: 16, trusted: true });
+    expect(calls).toEqual([]);
+    for (const [type, reason] of [
+      ["pointermove", "buttons-lost"],
+      ["pointercancel", "pointercancel"],
+    ] as const) {
+      const s = scene();
+      const heard: string[] = [];
+      undecided(s, heard);
+      pointer(s.submit, "pointermove", { x: 350, y: 300, t: 16, trusted: true });
+      pointer(s.submit, type, { x: 340, y: 300, t: 20, buttons: 0, trusted: true });
+      expect(heard).toEqual(["start", `cancel:${reason}`]);
+    }
+  });
+});
+
 describe("a form whose controls are named like the form's own members", () => {
   // A browser's form hands out its control under these names; happy-dom's does not, so the control is put there.
   function shadow(form: HTMLFormElement, names: readonly string[]): void {
@@ -802,8 +1003,45 @@ describe("a form whose controls are named like the form's own members", () => {
     });
   }
 
+  const ATTACH_MEMBERS = ["addEventListener", "setAttribute", "removeEventListener", "removeAttribute"];
+  for (const names of [...ATTACH_MEMBERS.map((name) => [name]), ATTACH_MEMBERS]) {
+    it(`${names.join(", ")}: a binding on the form attaches, swipes, swallows the browser's click and detaches, leaving nothing behind`, () => {
+      document.body.innerHTML = `<form id="form"><button id="submit" type="submit">submit</button></form>`;
+      const form = document.getElementById("form") as HTMLFormElement;
+      const submit = document.getElementById("submit") as HTMLElement;
+      const marked = (): boolean => form.hasAttribute("data-phone-sim-swipe");
+      let submits = 0;
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        submits += 1;
+      });
+      shadow(form, names);
+      const spy = spyListeners(win);
+      cleanups.push(() => spy.restore());
+      const calls: string[] = [];
+      const realDrag = (t: number): void => {
+        pointer(submit, "pointerdown", { x: 400, y: 300, t, trusted: true });
+        pointer(submit, "pointermove", { x: 350, y: 300, t: t + 16, trusted: true });
+        pointer(submit, "pointerup", { x: 300, y: 300, t: t + 48, buttons: 0, trusted: true });
+      };
+      const detach = attachMouseSwipe(form, { sink: named(calls) });
+      cleanups.push(() => detach());
+      expect(marked()).toBe(true);
+      realDrag(0);
+      expect(calls).toEqual(["start", "end"]);
+      expect(clickReaches(submit, 56, true)).toBe(false);
+      expect(submits).toBe(0);
+      detach();
+      expect(marked()).toBe(false);
+      realDrag(1000);
+      expect(calls).toEqual(["start", "end"]);
+      expect(pendingSwallow(win)).toBeUndefined();
+      expect(spy.active()).toEqual([]);
+    });
+  }
+
   for (const [name, light] of [
-    ["assignedSlot", `<form id="form"><button id="submit" type="submit">submit</button></form>`],
+    ["assignedSlot",`<form id="form"><button id="submit" type="submit">submit</button></form>`],
     ["parentNode", `<div><form id="form"><button id="submit" type="submit">submit</button></form></div>`],
   ] as const) {
     it(`${name}, the form slotted into the surface: the swipe's events still go to the pressed button`, () => {
@@ -925,6 +1163,106 @@ describe("the browser's click coming before the click of a script drag made insi
     expect(clickReaches(s.submit, 70)).toBe(true);
     expect(s.submits()).toBe(1);
   });
+});
+
+describe("the browser's click on a surface in a shadow root, while a script drag's claim waits at the window", () => {
+  interface OrderScene {
+    readonly host: HTMLElement;
+    readonly surface: HTMLElement;
+    readonly submit: HTMLElement;
+    readonly sibling: HTMLElement;
+    readonly submits: () => number;
+    /** What the page's hit test finds from now on. */
+    readonly under: (what: "submit" | "sibling") => void;
+  }
+
+  /** The surface in one shadow root of `mode`, with a sibling beside it. */
+  function flat(mode: ShadowRootMode): OrderScene {
+    document.body.innerHTML = `<div id="host"></div>`;
+    const host = document.getElementById("host") as HTMLElement;
+    const root = host.attachShadow({ mode });
+    root.innerHTML = `<div id="surface"><form id="form"><button id="submit" type="submit">submit</button></form></div><button id="sibling" type="button">sibling</button>`;
+    const submit = root.getElementById("submit") as HTMLElement;
+    const sibling = root.getElementById("sibling") as HTMLElement;
+    let submits = 0;
+    (root.getElementById("form") as HTMLFormElement).addEventListener("submit", (event) => {
+      event.preventDefault();
+      submits += 1;
+    });
+    let hit: Element = submit;
+    Object.defineProperty(root, "elementFromPoint", { value: () => hit });
+    return { host, surface: root.getElementById("surface") as HTMLElement, submit, sibling, submits: () => submits, under: (what) => void (hit = what === "submit" ? submit : sibling) };
+  }
+
+  /** The surface in an open root inside a closed one, the sibling in the closed one. */
+  function nested(): OrderScene {
+    const s = scene();
+    const hits: { outer: Element | null; inner: Element | null } = { outer: s.innerHost, inner: s.submit };
+    laidOut(s, hits);
+    return {
+      host: s.host,
+      surface: s.surface,
+      submit: s.submit,
+      sibling: s.outerSibling,
+      submits: s.submits,
+      under: (what) => {
+        hits.outer = what === "submit" ? s.innerHost : s.outerSibling;
+        hits.inner = what === "submit" ? s.submit : null;
+      },
+    };
+  }
+
+  /** Did a counted click on the submit button, retargeted as a browser does, reach it? */
+  function submitReached(s: OrderScene, t: number, trusted: boolean): boolean {
+    let reached = false;
+    const listener = (): void => {
+      reached = true;
+    };
+    s.submit.addEventListener("click", listener);
+    retargetedClick(s.submit, 1, t, trusted);
+    s.submit.removeEventListener("click", listener);
+    return reached;
+  }
+
+  for (const [where, make] of [
+    ["an open shadow root", () => flat("open")],
+    ["a closed shadow root", () => flat("closed")],
+    ["nested shadow roots", nested],
+  ] as const) {
+    for (const [how, onWrapper] of [
+      ["released on the sibling, so its click lands on the host", false],
+      ["on a wrapper around the host, with a binding of its own", true],
+    ] as const) {
+      it(`${where}, the script drag ${how}: the browser's click is swallowed in the root, the script's click after it at the window, and the next click submits`, () => {
+        const s = make();
+        const wrapper = document.createElement("div");
+        s.host.before(wrapper);
+        wrapper.append(s.host);
+        // The wrapper takes the script's drags only.
+        if (onWrapper) cleanups.push(attachMouseSwipe(wrapper, { sink: {}, exclusions: { shouldExclude: (_, event) => event.isTrusted } }));
+        swipeOn(s.surface, {
+          onEnd: once(() => {
+            if (onWrapper) scriptDrag(wrapper, wrapper);
+            else {
+              s.under("sibling");
+              scriptDrag(s.submit, s.sibling);
+              s.under("submit");
+            }
+          }),
+        });
+        pointer(s.submit, "pointerdown", { x: 400, y: 300, t: 0, trusted: true });
+        pointer(s.submit, "pointermove", { x: 350, y: 300, t: 16, trusted: true });
+        pointer(s.submit, "pointerup", { x: 300, y: 300, t: 48, buttons: 0, trusted: true });
+        expect(submitReached(s, 58, true)).toBe(false);
+        expect(pendingSwallow(win)).toBeDefined();
+        expect(submitReached(s, 66, false)).toBe(false);
+        expect(s.submits()).toBe(0);
+        expect(pendingSwallow(win)).toBeUndefined();
+        expect(submitReached(s, 70, true)).toBe(true);
+        expect(s.submits()).toBe(1);
+      });
+    }
+  }
 });
 
 describe("a release going into the inner host, stopped there, where the page cannot be hit-tested", () => {
