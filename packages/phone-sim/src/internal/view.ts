@@ -7,7 +7,7 @@ import type { DevicePreset, DevicePresetId, MouseSwipeThresholds, PhoneFit, Phon
 import type { MouseSwipeSink } from "../dom/attach.js";
 import type { MouseSwipeExclusions } from "../dom/exclusions.js";
 
-/** What `overscroll` takes: an axis, both, none, or `true` (the swipe's axis) / `false` (none). */
+/** What `overscroll` takes: an axis, both, none, or `true` (the swipe's axis) / `false` (none). Omitted: `"x"`. */
 export type PhoneSimOverscroll = SwipeAxis | "both" | "none" | boolean;
 
 /** The props every renderer takes, with the same defaults. */
@@ -36,7 +36,10 @@ export interface PhoneSimOptions {
   readonly axis?: SwipeAxis;
   readonly thresholds?: MouseSwipeThresholds;
   readonly exclusions?: MouseSwipeExclusions;
-  /** Lock the page's overscroll while active, independent of `sink` and `interactive`. Default: the swipe's axis. */
+  /**
+   * Lock the page's overscroll while active, independent of `sink` and `interactive`. Default `"x"` whatever the
+   * `axis` (horizontal overscroll is the browser's back and forward gesture); `true` locks the swipe's axis.
+   */
   readonly overscroll?: PhoneSimOverscroll;
 }
 
@@ -62,12 +65,16 @@ const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback:
 
 export const normalizeAxis = (axis: unknown): SwipeAxis => (axis === "y" ? "y" : "x");
 
-/** The overscroll lock `options` ask for while active, or `null` for none. */
+/**
+ * The overscroll lock `options` ask for while active, or `null` for none: `false` and `"none"` lock nothing, `true`
+ * the swipe's axis, `"x"`, `"y"` and `"both"` themselves, and anything else (omitted) `"x"`, whatever the axis.
+ */
 export function overscrollLock(options: PhoneSimOptions): SwipeAxis | "both" | null {
   const value = options.overscroll;
   if (value === false || value === "none") return null;
+  if (value === true) return normalizeAxis(options.axis);
   if (value === "x" || value === "y" || value === "both") return value;
-  return normalizeAxis(options.axis);
+  return "x";
 }
 
 export function resolvePhoneView(options: PhoneSimOptions): PhoneView {

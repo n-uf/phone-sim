@@ -465,7 +465,8 @@ describe("no sink", () => {
         const target = document.getElementById("t") as HTMLElement;
         const controller = createFrameController(root);
         controller.update({ active: true, axis, overscroll, sink: undefined });
-        const expected = overscroll === "none" || overscroll === false ? null : overscroll === "x" || overscroll === "y" || overscroll === "both" ? overscroll : axis;
+        // Omitted: "x" whatever the axis; `true`: the axis.
+        const expected = overscroll === "none" || overscroll === false ? null : overscroll === "x" || overscroll === "y" || overscroll === "both" ? overscroll : overscroll === true ? axis : "x";
         const lockOk = html().getAttribute("data-phone-sim-overscroll") === expected;
         const down = pointer(target, "pointerdown", { x: 400, y: 300, t: 0 });
         const d = at(axis, 60, 0);
@@ -537,6 +538,25 @@ describe("mouse swipe: red controls", () => {
 });
 
 describe("overscroll lock", () => {
+  it('defaults to "x" whatever the axis; `true` locks the axis', () => {
+    document.body.innerHTML = `<div id="root"></div>`;
+    const root = document.getElementById("root") as HTMLElement;
+    const controller = createFrameController(root);
+    const lockFor = (options: Parameters<typeof controller.update>[0]): string | null => {
+      controller.update(options);
+      return html().getAttribute("data-phone-sim-overscroll");
+    };
+    expect(lockFor({ axis: "y" })).toBe("x");
+    expect(lockFor({ axis: "y", overscroll: true })).toBe("y");
+    expect(lockFor({ axis: "x" })).toBe("x");
+    expect(lockFor({ axis: "x", overscroll: true })).toBe("x");
+    expect(lockFor({ axis: "y", overscroll: "both" })).toBe("both");
+    expect(lockFor({ axis: "y", overscroll: false })).toBe(null);
+    expect(lockFor({ axis: "x", overscroll: "none" })).toBe(null);
+    controller.destroy();
+    expect(html().hasAttribute("data-phone-sim-overscroll")).toBe(false);
+  });
+
   it("is reference-counted per axis", () => {
     const a = lockOverscroll("x", document);
     const b = lockOverscroll("y", document);
