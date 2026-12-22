@@ -3,9 +3,10 @@
 // lifecycle of a press (two bindings sharing a composed sink, a surface in an open root inside a closed one, slotted
 // buttons, a release on a closed root's direct child, frames and hosts removed or put back mid-swipe, a pressed
 // element moved out of its surface), the click guard's host settled from the release (clicks made while the sink
-// hears the end, a stopped release, another pointer let go meanwhile), where a swipe's events go (a slotted pressed
-// card moved to another slot or out of every slot, a pager in a shadow root under the surface) and a scaled list with
-// scrollbar gutters on both edges. The spec reads `window.phoneSimEdges`.
+// hears the end, a stopped release, another pointer let go meanwhile), the click guard against a sink that throws,
+// lays the page out again or keeps it busy, and a shadow host holding the pointer, where a swipe's events go (a
+// slotted pressed card moved to another slot or out of every slot, a pager in a shadow root under the surface) and a
+// scaled list with scrollbar gutters on both edges. The spec reads `window.phoneSimEdges`.
 import "@n-uf/phone-sim/styles.css";
 import "@n-uf/phone-sim/element/register";
 import { createBrowserClock, pagedSwipeOn } from "@n-uf/motion/browser";
@@ -309,6 +310,135 @@ const planGuard = (plan: GuardPlan): void => {
   );
 };
 
+// The click guard against a sink that throws, lays the page out again or keeps the page busy, and against a pointer
+// held by a shadow host: a submit button in a form on a surface in an open root inside a closed one, the closed
+// root's sibling stacked under the inner host, so the inner host moved down 90 px covers where the sibling was. Every
+// click on the outer host, the sibling and the submit button is counted (`:script` for one made by script).
+const stackHost = byId("stack-host");
+const stackOuter = stackHost.attachShadow({ mode: "closed" });
+stackOuter.innerHTML = `<style>:host { display: block; } .inner-host { display: block; } .sibling { display: block; width: 140px; height: 48px; margin: 10px 0 0; }</style><div class="inner-host"></div><button class="sibling" type="button">Sibling in the closed root</button>`;
+const stackInnerHost = stackOuter.querySelector(".inner-host") as HTMLElement;
+const stackInner = stackInnerHost.attachShadow({ mode: "open" });
+stackInner.innerHTML = `<style>:host { display: block; } .surface { padding: 16px; background: #fff; } form { margin: 0; } .wide { display: block; width: 360px; height: 48px; }</style><div class="surface"><form><button class="wide" type="submit">Submit, a sibling stacked under: drag me</button></form></div>`;
+const stack = {
+  host: stackHost,
+  innerHost: stackInnerHost,
+  surface: stackInner.querySelector(".surface") as HTMLElement,
+  form: stackInner.querySelector("form") as HTMLFormElement,
+  submit: stackInner.querySelector(".wide") as HTMLElement,
+  sibling: stackOuter.querySelector(".sibling") as HTMLElement,
+};
+const stackCalls: string[] = [];
+const stackClicks: string[] = [];
+let stackSubmits = 0;
+stack.form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  stackSubmits += 1;
+});
+for (const [element, name] of [
+  [stack.host, "host"],
+  [stack.sibling, "sibling"],
+  [stack.submit, "submit"],
+] as const) {
+  element.addEventListener("click", (event) => stackClicks.push(`${name}:${(event as MouseEvent).detail}${event.isTrusted ? "" : ":script"}`));
+}
+
+interface StackPlan {
+  /** The sink throws in its onEnd, or in a short drag's onCancel. */
+  readonly throwIn?: "end" | "cancel";
+  /** Inside onEnd, the inner host is moved down 90 px, over where the sibling is. */
+  readonly shiftInEnd?: boolean;
+  /** A page listener stops the release at the document, capturing. */
+  readonly stopAtDocument?: boolean;
+  /** This element captures the pointer at its press. */
+  readonly capture?: "submit" | "inner-host" | "outer-host";
+  /**
+   * A second binding for this swipe only, on the surface or on the form under it. In its onEnd, or a short drag's
+   * onCancel, it keeps the page busy past the swallow window, makes a counted click on the sibling by script and
+   * detaches.
+   */
+  readonly second?: { readonly on: "surface" | "form"; readonly in: "end" | "cancel" };
+}
+/** The message of the error the sink throws on purpose. */
+const STACK_ERROR = "the sink throws on purpose";
+let stackPlan: StackPlan = {};
+/** What the closed root's hit test finds under the release inside onEnd: before and after the inner host moves. */
+const stackHits: string[] = [];
+const stackPart = (element: Element | null): string =>
+  element === stack.sibling ? "sibling" : element === stack.innerHost ? "inner-host" : element === null ? "none" : element.localName;
+attachMouseSwipe(stack.surface, {
+  sink: {
+    onStart: () => stackCalls.push("start"),
+    onEnd: (e) => {
+      stackCalls.push("end");
+      if (stackPlan.shiftInEnd === true) {
+        stackHits.push(stackPart(stackOuter.elementFromPoint(e.x, e.y)));
+        stack.innerHost.style.transform = "translateY(90px)";
+        stackHits.push(stackPart(stackOuter.elementFromPoint(e.x, e.y)));
+      }
+      if (stackPlan.throwIn === "end") throw new Error(STACK_ERROR);
+    },
+    onCancel: (e) => {
+      stackCalls.push(`cancel:${e.reason}`);
+      if (e.reason === "short-drag" && stackPlan.throwIn === "cancel") throw new Error(STACK_ERROR);
+    },
+  },
+});
+const stackCaptures = {
+  submit: (event: PointerEvent) => stack.submit.setPointerCapture(event.pointerId),
+  "inner-host": (event: PointerEvent) => stack.innerHost.setPointerCapture(event.pointerId),
+  "outer-host": (event: PointerEvent) => stack.host.setPointerCapture(event.pointerId),
+} as const;
+const stackCaptureOn = { submit: stack.submit, "inner-host": stack.innerHost, "outer-host": stack.host } as const;
+/** Keeps the page busy for `ms`. */
+const busyFor = (ms: number): void => {
+  const until = performance.now() + ms;
+  while (performance.now() < until) {
+    // Busy.
+  }
+};
+const planStack = (plan: StackPlan): void => {
+  stackPlan = plan;
+  stackHits.length = 0;
+  if (plan.stopAtDocument === true) document.addEventListener("pointerup", stopRelease, { capture: true });
+  const capture = plan.capture;
+  if (capture !== undefined) stackCaptureOn[capture].addEventListener("pointerdown", stackCaptures[capture]);
+  const second = plan.second;
+  let detachSecond: (() => void) | null = null;
+  if (second !== undefined) {
+    const late = (): void => {
+      stackCalls.push(`second:${second.in}`);
+      busyFor(110);
+      stack.sibling.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, detail: 1 }));
+      detachSecond?.();
+    };
+    detachSecond = attachMouseSwipe(second.on === "surface" ? stack.surface : stack.form, {
+      sink:
+        second.in === "end"
+          ? { onEnd: late }
+          : {
+              onCancel: (e) => {
+                if (e.reason === "short-drag") late();
+              },
+            },
+    });
+  }
+  window.addEventListener(
+    "mouseup",
+    () => {
+      document.removeEventListener("pointerup", stopRelease, { capture: true });
+      if (capture !== undefined) stackCaptureOn[capture].removeEventListener("pointerdown", stackCaptures[capture]);
+      stackPlan = {};
+      // Put back once the swipe's own click has come (it follows the mouseup in the same task).
+      setTimeout(() => {
+        stack.innerHost.style.transform = "";
+        detachSecond?.();
+      }, 0);
+    },
+    { capture: true, once: true },
+  );
+};
+
 // A closed shadow host whose surface shows its slotted pager, with another slot beside the surface. Mid-swipe the
 // pressed card is moved to the other slot or out of every slot, and the host may then be taken out as its component
 // would, letting go of its swipe.
@@ -409,6 +539,15 @@ Object.assign(window, {
       layout: (kind: "default" | "contents" | "overflow") => {
         guard.host.className = kind === "default" ? "" : `guard-host-${kind}`;
       },
+    },
+    stack: {
+      calls: stackCalls,
+      clicks: stackClicks,
+      hits: stackHits,
+      error: STACK_ERROR,
+      submits: () => stackSubmits,
+      box: (part: "submit" | "sibling") => box(part === "submit" ? stack.submit : stack.sibling),
+      plan: planStack,
     },
     moved: {
       heard: movedPager.heard,

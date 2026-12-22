@@ -19,8 +19,10 @@
 // sharing a composed sink, nested and closed shadow roots, slotted buttons, frames and hosts removed or put back
 // mid-swipe), the click guard's host settled from the release (clicks made while the sink hears the end, a stopped
 // release, another pointer let go meanwhile, clicks made by script while a real release ends a swipe, pointer capture,
-// an outer host drawn as display: contents or overflowed by its content), where a swipe's events go when a slotted pressed element moves or the
-// pager sits in a shadow root under the surface, and scrollbar gutters on both edges under a scale.
+// an outer host drawn as display: contents or overflowed by its content), the click guard against a sink that throws,
+// lays the page out again or keeps it busy past the swallow window, and a shadow host holding the pointer, where a
+// swipe's events go when a slotted pressed element moves or the pager sits in a shadow root under the surface, and
+// scrollbar gutters on both edges under a scale.
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
@@ -86,7 +88,8 @@ async function scene(name, path, run, viewport = { width: 1280, height: 1000 }) 
   await page.goto(new URL(path, base).href, { waitUntil: "load", timeout: 120_000 });
   await page.waitForFunction(() => customElements.get("phone-sim") !== undefined, null, { timeout: 60_000 });
   try {
-    await run(page);
+    // A scene that makes an error on purpose takes it out of `errors` and checks it there.
+    await run(page, errors);
   } catch (error) {
     failed += 1;
     console.log(`FAIL  ${name}: ${error instanceof Error ? error.stack : error}`);
@@ -754,6 +757,99 @@ await scene("release and reach", "/edges.html", async (page) => {
   check("pager in a shadow root under the surface: it hears the start, the moves and the end", [n.heard[0], n.heard.includes("mouse-move"), n.heard.at(-1)], ["mouse-start", true, "mouse-end"]);
   check("pager in a shadow root under the surface: it tracks the drag and ends idle", [tracking, n.phase], ["tracking", "idle"]);
   check("pager in a shadow root under the surface: the sink's target is the pressed card", n.targets, ["life-card"]);
+});
+
+// 8e. The click guard against the sink and the page. A submit button in a form on a surface in an open root inside a
+// closed one, the closed root's sibling stacked under the inner host. A sink that throws in onEnd or a short drag's
+// onCancel: the error goes on, and the button's click is still swallowed. Dragged onto the sibling, the document
+// stopping the release, the inner host moved over it inside onEnd: the click on the outer host is still swallowed. A
+// second binding that keeps the page busy past the swallow window inside its onEnd or a short drag's onCancel, makes a
+// counted click on the sibling by script and detaches: that click passes, and the button's click is still swallowed.
+// The outer or the inner host holding the pointer by capture: the click on it is swallowed.
+await scene("click guard against the sink and the page", "/edges.html", async (page, errors) => {
+  await scrollTo(page, "#stack-stage");
+  const state = () =>
+    page.evaluate(() => {
+      const s = window.phoneSimEdges.stack;
+      return { clicks: s.clicks.slice(), calls: s.calls.slice(), hits: s.hits.slice(), submits: s.submits() };
+    });
+  const reset = () =>
+    page.evaluate(() => {
+      window.phoneSimEdges.stack.clicks.length = 0;
+      window.phoneSimEdges.stack.calls.length = 0;
+    });
+  const plan = (p) => page.evaluate((x) => window.phoneSimEdges.stack.plan(x), p);
+  const stackBox = (part) => page.evaluate((p) => window.phoneSimEdges.stack.box(p), part);
+  const thrown = await page.evaluate(() => window.phoneSimEdges.stack.error);
+  const submit = await stackBox("submit");
+  const from = { x: submit.x + submit.width - 30, y: submit.y + submit.height / 2 };
+  const swallowed = (label, s, sent) => check(`${label}: no click gets through, the form not submitted`, [s.clicks, s.submits - sent], [[], 0]);
+
+  for (const [throwIn, how, dx, last] of [
+    ["end", "in onEnd", -100, "end"],
+    ["cancel", "in a short drag's onCancel", -14, "cancel:short-drag"],
+  ]) {
+    await reset();
+    const sent = (await state()).submits;
+    await plan({ throwIn });
+    await drag(page, from, dx, 0);
+    const s = await state();
+    const label = `the sink throwing ${how}`;
+    check(`${label}: the swipe's last call`, s.calls.at(-1), last);
+    check(`${label}: the error goes on to the page`, errors.splice(0).map((e) => e.includes(thrown)), [true]);
+    swallowed(label, s, sent);
+  }
+
+  {
+    await reset();
+    const sent = (await state()).submits;
+    const sibling = center(await stackBox("sibling"));
+    await plan({ shiftInEnd: true, stopAtDocument: true });
+    await drag(page, from, -40, 0, 4, async () => {
+      for (let i = 1; i <= 8; i++) await page.mouse.move(from.x - 40 + ((sibling.x - from.x + 40) * i) / 8, from.y + ((sibling.y - from.y) * i) / 8);
+    });
+    const s = await state();
+    const label = "dragged onto the stacked sibling, the document stopping the release, the inner host moved over it inside onEnd";
+    check(`${label}: the swipe ended`, s.calls.at(-1), "end");
+    check(`${label}: the page's hit test there found the sibling, then the inner host`, s.hits, ["sibling", "inner-host"]);
+    swallowed(label, s, sent);
+  }
+
+  for (const on of ["form", "surface"]) {
+    for (const [inWhat, how, dx] of [
+      ["end", "its onEnd", -100],
+      ["cancel", "its onCancel after a short drag", -14],
+    ]) {
+      await reset();
+      const sent = (await state()).submits;
+      await plan({ capture: "submit", second: { on, in: inWhat } });
+      await drag(page, from, dx, 0);
+      const s = await state();
+      const label = `the button holding the pointer, a second binding on the ${on === "form" ? "form under the surface" : "surface itself"} busy past the swallow window in ${how}, then a counted click made by script on the sibling, then detaching`;
+      check(`${label}: it heard the swipe end`, s.calls.includes(`second:${inWhat}`), true);
+      check(`${label}: the script's click passes, the button's own click is swallowed, the form not submitted`, [s.clicks, s.submits - sent], [["sibling:1:script", "host:1:script"], 0]);
+    }
+  }
+
+  for (const [capture, which] of [
+    ["outer-host", "the outer host"],
+    ["inner-host", "the inner host"],
+  ]) {
+    await reset();
+    const sent = (await state()).submits;
+    await plan({ capture });
+    await drag(page, from, -100, 0);
+    const s = await state();
+    const label = `${which} holding the pointer by capture, released over the submit button`;
+    check(`${label}: the swipe ended`, s.calls.at(-1), "end");
+    swallowed(label, s, sent);
+  }
+
+  await reset();
+  const sent = (await state()).submits;
+  await page.mouse.click(submit.x + 20, submit.y + submit.height / 2);
+  const plain = await state();
+  check("then a plain click on the submit button submits", [plain.clicks, plain.submits - sent], [["submit:1", "host:1"], 1]);
 });
 
 // 9. Scrollbar gutters on both edges (`scrollbar-gutter: stable both-edges`), with borders, under transform: scale.
