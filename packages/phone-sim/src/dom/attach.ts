@@ -1,7 +1,7 @@
 import { decidePress, resolveSwipeThresholds, shouldCommitSwipe } from "../core/swipe.js";
 import type { MouseSwipeThresholds, SwipeAxis } from "../core/types.js";
 import { inComposedSubtree, isConnectedOf, isSlot, ownerDocumentOf } from "./composed.js";
-import { isElement, isPressExcluded, type MouseSwipeExclusions } from "./exclusions.js";
+import { isElement, isPressExcluded, methodOf, type MouseSwipeExclusions } from "./exclusions.js";
 import { holdSwiping, markSwipeSurface } from "./markers.js";
 import { CLICK_SWALLOW_MS, armClickSwallow, clearClickSwallow, isClaimPending, prepareSwallow, type Claim, type ReleasePlan } from "./swallow.js";
 
@@ -429,7 +429,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     listen();
   };
 
-  surface.addEventListener("pointerdown", onPointerDown, { capture: true });
+  methodOf(surface, "addEventListener").call(surface, "pointerdown", onPointerDown as EventListener, { capture: true });
 
   // Everything is let go of (listeners, the press, the swiping mark, the click guard's claim, the surface's mark)
   // before the sink hears the teardown cancel, so a teardown called again from inside it does nothing.
@@ -442,7 +442,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     if (p !== null) p.phase = "spent";
     endPress();
     clearClaims();
-    surface.removeEventListener("pointerdown", onPointerDown, { capture: true });
+    methodOf(surface, "removeEventListener").call(surface, "pointerdown", onPointerDown as EventListener, { capture: true });
     unmark();
     if (p !== null && event !== null) p.sink.onCancel?.(event);
   };

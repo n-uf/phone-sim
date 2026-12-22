@@ -1,4 +1,5 @@
 import type { SwipeAxis } from "../core/types.js";
+import { methodOf } from "./exclusions.js";
 
 /** Per-document reference counts behind the `<html>` markers, so instances never clear each other's marks. */
 interface Counts {
@@ -55,11 +56,11 @@ export function holdSwiping(doc: Document): () => void {
 /** Marks `surface` with `data-phone-sim-swipe` (its `cursor: grab`) until the returned function is called. Reference-counted. */
 export function markSwipeSurface(surface: Element): () => void {
   surfaces.set(surface, (surfaces.get(surface) ?? 0) + 1);
-  surface.setAttribute("data-phone-sim-swipe", "");
+  methodOf(surface, "setAttribute").call(surface, "data-phone-sim-swipe", "");
   return once(() => {
     const left = (surfaces.get(surface) ?? 1) - 1;
     surfaces.set(surface, left);
-    if (left <= 0) surface.removeAttribute("data-phone-sim-swipe");
+    if (left <= 0) methodOf(surface, "removeAttribute").call(surface, "data-phone-sim-swipe");
   });
 }
 

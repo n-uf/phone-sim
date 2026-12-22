@@ -41,7 +41,9 @@ export const isShadowRoot = (node: unknown): node is ShadowRoot =>
  * `element`'s method `name`, to be called on it: its own, or its prototype's where a form's control of that name
  * shadows it (`<input name="matches">`).
  */
-export function methodOf<K extends "getAttribute" | "getBoundingClientRect" | "hasPointerCapture" | "matches">(element: Element, name: K): Element[K] {
+export function methodOf<
+  K extends "addEventListener" | "getAttribute" | "getBoundingClientRect" | "hasPointerCapture" | "matches" | "removeAttribute" | "removeEventListener" | "setAttribute",
+>(element: Element, name: K): Element[K] {
   return typeof element[name] === "function" ? element[name] : Element.prototype[name];
 }
 
