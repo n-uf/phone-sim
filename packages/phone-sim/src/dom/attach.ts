@@ -342,13 +342,47 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
   };
 }
 
-/** One sink that calls each of `sinks` in turn (nullish ones are skipped). */
+/** A composed sink's swipe under way on one surface: which sinks heard its start, and whether it has ended. */
+interface ComposedSwipe {
+  readonly started: Set<MouseSwipeSink>;
+  terminated: boolean;
+}
+
+/**
+ * One sink that calls each of `sinks` in turn (nullish ones are skipped), keeping each one's swipe whole: a sink hears
+ * a swipe's moves and its end or cancel only if it heard its start. A swipe that ends inside a call (a sink that tears
+ * the swipe down, so the cancel comes at once) ends there: later sinks never hear its start, and no move follows.
+ */
 export function composeSinks(...sinks: ReadonlyArray<MouseSwipeSink | null | undefined>): MouseSwipeSink {
   const list = sinks.filter((s): s is MouseSwipeSink => s != null);
+  const swipes = new WeakMap<HTMLElement, ComposedSwipe>();
+  const live = (surface: HTMLElement, swipe: ComposedSwipe): boolean => !swipe.terminated && swipes.get(surface) === swipe;
+  const finish = (surface: HTMLElement, call: (s: MouseSwipeSink) => void): void => {
+    const swipe = swipes.get(surface);
+    if (swipe === undefined || swipe.terminated) return;
+    swipe.terminated = true;
+    swipes.delete(surface);
+    for (const s of list) if (swipe.started.has(s)) call(s);
+  };
   return {
-    onStart: (event) => list.forEach((s) => s.onStart?.(event)),
-    onMove: (event) => list.forEach((s) => s.onMove?.(event)),
-    onEnd: (event) => list.forEach((s) => s.onEnd?.(event)),
-    onCancel: (event) => list.forEach((s) => s.onCancel?.(event)),
+    onStart: (event) => {
+      const swipe: ComposedSwipe = { started: new Set(), terminated: false };
+      swipes.set(event.surface, swipe);
+      for (const s of list) {
+        if (!live(event.surface, swipe)) break;
+        swipe.started.add(s);
+        s.onStart?.(event);
+      }
+    },
+    onMove: (event) => {
+      const swipe = swipes.get(event.surface);
+      if (swipe === undefined) return;
+      for (const s of list) {
+        if (!live(event.surface, swipe)) break;
+        if (swipe.started.has(s)) s.onMove?.(event);
+      }
+    },
+    onEnd: (event) => finish(event.surface, (s) => s.onEnd?.(event)),
+    onCancel: (event) => finish(event.surface, (s) => s.onCancel?.(event)),
   };
 }
