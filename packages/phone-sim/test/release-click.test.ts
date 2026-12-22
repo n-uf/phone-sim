@@ -1,0 +1,217 @@
+// @vitest-environment happy-dom
+// The host a swipe's click lands on is settled from the swipe's own release, before the sink hears the swipe end:
+// a counted click elsewhere made inside `onEnd` or a short drag's `onCancel`, or while a page listener stops the
+// release, passes and keeps the guard armed for the dragged submit button's own click, so the form is not submitted.
+// Another pointer's release while the swipe's is stopped changes nothing: the click on the host is still swallowed.
+import { afterEach, describe, expect, it } from "vitest";
+import { attachMouseSwipe, type MouseSwipeSink } from "../src/dom.js";
+import { clearClickSwallow, pendingSwallow } from "../src/dom/swallow.js";
+import { click, pointer, type Win } from "./helpers/pointer.js";
+
+const win = document.defaultView as unknown as Win;
+
+/** Undone after each test, whether it passed or not. */
+const cleanups: Array<() => void> = [];
+
+afterEach(() => {
+  for (const undo of cleanups.splice(0).reverse()) undo();
+  clearClickSwallow(win);
+  document.body.innerHTML = "";
+  document.documentElement.removeAttribute("data-phone-sim-swiping");
+});
+
+/** Attaches a swipe to `surface` until the test ends. */
+function swipeOn(surface: HTMLElement, sink: MouseSwipeSink): void {
+  cleanups.push(attachMouseSwipe(surface, { sink }));
+}
+
+/** Stops every `pointerup` at `target` (capturing, or not) until the test ends. */
+function stopReleasesAt(target: EventTarget, capture: boolean): void {
+  const stop = (event: Event): void => event.stopPropagation();
+  target.addEventListener("pointerup", stop, { capture });
+  cleanups.push(() => target.removeEventListener("pointerup", stop, { capture }));
+}
+
+/** Did a counted click at `t` reach `target`? */
+function clickReaches(target: Element, t: number): boolean {
+  let reached = false;
+  const listener = (): void => {
+    reached = true;
+  };
+  target.addEventListener("click", listener);
+  click(target, 1, t);
+  target.removeEventListener("click", listener);
+  return reached;
+}
+
+interface Scene {
+  readonly host: HTMLElement;
+  readonly outerRoot: ShadowRoot;
+  readonly innerRoot: ShadowRoot;
+  readonly innerHost: HTMLElement;
+  readonly surface: HTMLElement;
+  readonly submit: HTMLButtonElement;
+  readonly outerSibling: HTMLElement;
+  readonly innerSibling: HTMLElement;
+  readonly submits: () => number;
+}
+
+/** document > host (closed root) > [inner host (open root) > [surface > form > submit button, sibling], sibling]. */
+function scene(): Scene {
+  document.body.innerHTML = `<div id="host"></div>`;
+  const host = document.getElementById("host") as HTMLElement;
+  const outerRoot = host.attachShadow({ mode: "closed" });
+  outerRoot.innerHTML = `<div id="inner-host"></div><button id="outer-sibling" type="button">outer sibling</button>`;
+  const innerHost = outerRoot.getElementById("inner-host") as HTMLElement;
+  const innerRoot = innerHost.attachShadow({ mode: "open" });
+  innerRoot.innerHTML = `<div id="surface"><form id="form"><button id="submit" type="submit">submit</button></form></div><button id="inner-sibling" type="button">inner sibling</button>`;
+  let submits = 0;
+  (innerRoot.getElementById("form") as HTMLFormElement).addEventListener("submit", (event) => {
+    event.preventDefault();
+    submits += 1;
+  });
+  return {
+    host,
+    outerRoot,
+    innerRoot,
+    innerHost,
+    surface: innerRoot.getElementById("surface") as HTMLElement,
+    submit: innerRoot.getElementById("submit") as HTMLButtonElement,
+    outerSibling: outerRoot.getElementById("outer-sibling") as HTMLElement,
+    innerSibling: innerRoot.getElementById("inner-sibling") as HTMLElement,
+    submits: () => submits,
+  };
+}
+
+/** A left drag from the submit button, `dx` px to the left, released on `upOn` at t = 48. */
+function drag(s: Scene, dx: number, upOn: Element = s.submit): void {
+  pointer(s.submit, "pointerdown", { x: 400, y: 300, t: 0 });
+  pointer(s.submit, "pointermove", { x: 400 - dx / 2, y: 300, t: 16 });
+  pointer(s.submit, "pointermove", { x: 400 - dx, y: 300, t: 32 });
+  pointer(upOn, "pointerup", { x: 400 - dx, y: 300, t: 48, buttons: 0 });
+}
+
+/** The release's own click on the submit button: swallowed, the form not submitted; the next click submits. */
+function expectSubmitSwallowed(s: Scene): void {
+  expect(pendingSwallow(win)).toBeDefined();
+  expect(clickReaches(s.submit, 56)).toBe(false);
+  expect(s.submits()).toBe(0);
+  expect(pendingSwallow(win)).toBeUndefined();
+  expect(clickReaches(s.submit, 70)).toBe(true);
+  expect(s.submits()).toBe(1);
+}
+
+// happy-dom does not retarget an event's target across shadow roots, so a click on a sibling in the closed root is
+// also made on the outer host itself: what the page sees of it in a browser.
+type Clicked = "outer sibling" | "inner sibling" | "outer host";
+const CLICKED: readonly Clicked[] = ["outer sibling", "inner sibling", "outer host"];
+const clicked = (s: Scene, which: Clicked): HTMLElement => (which === "outer sibling" ? s.outerSibling : which === "inner sibling" ? s.innerSibling : s.host);
+
+describe("a counted click elsewhere made while the sink hears the swipe end", () => {
+  for (const which of CLICKED) {
+    it(`inside onEnd, on the ${which}: it passes; the submit button's click is swallowed`, () => {
+      const s = scene();
+      const reached: boolean[] = [];
+      swipeOn(s.surface, { onEnd: () => reached.push(clickReaches(clicked(s, which), 50)) });
+      drag(s, 40);
+      expect(reached).toEqual([true]);
+      expectSubmitSwallowed(s);
+    });
+
+    it(`inside a short drag's onCancel, on the ${which}: it passes; the submit button's click is swallowed`, () => {
+      const s = scene();
+      const reached: boolean[] = [];
+      swipeOn(s.surface, {
+        onCancel: (event) => {
+          if (event.reason === "short-drag") reached.push(clickReaches(clicked(s, which), 50));
+        },
+      });
+      drag(s, 10);
+      expect(reached).toEqual([true]);
+      expectSubmitSwallowed(s);
+    });
+  }
+});
+
+describe("a release stopped by a page listener", () => {
+  for (const [name, at] of [
+    ["the document, capturing", (s: Scene): EventTarget => s.host.ownerDocument],
+    ["the outer host, capturing", (s: Scene): EventTarget => s.host],
+  ] as const) {
+    it(`stopped at ${name}: counted clicks on either sibling or the outer host after it pass; the submit button's click is swallowed`, () => {
+      const s = scene();
+      stopReleasesAt(at(s), true);
+      swipeOn(s.surface, {});
+      drag(s, 40);
+      expect(CLICKED.map((which, i) => clickReaches(clicked(s, which), 50 + i))).toEqual([true, true, true]);
+      expectSubmitSwallowed(s);
+    });
+  }
+});
+
+describe("another pointer's release while the swipe's is stopped", () => {
+  for (const [name, init] of [
+    ["a pen", { pointerType: "pen", pointerId: 2 }],
+    ["a finger", { pointerType: "touch", pointerId: 3 }],
+    ["a second mouse", { pointerType: "mouse", pointerId: 4, isPrimary: false }],
+  ] as const) {
+    it(`released on the outer sibling, which stops it; ${name} let go on the surface: the click on the host is swallowed`, () => {
+      const s = scene();
+      stopReleasesAt(s.outerSibling, false);
+      swipeOn(s.surface, {});
+      drag(s, 40, s.outerSibling);
+      pointer(s.submit, "pointerup", { x: 10, y: 10, t: 50, buttons: 0, ...init });
+      expect(clickReaches(s.host, 56)).toBe(false);
+      expect(pendingSwallow(win)).toBeUndefined();
+    });
+  }
+});
+
+describe("the release's place, where the page can be hit-tested", () => {
+  /** Lays the host out at (0, 0, 800, 600) and hit-tests both roots with `hits`. */
+  function laidOut(s: Scene, hits: { outer: Element | null; inner: Element | null }): void {
+    const rect = { left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0 };
+    s.host.getBoundingClientRect = () => ({ ...rect, toJSON: () => rect }) as DOMRect;
+    Object.defineProperty(s.outerRoot, "elementFromPoint", { value: () => hits.outer });
+    Object.defineProperty(s.innerRoot, "elementFromPoint", { value: () => hits.inner });
+  }
+
+  it("on the outer sibling, the release stopped before any root, a pen let go on the surface: the click on the host is swallowed", () => {
+    const s = scene();
+    laidOut(s, { outer: s.outerSibling, inner: null });
+    stopReleasesAt(document, true);
+    swipeOn(s.surface, {});
+    drag(s, 40, s.outerSibling);
+    pointer(s.submit, "pointerup", { x: 10, y: 10, t: 50, buttons: 0, pointerType: "pen", pointerId: 2 });
+    expect(clickReaches(s.host, 56)).toBe(false);
+  });
+
+  it("on the inner sibling, the release stopped before any root: the click on the inner host is swallowed", () => {
+    const s = scene();
+    laidOut(s, { outer: s.innerHost, inner: s.innerSibling });
+    stopReleasesAt(document, true);
+    swipeOn(s.surface, {});
+    drag(s, 40, s.innerSibling);
+    // The browser's click lands on the inner host: the outer host at the window, the inner host in the outer root.
+    expect(clickReaches(s.innerHost, 56)).toBe(false);
+  });
+
+  it("on the surface, a click on the outer host made inside onEnd: it passes; the submit button's click is swallowed", () => {
+    const s = scene();
+    laidOut(s, { outer: s.innerHost, inner: s.submit });
+    const reached: boolean[] = [];
+    swipeOn(s.surface, { onEnd: () => reached.push(clickReaches(s.host, 50)) });
+    drag(s, 40);
+    expect(reached).toEqual([true]);
+    expectSubmitSwallowed(s);
+  });
+
+  it("on the host's own box, outside both roots' elements: the click on the host is swallowed", () => {
+    const s = scene();
+    laidOut(s, { outer: null, inner: null });
+    stopReleasesAt(document, true);
+    swipeOn(s.surface, {});
+    drag(s, 40, s.host);
+    expect(clickReaches(s.host, 56)).toBe(false);
+  });
+});

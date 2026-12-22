@@ -6,9 +6,12 @@
 // outermost to the surface's own, each seeing the click's target as retargeted for it. A boundary swallows a click on
 // an element holding the shadow host (or root) it encloses, or on the surface itself. A click on the host itself is
 // swallowed only if the swipe's release made it: the release was under that host and outside the inner shadow tree's
-// elements that hold the surface, so the browser's click lands on the host. A click elsewhere in a shadow root the
-// surface sits in, open or closed, passes and keeps the claim.
+// elements that hold the surface, so the browser's click lands on the host. That host is worked out from where the
+// release was let go before the sink hears the swipe end, then from the release itself as it goes through the roots;
+// no other event changes it. A click elsewhere in a shadow root the surface sits in, open or closed, passes and keeps
+// the claim.
 
+import { composedParent, inComposedSubtree, slotsIn } from "./composed.js";
 import { isShadowRoot } from "./exclusions.js";
 
 /** ms after a swipe's release during which its click is swallowed. */
@@ -113,50 +116,121 @@ function chainOf(surface: HTMLElement): Boundary[] {
   return chain;
 }
 
+/** The element in `root` that `node` is in or under, walking up the composed tree; `null` if none is. */
+function elementIn(root: ShadowRoot, node: Node, slots: readonly HTMLSlotElement[]): Element | null {
+  const seen = new Set<Node>();
+  for (let cur: Node | null = node; cur !== null && !seen.has(cur); cur = composedParent(cur, slots)) {
+    if (cur.getRootNode() === root && cur !== root) return cur as Element;
+    seen.add(cur);
+  }
+  return null;
+}
+
 /**
- * Works out which host the swipe's click lands on from its release `up`, seen on the window: the outermost host
- * holding the release's target, narrowed as the release goes through each shadow root: to the inner host when it
- * goes on into it, to none when an element in that root holds both the release and the inner host (or the surface),
- * since the click then lands on that element.
+ * Where in `root` a release on `node` lands, as the click it makes sees it (the press being in `inner`):
+ * `"inner"` when it is in or under `inner`, `null` when an element of `root` holds both, or `root`'s host.
+ */
+function landing(root: ShadowRoot, host: Element, inner: Element, node: Node, slots: readonly HTMLSlotElement[]): "inner" | Element | null {
+  const at = elementIn(root, node, slots);
+  if (at === null) return host;
+  if (at === inner || inner.contains(at)) return "inner";
+  return sharesAncestor(inner, at) ? null : host;
+}
+
+/**
+ * The host the swipe's click lands on, from where the release `up` was let go, worked out before the release goes
+ * on and before the sink hears the swipe end: `null` for none, `undefined` when this cannot be told yet (the release
+ * is on the outermost host and the page cannot be hit-tested there). A release on a light-DOM element of the
+ * outermost host lands on that host unless the element is slotted into the surface. A release on the host itself is
+ * hit-tested in each shadow root from the outermost in, following the release into the inner host as long as it is
+ * there: it stops on the surface (none), on an element of a root holding the release and the inner host (none: the
+ * click lands on that element), or else on that root's host.
+ */
+function swallowHostAt(claim: Claim, up: PointerEvent): Element | null | undefined {
+  const { chain, surface } = claim;
+  const target = up.target;
+  if (!isNode(target)) return null;
+  let outer = -1;
+  for (let j = chain.length - 1; j >= 0; j -= 1) {
+    if (holds(chain[j]!.host, target)) {
+      outer = j;
+      break;
+    }
+  }
+  if (outer < 0) return null;
+  const outerHost = chain[outer]!.host;
+  const slots = Array.from(new Set(chain.flatMap(({ root }) => slotsIn(root))));
+  if (target !== outerHost && outerHost.contains(target)) return inComposedSubtree(target, surface, slots) ? null : outerHost;
+  const rect = typeof outerHost.getBoundingClientRect === "function" ? outerHost.getBoundingClientRect() : null;
+  const x = up.clientX;
+  const y = up.clientY;
+  if (rect === null || !(rect.width > 0) || !(rect.height > 0) || x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) return undefined;
+  for (let j = outer; j >= 0; j -= 1) {
+    const { root, host } = chain[j]!;
+    if (typeof root.elementFromPoint !== "function") return undefined;
+    const hit = root.elementFromPoint(x, y);
+    // Nothing of the root under the release: it is on the host's own box.
+    if (hit === null) return host;
+    const inner: Element = j === 0 ? surface : chain[j - 1]!.host;
+    const where = landing(root, host, inner, hit, slots);
+    if (where !== "inner") return where;
+    if (j === 0) return null;
+  }
+  return null;
+}
+
+/**
+ * Works out which host the swipe's click lands on from its release `up`, seen on the window: at once, from where it
+ * was let go (so a click made while the sink hears the swipe end, or while a page listener stops the release, is told
+ * apart), then from the release itself as it goes through each shadow root. Only `up` itself counts there: another
+ * pointer's release, while this one is under way, changes nothing.
  */
 function refineSwallowHost(view: Window, claim: Claim, up: PointerEvent): void {
   const { chain, surface, refine } = claim;
   if (refine === null) return;
+  const known = swallowHostAt(claim, up);
+  claim.swallowHost = known ?? null;
   const target = up.target;
-  claim.swallowHost = null;
-  if (isNode(target)) {
-    for (let j = chain.length - 1; j >= 0; j -= 1) {
-      if (holds(chain[j]!.host, target)) {
-        claim.swallowHost = chain[j]!.host;
-        break;
-      }
-    }
-  }
-  if (claim.swallowHost === null) {
+  // A release outside every host, or on a light-DOM element of the outermost one, needs nothing more.
+  if (!isNode(target) || (known !== undefined && target !== chain[chain.length - 1]!.host)) {
     refine.abort();
     return;
   }
-  const options = { capture: true, once: true, signal: refine.signal };
+  const slots = Array.from(new Set(chain.flatMap(({ root }) => slotsIn(root))));
+  const options = { capture: true, signal: refine.signal };
   for (let j = 0; j < chain.length; j += 1) {
-    const { root } = chain[j]!;
+    const { root, host } = chain[j]!;
     const inner: Element = j === 0 ? surface : chain[j - 1]!.host;
     root.addEventListener(
       "pointerup",
       (event: Event) => {
+        if (event !== up) return;
         const path = event.composedPath();
         if (path.includes(inner)) {
-          claim.swallowHost = j === 0 ? null : inner;
+          // Into the surface: settled. Into an inner host: the inner root's listener settles it, unless the release
+          // is stopped first; then what the release's place told stands, if it told anything.
+          if (j === 0) claim.swallowHost = null;
+          else if (known === undefined) claim.swallowHost = inner;
           return;
         }
         const t = event.target;
-        if (isNode(t) && t.getRootNode() === root && sharesAncestor(inner, t)) claim.swallowHost = null;
+        if (!isNode(t)) return;
+        const at = path.find((node): node is Element => isNode(node) && node.getRootNode() === root && node !== root) ?? null;
+        const where = at === null ? landing(root, host, inner, t, slots) : landing(root, host, inner, at, slots);
+        claim.swallowHost = where === "inner" ? (j === 0 ? null : inner) : where;
       },
       options,
     );
   }
   // The release has gone through every root once it bubbles back to the window. (Not a microtask: between the
   // listeners of an event from the browser, microtasks run.)
-  view.addEventListener("pointerup", () => refine.abort(), { once: true, signal: refine.signal });
+  view.addEventListener(
+    "pointerup",
+    (event: Event) => {
+      if (event === up) refine.abort();
+    },
+    { signal: refine.signal },
+  );
 }
 
 /** Whether `target` is an element holding `inner` (not `inner` itself), or `inner` itself when `claim`'s click lands there. */
