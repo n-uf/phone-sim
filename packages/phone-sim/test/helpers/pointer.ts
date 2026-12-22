@@ -23,6 +23,8 @@ export interface PointerInit {
   readonly button?: number;
   readonly pointerId?: number;
   readonly pointerType?: string;
+  /** Default `true`, as a real mouse's events are (happy-dom's own default is `false`). */
+  readonly isPrimary?: boolean;
   readonly shiftKey?: boolean;
   readonly ctrlKey?: boolean;
   readonly altKey?: boolean;
@@ -40,6 +42,7 @@ export function pointer(target: EventTarget, type: "pointerdown" | "pointermove"
     clientY: init.y,
     pointerId: init.pointerId ?? 1,
     pointerType: init.pointerType ?? "mouse",
+    isPrimary: init.isPrimary ?? true,
     button: init.button ?? (type === "pointermove" ? -1 : 0),
     buttons: init.buttons ?? (down ? 1 : 0),
     shiftKey: init.shiftKey ?? false,

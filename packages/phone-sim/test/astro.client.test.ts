@@ -87,7 +87,7 @@ describe("Astro markup on the client", () => {
         el.sink = { onStart: () => calls.push("start"), onEnd: () => calls.push("end"), onCancel: () => calls.push("cancel") };
         const target = document.getElementById(id) as HTMLElement;
         const fire = (type: string, x: number, t: number, buttons: number): void => {
-          const event = new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: 100, pointerId: 1, pointerType: "mouse", button: type === "pointermove" ? -1 : 0, buttons });
+          const event = new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: 100, pointerId: 1, pointerType: "mouse", isPrimary: true, button: type === "pointermove" ? -1 : 0, buttons });
           Object.defineProperty(event, "timeStamp", { value: t });
           target.dispatchEvent(event);
         };

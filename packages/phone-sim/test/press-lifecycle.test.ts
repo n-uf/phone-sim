@@ -42,6 +42,7 @@ describe("other pointers mid-swipe", () => {
     ["a pen", { pointerType: "pen", pointerId: 8 }],
     ["the right mouse button", { pointerType: "mouse", pointerId: 1, button: 2, buttons: 3 }],
     ["the middle mouse button", { pointerType: "mouse", pointerId: 1, button: 1, buttons: 5 }],
+    ["a mouse left press that is not the primary pointer", { pointerType: "mouse", pointerId: 2, isPrimary: false }],
   ];
   for (const [name, init] of others) {
     it(`${name} pressed mid-swipe neither cancels it nor disarms its click guard`, () => {

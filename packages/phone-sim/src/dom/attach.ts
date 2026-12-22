@@ -2,7 +2,7 @@ import { decidePress, resolveSwipeThresholds, shouldCommitSwipe } from "../core/
 import type { MouseSwipeThresholds, SwipeAxis } from "../core/types.js";
 import { isElement, isPressExcluded, type MouseSwipeExclusions } from "./exclusions.js";
 import { holdSwiping, markSwipeSurface } from "./markers.js";
-import { CLICK_SWALLOW_MS, armClickSwallow, clearClickSwallow } from "./swallow.js";
+import { CLICK_SWALLOW_MS, armClickSwallow, clearClickSwallow, type Claim } from "./swallow.js";
 
 /** Why a swipe went back. */
 export type MouseSwipeCancelReason = "short-drag" | "escape" | "blur" | "leave-viewport" | "buttons-lost" | "pointercancel" | "teardown";
@@ -78,8 +78,8 @@ interface Press {
 
 const noop = (): void => {};
 
-/** A plain left mouse press: the only kind that starts, ends or interrupts a mouse swipe. */
-const isPrimaryMouse = (event: PointerEvent): boolean => event.pointerType === "mouse" && event.button === 0;
+/** A plain primary left mouse press: the only kind that starts, ends or interrupts a mouse swipe. */
+const isPrimaryMouse = (event: PointerEvent): boolean => event.pointerType === "mouse" && event.button === 0 && event.isPrimary !== false;
 
 /**
  * Turns mouse drags on `surface` into swipes for `options.sink`, until the returned function is called.
@@ -103,8 +103,8 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
   let press: Press | null = null;
   let listening: AbortController | null = null;
   let releaseSwiping: (() => void) | null = null;
-  /** The click guard this surface armed (shared per window), cleared at teardown. */
-  let guard: object | null = null;
+  /** This binding's claim on the window's click guard, let go of at teardown (other bindings' claims stay armed). */
+  let guard: Claim | null = null;
   let torn = false;
   const unmark = markSwipeSurface(surface);
 
