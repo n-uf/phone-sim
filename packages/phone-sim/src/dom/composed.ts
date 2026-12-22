@@ -6,10 +6,10 @@
 // is that input. So the tree is read here through the prototypes' getters, and a method that is not a function is
 // taken from its prototype.
 
-import { isElement, isShadowRoot } from "./exclusions.js";
+import { isElement, isShadowRoot, nodeTypeOf } from "./exclusions.js";
 
 /** Whether a value is a node, across documents and realms. */
-export const isNode = (value: unknown): value is Node => typeof value === "object" && value !== null && typeof (value as { nodeType?: unknown }).nodeType === "number";
+export const isNode = (value: unknown): value is Node => nodeTypeOf(value) !== undefined;
 
 /** What the getter `name` on the prototype of `type` reads of `node`; `undefined` without that getter, or if it throws. */
 function inherited(type: "Node" | "Element" | "Text", name: string, node: Node): unknown {

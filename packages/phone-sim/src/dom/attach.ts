@@ -1,6 +1,6 @@
 import { decidePress, resolveSwipeThresholds, shouldCommitSwipe } from "../core/swipe.js";
 import type { MouseSwipeThresholds, SwipeAxis } from "../core/types.js";
-import { inComposedSubtree, isConnectedOf, isSlot, ownerDocumentOf } from "./composed.js";
+import { inComposedSubtree, isConnectedOf, isNode, isSlot, ownerDocumentOf } from "./composed.js";
 import { isElement, isPressExcluded, methodOf, type MouseSwipeExclusions } from "./exclusions.js";
 import { holdSwiping, markSwipeSurface } from "./markers.js";
 import { CLICK_SWALLOW_MS, armClickSwallow, clearClickSwallow, isClaimPending, prepareSwallow, type Claim, type ReleasePlan } from "./swallow.js";
@@ -379,8 +379,8 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
       (event: FocusEvent) => {
         // The window's own blur, not an element's (those have a node as their target). The release may never reach
         // this window, so the press ends now.
-        const target = event.target as { readonly nodeType?: unknown } | null;
-        if (target === view || target == null || typeof target.nodeType !== "number") finish(null, null, "blur");
+        const target = event.target;
+        if (target === view || target == null || !isNode(target)) finish(null, null, "blur");
       },
       opts,
     );
