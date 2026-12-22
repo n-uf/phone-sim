@@ -165,10 +165,12 @@ Desktop browsers have no finger. `attachMouseSwipe` turns a mouse drag into a sw
   keyboard clicks pass). It works inside open and closed shadow roots, nested ones too, and for slotted content: a
   click the swipe made on a shadow host is swallowed, while a click on another element in a root the swipe element
   sits in passes and keeps the guard armed, even when it is made inside `onEnd` or `onCancel`, or while a page
-  listener stops the release; another pointer let go meanwhile changes nothing. A click made by script never takes
-  the place of a real release's click, nor uses up its guard however late it comes, and the guard is armed only
-  after `onEnd` or `onCancel` returns, or throws (the error goes on). Where the click lands is read before those
-  calls, so laying the page out again there changes nothing. An element holding the pointer by capture gets the
+  listener stops the release; another pointer let go meanwhile changes nothing. A click or press made by script never
+  takes the place of a real release's click, nor clears its guard however late it comes or even when mixed with a
+  script-made claim, and a new press made by script inside `onEnd` or `onCancel` does not bypass a real release's
+  click guard. The guard is armed only after `onEnd` or `onCancel` returns, or throws (the error goes on). Where the
+  click lands is snapshotted across all active bindings before any sink's last call runs, so laying the page out again
+  or detaching a binding there changes nothing for surviving bindings. An element holding the pointer by capture gets the
   click wherever it is let go, a shadow host or an element around the swipe element too, and a shadow host drawn as
   `display: contents`, or one its content overflows, is told apart the same way. Nested swipe elements or several on
   one element each hold their own claim, so one detaching keeps the others' click swallowed; detaching the only one,
