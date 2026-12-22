@@ -236,16 +236,20 @@ function ancestorHoldsCapture(start: Element, pointerId: number): boolean {
  * again, move the surface, or take it out. The browser lets go of a capture once its `pointerup` is done, and the
  * page's hit test then may find something else, so both are read now. A capture held on the way to the surface keeps
  * the click there; one held by a shadow host the surface sits in puts the click on that host; one held by an element
- * around the surface or one of its hosts puts the click on that element, which holds the surface.
+ * around the surface or one of its hosts puts the click on that element, which holds the surface. Only the browser's
+ * own pointer events are captured: a release made by script goes where it is sent, though the real pointer whose id it
+ * shares is still held.
  */
 export function prepareSwallow(surface: HTMLElement, path: readonly EventTarget[], up: PointerEvent | undefined): ReleasePlan {
   const surfaceRoot = rootNodeOf(surface);
   const chain = chainOf(surface);
   if (up == null) return { surfaceRoot, chain, known: null, captured: false };
-  const id = up.pointerId;
-  if (path.some((node) => holdsCapture(node, id))) return { surfaceRoot, chain, known: null, captured: true };
-  for (const { host } of chain) if (holdsCapture(host, id)) return { surfaceRoot, chain, known: host, captured: true };
-  if (ancestorHoldsCapture(surface, id) || chain.some(({ host }) => ancestorHoldsCapture(host, id))) return { surfaceRoot, chain, known: null, captured: true };
+  if (up.isTrusted === true) {
+    const id = up.pointerId;
+    if (path.some((node) => holdsCapture(node, id))) return { surfaceRoot, chain, known: null, captured: true };
+    for (const { host } of chain) if (holdsCapture(host, id)) return { surfaceRoot, chain, known: host, captured: true };
+    if (ancestorHoldsCapture(surface, id) || chain.some(({ host }) => ancestorHoldsCapture(host, id))) return { surfaceRoot, chain, known: null, captured: true };
+  }
   return { surfaceRoot, chain, known: chain.length > 0 ? swallowHostAt(surface, chain, up) : null, captured: false };
 }
 
