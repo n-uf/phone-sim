@@ -25,6 +25,22 @@ const parseJson = <T>(value: string | null): T | undefined => {
   }
 };
 
+/** The serializable fields of `exclusions` from its attribute's JSON; anything else, or a wrong type, is dropped. */
+function parseExclusions(value: string | null): MouseSwipeExclusions | undefined {
+  const raw = parseJson<Record<string, unknown>>(value);
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: { -readonly [K in keyof MouseSwipeExclusions]: MouseSwipeExclusions[K] } = {};
+  if (typeof raw.selector === "string") out.selector = raw.selector;
+  if (typeof raw.includeDefaults === "boolean") out.includeDefaults = raw.includeDefaults;
+  if (Array.isArray(raw.keepAttributes) && raw.keepAttributes.every((name) => typeof name === "string")) out.keepAttributes = raw.keepAttributes as string[];
+  if (typeof raw.excludeAxisScrollers === "boolean") out.excludeAxisScrollers = raw.excludeAxisScrollers;
+  if (typeof raw.excludeScrollbarGutters === "boolean") out.excludeScrollbarGutters = raw.excludeScrollbarGutters;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** The property a changed attribute takes back over from: setting the attribute again makes it count. */
+type Override = "preset" | "overscroll" | "thresholds" | "exclusions";
+
 const ownChild = (host: Element, attribute: string): HTMLElement | null => {
   for (const child of Array.from(host.children)) if (child.hasAttribute(attribute)) return child as HTMLElement;
   return null;
@@ -38,7 +54,9 @@ const ownChild = (host: Element, attribute: string): HTMLElement | null => {
  * at the start and the home indicator at the end, and orders them with CSS `order`; it never moves its children.
  * Markup rendered on a server (the Astro component) is kept in place. Attributes: `active`, `preset`, `orientation`,
  * `fit`, `surface`, `time`, `status-bar`, `home-indicator`, `interactive`, `axis`, `exclude-selector`, `overscroll`,
- * `thresholds` (JSON); boolean ones take `"true"` / `"false"`. `sink`, `exclusions` and object presets are properties.
+ * `thresholds` (JSON), `exclusions` (JSON, every field but `shouldExclude`); boolean ones take `"true"` / `"false"`.
+ * `sink`, `exclusions` (with `shouldExclude`) and object presets are properties. A property set from script
+ * (`preset`, `overscroll`, `thresholds`, `exclusions`) wins over its attribute until that attribute is set again.
  */
 export class PhoneSimElement extends Base {
   static readonly observedAttributes: readonly string[] = [
@@ -55,6 +73,7 @@ export class PhoneSimElement extends Base {
     "exclude-selector",
     "overscroll",
     "thresholds",
+    "exclusions",
   ];
 
   #sink: MouseSwipeSink | null = null;
@@ -189,19 +208,24 @@ export class PhoneSimElement extends Base {
     this.#sync();
   }
 
-  /** The exclusions; the `exclude-selector` attribute adds to their selector. */
+  /**
+   * The exclusions: the `exclusions` attribute (JSON), field by field under the property's, and the
+   * `exclude-selector` attribute added to their selector.
+   */
   get exclusions(): MouseSwipeExclusions | undefined {
+    const fromAttribute = parseExclusions(this.getAttribute("exclusions"));
+    const merged = fromAttribute === undefined ? this.#exclusions : { ...fromAttribute, ...this.#exclusions };
     const extra = this.getAttribute("exclude-selector")?.trim();
-    if (!extra) return this.#exclusions;
-    const own = this.#exclusions?.selector?.trim();
-    return { ...this.#exclusions, selector: own ? `${own}, ${extra}` : extra };
+    if (!extra) return merged;
+    const own = merged?.selector?.trim();
+    return { ...merged, selector: own ? `${own}, ${extra}` : extra };
   }
   set exclusions(value: MouseSwipeExclusions | undefined) {
     this.#exclusions = value;
     this.#sync();
   }
 
-  /** `"x"`, `"y"`, `"both"`, `"none"`, or `true` (the axis) / `false` (none). Default: the axis. */
+  /** `"x"`, `"y"`, `"both"`, `"none"`, or `true` (the axis) / `false` (none). Omitted, the lock is `"x"`. */
   get overscroll(): PhoneSimOverscroll | undefined {
     if (this.#overscroll !== undefined) return this.#overscroll;
     const value = this.getAttribute("overscroll");
@@ -254,8 +278,27 @@ export class PhoneSimElement extends Base {
     this.#controller = null;
   }
 
-  attributeChangedCallback(): void {
+  attributeChangedCallback(name: string): void {
+    // A newly set attribute takes over from the property set before it.
+    this.#dropOverride(name);
     this.#sync();
+  }
+
+  #dropOverride(name: string): void {
+    switch (name as Override) {
+      case "preset":
+        this.#preset = null;
+        break;
+      case "overscroll":
+        this.#overscroll = undefined;
+        break;
+      case "thresholds":
+        this.#thresholds = undefined;
+        break;
+      case "exclusions":
+        this.#exclusions = undefined;
+        break;
+    }
   }
 
   #sync(): void {

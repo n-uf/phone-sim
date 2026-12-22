@@ -24,6 +24,18 @@ const {
 
 const view = resolvePhoneView({ active, preset, orientation, fit, surface, time, statusBar, homeIndicator, interactive, axis, thresholds, exclusions, overscroll });
 const bool = (value) => (value === undefined ? undefined : value ? "true" : "false");
+// Every exclusion field a server can send (`shouldExclude` is a function: client-only). A lone selector stays the
+// readable `exclude-selector`; anything more goes as the `exclusions` attribute's JSON.
+const sent =
+  exclusions == null
+    ? {}
+    : Object.fromEntries(
+        ["selector", "includeDefaults", "keepAttributes", "excludeAxisScrollers", "excludeScrollbarGutters"]
+          .filter((name) => exclusions[name] !== undefined)
+          .map((name) => [name, exclusions[name]]),
+      );
+const sentNames = Object.keys(sent);
+const onlySelector = sentNames.length === 1 && sentNames[0] === "selector";
 const config = {
   active: active === false ? "false" : undefined,
   preset: typeof preset === "object" && preset !== null ? JSON.stringify(preset) : preset,
@@ -35,7 +47,8 @@ const config = {
   "home-indicator": bool(homeIndicator),
   interactive: interactive === false ? "false" : undefined,
   axis,
-  "exclude-selector": exclusions?.selector,
+  "exclude-selector": onlySelector ? sent.selector : undefined,
+  exclusions: sentNames.length > 0 && !onlySelector ? JSON.stringify(sent) : undefined,
   overscroll: typeof overscroll === "boolean" ? String(overscroll) : overscroll,
   thresholds: thresholds ? JSON.stringify(thresholds) : undefined,
 };

@@ -1,5 +1,6 @@
 // The Astro components, from the built package: the same chrome as every renderer, deterministic, no script at all
-// with `interactive={false}`, the header slot, and `<MotionPhoneSim>` marking its frame for the motion sink.
+// with `interactive={false}`, the header slot, exclusions as attributes, and `<MotionPhoneSim>` marking its frame for
+// the motion sink.
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import * as fc from "fast-check";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -49,6 +50,24 @@ describe("Astro", () => {
     const html = await render(PhoneSim, { interactive: false }, false);
     expect(html).not.toContain("<script");
     expect(html).toContain('interactive="false"');
+  });
+
+  it("exclusions: every serializable field as the `exclusions` attribute, a lone selector as `exclude-selector`", async () => {
+    const full = await render(
+      PhoneSim,
+      { exclusions: { selector: ".map", includeDefaults: false, keepAttributes: ["data-keep"], excludeAxisScrollers: false, excludeScrollbarGutters: false } },
+      false,
+    );
+    const attribute = full.match(/ exclusions="([^"]*)"/)?.[1];
+    expect(attribute).toBeDefined();
+    const decoded = attribute!.replace(/&quot;/g, '"').replace(/&#34;/g, '"').replace(/&amp;/g, "&");
+    expect(JSON.parse(decoded)).toEqual({ selector: ".map", includeDefaults: false, keepAttributes: ["data-keep"], excludeAxisScrollers: false, excludeScrollbarGutters: false });
+    expect(full).not.toContain("exclude-selector");
+    const lone = await render(PhoneSim, { exclusions: { selector: ".map" } }, false);
+    expect(lone).toContain('exclude-selector=".map"');
+    expect(lone).not.toMatch(/ exclusions=/);
+    const none = await render(PhoneSim, {}, false);
+    expect(none).not.toMatch(/ exclusions=|exclude-selector/);
   });
 
   it("<MotionPhoneSim> marks its own frame and adds its script", async () => {
