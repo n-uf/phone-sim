@@ -1,6 +1,6 @@
 import { decidePress, resolveSwipeThresholds, shouldCommitSwipe } from "../core/swipe.js";
 import type { MouseSwipeThresholds, SwipeAxis } from "../core/types.js";
-import { isElement, isPressExcluded, type MouseSwipeExclusions } from "./exclusions.js";
+import { isElement, isPressExcluded, isShadowRoot, type MouseSwipeExclusions } from "./exclusions.js";
 import { holdSwiping, markSwipeSurface } from "./markers.js";
 import { CLICK_SWALLOW_MS, armClickSwallow, clearClickSwallow, type Claim } from "./swallow.js";
 
@@ -136,8 +136,24 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     guard = armClickSwallow(view, timeStamp + CLICK_SWALLOW_MS, surface, up);
   };
 
+  /**
+   * Whether `node` is in the surface's reach: inside it, or under a shadow host it sits in (a light-DOM child slotted
+   * into the surface), even after the surface left the page with it.
+   */
+  const inSurfaceScope = (node: Node): boolean => {
+    if (node === surface || surface.contains(node)) return true;
+    for (let root = surface.getRootNode(); isShadowRoot(root); root = root.host.getRootNode()) if (root.host.contains(node)) return true;
+    return false;
+  };
+
+  /**
+   * Where the sink's events go: the deepest pressed element still in the page and in the surface's reach (one moved
+   * out of the surface mid-swipe is skipped); if none is in the page (the surface left it), the deepest in its reach,
+   * so pagers under the press still hear the swipe end; else the surface.
+   */
   const targetOf = (p: Press): Element => {
-    for (const node of p.path) if (isElement(node) && node.isConnected) return node;
+    for (const node of p.path) if (isElement(node) && node.isConnected && inSurfaceScope(node)) return node;
+    for (const node of p.path) if (isElement(node) && inSurfaceScope(node)) return node;
     return surface;
   };
 
@@ -337,6 +353,8 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
 
   surface.addEventListener("pointerdown", onPointerDown, { capture: true });
 
+  // Everything is let go of (listeners, the press, the swiping mark, the click guard's claim, the surface's mark)
+  // before the sink hears the teardown cancel, so a teardown called again from inside it does nothing.
   return (): void => {
     if (torn) return;
     torn = true;

@@ -274,8 +274,11 @@ export class PhoneSimElement extends Base {
   }
 
   disconnectedCallback(): void {
-    this.#controller?.destroy();
+    // Let go of before it is destroyed: the swipe's teardown cancel may put the element back in the page, and the
+    // controller its `connectedCallback` makes then is the one kept.
+    const controller = this.#controller;
     this.#controller = null;
+    controller?.destroy();
   }
 
   attributeChangedCallback(name: string): void {
@@ -305,7 +308,11 @@ export class PhoneSimElement extends Base {
     if (!this.isConnected || this.#controller === null) return;
     const options = this.options;
     this.#render(options);
-    this.#controller.update(options);
+    // Read again after rendering. A sync made inside this update (from a teardown cancel) runs a later update, which
+    // the controller lets have the last word.
+    const controller = this.#controller;
+    if (!this.isConnected || controller === null) return;
+    controller.update(options);
   }
 
   #render(options: PhoneSimOptions): void {
