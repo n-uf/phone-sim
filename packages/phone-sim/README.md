@@ -165,7 +165,10 @@ Desktop browsers have no finger. `attachMouseSwipe` turns a mouse drag into a sw
   keyboard clicks pass). It works inside open and closed shadow roots, nested ones too, and for slotted content: a
   click the swipe made on a shadow host is swallowed, while a click on another element in a root the swipe element
   sits in passes and keeps the guard armed, even when it is made inside `onEnd` or `onCancel`, or while a page
-  listener stops the release; another pointer let go meanwhile changes nothing. Nested swipe elements or several on
+  listener stops the release; another pointer let go meanwhile changes nothing. A click made by script never takes
+  the place of a real release's click, and the guard is armed only after `onEnd` or `onCancel` returns. An element
+  holding the pointer by capture gets the click wherever it is let go, and a shadow host drawn as
+  `display: contents`, or one its content overflows, is told apart the same way. Nested swipe elements or several on
   one element each hold their own claim, so one detaching keeps the others' click swallowed. Let go under 24 px,
   press Escape, leave the window or lose the button, and the swipe is cancelled. A window blur cancels it and ends
   the press at once. Pens, fingers, other buttons and non-primary mouse pointers pressed meanwhile leave it alone.
