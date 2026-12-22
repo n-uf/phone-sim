@@ -162,12 +162,16 @@ Desktop browsers have no finger. `attachMouseSwipe` turns a mouse drag into a sw
   fingers, and the second press of a double click.
 - The sink gets `onStart` and the first `onMove` in the same frame; text selection is cleared; the click at the end
   is swallowed (only that click, on the swiped element or one holding it, within 100 ms; `element.click()` and
-  keyboard clicks pass). Let go under 24 px, press Escape, leave the window or lose the button, and the swipe is
-  cancelled. A window blur cancels it and ends the press at once. Pens, fingers and other buttons pressed meanwhile
-  leave it alone.
+  keyboard clicks pass). It works inside open and closed shadow roots, and for nested swipe elements or several on
+  one element: each holds its own claim, so one detaching keeps the others' click swallowed. Let go under 24 px,
+  press Escape, leave the window or lose the button, and the swipe is cancelled. A window blur cancels it and ends
+  the press at once. Pens, fingers, other buttons and non-primary mouse pointers pressed meanwhile leave it alone.
 - Each press keeps the sink it started with: changing or clearing `sink` mid-swipe sends the rest of that swipe
   (or its `onCancel` with `"teardown"`) to the old sink, and the next press goes to the new one. The swipe is over
-  before its last call, so `onEnd` or `onCancel` may detach it.
+  before its last call, so `onEnd` or `onCancel` may detach it, set a new sink or remove the frame; what it does
+  there has the last word.
+- `composeSinks(a, b)` keeps each sink's swipe whole: a sink hears a swipe's moves and its end only if it heard its
+  start, so when `a` clears the sink inside `onStart` or `onMove`, `b` never starts, or gets its cancel at once.
 - Idle, it adds one listener on the element and none on the window. `<html>` gets `data-phone-sim-swiping` while a
   swipe runs and `data-phone-sim-overscroll` while a lock holds, counted per document so frames never clear each
   other's marks.
