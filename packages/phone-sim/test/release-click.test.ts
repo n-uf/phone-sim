@@ -15,12 +15,15 @@
 // also when one release event made by script is dispatched again; a press made by script never interrupts a real one;
 // a browser click leaves a script drag's claim for that drag's own click, also when the script's claim waits at the
 // window and the browser's in a shadow root; pointer events made by script never move, end or drop a real press whose
-// pointer id they share, nor count as captured; and form controls named like the form's own members, or a release that
-// cannot be read for one binding, stop no binding from attaching, ending or detaching.
+// pointer id they share, nor count as captured; form controls named like the form's own members, or a release that
+// cannot be read for one binding, stop no binding from attaching, ending or detaching; a release that cannot be read is
+// not read again after a sink laid the page out; and a form's blur, scrolling and scrollbar gutters are told whatever its
+// controls are named.
 import { afterEach, describe, expect, it } from "vitest";
 import { attachMouseSwipe, type MouseSwipeSink } from "../src/dom.js";
+import { isPressExcluded } from "../src/dom/exclusions.js";
 import { clearClickSwallow, pendingSwallow, prepareSwallow } from "../src/dom/swallow.js";
-import { click, mouseDown, pointer, retargetedClick, spyListeners, type Win } from "./helpers/pointer.js";
+import { blurWindow, click, mouseDown, pointer, retargetedClick, spyListeners, type Win } from "./helpers/pointer.js";
 
 const win = document.defaultView as unknown as Win;
 
@@ -1066,6 +1069,109 @@ describe("a form whose controls are named like the form's own members", () => {
       expect(targets).toEqual([submit]);
     });
   }
+
+  for (const [name, dx, ending] of [
+    ["100 px drag", 100, "end"],
+    ["14 px drag", 14, "cancel:short-drag"],
+  ] as const) {
+    it(`nodeType, the form focused when a ${name} starts on its button: the form's blur is not the window's, both bindings end as usual, the browser's click is swallowed`, () => {
+      document.body.innerHTML = `<div id="surface"><form id="form" tabindex="-1"><button id="submit" type="submit">submit</button></form></div>`;
+      const form = document.getElementById("form") as HTMLFormElement;
+      const submit = document.getElementById("submit") as HTMLElement;
+      let submits = 0;
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        submits += 1;
+      });
+      shadow(form, ["nodeType"]);
+      const blurs: Array<EventTarget | null> = [];
+      const onBlur = (event: Event): void => void blurs.push(event.target);
+      win.addEventListener("blur", onBlur, { capture: true });
+      cleanups.push(() => win.removeEventListener("blur", onBlur, { capture: true }));
+      const onSurface: string[] = [];
+      const onForm: string[] = [];
+      swipeOn(document.getElementById("surface") as HTMLElement, named(onSurface));
+      swipeOn(form, named(onForm));
+      form.focus();
+      pointer(submit, "pointerdown", { x: 400, y: 300, t: 0, trusted: true });
+      // The press moves the focus to the button; a second blur comes mid-swipe.
+      submit.focus();
+      pointer(submit, "pointermove", { x: 400 - dx, y: 300, t: 16, trusted: true });
+      form.dispatchEvent(new win.FocusEvent("blur"));
+      pointer(submit, "pointerup", { x: 400 - dx, y: 300, t: 48, buttons: 0, trusted: true });
+      expect(blurs.map((target) => target === form)).toEqual([true, true]);
+      expect([onSurface, onForm]).toEqual([
+        ["start", ending],
+        ["start", ending],
+      ]);
+      expect(clickReaches(submit, 56, true)).toBe(false);
+      expect(submits).toBe(0);
+      expect(pendingSwallow(win)).toBeUndefined();
+      // The window's own blur still cancels a swipe on that form.
+      pointer(submit, "pointerdown", { x: 400, y: 300, t: 1000, trusted: true });
+      pointer(submit, "pointermove", { x: 350, y: 300, t: 1016, trusted: true });
+      blurWindow(win, 1020);
+      expect([onSurface.slice(2), onForm.slice(2)]).toEqual([
+        ["start", "cancel:blur"],
+        ["start", "cancel:blur"],
+      ]);
+    });
+  }
+
+  /** Until the test ends, the getter `name` on `proto` reads `value` of a form, as a browser's layout would. */
+  function laidOutAs(proto: object, name: string, value: number): void {
+    const before = Object.getOwnPropertyDescriptor(proto, name);
+    Object.defineProperty(proto, name, {
+      configurable: true,
+      get(this: unknown) {
+        return this instanceof HTMLFormElement ? value : 0;
+      },
+    });
+    cleanups.push(() => {
+      if (before === undefined) delete (proto as Record<string, unknown>)[name];
+      else Object.defineProperty(proto, name, before);
+    });
+  }
+
+  /** A form in a surface, laid out as `layout`, with controls named `names`. */
+  function laidOutForm(style: string, layout: Readonly<Record<string, number>>, names: readonly string[]): { readonly excluded: (axis: "x" | "y", x: number, y: number) => boolean } {
+    document.body.innerHTML = `<div id="surface"><form id="form" style="${style}"><span id="text">text</span></form></div>`;
+    const surface = document.getElementById("surface") as HTMLElement;
+    const form = document.getElementById("form") as HTMLFormElement;
+    const text = document.getElementById("text") as HTMLElement;
+    for (const [name, value] of Object.entries(layout)) {
+      // A browser has the offset getters on `HTMLElement` and the others on `Element`; happy-dom has some of those on
+      // `HTMLElement` too, where an unshadowed read finds them first.
+      if (!name.startsWith("offset")) laidOutAs(Element.prototype, name, value);
+      if (Object.hasOwn(HTMLElement.prototype, name)) laidOutAs(HTMLElement.prototype, name, value);
+    }
+    shadow(form, names);
+    form.getBoundingClientRect = () => ({ left: 0, top: 0, right: 200, bottom: 200, width: 200, height: 200, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    return {
+      excluded: (axis, x, y) => isPressExcluded([text, form, surface], surface, axis, undefined, new win.PointerEvent("pointerdown", { clientX: x, clientY: y }), win),
+    };
+  }
+
+  const SCROLLER = { scrollWidth: 400, clientWidth: 200, scrollHeight: 400, clientHeight: 200, offsetWidth: 200, offsetHeight: 200, clientLeft: 0, clientTop: 0 };
+  for (const names of [["scrollWidth"], ["clientWidth"], ["scrollHeight"], ["clientHeight"], Object.keys(SCROLLER)]) {
+    it(`${names.join(", ")}: a form that scrolls along the axis keeps its presses, one that does not leaves them to the swipe`, () => {
+      const scroller = laidOutForm("overflow-x: auto; overflow-y: auto", SCROLLER, names);
+      expect([scroller.excluded("x", 100, 100), scroller.excluded("y", 100, 100)]).toEqual([true, true]);
+      for (const undo of cleanups.splice(0).reverse()) undo();
+      const still = laidOutForm("overflow-x: auto; overflow-y: auto", { ...SCROLLER, scrollWidth: 200, scrollHeight: 200 }, names);
+      expect([still.excluded("x", 100, 100), still.excluded("y", 100, 100)]).toEqual([false, false]);
+    });
+  }
+
+  // Borders of 5 px, a 15 px gutter on the left and one at the bottom.
+  const GUTTERS = { clientLeft: 20, clientTop: 5, clientWidth: 175, clientHeight: 175, offsetWidth: 200, offsetHeight: 200 };
+  for (const names of [["clientWidth"], ["clientHeight"], ["clientLeft"], Object.keys(GUTTERS)]) {
+    it(`${names.join(", ")}: a press on the form's scrollbar gutter stays native, one on its content does not`, () => {
+      const form = laidOutForm("border: 5px solid black", GUTTERS, names);
+      expect([form.excluded("x", 12, 100), form.excluded("x", 100, 188)]).toEqual([true, true]);
+      expect([form.excluded("x", 100, 100), form.excluded("x", 23, 100), form.excluded("x", 100, 8), form.excluded("x", 193, 100)]).toEqual([false, false, false, false]);
+    });
+  }
 });
 
 describe("a release that cannot be read for one binding", () => {
@@ -1095,6 +1201,57 @@ describe("a release that cannot be read for one binding", () => {
     expect(s.submits()).toBe(0);
     expect(pendingSwallow(win)).toBeUndefined();
     expect(spy.active()).toEqual([]);
+  });
+
+  it("the second binding's hit test throws once, the first one lays the page out again in onEnd: the release is not read again, a click on the host passes and the submit button's is swallowed; the same release event ending a next drag is read afresh", () => {
+    document.body.innerHTML = `<div id="host"></div>`;
+    const host = document.getElementById("host") as HTMLElement;
+    const root = host.attachShadow({ mode: "closed" });
+    root.innerHTML = `<div id="surface"><form id="form"><button id="submit" type="submit">submit</button></form></div><button id="sibling" type="button">sibling</button>`;
+    const form = root.getElementById("form") as HTMLFormElement;
+    const submit = root.getElementById("submit") as HTMLElement;
+    const sibling = root.getElementById("sibling") as HTMLElement;
+    let submits = 0;
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      submits += 1;
+    });
+    let hit: Element = submit;
+    let hitTests = 0;
+    Object.defineProperty(root, "elementFromPoint", {
+      value: () => {
+        hitTests += 1;
+        if (hitTests === 2) throw new Error("no hit test this once");
+        return hit;
+      },
+    });
+    stopReleasesAt(document, true);
+    const calls: string[] = [];
+    swipeOn(root.getElementById("surface") as HTMLElement, {
+      onEnd: () => {
+        calls.push("surface:end");
+        // What the page's hit test finds there once the sibling is moved over the release.
+        hit = sibling;
+      },
+    });
+    swipeOn(form, { onEnd: () => calls.push("form:end") });
+    let up: PointerEvent | null = null;
+    for (const reads of [2, 4]) {
+      hit = submit;
+      calls.length = 0;
+      pointer(submit, "pointerdown", { x: 400, y: 300, t: 0 });
+      pointer(submit, "pointermove", { x: 350, y: 300, t: 16 });
+      if (up === null) up = pointer(submit, "pointerup", { x: 300, y: 300, t: 48, buttons: 0 });
+      else submit.dispatchEvent(up);
+      expect(calls).toEqual(["surface:end", "form:end"]);
+      expect(hitTests).toBe(reads);
+      expect(clickReaches(host, 50)).toBe(true);
+      expect(clickReaches(submit, 56)).toBe(false);
+      expect(submits).toBe(0);
+      expect(pendingSwallow(win)).toBeUndefined();
+    }
+    expect(clickReaches(submit, 70)).toBe(true);
+    expect(submits).toBe(1);
   });
 });
 
