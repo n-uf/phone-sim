@@ -1,0 +1,47 @@
+name: CI
+
+# Every push and pull request: lint (with the public-words check), types, build, the unit, property and framework
+# tests, the dist check (exports, isolation, six isolated peer type checks) and a pack dry run. Installs need no
+# tokens: every dependency comes from npmjs. The browser spec (`pnpm spec:browser`) needs a local Chromium and runs
+# on a laptop, not here.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Check
+        run: pnpm check
+
+      - name: Pack (dry run)
+        run: pnpm --filter @n-uf/phone-sim pack --dry-run
