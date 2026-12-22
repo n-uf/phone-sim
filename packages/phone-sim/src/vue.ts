@@ -1,0 +1,120 @@
+/**
+ * `@n-uf/phone-sim/vue`: `<PhoneSim>` and `useMouseSwipe` for Vue 3, compiled to render functions (no `.vue` files).
+ * Needs the optional peer `vue`.
+ */
+import {
+  Fragment,
+  defineComponent,
+  h,
+  mergeProps,
+  onBeforeUnmount,
+  onMounted,
+  onScopeDispose,
+  ref,
+  toValue,
+  watchEffect,
+  type MaybeRefOrGetter,
+  type PropType,
+  type SlotsType,
+  type VNode,
+  type VNodeChild,
+} from "vue";
+import type { ChromeNode } from "./core/chrome.js";
+import { DEFAULT_PHONE_TIME } from "./core/icons.js";
+import type { DevicePreset, DevicePresetId, MouseSwipeThresholds, PhoneFit, PhoneOrientation, PhoneSurface, SwipeAxis } from "./core/types.js";
+import type { MouseSwipeSink } from "./dom/attach.js";
+import type { MouseSwipeExclusions } from "./dom/exclusions.js";
+import { createFrameController, type FrameController } from "./internal/frame.js";
+import { bindingWants, createSwipeBinding, type MouseSwipeBinding } from "./internal/live.js";
+import { HEADER_ATTRS, HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, resolvePhoneView, type PhoneSimOptions, type PhoneSimOverscroll } from "./internal/view.js";
+
+export type { PhoneSimOptions, PhoneSimOverscroll } from "./internal/view.js";
+export type { MouseSwipeSink } from "./dom/attach.js";
+
+function toVue(node: ChromeNode | string): VNodeChild {
+  if (typeof node === "string") return node;
+  return h(node.tag, { ...node.attrs }, node.children.map(toVue));
+}
+
+/**
+ * The phone frame. One root `<div>` in every state, with four fixed child slots (status bar, header, a keyed fragment
+ * holding the default slot, home indicator), so toggling `active` never remounts the default slot's content. Server
+ * rendering reads no browser globals and shows the time `"9:41"` unless `time` is set. Attributes and `class` / `style`
+ * go on the root.
+ */
+export const PhoneSim = defineComponent({
+  name: "PhoneSim",
+  inheritAttrs: false,
+  props: {
+    active: { type: Boolean, default: true },
+    preset: { type: [String, Object] as PropType<DevicePresetId | DevicePreset>, default: "iphone" },
+    orientation: { type: String as PropType<PhoneOrientation>, default: "portrait" },
+    fit: { type: String as PropType<PhoneFit>, default: "contain" },
+    surface: { type: String as PropType<PhoneSurface>, default: "auto" },
+    time: { type: String, default: DEFAULT_PHONE_TIME },
+    statusBar: { type: Boolean, default: true },
+    homeIndicator: { type: Boolean as PropType<boolean | undefined>, default: undefined },
+    interactive: { type: Boolean, default: true },
+    sink: { type: Object as PropType<MouseSwipeSink | null>, default: undefined },
+    axis: { type: String as PropType<SwipeAxis>, default: "x" },
+    thresholds: { type: Object as PropType<MouseSwipeThresholds>, default: undefined },
+    exclusions: { type: Object as PropType<MouseSwipeExclusions>, default: undefined },
+    overscroll: { type: [String, Boolean] as PropType<PhoneSimOverscroll>, default: undefined },
+  },
+  slots: Object as SlotsType<{ default?: () => VNode[]; header?: () => VNode[] }>,
+  setup(props, { slots, attrs }) {
+    const root = ref<HTMLElement | null>(null);
+    let controller: FrameController | null = null;
+    const options = (): PhoneSimOptions => ({ ...props });
+
+    onMounted(() => {
+      if (root.value === null) return;
+      controller = createFrameController(root.value);
+      controller.update(options());
+    });
+    watchEffect(
+      () => {
+        const next = options();
+        controller?.update(next);
+      },
+      { flush: "post" },
+    );
+    onBeforeUnmount(() => {
+      controller?.destroy();
+      controller = null;
+    });
+
+    return () => {
+      const view = resolvePhoneView(options());
+      const header = view.active ? slots.header?.() : undefined;
+      return h("div", mergeProps(attrs, view.rootAttrs, { ref: root, style: view.styleVars }), [
+        view.statusBar === null ? null : h("div", { ...STATUS_BAR_ATTRS }, view.statusBar.map(toVue)),
+        header !== undefined && header.length > 0 ? h("div", { ...HEADER_ATTRS }, header) : null,
+        h(Fragment, { key: "phone-sim-content" }, slots.default?.()),
+        view.homeIndicator ? h("div", { ...HOME_INDICATOR_ATTRS }) : null,
+      ]);
+    };
+  },
+});
+
+/** Options of {@link useMouseSwipe}: `attachMouseSwipe`'s, with an optional sink and an `enabled` switch. */
+export type UseMouseSwipeOptions = MouseSwipeBinding;
+
+/**
+ * `attachMouseSwipe` on `target` (an element ref or getter) while `enabled` (default `true`) and a sink is given.
+ * Other options are read at each press, so changing them does not re-attach. Stops with the calling scope.
+ */
+export function useMouseSwipe(target: MaybeRefOrGetter<HTMLElement | null | undefined>, options: MaybeRefOrGetter<UseMouseSwipeOptions>): void {
+  const binding = createSwipeBinding();
+  watchEffect(
+    () => {
+      const element = toValue(target);
+      const current = toValue(options);
+      // Read what decides attaching, so the effect re-runs when it changes.
+      bindingWants(current);
+      binding.update(element, current);
+    },
+    { flush: "post" },
+  );
+  onScopeDispose(() => binding.destroy());
+}

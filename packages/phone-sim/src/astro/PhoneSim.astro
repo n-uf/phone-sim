@@ -1,0 +1,47 @@
+---
+// The phone frame for Astro: server-rendered <phone-sim> with its chrome. With `interactive` (the default) a module
+// script defines <phone-sim>, which keeps this markup in place and adds the overscroll lock (and the mouse swipe,
+// once a sink is given). With `interactive={false}` the page gets no script at all. Never imports @n-uf/motion.
+import { HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, resolvePhoneView, styleVarsToString } from "../internal/view.js";
+
+const {
+  active = true,
+  preset = "iphone",
+  orientation,
+  fit,
+  surface,
+  time,
+  statusBar,
+  homeIndicator,
+  interactive = true,
+  axis,
+  thresholds,
+  exclusions,
+  overscroll,
+  style,
+  ...rest
+} = Astro.props;
+
+const view = resolvePhoneView({ active, preset, orientation, fit, surface, time, statusBar, homeIndicator, interactive, axis, thresholds, exclusions, overscroll });
+const bool = (value) => (value === undefined ? undefined : value ? "true" : "false");
+const config = {
+  active: active === false ? "false" : undefined,
+  preset: typeof preset === "object" && preset !== null ? JSON.stringify(preset) : preset,
+  orientation,
+  fit,
+  surface,
+  time,
+  "status-bar": bool(statusBar),
+  "home-indicator": bool(homeIndicator),
+  interactive: interactive === false ? "false" : undefined,
+  axis,
+  "exclude-selector": exclusions?.selector,
+  overscroll: typeof overscroll === "boolean" ? String(overscroll) : overscroll,
+  thresholds: thresholds ? JSON.stringify(thresholds) : undefined,
+};
+const rootStyle = [styleVarsToString(view.styleVars), typeof style === "string" ? style : undefined].filter((part) => part).join(";") || undefined;
+const hasHeader = Astro.slots.has("header");
+---
+
+<phone-sim {...rest} {...config} {...view.rootAttrs} style={rootStyle}>{view.statusBar !== null && <div {...STATUS_BAR_ATTRS} set:html={view.statusBarHtml} />}{hasHeader && <div slot="header" data-phone-sim-header="" data-phone-sim-keep=""><slot name="header" /></div>}<slot />{view.homeIndicator && <div {...HOME_INDICATOR_ATTRS} />}</phone-sim>
+{interactive !== false && <script>import "../element/register.js";</script>}

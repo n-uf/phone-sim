@@ -1,0 +1,17 @@
+---
+// The phone frame for Astro sites that use @n-uf/motion: <PhoneSim> marked `data-phone-sim-motion`, and a module
+// script that gives each marked <phone-sim> (and nothing else on the page) a motion swipe sink, so mouse drags page
+// `pagedSwipeOn` elements inside it.
+import PhoneSim from "./PhoneSim.astro";
+
+const props = Astro.props;
+const hasHeader = Astro.slots.has("header");
+---
+
+<PhoneSim {...props} data-phone-sim-motion="">{hasHeader && <Fragment slot="header"><slot name="header" /></Fragment>}<slot /></PhoneSim>
+{props.interactive !== false && <script>
+  import "../element/register.js";
+  import { connectPhoneSimMotion } from "../motion.js";
+
+  connectPhoneSimMotion();
+</script>}
