@@ -65,7 +65,10 @@ interface Press {
   /** The sink read when the press went down: all of this press's calls go to it. */
   readonly sink: MouseSwipeSink;
   readonly pointerId: number;
-  /** Made by the browser's own input: a press made by script never interrupts it. */
+  /**
+   * Made by the browser's own input: only the browser's pointer and mouse events move, end or drop it, never ones made
+   * by script, though they carry its `pointerId`.
+   */
   readonly trusted: boolean;
   readonly x: number;
   readonly y: number;
@@ -129,7 +132,7 @@ function snapshotAll(view: Window, up: PointerEvent): void {
  * click at its end is swallowed); slantwise, across, or after `holdToSelectMs`, the browser's own drag. A swipe let go
  * under `minCommitPx` along the axis, or ended by Escape, a window blur, leaving the viewport, losing the button, a
  * `pointercancel` or teardown, is cancelled. Pen and touch pointers and other buttons never interrupt it, nor does a
- * `pointerdown` made by script while the press is the browser's own. A window blur
+ * pointer event made by script, whatever its `pointerId`, while the press is the browser's own. A window blur
  * also ends the press at once (its release may never reach the page). The press keeps the sink it started with, and
  * the press is over before its last call (`onEnd` or `onCancel`) is made, so that call may tear the swipe down. Where
  * the release's click lands is snapshotted across all active bindings before any sink's last call runs, so laying the
@@ -182,7 +185,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
   const snapshot = (up: PointerEvent): void => {
     // Never taken again within one dispatch: a sink may have laid the page out again since.
     if (prepared?.up === up) return;
-    if (press === null || up.pointerId !== press.pointerId || up.button !== 0 || press.phase === "undecided") return;
+    if (press === null || up.pointerId !== press.pointerId || up.button !== 0 || press.phase === "undecided" || (press.trusted && up.isTrusted !== true)) return;
     prepared = { up, plan: prepareSwallow(surface, press.path, up) };
   };
 
@@ -279,7 +282,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
 
   const onMove = (event: PointerEvent): void => {
     const p = press;
-    if (p === null || event.pointerId !== p.pointerId) return;
+    if (p === null || event.pointerId !== p.pointerId || (p.trusted && event.isTrusted !== true)) return;
     if ((event.buttons & 1) === 0) {
       finish(event.timeStamp, null, "buttons-lost");
       return;
@@ -314,13 +317,13 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
   };
 
   const onUp = (event: PointerEvent): void => {
-    if (press === null || event.pointerId !== press.pointerId || event.button !== 0) return;
+    if (press === null || event.pointerId !== press.pointerId || event.button !== 0 || (press.trusted && event.isTrusted !== true)) return;
     if (prepared?.up !== event) snapshotAll(view, event);
     finish(event.timeStamp, { x: event.clientX, y: event.clientY }, "short-drag", event);
   };
 
   const onPointerCancel = (event: PointerEvent): void => {
-    if (press === null || event.pointerId !== press.pointerId) return;
+    if (press === null || event.pointerId !== press.pointerId || (press.trusted && event.isTrusted !== true)) return;
     finish(null, null, "pointercancel");
   };
 
@@ -350,8 +353,8 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     view.addEventListener(
       "mousedown",
       (event: MouseEvent) => {
-        // The second press of a double click selects words.
-        if (event.detail > 1 && press?.phase === "undecided") endPress();
+        // The second press of a double click selects words. One made by script says nothing of the browser's own press.
+        if (event.detail > 1 && press?.phase === "undecided" && (!press.trusted || event.isTrusted === true)) endPress();
       },
       opts,
     );
