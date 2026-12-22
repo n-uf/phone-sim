@@ -65,6 +65,8 @@ interface Press {
   /** The sink read when the press went down: all of this press's calls go to it. */
   readonly sink: MouseSwipeSink;
   readonly pointerId: number;
+  /** Made by the browser's own input: a press made by script never interrupts it. */
+  readonly trusted: boolean;
   readonly x: number;
   readonly y: number;
   readonly at: number;
@@ -122,7 +124,8 @@ function snapshotAll(view: Window, up: PointerEvent): void {
  * the axis, a swipe (the sink gets `onStart` and the first `onMove` in the same frame; text selection is cleared and the
  * click at its end is swallowed); slantwise, across, or after `holdToSelectMs`, the browser's own drag. A swipe let go
  * under `minCommitPx` along the axis, or ended by Escape, a window blur, leaving the viewport, losing the button, a
- * `pointercancel` or teardown, is cancelled. Pen and touch pointers and other buttons never interrupt it. A window blur
+ * `pointercancel` or teardown, is cancelled. Pen and touch pointers and other buttons never interrupt it, nor does a
+ * `pointerdown` made by script while the press is the browser's own. A window blur
  * also ends the press at once (its release may never reach the page). The press keeps the sink it started with, and
  * the press is over before its last call (`onEnd` or `onCancel`) is made, so that call may tear the swipe down. Where
  * the release's click lands is snapshotted across all active bindings before any sink's last call runs, so laying the
@@ -323,11 +326,12 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     view.addEventListener("pointermove", onMove, opts);
     view.addEventListener("pointerup", onUp, opts);
     view.addEventListener("pointercancel", onPointerCancel, opts);
-    // A new left mouse press: this press's release never reached the page. Pens, fingers and other buttons leave it be.
+    // A new left mouse press: this press's release never reached the page. Pens, fingers and other buttons leave it be,
+    // and so does a press made by script while the browser's own is down.
     view.addEventListener(
       "pointerdown",
       (event: PointerEvent) => {
-        if (isPrimaryMouse(event)) finish(null, null, "buttons-lost");
+        if (isPrimaryMouse(event) && (!press?.trusted || event.isTrusted === true)) finish(null, null, "buttons-lost");
       },
       opts,
     );
@@ -380,6 +384,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
   const onPointerDown = (event: PointerEvent): void => {
     // Pens, fingers and other buttons neither interrupt a mouse swipe nor disarm its click guard.
     if (!isPrimaryMouse(event)) return;
+    if (press !== null && press.trusted && event.isTrusted !== true) return;
     clearClaims(event.isTrusted !== true);
     if (press !== null) finish(null, null, "buttons-lost");
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
@@ -395,6 +400,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     press = {
       sink: pressSink,
       pointerId: event.pointerId,
+      trusted: event.isTrusted === true,
       x: event.clientX,
       y: event.clientY,
       at: event.timeStamp,
