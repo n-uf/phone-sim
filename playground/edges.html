@@ -151,6 +151,13 @@
         padding: 16px 16px 120px;
         background: #e4e4ea;
       }
+      #shadowed-stage {
+        padding: 16px;
+        background: #e4e4ea;
+      }
+      #shadowed-form {
+        margin: 0;
+      }
     </style>
   </head>
   <body>
@@ -203,6 +210,11 @@
     </section>
     <section>
       <div id="shared-stage"><div id="shared-host"></div></div>
+    </section>
+    <section>
+      <div id="shadowed-stage">
+        <div id="shadowed-surface" class="surface"><form id="shadowed-form"><button id="shadowed-submit" class="wide" type="submit">Submit in a form with shadowed members: drag me</button></form></div>
+      </div>
     </section>
     <section>
       <div id="gutter-stage">

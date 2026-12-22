@@ -21,9 +21,9 @@
 // release, another pointer let go meanwhile, clicks made by script while a real release ends a swipe, pointer capture,
 // an outer host drawn as display: contents or overflowed by its content), the click guard against a sink that throws,
 // lays the page out again or keeps it busy past the swallow window, and a shadow host holding the pointer, concurrent
-// bindings and script input during a real release, where a
-// swipe's events go when a slotted pressed element moves or the pager sits in a shadow root under the surface, and
-// scrollbar gutters on both edges under a scale.
+// bindings and script input during a real release, forms whose controls shadow their own members, where a swipe's
+// events go when a slotted pressed element moves or the pager sits in a shadow root under the surface, and scrollbar
+// gutters on both edges under a scale.
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
@@ -81,6 +81,9 @@ const executablePath = findChromium();
 // Headless Chromium hides scrollbars by default; the scrollbar checks need real ones.
 const browser = await chromium.launch({ executablePath, headless: true, ignoreDefaultArgs: ["--hide-scrollbars"] });
 
+/** The longest a scene may take. */
+const SCENE_LIMIT_MS = 180_000;
+
 async function scene(name, path, run, viewport = { width: 1280, height: 1000 }) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
@@ -88,12 +91,21 @@ async function scene(name, path, run, viewport = { width: 1280, height: 1000 }) 
   page.on("pageerror", (error) => errors.push(String(error)));
   await page.goto(new URL(path, base).href, { waitUntil: "load", timeout: 120_000 });
   await page.waitForFunction(() => customElements.get("phone-sim") !== undefined, null, { timeout: 60_000 });
+  let timer;
+  // A page caught in an endless loop answers nothing: the scene fails instead of waiting for it.
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`no end after ${SCENE_LIMIT_MS / 1000} s`)), SCENE_LIMIT_MS);
+  });
   try {
     // A scene that makes an error on purpose takes it out of `errors` and checks it there.
-    await run(page, errors);
+    const running = run(page, errors);
+    running.catch(() => {});
+    await Promise.race([running, deadline]);
   } catch (error) {
     failed += 1;
     console.log(`FAIL  ${name}: ${error instanceof Error ? error.stack : error}`);
+  } finally {
+    clearTimeout(timer);
   }
   check(`${name}: no page errors`, errors, []);
   await context.close();
@@ -930,6 +942,100 @@ await scene("concurrent bindings and script input during a real release", "/edge
   await page.mouse.click(submit.x + 20, submit.y + submit.height / 2);
   const plain = await state();
   check("then a plain click on the submit button submits", [plain.clicks, plain.submits - sent], [["submit:1", "host:1"], 1]);
+});
+
+// 8g. Script input against a real release, and forms that shadow their own members, each case one check. (1) Two
+// bindings, on the same surface or surface + form, dragged 100 px and 14 px: the first makes a synthetic pointerdown
+// inside its last call and detaches, before or after it; the second ends as usual (never "buttons-lost") and swallows
+// the button's click. (2) Scene (3) of 8f made by script twice over, both drags ended by the same pointerup event: the
+// click on the outer host is swallowed both times. (3) An onEnd that runs a whole synthetic drag, whose click comes
+// 8 ms later, after the browser's own: both clicks are swallowed. (4) A form with hidden controls named like its own
+// members (getRootNode, contains, parentElement and more), a binding on it and one on the surface around it: both end,
+// no page error, no window listener or swiping mark is left, the submit button's click is swallowed, and a plain click
+// after it submits.
+await scene("script input against a real release, and forms that shadow their members", "/edges.html", async (page, errors) => {
+  await scrollTo(page, "#shared-stage");
+  const state = () =>
+    page.evaluate(() => {
+      const s = window.phoneSimEdges.shared;
+      return { clicks: s.clicks.slice(), calls: s.calls.slice(), arrivals: s.arrivals.slice(), submits: s.submits() };
+    });
+  const plan = (p) =>
+    page.evaluate((x) => {
+      const s = window.phoneSimEdges.shared;
+      s.clicks.length = 0;
+      s.calls.length = 0;
+      s.plan(x);
+    }, p);
+  const cleanup = () => page.evaluate(() => window.phoneSimEdges.shared.cleanup());
+  const submit = await page.evaluate(() => window.phoneSimEdges.shared.box("submit"));
+  const from = { x: submit.x + submit.width - 30, y: submit.y + submit.height / 2 };
+
+  for (const [secondOn, where] of [
+    ["surface", "surface + surface"],
+    ["form", "surface + form"],
+  ]) {
+    for (const [inWhat, how, dx, last] of [
+      ["end", "onEnd (100 px drag)", -100, "end"],
+      ["cancel", "a short drag's onCancel (14 px)", -14, "cancel:short-drag"],
+    ]) {
+      for (const detachFirst of [false, true]) {
+        const sent = (await state()).submits;
+        await plan({ mode: "press-detach", in: inWhat, secondOn, detachFirst });
+        await drag(page, from, dx, 0);
+        const s = await state();
+        check(
+          `two bindings (${where}), the first making a synthetic pointerdown in ${how} and detaching ${detachFirst ? "before" : "after"} it: both end as usual, 0 clicks, 0 submissions`,
+          [s.calls, s.clicks, s.submits - sent],
+          [["first:start", "second:start", `first:${last}`, `second:${last}`], [], 0],
+        );
+        await cleanup();
+      }
+    }
+
+    const rounds = await page.evaluate((on) => window.phoneSimEdges.shared.reuseRelease(on), secondOn);
+    const round = { calls: ["first:end", "second:end"], hits: ["sibling", "inner-host"], clicks: [] };
+    check(`two bindings (${where}), one synthetic pointerup ending two drags, the first binding laying the page out again and detaching in each: the outer host's click is swallowed both times`, rounds, [round, round]);
+  }
+
+  {
+    const sent = (await state()).submits;
+    await plan({ mode: "late-script-click" });
+    await drag(page, from, -100, 0);
+    const s = await state();
+    check(
+      "a synthetic drag inside onEnd, its click 8 ms later: the browser's click comes first, both are swallowed, 0 submissions",
+      [s.arrivals, s.calls, s.clicks, s.submits - sent],
+      [["browser", "script"], ["start", "end", "start", "end"], [], 0],
+    );
+    await cleanup();
+  }
+
+  await scrollTo(page, "#shadowed-stage");
+  const button = await rectOf(page, "#shadowed-submit");
+  const start = { x: button.x + button.width - 30, y: button.y + button.height / 2 };
+  const shadowed = () =>
+    page.evaluate(() => {
+      const s = window.phoneSimEdges.shadowed;
+      return { calls: s.calls.slice(), submits: s.submits(), listeners: window.phoneSimWindowListeners(), swiping: document.documentElement.hasAttribute("data-phone-sim-swiping") };
+    });
+  const members = ["getRootNode", "contains", "parentElement", "parentNode", "assignedSlot", "hasPointerCapture", "getBoundingClientRect", "querySelectorAll", "ownerDocument", "isConnected", "matches", "getAttribute"];
+  // `parentElement` alone comes last: a walk up through it never ends, and takes the page with it.
+  for (const names of [["getRootNode"], ["contains"], ["getBoundingClientRect"], ["matches"], ["getAttribute"], members, ["parentElement"]]) {
+    const before = await shadowed();
+    const thrown = errors.length;
+    await page.evaluate((n) => window.phoneSimEdges.shadowed.shadow(n), names);
+    await drag(page, start, -100, 0);
+    const after = await shadowed();
+    await page.mouse.click(button.x + 20, start.y);
+    const plain = await shadowed();
+    check(
+      `a form with hidden controls named ${names.join(", ")}: both bindings end, no page error, nothing left behind, 0 submissions, then a plain click submits`,
+      { calls: after.calls, errors: errors.slice(thrown), listeners: after.listeners, swiping: after.swiping, submits: [after.submits - before.submits, plain.submits - after.submits] },
+      { calls: ["surface:start", "form:start", "surface:end", "form:end"], errors: [], listeners: before.listeners, swiping: false, submits: [0, 1] },
+    );
+    await page.evaluate(() => window.phoneSimEdges.shadowed.cleanup());
+  }
 });
 
 // 9. Scrollbar gutters on both edges (`scrollbar-gutter: stable both-edges`), with borders, under transform: scale.

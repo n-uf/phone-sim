@@ -5,9 +5,9 @@
 // element moved out of its surface), the click guard's host settled from the release (clicks made while the sink
 // hears the end, a stopped release, another pointer let go meanwhile), the click guard against a sink that throws,
 // lays the page out again or keeps it busy, and a shadow host holding the pointer, concurrent bindings and script
-// input during a real release, where a swipe's events go (a
-// slotted pressed card moved to another slot or out of every slot, a pager in a shadow root under the surface) and a
-// scaled list with scrollbar gutters on both edges. The spec reads `window.phoneSimEdges`.
+// input during a real release, a form whose controls shadow its own members, where a swipe's events go (a slotted
+// pressed card moved to another slot or out of every slot, a pager in a shadow root under the surface) and a scaled
+// list with scrollbar gutters on both edges. The spec reads `window.phoneSimEdges`.
 import "@n-uf/phone-sim/styles.css";
 import "@n-uf/phone-sim/element/register";
 import { createBrowserClock, pagedSwipeOn } from "@n-uf/motion/browser";
@@ -446,7 +446,11 @@ const planStack = (plan: StackPlan): void => {
 // (2) two bindings on the surface with pointer capture on the submit button, the first busy-waiting 130 ms and ending
 //     the second with a synthetic pointerup, then a counted composed script click on the surface at mouseup;
 // (3) two bindings (both on the surface, or surface + form), pointerup stopped at document capture, the first
-//     translating the inner host down 90 px and detaching itself inside onEnd.
+//     translating the inner host down 90 px and detaching itself inside onEnd;
+// (4) two bindings, the first making a synthetic pointerdown inside onEnd or a short drag's onCancel and detaching
+//     itself, before or after it;
+// (5) an onEnd that runs a whole synthetic drag, whose click comes 8 ms later, after the browser's own;
+// (6) scene (3) twice over with synthetic drags that end with one and the same pointerup event.
 const sharedHost = byId("shared-host");
 const sharedOuter = sharedHost.attachShadow({ mode: "closed" });
 sharedOuter.innerHTML = `<style>:host { display: block; } .inner-host { display: block; } .sibling { display: block; width: 140px; height: 48px; margin: 10px 0 0; }</style><div class="inner-host"></div><button class="sibling" type="button">Sibling in the closed root</button>`;
@@ -482,7 +486,28 @@ const sharedPart = (element: Element | null): string =>
 type SharedPlan =
   | { readonly mode: "repress"; readonly in: "end" | "cancel" }
   | { readonly mode: "mixed-claims" }
-  | { readonly mode: "relayout-detach"; readonly secondOn: "surface" | "form" };
+  | { readonly mode: "relayout-detach"; readonly secondOn: "surface" | "form" }
+  | { readonly mode: "press-detach"; readonly in: "end" | "cancel"; readonly secondOn: "surface" | "form"; readonly detachFirst: boolean }
+  | { readonly mode: "late-script-click" };
+
+/** The clicks the window sees, before the click guard does: `browser` or `script`, in the order they come. */
+const sharedArrivals: string[] = [];
+
+/** A primary left mouse event made by script. */
+const scriptPointer = (type: "pointerdown" | "pointermove" | "pointerup", x: number, y: number): PointerEvent =>
+  new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    pointerId: 1,
+    pointerType: "mouse",
+    isPrimary: true,
+    button: type === "pointermove" ? -1 : 0,
+    buttons: type === "pointerup" ? 0 : 1,
+    clientX: x,
+    clientY: y,
+  });
+const scriptClick = (): MouseEvent => new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, detail: 1 });
 
 let cleanupShared: () => void = () => {};
 const planShared = (plan: SharedPlan): void => {
@@ -582,6 +607,62 @@ const planShared = (plan: SharedPlan): void => {
     return;
   }
 
+  if (plan.mode === "press-detach") {
+    const ending = (name: string, last: () => void): MouseSwipeSink => ({
+      onStart: () => sharedCalls.push(`${name}:start`),
+      onEnd: () => {
+        sharedCalls.push(`${name}:end`);
+        if (plan.in === "end") last();
+      },
+      onCancel: (e) => {
+        sharedCalls.push(`${name}:cancel:${e.reason}`);
+        if (e.reason === "short-drag" && plan.in === "cancel") last();
+      },
+    });
+    const detach: () => void = attachMouseSwipe(shared.surface, {
+      sink: ending("first", () => {
+        if (plan.detachFirst) detach();
+        const r = shared.submit.getBoundingClientRect();
+        shared.submit.dispatchEvent(scriptPointer("pointerdown", r.x + 20, r.y + r.height / 2));
+        if (!plan.detachFirst) detach();
+      }),
+    });
+    cleanups.push(detach);
+    cleanups.push(attachMouseSwipe(plan.secondOn === "surface" ? shared.surface : shared.form, { sink: ending("second", () => {}) }));
+    return;
+  }
+
+  if (plan.mode === "late-script-click") {
+    sharedArrivals.length = 0;
+    const onClick = (event: MouseEvent): void => {
+      sharedArrivals.push(event.isTrusted ? "browser" : "script");
+    };
+    window.addEventListener("click", onClick, { capture: true });
+    cleanups.push(() => window.removeEventListener("click", onClick, { capture: true }));
+    let ran = false;
+    cleanups.push(
+      attachMouseSwipe(shared.surface, {
+        sink: {
+          onStart: () => sharedCalls.push("start"),
+          onEnd: () => {
+            sharedCalls.push("end");
+            if (ran) return;
+            ran = true;
+            const r = shared.submit.getBoundingClientRect();
+            const x = r.x + r.width / 2;
+            const y = r.y + r.height / 2;
+            shared.submit.dispatchEvent(scriptPointer("pointerdown", x, y));
+            shared.submit.dispatchEvent(scriptPointer("pointermove", x - 30, y));
+            shared.submit.dispatchEvent(scriptPointer("pointermove", x - 60, y));
+            shared.submit.dispatchEvent(scriptPointer("pointerup", x - 60, y));
+            setTimeout(() => shared.submit.dispatchEvent(scriptClick()), 8);
+          },
+        },
+      }),
+    );
+    return;
+  }
+
   document.addEventListener("pointerup", stopRelease, { capture: true });
   cleanups.push(() => document.removeEventListener("pointerup", stopRelease, { capture: true }));
   let detachFirst = (): void => {};
@@ -614,6 +695,33 @@ const planShared = (plan: SharedPlan): void => {
   cleanups.push(() => window.removeEventListener("mouseup", onMouseUp, { capture: true }));
 };
 
+/**
+ * Two drags made by script from the submit button onto the sibling, in scene (3), each ended by the same `pointerup`
+ * event and followed by a click on the outer host, where the browser would send it. Per drag: the sinks' last calls,
+ * what the hit test found before and after the first binding moved the inner host, and the clicks the host heard. In
+ * one go, as the event keeps the time it was made at.
+ */
+const reuseSharedRelease = (secondOn: "surface" | "form"): Array<{ readonly calls: string[]; readonly hits: string[]; readonly clicks: string[] }> => {
+  const from = shared.submit.getBoundingClientRect();
+  const to = shared.sibling.getBoundingClientRect();
+  const x = to.x + to.width / 2;
+  const y = to.y + to.height / 2;
+  const up = scriptPointer("pointerup", x, y);
+  return [0, 1].map(() => {
+    sharedCalls.length = 0;
+    sharedClicks.length = 0;
+    planShared({ mode: "relayout-detach", secondOn });
+    shared.submit.dispatchEvent(scriptPointer("pointerdown", from.right - 30, from.y + from.height / 2));
+    shared.submit.dispatchEvent(scriptPointer("pointermove", from.right - 70, from.y + from.height / 2));
+    shared.sibling.dispatchEvent(scriptPointer("pointermove", x, y));
+    shared.sibling.dispatchEvent(up);
+    shared.host.dispatchEvent(scriptClick());
+    const result = { calls: sharedCalls.filter((call) => call.endsWith(":end")), hits: sharedHits.slice(), clicks: sharedClicks.slice() };
+    cleanupShared();
+    return result;
+  });
+};
+
 const finishSharedScriptClick = (): void => {
   const r = shared.submit.getBoundingClientRect();
   shared.submit.dispatchEvent(
@@ -631,6 +739,37 @@ const finishSharedScriptClick = (): void => {
     }),
   );
   shared.submit.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, detail: 1 }));
+};
+
+// A submit button in a form on a surface, a binding on each, the form holding hidden controls named like its own
+// members: `form.parentElement` is then the control of that name.
+const shadowedForm = byId<HTMLFormElement>("shadowed-form");
+const shadowedCalls: string[] = [];
+let shadowedSubmits = 0;
+shadowedForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  shadowedSubmits += 1;
+});
+let cleanupShadowed: () => void = () => {};
+const shadowMembers = (names: readonly string[]): void => {
+  const inputs = names.map((name) => {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    return input;
+  });
+  shadowedForm.append(...inputs);
+  shadowedCalls.length = 0;
+  const on = (name: string): MouseSwipeSink => ({
+    onStart: () => shadowedCalls.push(`${name}:start`),
+    onEnd: () => shadowedCalls.push(`${name}:end`),
+    onCancel: (e) => shadowedCalls.push(`${name}:cancel:${e.reason}`),
+  });
+  const detach = [attachMouseSwipe(byId("shadowed-surface"), { sink: on("surface") }), attachMouseSwipe(shadowedForm, { sink: on("form") })];
+  cleanupShadowed = () => {
+    for (const fn of detach) fn();
+    for (const input of inputs) input.remove();
+  };
 };
 
 // A closed shadow host whose surface shows its slotted pager, with another slot beside the surface. Mid-swipe the
@@ -751,7 +890,15 @@ Object.assign(window, {
       box: (part: "submit" | "sibling") => box(part === "submit" ? shared.submit : shared.sibling),
       plan: planShared,
       finishScriptClick: finishSharedScriptClick,
+      reuseRelease: reuseSharedRelease,
+      arrivals: sharedArrivals,
       cleanup: () => cleanupShared(),
+    },
+    shadowed: {
+      calls: shadowedCalls,
+      submits: () => shadowedSubmits,
+      shadow: shadowMembers,
+      cleanup: () => cleanupShadowed(),
     },
     moved: {
       heard: movedPager.heard,
