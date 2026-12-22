@@ -1,0 +1,221 @@
+/*
+ * @n-uf/phone-sim styles.
+ *
+ * Unlayered on purpose: a reset outside any cascade layer (such as Tailwind v3's Preflight, `* { border-width: 0 }`)
+ * beats every layered rule, so a layered frame would lose its border. These selectors are attribute selectors,
+ * specificity (0,1,0) and up: they beat a `*` reset and any `@layer base`, and stay easy to override with the
+ * `--phone-sim-*` custom properties below.
+ *
+ * Theme (set on the frame or any ancestor):
+ *   --phone-sim-bg            frame background            default transparent
+ *   --phone-sim-ink           time and icons              default currentColor
+ *   --phone-sim-border-color  frame border                default currentColor at 20 %
+ *   --phone-sim-cutout-bg     island, notch, camera       default #050506
+ *   --phone-sim-cutout-ring   inner ring of the cutout    default transparent (rgba(255,255,255,0.2) on surface="dark")
+ *   --phone-sim-gap           gap between header and content   default 2px
+ *
+ * Centring the frame is the page's job: nothing here sets `margin: auto` or `align-self`.
+ */
+
+phone-sim {
+  display: block;
+}
+
+[data-phone-sim="active"] {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--phone-sim-gap, 2px);
+  /* Sized by its preset and clamped to its container, never squeezed by flex siblings. */
+  flex-shrink: 0;
+  width: var(--phone-sim-width);
+  height: var(--phone-sim-height);
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  border-style: solid;
+  border-width: var(--phone-sim-bezel, 1px);
+  border-color: rgba(128, 128, 128, 0.25);
+  border-color: var(--phone-sim-border-color, color-mix(in srgb, currentColor 20%, transparent));
+  border-radius: var(--phone-sim-radius, 40px);
+  padding: var(--phone-sim-safe-top, 2px) var(--phone-sim-safe-right, 2px) var(--phone-sim-safe-bottom, 2px) var(--phone-sim-safe-left, 2px);
+  background: var(--phone-sim-bg, transparent);
+  color: var(--phone-sim-ink, currentColor);
+}
+
+[data-phone-sim="active"][data-phone-sim-fit="none"] {
+  max-width: none;
+  max-height: none;
+}
+
+[data-phone-sim="active"][data-phone-sim-fit="scale"] {
+  max-width: none;
+  max-height: none;
+  transform: scale(var(--phone-sim-scale, 1));
+  transform-origin: top left;
+}
+
+/* Inactive: no box rules at all, so the children lay out exactly as without the frame. */
+[data-phone-sim="inactive"] > [slot="header"] {
+  display: none;
+}
+
+/* Chrome. */
+
+[data-phone-sim="active"] > [data-phone-sim-status-bar] {
+  box-sizing: border-box;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--phone-sim-status-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 var(--phone-sim-status-padding-bottom, 0px);
+  margin: 0;
+  order: -2;
+  color: var(--phone-sim-ink, currentColor);
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+[data-phone-sim-status-bar] > [data-phone-sim-time] {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--phone-sim-status-track);
+  padding-left: 8px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-phone-sim-status-bar] > [data-phone-sim-indicators] {
+  box-sizing: border-box;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: var(--phone-sim-status-track);
+  padding-right: 8px;
+}
+
+[data-phone-sim-indicators] > svg {
+  display: block;
+  flex: none;
+}
+
+[data-phone-sim-status-bar] > [data-phone-sim-cutout] {
+  box-sizing: border-box;
+  position: absolute;
+  top: var(--phone-sim-cutout-top);
+  left: calc(50% - var(--phone-sim-cutout-width) / 2);
+  width: var(--phone-sim-cutout-width);
+  height: var(--phone-sim-cutout-height);
+  border-radius: var(--phone-sim-cutout-radius);
+  background: var(--phone-sim-cutout-bg, #050506);
+  box-shadow: inset 0 0 0 1px var(--phone-sim-cutout-ring, transparent);
+}
+
+[data-phone-sim-surface="dark"] > [data-phone-sim-status-bar] > [data-phone-sim-cutout] {
+  box-shadow: inset 0 0 0 1px var(--phone-sim-cutout-ring, rgba(255, 255, 255, 0.2));
+}
+
+/* Landscape: a compact bar along the top, the cutout on the left edge, centred. */
+[data-phone-sim-orientation="landscape"] > [data-phone-sim-status-bar] {
+  bottom: 0;
+  height: auto;
+  align-items: flex-start;
+  padding: 0 calc(var(--phone-sim-inset, 2px) + 8px) 0 var(--phone-sim-safe-left, 2px);
+  pointer-events: none;
+}
+
+[data-phone-sim-orientation="landscape"] > [data-phone-sim-status-bar] > [data-phone-sim-time],
+[data-phone-sim-orientation="landscape"] > [data-phone-sim-status-bar] > [data-phone-sim-indicators] {
+  display: flex;
+  align-items: center;
+  width: auto;
+  height: var(--phone-sim-status-height);
+  padding: 0;
+}
+
+[data-phone-sim-orientation="landscape"] > [data-phone-sim-status-bar] > [data-phone-sim-cutout] {
+  top: calc(50% - var(--phone-sim-cutout-height) / 2);
+  left: var(--phone-sim-cutout-left);
+}
+
+[data-phone-sim="active"] > [data-phone-sim-header] {
+  box-sizing: border-box;
+  flex: none;
+  order: -1;
+  cursor: default;
+}
+
+[data-phone-sim="active"] > [slot="header"] {
+  order: -1;
+  cursor: default;
+}
+
+[data-phone-sim="active"] > [data-phone-sim-home-indicator] {
+  box-sizing: border-box;
+  position: absolute;
+  bottom: var(--phone-sim-home-offset);
+  left: calc(50% - var(--phone-sim-home-width) / 2);
+  width: var(--phone-sim-home-width);
+  height: var(--phone-sim-home-height);
+  border-radius: 999px;
+  background: var(--phone-sim-ink, currentColor);
+  order: 999;
+  cursor: default;
+}
+
+/* Chrome fades in when the frame turns on (opacity only: no layout change), unless motion is reduced. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-phone-sim="active"] > :is([data-phone-sim-status-bar], [data-phone-sim-header], [data-phone-sim-home-indicator]) {
+    animation: phone-sim-chrome-in 160ms ease-out;
+  }
+}
+
+@keyframes phone-sim-chrome-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The mouse swipe. */
+
+[data-phone-sim-swipe] {
+  cursor: grab;
+}
+
+[data-phone-sim-swipe] :is(input, textarea, pre, [contenteditable]:not([contenteditable="false"])) {
+  cursor: text;
+}
+
+[data-phone-sim-swipe] > :is([data-phone-sim-status-bar], [data-phone-sim-header], [data-phone-sim-home-indicator]) {
+  cursor: default;
+}
+
+[data-phone-sim-swiping],
+[data-phone-sim-swiping] * {
+  cursor: grabbing !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+html[data-phone-sim-overscroll="x"] {
+  overscroll-behavior-x: none;
+}
+
+html[data-phone-sim-overscroll="y"] {
+  overscroll-behavior-y: none;
+}
+
+html[data-phone-sim-overscroll="both"] {
+  overscroll-behavior: none;
+}
