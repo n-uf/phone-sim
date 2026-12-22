@@ -33,6 +33,10 @@ export interface MouseSwipeExclusions {
 export const isElement = (node: unknown): node is Element =>
   typeof node === "object" && node !== null && (node as { nodeType?: unknown }).nodeType === 1;
 
+/** Whether a node is a shadow root (a document fragment with a host), across documents and realms. */
+export const isShadowRoot = (node: unknown): node is ShadowRoot =>
+  typeof node === "object" && node !== null && (node as { nodeType?: unknown }).nodeType === 11 && isElement((node as { host?: unknown }).host);
+
 /** Whether a keep attribute's value keeps `axis`. */
 export function keepsAxis(value: string | null, axis: SwipeAxis): boolean {
   if (value === null) return false;

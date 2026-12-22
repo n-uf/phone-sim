@@ -128,9 +128,12 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     guard = null;
   };
 
-  /** Swallows the click the browser makes of a swipe's press and release on this surface, if it comes by `timeStamp + 100`. */
-  const armGuard = (timeStamp: number): void => {
-    guard = armClickSwallow(view, timeStamp + CLICK_SWALLOW_MS, surface);
+  /**
+   * Swallows the click the browser makes of a swipe's press and release on this surface, if it comes by
+   * `timeStamp + 100`. `up` is the release, which tells a click on a shadow host the swipe made from one it did not.
+   */
+  const armGuard = (timeStamp: number, up: PointerEvent | undefined): void => {
+    guard = armClickSwallow(view, timeStamp + CLICK_SWALLOW_MS, surface, up);
   };
 
   const targetOf = (p: Press): Element => {
@@ -167,7 +170,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
    * The press is over: the button is up at `at`, or lost (`at === null`, a swipe is cancelled with `lost`). The press
    * ends (window listeners off, the swiping mark released) before the sink hears of it, so the sink may tear down.
    */
-  const finish = (timeStamp: number | null, at: { readonly x: number; readonly y: number } | null, lost: MouseSwipeCancelReason): void => {
+  const finish = (timeStamp: number | null, at: { readonly x: number; readonly y: number } | null, lost: MouseSwipeCancelReason, up?: PointerEvent): void => {
     const p = press;
     if (p === null) return;
     const wasSwiping = p.phase === "swiping";
@@ -190,7 +193,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
       }
     }
     endPress();
-    if (decided && timeStamp !== null && !torn) armGuard(timeStamp);
+    if (decided && timeStamp !== null && !torn) armGuard(timeStamp, up);
     last?.();
   };
 
@@ -232,7 +235,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
 
   const onUp = (event: PointerEvent): void => {
     if (press === null || event.pointerId !== press.pointerId || event.button !== 0) return;
-    finish(event.timeStamp, { x: event.clientX, y: event.clientY }, "short-drag");
+    finish(event.timeStamp, { x: event.clientX, y: event.clientY }, "short-drag", event);
   };
 
   const onPointerCancel = (event: PointerEvent): void => {

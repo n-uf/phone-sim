@@ -205,3 +205,110 @@ describe("surfaces in shadow roots", () => {
     detach();
   });
 });
+
+describe("a surface nested in shadow roots", () => {
+  /** document > host (closed root) > [inner host (open root) > [surface > button, sibling], sibling]. */
+  function openInClosed(): { host: HTMLElement; button: HTMLElement; outerSibling: HTMLElement; innerSibling: HTMLElement; surface: HTMLElement } {
+    document.body.innerHTML = `<div id="host"></div>`;
+    const host = document.getElementById("host") as HTMLElement;
+    const outer = host.attachShadow({ mode: "closed" });
+    outer.innerHTML = `<div id="inner-host"></div><button id="outer-sibling">outer sibling</button>`;
+    const inner = (outer.getElementById("inner-host") as HTMLElement).attachShadow({ mode: "open" });
+    inner.innerHTML = `<div id="surface"><button id="b">b</button></div><button id="inner-sibling">inner sibling</button>`;
+    return {
+      host,
+      button: inner.getElementById("b") as HTMLElement,
+      outerSibling: outer.getElementById("outer-sibling") as HTMLElement,
+      innerSibling: inner.getElementById("inner-sibling") as HTMLElement,
+      surface: inner.getElementById("surface") as HTMLElement,
+    };
+  }
+
+  it("open in closed: counted clicks on a sibling in either root pass and keep the claim; the dragged button's is swallowed", () => {
+    const s = openInClosed();
+    const detach = attachMouseSwipe(s.surface, { sink: recordingSink(() => 0).sink });
+    drag(s.button);
+    expect(clickReaches(s.outerSibling, 50)).toBe(true);
+    expect(clickReaches(s.innerSibling, 52)).toBe(true);
+    expect(pendingSwallow(win)).toBeDefined();
+    expect(clickReaches(s.button, 56)).toBe(false);
+    expect(pendingSwallow(win)).toBeUndefined();
+    detach();
+  });
+
+  it("released on the surface: a counted click on the outer host passes and keeps the claim", () => {
+    const s = openInClosed();
+    const detach = attachMouseSwipe(s.surface, { sink: recordingSink(() => 0).sink });
+    drag(s.button);
+    expect(clickReaches(s.host, 50)).toBe(true);
+    expect(clickReaches(s.button, 56)).toBe(false);
+    detach();
+  });
+
+  it("a short drag (cancelled) arms the guard the same way", () => {
+    const s = openInClosed();
+    const rec = recordingSink(() => 0);
+    const detach = attachMouseSwipe(s.surface, { sink: rec.sink });
+    pointer(s.button, "pointerdown", { x: 400, y: 300, t: 0 });
+    pointer(s.button, "pointermove", { x: 390, y: 300, t: 16 });
+    pointer(s.button, "pointerup", { x: 390, y: 300, t: 32, buttons: 0 });
+    expect(rec.calls.at(-1)).toMatchObject({ kind: "cancel", reason: "short-drag" });
+    expect(clickReaches(s.outerSibling, 40)).toBe(true);
+    expect(clickReaches(s.button, 44)).toBe(false);
+    detach();
+  });
+
+  it("released on a sibling right under the closed root: the click on its host is swallowed; the next one passes", () => {
+    document.body.innerHTML = `<div id="host"></div>`;
+    const host = document.getElementById("host") as HTMLElement;
+    const root = host.attachShadow({ mode: "closed" });
+    root.innerHTML = `<div id="surface"><button id="b">b</button></div><button id="sibling">sibling</button>`;
+    const button = root.getElementById("b") as HTMLElement;
+    const sibling = root.getElementById("sibling") as HTMLElement;
+    const detach = attachMouseSwipe(root.getElementById("surface") as HTMLElement, { sink: recordingSink(() => 0).sink });
+    pointer(button, "pointerdown", { x: 400, y: 300, t: 0 });
+    pointer(button, "pointermove", { x: 360, y: 300, t: 16 });
+    pointer(sibling, "pointerup", { x: 360, y: 300, t: 32, buttons: 0 });
+    // The browser's click goes to the host, the nearest element holding both.
+    expect(clickReaches(host, 40)).toBe(false);
+    pointer(sibling, "pointerdown", { x: 360, y: 300, t: 60 });
+    expect(clickReaches(host, 64)).toBe(true);
+    detach();
+  });
+
+  // happy-dom routes no event through a slot, so a press on a slotted element never reaches the surface here; the
+  // browser spec drags slotted buttons.
+  it("released on a light-DOM child of the host slotted outside the surface: the click on the host is swallowed", () => {
+    document.body.innerHTML = `<div id="host"><button id="other" slot="out">other</button></div>`;
+    const host = document.getElementById("host") as HTMLElement;
+    const root = host.attachShadow({ mode: "closed" });
+    root.innerHTML = `<slot name="out"></slot><div id="surface"><button id="b">b</button></div>`;
+    const button = root.getElementById("b") as HTMLElement;
+    const other = document.getElementById("other") as HTMLElement;
+    const detach = attachMouseSwipe(root.getElementById("surface") as HTMLElement, { sink: recordingSink(() => 0).sink });
+    pointer(button, "pointerdown", { x: 400, y: 300, t: 0 });
+    pointer(button, "pointermove", { x: 360, y: 300, t: 16 });
+    pointer(other, "pointerup", { x: 360, y: 300, t: 32, buttons: 0 });
+    expect(clickReaches(host, 40)).toBe(false);
+    pointer(other, "pointerdown", { x: 360, y: 300, t: 60 });
+    expect(clickReaches(other, 64)).toBe(true);
+    detach();
+  });
+
+  it("no listener lingers in the shadow roots once the release has gone through, nor after the guard goes", () => {
+    const s = openInClosed();
+    const outerRoot = s.outerSibling.getRootNode() as unknown as Win;
+    const innerRoot = s.innerSibling.getRootNode() as unknown as Win;
+    const spies = [spyListeners(outerRoot), spyListeners(innerRoot)];
+    try {
+      const detach = attachMouseSwipe(s.surface, { sink: recordingSink(() => 0).sink });
+      drag(s.button);
+      for (const spy of spies) expect(spy.active().map((r) => r.type)).toEqual(["click"]);
+      expect(clickReaches(s.button, 56)).toBe(false);
+      for (const spy of spies) expect(spy.active()).toEqual([]);
+      detach();
+    } finally {
+      for (const spy of spies) spy.restore();
+    }
+  });
+});
