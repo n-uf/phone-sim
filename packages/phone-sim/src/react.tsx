@@ -71,11 +71,20 @@ export const PhoneSim = React.forwardRef<HTMLDivElement, PhoneSimProps>(function
   const latest = React.useRef<PhoneSimOptions>(opts);
   latest.current = opts;
 
+  // A callback ref may return a cleanup (React 19): it is handed back, so React calls it instead of `ref(null)`.
   const setRoot = React.useCallback(
-    (node: HTMLDivElement | null) => {
+    (node: HTMLDivElement | null): (() => void) | undefined => {
       root.current = node;
-      if (typeof ref === "function") ref(node);
-      else if (ref != null) ref.current = node;
+      if (typeof ref === "function") {
+        const cleanup: unknown = (ref as (instance: HTMLDivElement | null) => unknown)(node);
+        if (typeof cleanup !== "function") return undefined;
+        return () => {
+          root.current = null;
+          (cleanup as () => void)();
+        };
+      }
+      if (ref != null) ref.current = node;
+      return undefined;
     },
     [ref],
   );
