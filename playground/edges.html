@@ -101,6 +101,24 @@
         width: 360px;
         height: 48px;
       }
+      #lifecycle {
+        display: grid;
+        gap: 16px;
+        padding: 16px;
+        background: #e4e4ea;
+      }
+      #lifecycle .surface {
+        width: auto;
+        height: auto;
+      }
+      .life-pager {
+        overflow: hidden;
+        background: #fff;
+      }
+      .life-card {
+        display: block;
+        padding: 24px;
+      }
     </style>
   </head>
   <body>
@@ -127,6 +145,18 @@
         <div id="open-host"></div>
         <div id="closed-host"></div>
         <button id="closed-outside" type="button">Outside the closed host</button>
+      </div>
+    </section>
+    <section>
+      <div id="lifecycle">
+        <div id="dual-surface" class="surface"><button id="dual-button" class="wide" type="button">Two bindings, one composed sink: drag me</button></div>
+        <div id="oic-host"></div>
+        <form id="slot-form"><div id="slot-host"><button id="slot-submit" class="wide" type="submit">Slotted submit button: drag me</button><button id="slot-other" slot="out" type="button">Other slot</button></div></form>
+        <div id="direct-host"></div>
+        <div id="slot-pager-stage"><div id="slot-pager-host"><div id="slot-pager" class="life-pager"><span id="slot-card" class="life-card">Slotted pager: drag me</span></div></div></div>
+        <div id="life-stage">
+          <phone-sim id="life-phone" preset="iphone" orientation="landscape"><div id="life-pager" class="life-pager"><div id="life-holder"><span id="life-card" class="life-card">Pager in a frame: drag me</span></div></div></phone-sim>
+        </div>
       </div>
     </section>
     <section>

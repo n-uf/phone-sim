@@ -15,8 +15,9 @@
 // plain click not; the cursors; the overscroll and swiping marks; `fit="scale"` coordinates; toggling the frame
 // off and on without remounting, scrolling or blurring the content; and, on edges.html, the landscape chrome taking
 // its presses, every preset's status bar at 320 px without overlaps, the click guard (element.click() during the
-// release, expiry with no click, sibling surfaces, a release outside the surface), and scrollbar gutters on both
-// edges under a scale.
+// release, expiry with no click, sibling surfaces, a release outside the surface), the lifecycle of a press (bindings
+// sharing a composed sink, nested and closed shadow roots, slotted buttons, frames and hosts removed or put back
+// mid-swipe), and scrollbar gutters on both edges under a scale.
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
@@ -456,6 +457,131 @@ await scene("click guard claims", "/edges.html", async (page) => {
     await page.mouse.click(r.x + 20, r.y + r.height / 2);
     check(`${mode} shadow root: then a plain click on the button counts`, await edges(page, "claimClicks"), [{ target: `${mode}-drag`, detail: 1 }]);
   }
+});
+
+// 8c. The lifecycle of a press. Two bindings on one surface sharing a composed sink each get their own start and their
+// own end or cancel. A surface in an open root inside a closed one: a counted click on a sibling in either root passes
+// and keeps the guard, after a swipe that ends or one cancelled by Escape, while the dragged button's own click is
+// swallowed. A slotted submit button dragged: its click is swallowed and the form is not submitted. Released on another
+// slot's element, or on a closed root's direct child beside the surface: the browser's click on the host is
+// swallowed. A closed host with a slotted pager, or a <phone-sim> with a pager, removed mid-swipe: the pager hears the
+// cancel and swipes again once back. A pressed element moved out of the frame mid-swipe: the pager still hears the end.
+// A <phone-sim> put back inside the teardown cancel its removal caused: a live frame that swipes again.
+await scene("press lifecycle", "/edges.html", async (page) => {
+  await scrollTo(page, "#lifecycle");
+  const life = (key) => page.evaluate((k) => window.phoneSimEdges[k].slice(), key);
+  const resetClicks = () => page.evaluate(() => void (window.phoneSimEdges.lifeClicks.length = 0));
+  const lifeBox = (part) => page.evaluate((p) => window.phoneSimEdges.lifeBox(p), part);
+  const submits = () => page.evaluate(() => window.phoneSimEdges.submits());
+  const pagerOf = (name) => page.evaluate((n) => ({ heard: window.phoneSimEdges[n].heard.slice(), phase: window.phoneSimEdges[n].phase() }), name);
+  const callsSince = async (before) => (await life("lifeCalls")).slice(before);
+  const tally = (calls, entry) => calls.filter((c) => c === entry).length;
+
+  // Two bindings, one composed sink.
+  let before = (await life("lifeCalls")).length;
+  const dualButton = await rectOf(page, "#dual-button");
+  await drag(page, { x: dualButton.x + dualButton.width - 30, y: dualButton.y + dualButton.height / 2 }, -100, 0);
+  const dual = await callsSince(before);
+  for (const name of ["dual-a", "dual-b"]) {
+    check(`two bindings sharing a composed sink: ${name} hears 2 starts, 1 end, 1 cancel`, [tally(dual, `${name}:start`), tally(dual, `${name}:end`), tally(dual, `${name}:cancel:short-drag`)], [2, 1, 1]);
+  }
+
+  // Open root in a closed one.
+  const oic = await lifeBox("oic-drag");
+  const onOic = { x: oic.x + oic.width - 30, y: oic.y + oic.height / 2 };
+  for (const [which, escape] of [
+    ["outer", false],
+    ["inner", false],
+    ["outer", true],
+    ["inner", true],
+  ]) {
+    await resetClicks();
+    before = (await life("lifeCalls")).length;
+    await page.evaluate((w) => window.phoneSimEdges.oicClickOnRelease(w), which);
+    await drag(page, onOic, -150, 0, 8, escape ? () => page.keyboard.press("Escape") : undefined);
+    const how = escape ? "after an Escape" : "after a swipe";
+    check(`open in closed, ${how}: the swipe ${escape ? "was cancelled" : "ended"}`, (await callsSince(before)).at(-1), escape ? "oic:cancel:escape" : "oic:end");
+    check(`open in closed, ${how}: the ${which} sibling's counted click passes, the dragged button's own is swallowed`, await life("lifeClicks"), [`oic-${which}-sibling:1`]);
+  }
+  await resetClicks();
+  await page.mouse.click(oic.x + 20, oic.y + oic.height / 2);
+  check("open in closed: then a plain click on the button counts", await life("lifeClicks"), ["oic-drag:1"]);
+
+  // A slotted submit button.
+  const submit = await rectOf(page, "#slot-submit");
+  await resetClicks();
+  let sent = await submits();
+  before = (await life("lifeCalls")).length;
+  await drag(page, { x: submit.x + submit.width - 30, y: submit.y + submit.height / 2 }, -150, 0);
+  check("slotted submit button: the swipe ended", (await callsSince(before)).at(-1), "slot:end");
+  check("slotted submit button: its click is swallowed, the form not submitted", [await life("lifeClicks"), await submits()], [[], sent]);
+  await page.mouse.click(submit.x + 20, submit.y + submit.height / 2);
+  check("slotted submit button: then a plain click submits", [await life("lifeClicks"), await submits()], [["slot-host:1"], sent + 1]);
+
+  // Released on another slot's element under the same host.
+  await resetClicks();
+  sent = await submits();
+  before = (await life("lifeCalls")).length;
+  const other = await rectOf(page, "#slot-other");
+  await drag(page, { x: submit.x + 20, y: submit.y + submit.height / 2 }, other.x + other.width / 2 - (submit.x + 20), 0);
+  check("slotted button released on another slot's element: the swipe ended", (await callsSince(before)).at(-1), "slot:end");
+  check("slotted button released on another slot's element: the click on the host is swallowed", [await life("lifeClicks"), await submits()], [[], sent]);
+  await page.mouse.click(...Object.values(center(other)));
+  check("then a plain click on the other element counts", [await life("lifeClicks"), await submits()], [["slot-host:1"], sent]);
+
+  // Released on a closed root's direct child beside the surface.
+  await resetClicks();
+  const directDrag = await lifeBox("direct-drag");
+  const directSibling = await lifeBox("direct-sibling");
+  before = (await life("lifeCalls")).length;
+  await drag(page, { x: directDrag.x + 20, y: directDrag.y + directDrag.height / 2 }, directSibling.x + directSibling.width / 2 - (directDrag.x + 20), 0);
+  check("released on a closed root's direct child: the swipe ended", (await callsSince(before)).at(-1), "direct:end");
+  check("released on a closed root's direct child: the click on the host is swallowed", await life("lifeClicks"), []);
+  await page.mouse.click(...Object.values(center(directSibling)));
+  check("then a plain click on the sibling counts", await life("lifeClicks"), ["direct-sibling:1", "direct-host:1"]);
+
+  // A closed host with a slotted pager, removed mid-swipe.
+  const slotPager = center(await lifeBox("slot-pager"));
+  await page.evaluate(() => window.phoneSimEdges.removeSlotHostInMove());
+  await drag(page, slotPager, -150, 0);
+  let pager = await pagerOf("slotPager");
+  check("closed host removed mid-swipe: its slotted pager hears the cancel and is idle", [pager.heard, pager.phase], [["mouse-start", "mouse-move", "cancel"], "idle"]);
+  await page.evaluate(() => window.phoneSimEdges.restoreSlotHost());
+  let tracking = null;
+  await drag(page, slotPager, -150, 0, 8, async () => (tracking = (await pagerOf("slotPager")).phase));
+  pager = await pagerOf("slotPager");
+  check("closed host put back: its pager swipes again and ends idle", [tracking, pager.heard.at(-1), pager.phase], ["tracking", "mouse-end", "idle"]);
+
+  // A <phone-sim> with a pager, removed inside a move.
+  await scrollTo(page, "#life-stage");
+  const card = center(await rectOf(page, "#life-card"));
+  await page.evaluate(() => window.phoneSimEdges.setLifeMode("remove-in-move"));
+  await drag(page, card, -150, 0);
+  pager = await pagerOf("framePager");
+  check("frame removed inside a move: its pager hears the cancel and is idle", [pager.heard, pager.phase], [["mouse-start", "mouse-move", "cancel"], "idle"]);
+  await page.evaluate(() => window.phoneSimEdges.restoreLife());
+  tracking = null;
+  await drag(page, card, -150, 0, 8, async () => (tracking = (await pagerOf("framePager")).phase));
+  pager = await pagerOf("framePager");
+  check("frame put back: its pager swipes again and ends idle", [tracking, pager.heard.at(-1), pager.phase], ["tracking", "mouse-end", "idle"]);
+
+  // The pressed card's holder moved out of the frame mid-swipe.
+  const heardBefore = (await pagerOf("framePager")).heard.length;
+  await page.evaluate(() => window.phoneSimEdges.setLifeMode("reparent-in-move"));
+  await drag(page, card, -150, 0);
+  pager = await pagerOf("framePager");
+  check("pressed element moved out mid-swipe: the pager still hears the end and is idle", [pager.heard.slice(heardBefore).at(-1), pager.phase], ["mouse-end", "idle"]);
+  await page.evaluate(() => window.phoneSimEdges.restoreLife());
+
+  // The frame put back inside the teardown cancel its removal caused.
+  before = (await life("lifeCalls")).length;
+  await page.evaluate(() => window.phoneSimEdges.setLifeMode("reappend-in-teardown"));
+  await drag(page, card, -150, 0, 8, () => page.evaluate(() => document.getElementById("life-phone").remove()));
+  check("frame put back inside its teardown cancel: the swipe was cancelled", (await callsSince(before)).at(-1), "life:cancel:teardown");
+  check("frame put back inside its teardown cancel: live, locked, not swiping", await page.evaluate(() => window.phoneSimEdges.lifeState()), { connected: true, swipeMark: true, overscroll: "x", swiping: false });
+  before = (await life("lifeCalls")).length;
+  await drag(page, center(await rectOf(page, "#life-card")), -150, 0);
+  check("frame put back inside its teardown cancel: it swipes again", await callsSince(before), ["life:start", "life:end"]);
 });
 
 // 9. Scrollbar gutters on both edges (`scrollbar-gutter: stable both-edges`), with borders, under transform: scale.
