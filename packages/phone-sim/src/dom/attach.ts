@@ -1,6 +1,6 @@
 import { decidePress, resolveSwipeThresholds, shouldCommitSwipe } from "../core/swipe.js";
 import type { MouseSwipeThresholds, SwipeAxis } from "../core/types.js";
-import { inComposedSubtree, isSlot } from "./composed.js";
+import { inComposedSubtree, isConnectedOf, isSlot, ownerDocumentOf } from "./composed.js";
 import { isElement, isPressExcluded, type MouseSwipeExclusions } from "./exclusions.js";
 import { holdSwiping, markSwipeSurface } from "./markers.js";
 import { CLICK_SWALLOW_MS, armClickSwallow, clearClickSwallow, isClaimPending, prepareSwallow, type Claim, type ReleasePlan } from "./swallow.js";
@@ -140,7 +140,8 @@ function snapshotAll(view: Window, up: PointerEvent): void {
  * Thresholds use screen px; the sink's coordinates are divided by `getScale()`. Without a sink it attaches nothing.
  */
 export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipeOptions): () => void {
-  const doc = surface.ownerDocument;
+  const doc = ownerDocumentOf(surface);
+  if (doc == null) return noop;
   const win = doc.defaultView;
   if (win == null || options.sink == null) return noop;
   const view: Window = win;
@@ -192,7 +193,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
    * the press still hear the swipe end; else the surface.
    */
   const targetOf = (p: Press): Element => {
-    for (const node of p.path) if (isElement(node) && node.isConnected && inComposedSubtree(node, surface, p.slots)) return node;
+    for (const node of p.path) if (isElement(node) && isConnectedOf(node) && inComposedSubtree(node, surface, p.slots)) return node;
     for (const node of p.path) if (isElement(node) && inComposedSubtree(node, surface, p.slots)) return node;
     return surface;
   };

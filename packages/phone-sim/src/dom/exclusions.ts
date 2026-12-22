@@ -37,6 +37,14 @@ export const isElement = (node: unknown): node is Element =>
 export const isShadowRoot = (node: unknown): node is ShadowRoot =>
   typeof node === "object" && node !== null && (node as { nodeType?: unknown }).nodeType === 11 && isElement((node as { host?: unknown }).host);
 
+/**
+ * `element`'s method `name`, to be called on it: its own, or its prototype's where a form's control of that name
+ * shadows it (`<input name="matches">`).
+ */
+export function methodOf<K extends "getAttribute" | "getBoundingClientRect" | "hasPointerCapture" | "matches">(element: Element, name: K): Element[K] {
+  return typeof element[name] === "function" ? element[name] : Element.prototype[name];
+}
+
 /** Whether a keep attribute's value keeps `axis`. */
 export function keepsAxis(value: string | null, axis: SwipeAxis): boolean {
   if (value === null) return false;
@@ -79,7 +87,7 @@ const MIN_GUTTER = 2;
 export function inScrollbarGutter(element: Element, x: number, y: number, win: Window): boolean {
   const html = element as HTMLElement;
   if (!(html.clientWidth > 0) && !(html.clientHeight > 0)) return false;
-  const rect = element.getBoundingClientRect();
+  const rect = methodOf(element, "getBoundingClientRect").call(element);
   if (!(rect.width > 0) || !(rect.height > 0)) return false;
   if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) return false;
   const style = win.getComputedStyle(element);
@@ -130,8 +138,8 @@ export function isPressExcluded(
   for (const node of path) {
     if (node === surface) break;
     if (!isElement(node)) continue;
-    for (const name of keep) if (keepsAxis(node.getAttribute(name), axis)) return true;
-    if (selector !== "" && node.matches(selector)) return true;
+    for (const name of keep) if (keepsAxis(methodOf(node, "getAttribute").call(node, name), axis)) return true;
+    if (selector !== "" && methodOf(node, "matches").call(node, selector)) return true;
     if (exclusions?.shouldExclude?.(node, event) === true) return true;
     if (axisScrollers && scrollsAlong(node, axis, win)) return true;
   }

@@ -16,8 +16,8 @@
 // spent, or cleared by a click or press made by script, even when mixed with a script-made claim on the same guard;
 // and the browser's click, swallowed for such a claim, leaves the script-made ones armed for their own click.
 
-import { composedParent, inComposedSubtree, slotsIn } from "./composed.js";
-import { isShadowRoot } from "./exclusions.js";
+import { composedParent, containsNode, inComposedSubtree, isNode, parentElOf, rootNodeOf, slotsIn } from "./composed.js";
+import { isElement, isShadowRoot, methodOf } from "./exclusions.js";
 
 /** ms after a swipe's release during which its click is swallowed. */
 export const CLICK_SWALLOW_MS = 100;
@@ -101,13 +101,11 @@ function scheduleExpiry(view: Window, guard: Guard): void {
   guard.timer = view.setTimeout(() => dispose(view, guard), CLICK_SWALLOW_MS + EXPIRY_SLACK_MS);
 }
 
-const isNode = (value: unknown): value is Node => typeof value === "object" && value !== null && typeof (value as { nodeType?: unknown }).nodeType === "number";
-
 /** Whether `node` is `host`, inside it, or inside a shadow tree under it. */
 function holds(host: Element, node: Node): boolean {
   for (let n: Node | null = node; n !== null; ) {
-    if (n === host || host.contains(n)) return true;
-    const root = n.getRootNode();
+    if (n === host || containsNode(host, n)) return true;
+    const root = rootNodeOf(n);
     n = isShadowRoot(root) ? root.host : null;
   }
   return false;
@@ -115,21 +113,24 @@ function holds(host: Element, node: Node): boolean {
 
 /** Whether `el` draws a box holding the point `(x, y)`. */
 function inRect(el: Element, x: number, y: number): boolean {
-  if (typeof el.getBoundingClientRect !== "function") return false;
-  const r = el.getBoundingClientRect();
-  return r.width > 0 && r.height > 0 && x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+  try {
+    const r = methodOf(el, "getBoundingClientRect").call(el);
+    return r.width > 0 && r.height > 0 && x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+  } catch {
+    return false;
+  }
 }
 
 /** Whether an element strictly inside `inner`'s root, above `inner`, holds `target`. */
 function sharesAncestor(inner: Element, target: Node): boolean {
-  for (let p = inner.parentElement; p !== null; p = p.parentElement) if (p.contains(target)) return true;
+  for (let p = parentElOf(inner); p !== null; p = parentElOf(p)) if (containsNode(p, target)) return true;
   return false;
 }
 
 /** The shadow roots `surface` sits in, its own first. */
 function chainOf(surface: HTMLElement): Boundary[] {
   const chain: Boundary[] = [];
-  for (let root = surface.getRootNode(); isShadowRoot(root); root = root.host.getRootNode()) chain.push({ root, host: root.host });
+  for (let root = rootNodeOf(surface); isShadowRoot(root); root = rootNodeOf(root.host)) chain.push({ root, host: root.host });
   return chain;
 }
 
@@ -137,7 +138,7 @@ function chainOf(surface: HTMLElement): Boundary[] {
 function elementIn(root: ShadowRoot, node: Node, slots: readonly HTMLSlotElement[]): Element | null {
   const seen = new Set<Node>();
   for (let cur: Node | null = node; cur !== null && !seen.has(cur); cur = composedParent(cur, slots)) {
-    if (cur.getRootNode() === root && cur !== root) return cur as Element;
+    if (rootNodeOf(cur) === root && cur !== root) return cur as Element;
     seen.add(cur);
   }
   return null;
@@ -150,7 +151,7 @@ function elementIn(root: ShadowRoot, node: Node, slots: readonly HTMLSlotElement
 function landing(root: ShadowRoot, host: Element, inner: Element, node: Node, slots: readonly HTMLSlotElement[]): "inner" | Element | null {
   const at = elementIn(root, node, slots);
   if (at === null) return host;
-  if (at === inner || inner.contains(at)) return "inner";
+  if (at === inner || containsNode(inner, at)) return "inner";
   return sharesAncestor(inner, at) ? null : host;
 }
 
@@ -178,7 +179,7 @@ function swallowHostAt(surface: HTMLElement, chain: readonly Boundary[], up: Poi
   if (outer < 0) return null;
   const outerHost = chain[outer]!.host;
   const slots = Array.from(new Set(chain.flatMap(({ root }) => slotsIn(root))));
-  if (target !== outerHost && outerHost.contains(target)) return inComposedSubtree(target, surface, slots) ? null : outerHost;
+  if (target !== outerHost && containsNode(outerHost, target)) return inComposedSubtree(target, surface, slots) ? null : outerHost;
   const x = up.clientX;
   const y = up.clientY;
   for (let j = outer; j >= 0; j -= 1) {
@@ -191,7 +192,7 @@ function swallowHostAt(surface: HTMLElement, chain: readonly Boundary[], up: Poi
     const at = elementIn(root, hit, slots);
     // Nothing of the root under the release: the host itself, or something outside it.
     if (at === null) return hit === host || inRect(host, x, y) ? host : undefined;
-    if (at === inner || inner.contains(at)) {
+    if (at === inner || containsNode(inner, at)) {
       if (j === 0) return null;
       continue;
     }
@@ -213,12 +214,18 @@ export interface ReleasePlan {
 }
 
 /** Whether `node` is an element holding pointer `pointerId` by capture. */
-const holdsCapture = (node: unknown, pointerId: number): boolean =>
-  isNode(node) && node.nodeType === 1 && typeof (node as Element).hasPointerCapture === "function" && (node as Element).hasPointerCapture(pointerId);
+function holdsCapture(node: unknown, pointerId: number): boolean {
+  if (!isElement(node)) return false;
+  try {
+    return methodOf(node, "hasPointerCapture").call(node, pointerId);
+  } catch {
+    return false;
+  }
+}
 
-/** Whether `start` or one of its ancestors in its own root holds pointer `pointerId` by capture. */
+/** Whether one of `start`'s ancestors in its own root holds pointer `pointerId` by capture. */
 function ancestorHoldsCapture(start: Element, pointerId: number): boolean {
-  for (let p = start.parentElement; p !== null; p = p.parentElement) if (holdsCapture(p, pointerId)) return true;
+  for (let p = parentElOf(start); p !== null; p = parentElOf(p)) if (holdsCapture(p, pointerId)) return true;
   return false;
 }
 
@@ -231,7 +238,7 @@ function ancestorHoldsCapture(start: Element, pointerId: number): boolean {
  * around the surface or one of its hosts puts the click on that element, which holds the surface.
  */
 export function prepareSwallow(surface: HTMLElement, path: readonly EventTarget[], up: PointerEvent | undefined): ReleasePlan {
-  const surfaceRoot = surface.getRootNode();
+  const surfaceRoot = rootNodeOf(surface);
   const chain = chainOf(surface);
   if (up == null) return { surfaceRoot, chain, known: null, captured: false };
   const id = up.pointerId;
@@ -276,7 +283,7 @@ function refineSwallowHost(view: Window, claim: Claim, up: PointerEvent, known: 
         }
         const t = event.target;
         if (!isNode(t)) return;
-        const at = path.find((node): node is Element => isNode(node) && node.getRootNode() === root && node !== root) ?? null;
+        const at = path.find((node): node is Element => isNode(node) && rootNodeOf(node) === root && node !== root) ?? null;
         // Nothing of the root on the release's way: only the host itself, or the root, tells anything here.
         if (at === null && t !== host && t !== root) return;
         const where = landing(root, host, inner, at ?? t, slots);
@@ -302,13 +309,13 @@ function refineSwallowHost(view: Window, claim: Claim, up: PointerEvent, known: 
 
 /** Whether `target` is an element holding `inner` (not `inner` itself), or `inner` itself when `claim`'s click lands there. */
 const holdsOrLandsOn = (claim: Claim, target: unknown, inner: Element): boolean =>
-  isNode(target) && ((target !== inner && target.contains(inner)) || (target === inner && claim.swallowHost === inner));
+  isNode(target) && ((target !== inner && containsNode(target, inner)) || (target === inner && claim.swallowHost === inner));
 
 /** Whether `event` (a click seen at `boundary`, the window or one of the claim's shadow roots) is `claim`'s. */
 function matches(claim: Claim, event: MouseEvent, boundary: EventTarget, view: Window): boolean {
   const { chain, surface } = claim;
   const target = event.target;
-  const onSurface = (): boolean => event.composedPath().includes(surface) || (isNode(target) && (surface.contains(target) || target.contains(surface)));
+  const onSurface = (): boolean => event.composedPath().includes(surface) || (isNode(target) && (containsNode(surface, target) || containsNode(target, surface)));
   if (boundary === view) return chain.length === 0 ? onSurface() : holdsOrLandsOn(claim, target, chain[chain.length - 1]!.host);
   if (chain.length === 0) return false;
   if (boundary === claim.surfaceRoot) return onSurface();
