@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>phone-sim without a reset</title>
+  </head>
+  <body style="font-family: system-ui, sans-serif">
+    <!-- No CSS reset at all: the frame must still be exactly its preset's size. -->
+    <div style="display: flex; gap: 24px; align-items: flex-start">
+      <phone-sim id="portrait" preset="iphone" interactive="false" overscroll="none"><p>No reset</p></phone-sim>
+      <phone-sim id="landscape" preset="iphone" orientation="landscape" interactive="false" overscroll="none"><p>Landscape</p></phone-sim>
+    </div>
+    <script type="module" src="./src/plain.ts"></script>
+  </body>
+</html>

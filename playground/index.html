@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>phone-sim playground</title>
+    <link rel="stylesheet" href="./src/page.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <strong>@n-uf/phone-sim</strong>
+      <button id="toggle" type="button">Frame on/off</button>
+      <a href="./plain.html">Plain page</a>
+      <a href="./tailwind.html">Tailwind v3</a>
+    </header>
+    <main class="stage">
+      <phone-sim id="main" preset="iphone" surface="dark">
+        <nav slot="header" class="menu">Menu <span class="hint">drag the pages sideways</span></nav>
+        <div class="pager" id="pager" data-page="0">
+          <div class="track" id="track">
+            <section class="page" data-index="0">
+              <h1>Page one</h1>
+              <p id="lead">Drag sideways with the mouse to turn the page. Text, code and fields keep their own drags.</p>
+              <button id="tap" type="button">Tap me (<span id="taps">0</span>)</button>
+              <input id="field" value="A text field" />
+              <pre id="code">const sink = motionSwipeSink();
+attachMouseSwipe(surface, { sink });</pre>
+              <div id="keep" class="keep" data-swipe-keep="x">data-swipe-keep="x": a map or slider</div>
+              <div id="list" class="list">
+                <div class="row">Row 1</div><div class="row">Row 2</div><div class="row">Row 3</div><div class="row">Row 4</div>
+                <div class="row">Row 5</div><div class="row">Row 6</div><div class="row">Row 7</div><div class="row">Row 8</div>
+                <div class="row">Row 9</div><div class="row">Row 10</div><div class="row">Row 11</div><div class="row">Row 12</div>
+              </div>
+            </section>
+            <section class="page" data-index="1"><h1>Page two</h1><p>Swipe on, or back.</p></section>
+            <section class="page" data-index="2"><h1>Page three</h1><p>The last page.</p></section>
+          </div>
+        </div>
+      </phone-sim>
+      <div class="side">
+        <h2>Scaled to fit</h2>
+        <div class="small" id="small-box">
+          <phone-sim id="scaled" preset="iphone" fit="scale" overscroll="none">
+            <div class="fill" id="scaled-content">fit="scale"</div>
+          </phone-sim>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

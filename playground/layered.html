@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Red control: layered CSS under Preflight</title>
+  </head>
+  <body>
+    <!-- The library's CSS wrapped in @layer under the same Preflight: its border must be lost (0px). -->
+    <phone-sim id="frame" preset="iphone" interactive="false" overscroll="none"><p>Layered</p></phone-sim>
+    <script type="module" src="./src/layered.ts"></script>
+  </body>
+</html>

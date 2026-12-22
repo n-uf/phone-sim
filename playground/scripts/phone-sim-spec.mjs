@@ -1,0 +1,299 @@
+#!/usr/bin/env node
+// Browser spec: @n-uf/phone-sim in a real headless Chromium with real mouse input (Playwright's mouse sends native
+// pointer and mouse events; no touch events are made anywhere).
+//
+//   pnpm spec:browser            (builds the package, then runs this)
+//   node scripts/phone-sim-spec.mjs [--url http://localhost:5173]
+//
+// Without --url it starts the playground's Vite dev server on a free port and stops it at the end. It needs the
+// Chromium playwright-core finds in ~/Library/Caches/ms-playwright (or PHONE_SIM_SPEC_CHROMIUM).
+//
+// What it checks: the frame's exact size and box model with no reset and under Tailwind v3's Preflight (and, as a red
+// control, that a layered copy of the CSS loses its border there); the status bar and island geometry in portrait and
+// landscape; mouse swipes turning @n-uf/motion pages with the page under the pointer within 1 px; a short drag, Escape,
+// a kept element, a scrollbar, text in code going back or staying native; the click at a swipe's end swallowed and a
+// plain click not; the cursors; the overscroll and swiping marks; `fit="scale"` coordinates; and toggling the frame
+// off and on without remounting, scrolling or blurring the content.
+import { existsSync, readdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const urlAt = process.argv.indexOf("--url");
+const givenUrl = urlAt >= 0 ? process.argv[urlAt + 1] : null;
+
+function findChromium() {
+  if (process.env.PHONE_SIM_SPEC_CHROMIUM) return process.env.PHONE_SIM_SPEC_CHROMIUM;
+  const cache = resolve(homedir(), "Library/Caches/ms-playwright");
+  if (!existsSync(cache)) return undefined;
+  const dirs = readdirSync(cache)
+    .filter((dir) => dir.startsWith("chromium_headless_shell-"))
+    .sort((a, b) => Number(b.split("-").pop()) - Number(a.split("-").pop()));
+  return dirs
+    .flatMap((dir) => ["arm64", "x64"].map((cpu) => resolve(cache, dir, `chrome-headless-shell-mac-${cpu}/chrome-headless-shell`)))
+    .find((path) => existsSync(path));
+}
+
+async function startServer() {
+  const { createServer } = await import("vite");
+  const server = await createServer({
+    root,
+    configFile: resolve(root, "vite.config.ts"),
+    logLevel: "error",
+    server: { port: 0, strictPort: false, host: "127.0.0.1" },
+  });
+  await server.listen();
+  return { server, url: `http://127.0.0.1:${server.httpServer.address().port}` };
+}
+
+let passed = 0;
+let failed = 0;
+function check(name, actual, expected) {
+  if (JSON.stringify(actual) === JSON.stringify(expected)) passed += 1;
+  else {
+    failed += 1;
+    console.log(`FAIL  ${name}  ${JSON.stringify({ actual, expected })}`);
+  }
+}
+function near(name, actual, expected, tolerance) {
+  if (Math.abs(actual - expected) <= tolerance) passed += 1;
+  else {
+    failed += 1;
+    console.log(`FAIL  ${name}  ${JSON.stringify({ actual, expected, tolerance })}`);
+  }
+}
+
+const own = givenUrl == null ? await startServer() : null;
+const base = givenUrl ?? own.url;
+const executablePath = findChromium();
+// Headless Chromium hides scrollbars by default; the scrollbar checks need real ones.
+const browser = await chromium.launch({ executablePath, headless: true, ignoreDefaultArgs: ["--hide-scrollbars"] });
+
+async function scene(name, path, run, viewport = { width: 1280, height: 1000 }) {
+  const context = await browser.newContext({ viewport });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  await page.goto(new URL(path, base).href, { waitUntil: "load", timeout: 120_000 });
+  await page.waitForFunction(() => customElements.get("phone-sim") !== undefined, null, { timeout: 60_000 });
+  try {
+    await run(page);
+  } catch (error) {
+    failed += 1;
+    console.log(`FAIL  ${name}: ${error instanceof Error ? error.stack : error}`);
+  }
+  check(`${name}: no page errors`, errors, []);
+  await context.close();
+}
+
+const rectOf = (page, selector) =>
+  page.evaluate((s) => {
+    const r = document.querySelector(s).getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  }, selector);
+const styleOf = (page, selector, props) =>
+  page.evaluate(
+    ([s, p]) => {
+      const cs = getComputedStyle(document.querySelector(s));
+      return Object.fromEntries(p.map((name) => [name, cs.getPropertyValue(name)]));
+    },
+    [selector, props],
+  );
+
+/** A mouse drag from `from` by `dx`, `dy` in `steps` moves, with optional work before the release. */
+async function drag(page, from, dx, dy, steps = 8, beforeUp) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= steps; i++) await page.mouse.move(from.x + (dx * i) / steps, from.y + (dy * i) / steps);
+  await beforeUp?.();
+  await page.mouse.up();
+  await page.waitForTimeout(320);
+}
+const center = (r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+const pageIndex = (page) => page.evaluate(() => window.phoneSimPlayground.page());
+
+// 1. Box model with no reset: exactly 390 × 844, border-box, the status bar and island where they belong.
+await scene("plain page", "/plain.html", async (page) => {
+  const frame = await rectOf(page, "#portrait");
+  check("portrait frame size", [frame.width, frame.height], [390, 844]);
+  const s = await styleOf(page, "#portrait", ["box-sizing", "border-top-width", "padding-top", "padding-left", "border-top-left-radius", "margin-left", "align-self"]);
+  check("portrait box model", s, { "box-sizing": "border-box", "border-top-width": "1px", "padding-top": "62px", "padding-left": "2px", "border-top-left-radius": "40px", "margin-left": "0px", "align-self": "auto" });
+  const bar = await rectOf(page, "#portrait [data-phone-sim-status-bar]");
+  check("status bar", [bar.x - frame.x, bar.y - frame.y, bar.width, bar.height], [1, 1, 388, 60]);
+  const island = await rectOf(page, "#portrait [data-phone-sim-cutout]");
+  check("island", [island.x - frame.x, island.y - frame.y, island.width, island.height], [134, 12, 122, 36]);
+  const time = await rectOf(page, "#portrait [data-phone-sim-time]");
+  near("time on the island's middle line", time.y + time.height / 2 - frame.y, 12 + 18, 1);
+  const land = await rectOf(page, "#landscape");
+  check("landscape frame size", [land.width, land.height], [844, 390]);
+  const landIsland = await rectOf(page, "#landscape [data-phone-sim-cutout]");
+  check("landscape island on the left edge", [landIsland.x - land.x, landIsland.width, landIsland.height], [12, 36, 122]);
+  near("landscape island centred", landIsland.y + landIsland.height / 2 - land.y, 195, 1);
+  check("landscape safe-left", (await styleOf(page, "#landscape", ["padding-left"]))["padding-left"], "49px");
+  check("no overscroll lock with overscroll=none", await page.evaluate(() => document.documentElement.getAttribute("data-phone-sim-overscroll")), null);
+});
+
+// 2. Under Tailwind v3's unlayered Preflight the border survives; layered, it would not.
+await scene("tailwind v3 preflight", "/tailwind.html", async (page) => {
+  const s = await styleOf(page, "#frame", ["border-top-width", "box-sizing", "border-top-style"]);
+  check("border survives Preflight", s, { "border-top-width": "1px", "box-sizing": "border-box", "border-top-style": "solid" });
+  const frame = await rectOf(page, "#frame");
+  check("frame size under Preflight", [frame.width, frame.height], [390, 844]);
+  const ring = await styleOf(page, "#frame [data-phone-sim-cutout]", ["box-shadow"]);
+  check("dark surface ring", ring["box-shadow"].includes("rgba(255, 255, 255, 0.2)"), true);
+});
+await scene("red control: layered CSS", "/layered.html", async (page) => {
+  const s = await styleOf(page, "#frame", ["border-top-width"]);
+  check("layered CSS loses its border under Preflight", s["border-top-width"], "0px");
+});
+
+// 3. Mouse swipes on the main page.
+await scene("mouse swipe", "/", async (page) => {
+  const frame = await rectOf(page, "#main");
+  check("main frame size", [frame.width, frame.height], [390, 844]);
+  check("overscroll lock", await page.evaluate(() => document.documentElement.getAttribute("data-phone-sim-overscroll")), "x");
+  check("swipe surface marked", await page.evaluate(() => document.querySelector("#main").hasAttribute("data-phone-sim-swipe")), true);
+  const cursors = await page.evaluate(() => ({
+    content: getComputedStyle(document.querySelector("#lead")).cursor,
+    code: getComputedStyle(document.querySelector("#code")).cursor,
+    field: getComputedStyle(document.querySelector("#field")).cursor,
+    bar: getComputedStyle(document.querySelector("#main [data-phone-sim-status-bar]")).cursor,
+  }));
+  check("cursors", cursors, { content: "grab", code: "text", field: "text", bar: "default" });
+
+  // The page follows the pointer within 1 px in every frame, then turns.
+  const lead = center(await rectOf(page, "#lead"));
+  await page.mouse.move(lead.x, lead.y);
+  await page.mouse.down();
+  const offsets = [];
+  let swiping = false;
+  for (let i = 1; i <= 10; i++) {
+    await page.mouse.move(lead.x - 14 * i, lead.y + (i % 2));
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
+    swiping ||= await page.evaluate(() => document.documentElement.hasAttribute("data-phone-sim-swiping"));
+    offsets.push((await page.evaluate(() => window.phoneSimPlayground.trackX())) + 14 * i);
+  }
+  check("swiping mark while dragging", swiping, true);
+  const worst = Math.max(...offsets.map(Math.abs));
+  near("page under the pointer (max px off)", worst, 0, 1);
+  await page.mouse.up();
+  await page.waitForTimeout(320);
+  check("a swipe turns the page", await pageIndex(page), 1);
+  check("swiping mark cleared", await page.evaluate(() => document.documentElement.hasAttribute("data-phone-sim-swiping")), false);
+  const kinds = await page.evaluate(() => window.phoneSimPlayground.calls.map((c) => c.kind));
+  check("sink: start then move in the crossing frame, end", [kinds[0], kinds[1], kinds.at(-1)], ["start", "move", "end"]);
+
+  // And back.
+  const pager = center(await rectOf(page, "#pager"));
+  await drag(page, pager, 150, 0);
+  check("a swipe back turns back", await pageIndex(page), 0);
+
+  // A short drag goes back.
+  await drag(page, lead, -15, 0, 3);
+  check("short drag: no page turn", await pageIndex(page), 0);
+  check("short drag: cancelled", await page.evaluate(() => window.phoneSimPlayground.calls.at(-1)), { kind: "cancel", reason: "short-drag" });
+
+  // Escape mid-swipe.
+  await drag(page, lead, -150, 0, 8, () => page.keyboard.press("Escape"));
+  check("Escape: no page turn", await pageIndex(page), 0);
+  check("Escape: cancelled", await page.evaluate(() => window.phoneSimPlayground.calls.at(-1)?.reason), "escape");
+
+  // Kept content, a scrollbar, and code keep their drags.
+  const before = await page.evaluate(() => window.phoneSimPlayground.calls.length);
+  await drag(page, center(await rectOf(page, "#keep")), -150, 0);
+  check("data-swipe-keep: no page turn", await pageIndex(page), 0);
+  const list = await rectOf(page, "#list");
+  await drag(page, { x: list.x + list.width - 6, y: list.y + 20 }, -150, 0);
+  check("scrollbar: no page turn", await pageIndex(page), 0);
+  const code = await rectOf(page, "#code");
+  await drag(page, { x: code.x + 10, y: code.y + 10 }, 120, 0);
+  check("code: no page turn", await pageIndex(page), 0);
+  check("code: text selected", await page.evaluate(() => String(getSelection()).length > 0), true);
+  check("kept presses never reach the sink", await page.evaluate(() => window.phoneSimPlayground.calls.length), before);
+
+  // A swipe starting on a button swallows its click; a plain click does not.
+  const tap = center(await rectOf(page, "#tap"));
+  await drag(page, tap, -150, 0);
+  check("swipe from a button: page turns", await pageIndex(page), 1);
+  check("swipe from a button: no click", await page.evaluate(() => window.phoneSimPlayground.taps()), 0);
+  await drag(page, center(await rectOf(page, "#pager")), 150, 0);
+  check("back to the first page", await pageIndex(page), 0);
+  await page.mouse.click(tap.x, tap.y);
+  check("plain click counts", await page.evaluate(() => window.phoneSimPlayground.taps()), 1);
+});
+
+// 3b. fit="contain" at a narrow, short window: clamped to its container, never squeezed by its flex sibling, and
+// no sideways page scroll.
+await scene(
+  "contain at 420 × 700",
+  "/",
+  async (page) => {
+    const frame = await rectOf(page, "#main");
+    const stage = await rectOf(page, ".stage");
+    near("frame as wide as the stage allows", frame.width, Math.min(390, stage.width - 32), 1);
+    check("frame no taller than the stage", frame.height <= stage.height - 32 + 0.5, true);
+    check("no sideways page scroll", await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), true);
+  },
+  { width: 420, height: 700 },
+);
+
+// 4. fit="scale": the frame scales to its box and the sink gets unscaled coordinates.
+await scene("fit scale", "/", async (page) => {
+  const box = await rectOf(page, "#small-box");
+  const scale = await page.evaluate(() => Number(getComputedStyle(document.querySelector("#scaled")).getPropertyValue("--phone-sim-scale")));
+  near("scale fits the width", scale, Math.min(1, (box.width - 2) / 390, (box.height - 2) / 844), 0.01);
+  const frame = await rectOf(page, "#scaled");
+  near("scaled width", frame.width, 390 * scale, 0.5);
+  const content = center(await rectOf(page, "#scaled-content"));
+  await drag(page, content, -120, 0, 6);
+  const calls = await page.evaluate(() => window.phoneSimPlayground.scaledCalls);
+  const end = calls.find((c) => c.kind === "end");
+  near("sink dx is unscaled", end?.dx ?? 0, -120 / scale, 0.01);
+});
+
+// 5. Toggling the frame keeps the content: the same nodes, scroll position and focus.
+await scene("toggle without remount", "/", async (page) => {
+  await page.evaluate(() => {
+    window.listNode = document.querySelector("#list");
+    window.listNode.scrollTop = 50;
+    document.querySelector("#field").focus();
+  });
+  const results = [];
+  for (const active of [false, true, false, true]) {
+    results.push(
+      await page.evaluate((next) => {
+        const el = document.querySelector("#main");
+        el.active = next;
+        const list = document.querySelector("#list");
+        return {
+          state: el.getAttribute("data-phone-sim"),
+          same: list === window.listNode,
+          scrollTop: list.scrollTop,
+          focused: document.activeElement === document.querySelector("#field"),
+          bar: el.querySelector("[data-phone-sim-status-bar]") !== null,
+          lock: document.documentElement.getAttribute("data-phone-sim-overscroll"),
+          header: getComputedStyle(el.querySelector('[slot="header"]')).display,
+        };
+      }, active),
+    );
+  }
+  check("toggle false → true → false → true", results, [
+    { state: "inactive", same: true, scrollTop: 50, focused: true, bar: false, lock: null, header: "none" },
+    { state: "active", same: true, scrollTop: 50, focused: true, bar: true, lock: "x", header: "flex" },
+    { state: "inactive", same: true, scrollTop: 50, focused: true, bar: false, lock: null, header: "none" },
+    { state: "active", same: true, scrollTop: 50, focused: true, bar: true, lock: "x", header: "flex" },
+  ]);
+  // The toggle button keeps its place while the frame changes.
+  const before = await rectOf(page, "#toggle");
+  await page.click("#toggle");
+  const after = await rectOf(page, "#toggle");
+  check("toggle button stable", [after.x, after.y, after.width, after.height], [before.x, before.y, before.width, before.height]);
+  await page.click("#toggle");
+});
+
+await browser.close();
+await own?.server.close();
+console.log(`phone-sim spec: ${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);
