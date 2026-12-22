@@ -14,7 +14,8 @@
 // the host that holds it, or on an element around them that holds it. A click elsewhere in a shadow root the surface
 // sits in, open or closed, passes and keeps the claim. A claim armed by a release from the browser is never taken,
 // spent, or cleared by a click or press made by script, even when mixed with a script-made claim on the same guard;
-// and the browser's click, swallowed for such a claim, leaves the script-made ones armed for their own click.
+// and the browser's click goes to such a claim first, whatever boundary it waits at, and leaves the script-made ones
+// armed for their own click.
 
 import { composedParent, containsNode, inComposedSubtree, isNode, parentElOf, rootNodeOf, slotsIn } from "./composed.js";
 import { isElement, isShadowRoot, methodOf } from "./exclusions.js";
@@ -347,31 +348,45 @@ function listenAt(view: Window, guard: Guard, boundary: EventTarget): void {
     (event: Event) => {
       // A click from the keyboard or from `element.click()` has no count; the release's own click may still come.
       if ((event as MouseEvent).detail === 0) return;
-      let ours = false;
-      let matchedTrusted = false;
+      const trusted = event.isTrusted === true;
+      // First, a claim whose limit has passed is spent: a click after it is the user's own. A release from the browser
+      // makes its click from the browser: a click made by script is not that one, and its time (late, after a sink kept
+      // the page busy) says nothing of when the browser's click comes.
       for (const c of guard.claims) {
-        // A release from the browser makes its click from the browser: a click made by script is not that one, and
-        // its time (late, after a sink kept the page busy) says nothing of when the browser's click comes.
-        if (c.upTrusted && event.isTrusted !== true) continue;
-        // A claim whose limit has passed is spent: a click after it is the user's own.
-        if (c.until < event.timeStamp) {
-          guard.claims.delete(c);
-          c.refine?.abort();
-          continue;
-        }
-        if (!matches(c, event as MouseEvent, boundary, view)) continue;
-        ours = true;
-        if (c.upTrusted) matchedTrusted = true;
+        if (c.upTrusted && !trusted) continue;
+        if (c.until >= event.timeStamp) continue;
+        guard.claims.delete(c);
+        c.refine?.abort();
       }
       if (guard.claims.size === 0) {
         dispose(view, guard);
         return;
       }
       guard.until = Math.max(...Array.from(guard.claims, (c) => c.until));
+      // Then the claims left are matched. A click from the browser belongs to the live claims of a browser's release
+      // first, wherever they wait: a script-made release's claim, matching at an outer boundary, never takes it before
+      // it enters the shadow root where such a claim is.
+      let hasTrusted = false;
+      if (trusted) {
+        for (const c of guard.claims) {
+          if (!c.upTrusted) continue;
+          hasTrusted = true;
+          break;
+        }
+      }
+      let ours = false;
+      let matchedTrusted = false;
+      for (const c of guard.claims) {
+        if (c.upTrusted && !trusted) continue;
+        if (!c.upTrusted && hasTrusted) continue;
+        if (!matches(c, event as MouseEvent, boundary, view)) continue;
+        ours = true;
+        if (c.upTrusted) matchedTrusted = true;
+      }
       // A click on something else passes, and the claims stay for the swipe's own click.
       if (!ours) return;
       // One click spends one kind of claim: the click of the other kind of release may still come.
-      dropByTrust(view, guard, event.isTrusted === true && matchedTrusted);
+      dropByTrust(view, guard, trusted && matchedTrusted);
       event.preventDefault();
       event.stopImmediatePropagation();
     },
@@ -395,8 +410,8 @@ function listenAtRoots(view: Window, guard: Guard, claim: Claim): void {
  * release by {@link prepareSwallow} before the sink heard the swipe end, says where the click lands (read now without
  * it). A click from the keyboard or from `element.click()` (no count) passes and leaves the guard armed; a click
  * elsewhere passes too, and so does a click made by script when the release came from the browser, which never spends
- * or clears that claim however late it comes or even when mixed with a script-made claim. A browser click swallowed for
- * a browser release's claim spends those claims only: a script-made release's stay for the script's own click. The
+ * or clears that claim however late it comes or even when mixed with a script-made claim. A browser click goes to the
+ * live claims of a browser's release and spends those only: a script-made release's stay for the script's own click. The
  * guard removes itself once a click it swallows, or a script left mouse press, leaves it no claims, on the first click
  * after all its claims' `until`, on the next real left mouse press, and a little after its window passes. Returns this
  * binding's claim, so its owner can let go of it alone.
