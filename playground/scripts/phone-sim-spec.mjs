@@ -12,8 +12,11 @@
 // control, that a layered copy of the CSS loses its border there); the status bar and island geometry in portrait and
 // landscape; mouse swipes turning @n-uf/motion pages with the page under the pointer within 1 px; a short drag, Escape,
 // a kept element, a scrollbar, text in code going back or staying native; the click at a swipe's end swallowed and a
-// plain click not; the cursors; the overscroll and swiping marks; `fit="scale"` coordinates; and toggling the frame
-// off and on without remounting, scrolling or blurring the content.
+// plain click not; the cursors; the overscroll and swiping marks; `fit="scale"` coordinates; toggling the frame
+// off and on without remounting, scrolling or blurring the content; and, on edges.html, the landscape chrome taking
+// its presses, every preset's status bar at 320 px without overlaps, the click guard (element.click() during the
+// release, expiry with no click, sibling surfaces, a release outside the surface), and scrollbar gutters on both
+// edges under a scale.
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
@@ -126,6 +129,11 @@ await scene("plain page", "/plain.html", async (page) => {
   check("island", [island.x - frame.x, island.y - frame.y, island.width, island.height], [134, 12, 122, 36]);
   const time = await rectOf(page, "#portrait [data-phone-sim-time]");
   near("time on the island's middle line", time.y + time.height / 2 - frame.y, 12 + 18, 1);
+  const sides = await page.evaluate(() => {
+    const cs = (s) => getComputedStyle(document.querySelector(s));
+    return { time: [cs("#portrait [data-phone-sim-time]").width, cs("#portrait [data-phone-sim-time]").paddingLeft], indicators: [cs("#portrait [data-phone-sim-indicators]").width, cs("#portrait [data-phone-sim-indicators]").paddingRight] };
+  });
+  check("full width: the sides keep their track and 8px padding", sides, { time: ["119px", "8px"], indicators: ["119px", "8px"] });
   const land = await rectOf(page, "#landscape");
   check("landscape frame size", [land.width, land.height], [844, 390]);
   const landIsland = await rectOf(page, "#landscape [data-phone-sim-cutout]");
@@ -291,6 +299,150 @@ await scene("toggle without remount", "/", async (page) => {
   const after = await rectOf(page, "#toggle");
   check("toggle button stable", [after.x, after.y, after.width, after.height], [before.x, before.y, before.width, before.height]);
   await page.click("#toggle");
+});
+
+const scrollTo = (page, selector) => page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "start" }), selector);
+const edges = (page, key) => page.evaluate((k) => window.phoneSimEdges[k].slice(), key);
+
+// 6. Landscape chrome: the bar lets presses through to the content, but its island, time and icons take them, with
+// the default cursor and no swipe.
+await scene("landscape chrome", "/edges.html", async (page) => {
+  await scrollTo(page, "#landscape");
+  for (const part of ["[data-phone-sim-cutout]", "[data-phone-sim-time]", "[data-phone-sim-indicators]"]) {
+    const r = await rectOf(page, `#landscape ${part}`);
+    check(`landscape ${part}: drawn`, r.width > 0 && r.height > 0, true);
+    const point = center(r);
+    const hit = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return { inBar: el?.closest("[data-phone-sim-status-bar]") != null, cursor: el ? getComputedStyle(el).cursor : null };
+    }, point);
+    check(`landscape ${part}: takes the press, default cursor`, hit, { inBar: true, cursor: "default" });
+    const before = (await edges(page, "landscapeCalls")).length;
+    await drag(page, point, 150, 0);
+    check(`landscape ${part}: a drag on it never swipes`, (await edges(page, "landscapeCalls")).length, before);
+  }
+  await drag(page, center(await rectOf(page, "#landscape-content")), -150, 0);
+  check("landscape content still swipes", (await edges(page, "landscapeCalls")).at(-1), "end");
+});
+
+// 7. At 320 px every preset's time, cutout and icons stay apart, and the icons stay inside their side.
+await scene(
+  "narrow frames at 320 px",
+  "/edges.html",
+  async (page) => {
+    for (const preset of ["iphone", "iphone-max", "iphone-notch", "iphone-se", "android"]) {
+      await scrollTo(page, `#narrow-${preset}`);
+      const parts = await page.evaluate((id) => {
+        const root = document.getElementById(id);
+        const box = (s) => {
+          const el = root.querySelector(s);
+          if (el === null) return null;
+          const r = el.getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        const indicators = root.querySelector("[data-phone-sim-indicators]").getBoundingClientRect();
+        const icons = Array.from(root.querySelectorAll("[data-phone-sim-indicators] > svg")).map((svg) => svg.getBoundingClientRect());
+        return {
+          frame: root.getBoundingClientRect().width,
+          time: box("[data-phone-sim-time]"),
+          cutout: box("[data-phone-sim-cutout]"),
+          indicators: box("[data-phone-sim-indicators]"),
+          iconsInside: icons.every((r) => r.left >= indicators.left - 0.01 && r.right <= indicators.right + 0.01),
+          timeText: (() => {
+            const el = root.querySelector("[data-phone-sim-time]");
+            return el.scrollWidth <= el.clientWidth;
+          })(),
+        };
+      }, `narrow-${preset}`);
+      check(`${preset} at 320: frame width`, parts.frame, 320);
+      const overlap = (a, b) => (a === null || b === null ? 0 : Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)));
+      check(`${preset} at 320: time and cutout apart`, overlap(parts.time, parts.cutout), 0);
+      check(`${preset} at 320: cutout and icons apart`, overlap(parts.cutout, parts.indicators), 0);
+      check(`${preset} at 320: time and icons apart`, overlap(parts.time, parts.indicators), 0);
+      check(`${preset} at 320: icons inside their side, time unclipped`, [parts.iconsInside, parts.timeText], [true, true]);
+    }
+  },
+  { width: 1280, height: 1000 },
+);
+
+// 8. The click guard: element.click() during the release passes and the swipe's own click is still swallowed; with
+// no click, its window listeners go within ~120 ms; a counted click on another surface passes; released outside the
+// surface, the click on the element holding both is swallowed.
+await scene("click guard", "/edges.html", async (page) => {
+  await scrollTo(page, "#common");
+  const text = center(await rectOf(page, "#a-text"));
+  const resetClicks = () => page.evaluate(() => void (window.phoneSimEdges.clicks.length = 0));
+
+  for (const during of ["pointerup", "mouseup"]) {
+    await resetClicks();
+    await page.evaluate((type) => {
+      document.getElementById("surface-a").addEventListener(type, () => document.getElementById("button-a").click(), { once: true });
+    }, during);
+    await drag(page, text, -150, 0);
+    check(`element.click() during ${during}: it passes (no count), the swipe's own click is swallowed`, await edges(page, "clicks"), [{ target: "button-a", detail: 0 }]);
+    check(`element.click() during ${during}: the swipe ended`, (await edges(page, "aCalls")).at(-1), "end");
+  }
+
+  const before = await page.evaluate(() => window.phoneSimWindowListeners());
+  await page.evaluate(({ x, y }) => {
+    // A swipe whose release makes no click (synthetic pointer events make none).
+    const target = document.getElementById("a-text");
+    const fire = (type, dx, buttons) => target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: "mouse", isPrimary: true, button: type === "pointermove" ? -1 : 0, buttons, clientX: x + dx, clientY: y }));
+    fire("pointerdown", 0, 1);
+    fire("pointermove", -40, 1);
+    fire("pointerup", -40, 0);
+  }, text);
+  const armed = await page.evaluate(() => window.phoneSimWindowListeners());
+  const added = armed.filter((type, i) => armed.indexOf(type) === i).flatMap((type) => Array(Math.max(0, armed.filter((t) => t === type).length - before.filter((t) => t === type).length)).fill(type));
+  check("no click: the guard is armed", added, ["click", "pointerdown"]);
+  await page.waitForTimeout(125);
+  check("no click: its window listeners are gone after 125 ms", await page.evaluate(() => window.phoneSimWindowListeners()), before);
+
+  await resetClicks();
+  const bBefore = (await edges(page, "bCalls")).length;
+  await page.evaluate(() => {
+    document.getElementById("surface-a").addEventListener("pointerup", () => document.getElementById("button-b").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })), { once: true });
+  });
+  await drag(page, text, -150, 0);
+  check("a counted click on surface B passes; A's own click is swallowed", await edges(page, "clicks"), [{ target: "button-b", detail: 1 }]);
+  check("surface B never swiped", (await edges(page, "bCalls")).length, bBefore);
+
+  await resetClicks();
+  const a = await rectOf(page, "#surface-a");
+  const gap = { x: a.x + a.width + 20, y: text.y };
+  await drag(page, text, gap.x - text.x, 0);
+  check("released outside A: the click on the element holding both is swallowed", await edges(page, "clicks"), []);
+  await page.mouse.click(...Object.values(center(await rectOf(page, "#button-b"))));
+  check("then a plain click on B counts", await edges(page, "clicks"), [{ target: "button-b", detail: 1 }]);
+});
+
+// 9. Scrollbar gutters on both edges (`scrollbar-gutter: stable both-edges`), with borders, under transform: scale.
+await scene("scrollbar gutters on both edges, scaled", "/edges.html", async (page) => {
+  await scrollTo(page, "#gutter-stage");
+  const g = await page.evaluate(() => {
+    const el = document.getElementById("gutter-list");
+    const r = el.getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height, clientLeft: el.clientLeft, clientWidth: el.clientWidth, offsetWidth: el.offsetWidth };
+  });
+  const s = g.width / g.offsetWidth;
+  near("drawn at scale 0.8", s, 0.8, 0.001);
+  const leftGutter = g.clientLeft - 4;
+  const rightGutter = g.offsetWidth - 4 - g.clientLeft - g.clientWidth;
+  check("gutters reserved on both edges", [leftGutter >= 8, rightGutter >= 8], [true, true]);
+  const y = g.top + g.height / 2;
+  const at = (layoutX) => ({ x: g.left + layoutX * s, y });
+  const presses = [
+    ["left gutter", at(4 + leftGutter / 2), 100, false],
+    ["right scrollbar", at(g.clientLeft + g.clientWidth + rightGutter / 2), -100, false],
+    ["content", at(g.clientLeft + g.clientWidth / 2), -100, true],
+    ["content by the left gutter", at(g.clientLeft + 3), 100, true],
+  ];
+  for (const [name, point, dx, swipes] of presses) {
+    const before = (await edges(page, "gutterCalls")).length;
+    await drag(page, point, dx, 0);
+    const calls = (await edges(page, "gutterCalls")).slice(before);
+    check(`${name}: ${swipes ? "swipes" : "stays native"}`, swipes ? calls.at(-1) : calls.length, swipes ? "end" : 0);
+  }
 });
 
 await browser.close();

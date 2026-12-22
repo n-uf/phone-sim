@@ -18,6 +18,7 @@ export default defineConfig({
         plain: resolve(import.meta.dirname, "plain.html"),
         tailwind: resolve(import.meta.dirname, "tailwind.html"),
         layered: resolve(import.meta.dirname, "layered.html"),
+        edges: resolve(import.meta.dirname, "edges.html"),
       },
     },
   },

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>phone-sim edge cases</title>
+    <script>
+      // Counts the listeners on the window that are still live (not removed, signal not aborted), for the spec.
+      (() => {
+        const live = new Set();
+        const add = window.addEventListener;
+        const remove = window.removeEventListener;
+        const captureOf = (options) => (typeof options === "boolean" ? options : options?.capture === true);
+        window.addEventListener = function (type, listener, options) {
+          const record = { type, listener, capture: captureOf(options), signal: typeof options === "object" ? options?.signal : undefined };
+          live.add(record);
+          return add.call(this, type, listener, options);
+        };
+        window.removeEventListener = function (type, listener, options) {
+          for (const record of live) if (record.type === type && record.listener === listener && record.capture === captureOf(options)) live.delete(record);
+          return remove.call(this, type, listener, options);
+        };
+        window.phoneSimWindowListeners = () => [...live].filter((record) => record.signal?.aborted !== true).map((record) => record.type).sort();
+      })();
+    </script>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        font: 15px/1.45 system-ui, sans-serif;
+        background: #f4f4f6;
+        color: #1b1c20;
+      }
+      section {
+        margin-bottom: 32px;
+      }
+      .narrow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+      .narrow-box {
+        width: 320px;
+        height: 560px;
+      }
+      .fill {
+        height: 100%;
+        display: grid;
+        place-items: center;
+      }
+      #common {
+        display: flex;
+        gap: 40px;
+        padding: 20px;
+        background: #e4e4ea;
+      }
+      .surface {
+        width: 420px;
+        height: 160px;
+        padding: 16px;
+        background: #fff;
+      }
+      #gutter-stage {
+        transform: scale(0.8);
+        transform-origin: top left;
+        width: 400px;
+      }
+      #gutter-list {
+        width: 260px;
+        height: 180px;
+        overflow-y: scroll;
+        scrollbar-gutter: stable both-edges;
+        border: 4px solid #888;
+        background: #fff;
+      }
+      /* A classic scrollbar (headless Chromium draws overlay ones, which take no gutter). */
+      #gutter-list::-webkit-scrollbar {
+        width: 14px;
+      }
+      #gutter-list::-webkit-scrollbar-thumb {
+        background: #9a9ca6;
+      }
+      #gutter-list::-webkit-scrollbar-track {
+        background: #e2e3e8;
+      }
+      .row {
+        height: 40px;
+      }
+    </style>
+  </head>
+  <body>
+    <section>
+      <phone-sim id="landscape" preset="iphone" orientation="landscape" overscroll="none"><div id="landscape-content" class="fill">Landscape content</div></phone-sim>
+    </section>
+    <section class="narrow">
+      <div class="narrow-box"><phone-sim id="narrow-iphone" preset="iphone" interactive="false" overscroll="none"></phone-sim></div>
+      <div class="narrow-box"><phone-sim id="narrow-iphone-max" preset="iphone-max" interactive="false" overscroll="none"></phone-sim></div>
+      <div class="narrow-box"><phone-sim id="narrow-iphone-notch" preset="iphone-notch" interactive="false" overscroll="none"></phone-sim></div>
+      <div class="narrow-box"><phone-sim id="narrow-iphone-se" preset="iphone-se" interactive="false" overscroll="none"></phone-sim></div>
+      <div class="narrow-box"><phone-sim id="narrow-android" preset="android" interactive="false" overscroll="none"></phone-sim></div>
+    </section>
+    <section>
+      <div id="common">
+        <div id="surface-a" class="surface"><p id="a-text">Surface A: swipe here</p><button id="button-a" type="button">A</button></div>
+        <div id="surface-b" class="surface"><p>Surface B</p><button id="button-b" type="button">B</button></div>
+      </div>
+    </section>
+    <section>
+      <div id="gutter-stage">
+        <div id="gutter-surface">
+          <div id="gutter-list">
+            <div class="row">Row 1</div><div class="row">Row 2</div><div class="row">Row 3</div><div class="row">Row 4</div>
+            <div class="row">Row 5</div><div class="row">Row 6</div><div class="row">Row 7</div><div class="row">Row 8</div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <script type="module" src="./src/edges.ts"></script>
+  </body>
+</html>
