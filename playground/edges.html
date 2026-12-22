@@ -86,6 +86,21 @@
       .row {
         height: 40px;
       }
+      #claims {
+        display: grid;
+        gap: 16px;
+        padding: 16px;
+        background: #e4e4ea;
+      }
+      #claims .surface {
+        width: auto;
+        height: auto;
+      }
+      .wide {
+        display: block;
+        width: 360px;
+        height: 48px;
+      }
     </style>
   </head>
   <body>
@@ -103,6 +118,15 @@
       <div id="common">
         <div id="surface-a" class="surface"><p id="a-text">Surface A: swipe here</p><button id="button-a" type="button">A</button></div>
         <div id="surface-b" class="surface"><p>Surface B</p><button id="button-b" type="button">B</button></div>
+      </div>
+    </section>
+    <section>
+      <div id="claims">
+        <div id="nest-outer" class="surface"><div id="nest-inner"><button id="nest-button" class="wide" type="button">Nested: drag me</button></div></div>
+        <div id="same-surface" class="surface"><button id="same-button" class="wide" type="button">Same element: drag me</button></div>
+        <div id="open-host"></div>
+        <div id="closed-host"></div>
+        <button id="closed-outside" type="button">Outside the closed host</button>
       </div>
     </section>
     <section>

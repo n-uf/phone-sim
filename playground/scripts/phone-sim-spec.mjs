@@ -416,6 +416,48 @@ await scene("click guard", "/edges.html", async (page) => {
   check("then a plain click on B counts", await edges(page, "clicks"), [{ target: "button-b", detail: 1 }]);
 });
 
+// 8b. The guard's claims: a binding that detaches inside its onEnd keeps the other binding's claim armed (nested
+// surfaces, two bindings on one element), so the release's click on the dragged button is swallowed; in an open and a
+// closed shadow root the dragged button's click is swallowed and an unrelated counted click passes. Each drag starts
+// at the right of a 360 px button and stays on it, so the browser's own click lands on the button.
+await scene("click guard claims", "/edges.html", async (page) => {
+  await scrollTo(page, "#claims");
+  const resetClicks = () => page.evaluate(() => void (window.phoneSimEdges.claimClicks.length = 0));
+  const onButton = (r) => ({ x: r.x + r.width - 30, y: r.y + r.height / 2 });
+
+  for (const [name, button, ends] of [
+    ["nested surfaces", "#nest-button", ["nest-outer:end", "nest-inner:end"]],
+    ["two bindings on one element", "#same-button", ["same-first:end", "same-second:end"]],
+  ]) {
+    await resetClicks();
+    const before = (await edges(page, "claimCalls")).length;
+    const r = await rectOf(page, button);
+    await drag(page, onButton(r), -150, 0);
+    const calls = (await edges(page, "claimCalls")).slice(before);
+    check(`${name}: both bindings swiped and ended, the second detaching in its onEnd`, calls.filter((c) => c.endsWith(":end")), ends);
+    check(`${name}: the release's click on the dragged button is swallowed`, await edges(page, "claimClicks"), []);
+    await page.mouse.click(r.x + 20, r.y + r.height / 2);
+    check(`${name}: then a plain click counts`, (await edges(page, "claimClicks")).map((c) => c.target), [button.slice(1)]);
+  }
+
+  for (const [mode, unrelated] of [
+    ["open", "sibling"],
+    ["closed", "outside"],
+  ]) {
+    await resetClicks();
+    const r = await page.evaluate((m) => window.phoneSimEdges.shadowBox(m, "drag"), mode);
+    await page.evaluate(([m, t]) => window.phoneSimEdges.clickOnRelease(m, t), [mode, unrelated]);
+    const before = (await edges(page, "claimCalls")).length;
+    await drag(page, onButton(r), -150, 0);
+    check(`${mode} shadow root: the swipe ended`, (await edges(page, "claimCalls")).slice(before).at(-1), `${mode}-surface:end`);
+    const expected = { target: unrelated === "sibling" ? `${mode}-sibling` : "closed-outside", detail: 1 };
+    check(`${mode} shadow root: the unrelated counted click passes; the dragged button's own is swallowed`, await edges(page, "claimClicks"), [expected]);
+    await resetClicks();
+    await page.mouse.click(r.x + 20, r.y + r.height / 2);
+    check(`${mode} shadow root: then a plain click on the button counts`, await edges(page, "claimClicks"), [{ target: `${mode}-drag`, detail: 1 }]);
+  }
+});
+
 // 9. Scrollbar gutters on both edges (`scrollbar-gutter: stable both-edges`), with borders, under transform: scale.
 await scene("scrollbar gutters on both edges, scaled", "/edges.html", async (page) => {
   await scrollTo(page, "#gutter-stage");
