@@ -8,7 +8,10 @@
 // click on the host is still swallowed. A sink whose last call throws still leaves the guard armed (unless it
 // detached first: then nothing is left behind); the page laid out again inside that call does not move the host the
 // click lands on; a click made by script after the swipe's window never spends a real release's claim; a shadow host,
-// or an element around it, holding the pointer gets the click; and a new press made inside `onEnd` is not guarded.
+// or an element around it, holding the pointer gets the click; a new press made by script inside `onEnd` or `onCancel`
+// does not keep a real release from guarding its own click (while a synthetic release still yields to it); a script
+// click or script press never clears a real release's claim even when mixed with a script-made claim; and a first
+// binding laying the page out again and detaching inside `onEnd` leaves a surviving binding's release snapshot intact.
 import { afterEach, describe, expect, it } from "vitest";
 import { attachMouseSwipe, type MouseSwipeSink } from "../src/dom.js";
 import { clearClickSwallow, pendingSwallow } from "../src/dom/swallow.js";
@@ -515,8 +518,8 @@ describe("a shadow host or an element around it holding the pointer by capture, 
   }
 });
 
-describe("a new press made inside onEnd", () => {
-  it("the guard from the swipe before it is never armed over it: the new press's own click counts", () => {
+describe("a new press made by script inside onEnd or onCancel", () => {
+  it("after a release made by script: the guard from the swipe before it is never armed over it, and the new press's own click counts", () => {
     const s = scene();
     swipeOn(s.surface, { onEnd: () => void pointer(s.submit, "pointerdown", { x: 360, y: 300, t: 50 }) });
     drag(s, 40);
@@ -525,6 +528,158 @@ describe("a new press made inside onEnd", () => {
     expect(clickReaches(s.submit, 62)).toBe(true);
     expect(s.submits()).toBe(1);
   });
+
+  for (const [name, dx, makeSink] of [
+    ["onEnd (100 px drag)", 100, (s: Scene): MouseSwipeSink => ({ onEnd: () => void pointer(s.submit, "pointerdown", { x: 300, y: 300, t: 50 }) })],
+    [
+      "a short drag's onCancel (14 px)",
+      14,
+      (s: Scene): MouseSwipeSink => ({
+        onCancel: (e) => {
+          if (e.reason === "short-drag") pointer(s.submit, "pointerdown", { x: 300, y: 300, t: 50 });
+        },
+      }),
+    ],
+  ] as const) {
+    it(`after a real release in ${name}, leaving the new press open: the real release's click is swallowed, and the new press's own click still counts`, () => {
+      const s = scene();
+      swipeOn(s.surface, makeSink(s));
+      drag(s, dx, s.submit, true);
+      expect(pendingSwallow(win)).toBeDefined();
+      expect(clickReaches(s.submit, 56, true)).toBe(false);
+      expect(s.submits()).toBe(0);
+      expect(pendingSwallow(win)).toBeUndefined();
+      pointer(s.submit, "pointerup", { x: 300, y: 300, t: 60, buttons: 0 });
+      expect(clickReaches(s.submit, 62)).toBe(true);
+      expect(s.submits()).toBe(1);
+    });
+  }
+
+  it("after a real release whose onEnd runs a complete script drag: both clicks are swallowed cleanly", () => {
+    const s = scene();
+    let ran = false;
+    swipeOn(s.surface, {
+      onEnd: () => {
+        if (ran) return;
+        ran = true;
+        pointer(s.submit, "pointerdown", { x: 300, y: 300, t: 50 });
+        pointer(s.submit, "pointermove", { x: 270, y: 300, t: 52 });
+        pointer(s.submit, "pointermove", { x: 240, y: 300, t: 54 });
+        pointer(s.submit, "pointerup", { x: 240, y: 300, t: 56, buttons: 0 });
+      },
+    });
+    drag(s, 100, s.submit, true);
+    expect(pendingSwallow(win)).toBeDefined();
+    expect(clickReaches(s.submit, 60)).toBe(false);
+    expect(pendingSwallow(win)).toBeDefined();
+    expect(clickReaches(s.submit, 62, true)).toBe(false);
+    expect(s.submits()).toBe(0);
+    expect(pendingSwallow(win)).toBeUndefined();
+  });
+
+  it("detach releases every claim held by the binding (trusted and script-made) and leaves no window listeners", () => {
+    for (const finishScriptPress of [false, true]) {
+      const s = scene();
+      const spy = spyListeners(win);
+      cleanups.push(() => spy.restore());
+      let ran = false;
+      const detach = attachMouseSwipe(s.surface, {
+        sink: {
+          onEnd: () => {
+            if (ran) return;
+            ran = true;
+            pointer(s.submit, "pointerdown", { x: 300, y: 300, t: 50 });
+            if (finishScriptPress) {
+              pointer(s.submit, "pointermove", { x: 270, y: 300, t: 52 });
+              pointer(s.submit, "pointermove", { x: 240, y: 300, t: 54 });
+              pointer(s.submit, "pointerup", { x: 240, y: 300, t: 56, buttons: 0 });
+            }
+          },
+        },
+      });
+      cleanups.push(() => detach());
+      drag(s, 100, s.submit, true);
+      expect(pendingSwallow(win)).toBeDefined();
+      detach();
+      expect(pendingSwallow(win)).toBeUndefined();
+      expect(spy.active()).toEqual([]);
+      for (const undo of cleanups.splice(0).reverse()) undo();
+      clearClickSwallow(win);
+    }
+  });
+});
+
+describe("mixed claims from a real release and a script-made release on the same guard", () => {
+  it("two bindings on the same surface with pointer capture: a script click at mouseup spends only the script claim while the real claim survives", () => {
+    const s = scene();
+    Object.defineProperty(s.submit, "hasPointerCapture", { value: (id: number) => id === 1 });
+    let secondEnded = false;
+    swipeOn(s.surface, {
+      onEnd: () => {
+        // Past the first release's 100 ms window, ending the second binding with a script release.
+        pointer(s.submit, "pointerup", { x: 300, y: 300, t: 180, buttons: 0 });
+      },
+    });
+    swipeOn(s.surface, {
+      onEnd: () => {
+        secondEnded = true;
+      },
+    });
+    drag(s, 100, s.submit, true);
+    expect(secondEnded).toBe(true);
+    expect(pendingSwallow(win)).toBeDefined();
+    expect(clickReaches(s.submit, 182)).toBe(false);
+    expect(pendingSwallow(win)).toBeDefined();
+    expect(clickReaches(s.submit, 56, true)).toBe(false);
+    expect(s.submits()).toBe(0);
+    expect(pendingSwallow(win)).toBeUndefined();
+  });
+
+  it("a script pointerdown from a second binding's onEnd never disposes the first binding's real claim", () => {
+    const s = scene();
+    swipeOn(s.surface, {});
+    swipeOn(s.surface, {
+      onEnd: () => {
+        pointer(s.submit, "pointerdown", { x: 300, y: 300, t: 50 });
+      },
+    });
+    drag(s, 100, s.submit, true);
+    expect(pendingSwallow(win)).toBeDefined();
+    expect(clickReaches(s.submit, 56, true)).toBe(false);
+    expect(s.submits()).toBe(0);
+    expect(pendingSwallow(win)).toBeUndefined();
+  });
+});
+
+describe("a first binding laying the page out again and detaching inside onEnd, with a surviving second binding", () => {
+  for (const [where, on] of [
+    ["on the surface itself", (s: Scene): HTMLElement => s.surface],
+    ["on the form under the surface", (s: Scene): HTMLElement => s.innerRoot.getElementById("form") as HTMLElement],
+  ] as const) {
+    it(`nested shadow roots, second binding ${where}: released on the outer sibling with pointerup stopped at document capture, the outer-host click is still swallowed`, () => {
+      const s = scene();
+      const hits: { outer: Element | null; inner: Element | null } = { outer: s.outerSibling, inner: null };
+      laidOut(s, hits);
+      stopReleasesAt(document, true);
+      let detachFirst = (): void => {};
+      detachFirst = attachMouseSwipe(s.surface, {
+        sink: {
+          onEnd: () => {
+            hits.outer = s.innerHost;
+            hits.inner = s.submit;
+            detachFirst();
+          },
+        },
+      });
+      cleanups.push(() => detachFirst());
+      swipeOn(on(s), {});
+      drag(s, 100, s.outerSibling, true);
+      expect(pendingSwallow(win)).toBeDefined();
+      expect(clickReaches(s.host, 56, true)).toBe(false);
+      expect(s.submits()).toBe(0);
+      expect(pendingSwallow(win)).toBeUndefined();
+    });
+  }
 });
 
 describe("a release going into the inner host, stopped there, where the page cannot be hit-tested", () => {

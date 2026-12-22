@@ -11,8 +11,8 @@
 // lay the page out again), then from the release itself as it goes through the roots; no other event changes it. A
 // release held by pointer capture lands where the capture is: on no host when an element on the surface holds it, on
 // the host that holds it, or on an element around them that holds it. A click elsewhere in a shadow root the surface
-// sits in, open or closed, passes and keeps the claim. A claim armed by a release from the browser is never taken, nor
-// spent, by a click made by script.
+// sits in, open or closed, passes and keeps the claim. A claim armed by a release from the browser is never taken,
+// spent, or cleared by a click or press made by script, even when mixed with a script-made claim on the same guard.
 
 import { composedParent, inComposedSubtree, slotsIn } from "./composed.js";
 import { isShadowRoot } from "./exclusions.js";
@@ -60,6 +60,9 @@ const guards = new WeakMap<Window, Guard>();
 
 /** The guard pending on `view`, if any. */
 export const pendingSwallow = (view: Window): object | undefined => guards.get(view);
+
+/** Whether `claim` is still held by `view`'s pending guard. */
+export const isClaimPending = (view: Window, claim: Claim): boolean => guards.get(view)?.claims.has(claim) ?? false;
 
 /** Takes `guard`'s listeners and timer off, if it is still `view`'s guard. */
 function dispose(view: Window, guard: Guard): void {
@@ -311,6 +314,17 @@ function matches(claim: Claim, event: MouseEvent, boundary: EventTarget, view: W
   return false;
 }
 
+/** Drops every claim from a script-made release, disposing `guard` only if no claims are left. */
+function dropUntrusted(view: Window, guard: Guard): void {
+  for (const c of guard.claims) {
+    if (c.upTrusted) continue;
+    guard.claims.delete(c);
+    c.refine?.abort();
+  }
+  if (guard.claims.size === 0) dispose(view, guard);
+  else guard.until = Math.max(...Array.from(guard.claims, (c) => c.until));
+}
+
 /** A plain primary left mouse press. */
 const isPrimaryMouse = (event: PointerEvent): boolean => event.pointerType === "mouse" && event.button === 0 && event.isPrimary !== false;
 
@@ -341,7 +355,8 @@ function listenAt(view: Window, guard: Guard, boundary: EventTarget): void {
       guard.until = Math.max(...Array.from(guard.claims, (c) => c.until));
       // A click on something else passes, and the claims stay for the swipe's own click.
       if (!ours) return;
-      dispose(view, guard);
+      if (event.isTrusted === true) dispose(view, guard);
+      else dropUntrusted(view, guard);
       event.preventDefault();
       event.stopImmediatePropagation();
     },
@@ -365,9 +380,10 @@ function listenAtRoots(view: Window, guard: Guard, claim: Claim): void {
  * release by {@link prepareSwallow} before the sink heard the swipe end, says where the click lands (read now without
  * it). A click from the keyboard or from `element.click()` (no count) passes and leaves the guard armed; a click
  * elsewhere passes too, and so does a click made by script when the release came from the browser, which never spends
- * that claim however late it comes. The guard removes itself on the click it swallows, on the first click after all
- * its claims' `until`, on the next left mouse press, and a little after its window passes. Returns this binding's
- * claim, so its owner can let go of it alone.
+ * or clears that claim however late it comes or even when mixed with a script-made claim. The guard removes itself on
+ * a browser click it swallows, on a script click or script left mouse press only when no browser-release claims remain,
+ * on the first click after all its claims' `until`, on the next real left mouse press, and a little after its window
+ * passes. Returns this binding's claim, so its owner can let go of it alone.
  */
 export function armClickSwallow(view: Window, until: number, surface: HTMLElement, up?: PointerEvent, plan?: ReleasePlan): Claim {
   const resolved = plan ?? prepareSwallow(surface, [], up);
@@ -396,7 +412,9 @@ export function armClickSwallow(view: Window, until: number, surface: HTMLElemen
   view.addEventListener(
     "pointerdown",
     (event: PointerEvent) => {
-      if (isPrimaryMouse(event)) dispose(view, guard);
+      if (!isPrimaryMouse(event)) return;
+      if (event.isTrusted === true) dispose(view, guard);
+      else dropUntrusted(view, guard);
     },
     { capture: true, signal: guard.controller.signal },
   );
