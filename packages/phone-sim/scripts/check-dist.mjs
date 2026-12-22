@@ -6,10 +6,13 @@
 //   4. no touch events anywhere, "use client" on the React entry, no private names or work-item codes;
 //   5. the entries Node can load import cleanly without a DOM;
 //   6. seven isolated `tsc --noEmit --skipLibCheck false` fixtures (core without the DOM library, vanilla, motion, React,
-//      Vue, Svelte, Astro), each installed with only its own peer, plus a red control: a React type leaked into
-//      vue.d.ts must fail the Vue fixture.
+//      Vue, Svelte, Astro), each installed with copies of only its own peer and that peer's own `dependencies` (no
+//      links into the workspace, so nothing next to them in the store can be found), plus a red control: a React type
+//      leaked into vue.d.ts must fail the Vue fixture;
+//   7. vue.d.ts types the component as a one-argument `DefineComponent<…>`, which every Vue from 3.3 accepts (the
+//      expanded form a newer Vue's compiler writes has more type arguments than older Vues declare).
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -156,12 +159,47 @@ function reach(entries) {
 
 // 6. Isolated type checks.
 const tsc = join(root, "node_modules", ".bin", "tsc");
-const linkPeer = (modules, name) => {
-  const source = realpathSync(join(root, "node_modules", name));
-  mkdirSync(dirname(join(modules, name)), { recursive: true });
-  symlinkSync(source, join(modules, name), "dir");
-};
-function fixture(name, peers, { lib = ["ES2022", "DOM", "DOM.Iterable"], mutate } = {}) {
+
+/** Where Node would find package `name` from directory `from`, as a real path, or `null`. */
+function findPackage(from, name) {
+  for (let dir = from; ; dir = dirname(dir)) {
+    const candidate = join(dir, "node_modules", name);
+    if (existsSync(join(candidate, "package.json"))) return realpathSync(candidate);
+    if (dirname(dir) === dir) return null;
+  }
+}
+
+/**
+ * Copies `peers` (found from the package) and, transitively, each one's own `dependencies` (found from where that
+ * package really lives) into `modules`: flat where the name is free, nested under its dependent where another version
+ * holds it. Links are followed and copied as files; nothing else from the workspace comes along. Returns the names.
+ */
+function installPeers(modules, peers) {
+  const placed = new Map();
+  const names = new Set();
+  const queue = peers.map((name) => ({ name, from: root, parent: null }));
+  while (queue.length > 0) {
+    const { name, from, parent } = queue.shift();
+    const source = findPackage(from, name);
+    if (source === null) throw new Error(`check-dist: cannot find ${name} from ${from}`);
+    const flat = join(modules, name);
+    let target = flat;
+    if (placed.has(flat)) {
+      if (placed.get(flat) === source) continue;
+      target = join(parent, "node_modules", name);
+      if (placed.has(target)) continue;
+    }
+    placed.set(target, source);
+    names.add(name);
+    mkdirSync(dirname(target), { recursive: true });
+    cpSync(source, target, { recursive: true, dereference: true, filter: (path) => !relative(source, path).split(/[\\/]/).includes("node_modules") });
+    const manifest = JSON.parse(readFileSync(join(source, "package.json"), "utf8"));
+    for (const dependency of Object.keys(manifest.dependencies ?? {})) queue.push({ name: dependency, from: source, parent: target });
+  }
+  return names;
+}
+
+function fixture(name, peers, { lib = ["ES2022", "DOM", "DOM.Iterable"], mutate, absent = [] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), `phone-sim-${name}-`));
   try {
     const modules = join(dir, "node_modules");
@@ -170,7 +208,15 @@ function fixture(name, peers, { lib = ["ES2022", "DOM", "DOM.Iterable"], mutate 
     cpSync(join(root, "package.json"), join(own, "package.json"));
     cpSync(dist, join(own, "dist"), { recursive: true });
     mutate?.(own);
-    for (const peer of peers) linkPeer(modules, peer);
+    const installed = installPeers(modules, peers);
+    // Nothing outside the fixture is reachable: no package above it, and what must be missing is missing.
+    for (let up = dirname(dir); ; up = dirname(up)) {
+      if (existsSync(join(up, "node_modules"))) return { ok: false, output: `${up}/node_modules sits above the fixture` };
+      if (dirname(up) === up) break;
+    }
+    for (const missing of absent) {
+      if (installed.has(missing) || findPackage(dir, missing) !== null) return { ok: false, output: `${missing} is reachable from the ${name} fixture` };
+    }
     const source = readdirSync(join(root, "type-fixtures", name)).find((file) => /^index\.tsx?$/.test(file));
     cpSync(join(root, "type-fixtures", name, source), join(dir, source));
     writeFileSync(
@@ -203,14 +249,15 @@ function fixture(name, peers, { lib = ["ES2022", "DOM", "DOM.Iterable"], mutate 
     ["core", [], { lib: ["ES2022"] }],
     ["vanilla", []],
     ["motion", ["@n-uf/motion"]],
-    ["react", ["react", "@types/react"]],
-    ["vue", ["vue"]],
-    ["svelte", ["svelte"]],
-    ["astro", ["astro"]],
+    ["react", ["react", "@types/react"], { absent: ["vue", "svelte", "astro"] }],
+    ["vue", ["vue"], { absent: ["@types/react", "react", "svelte", "astro"] }],
+    ["svelte", ["svelte"], { absent: ["@types/react", "react", "vue", "astro"] }],
+    ["astro", ["astro"], { absent: ["@types/react", "react", "vue", "svelte"] }],
   ];
   for (const [name, peers, options] of cases) {
     const result = fixture(name, peers, options);
-    if (result.ok) ok(`types: ${name} fixture (peers: ${peers.join(", ") || "none"}; skipLibCheck false)`);
+    const missing = options?.absent?.length ? `; absent: ${options.absent.join(", ")}` : "";
+    if (result.ok) ok(`types: ${name} fixture (copied peers: ${peers.join(", ") || "none"}${missing}; skipLibCheck false)`);
     else fail(`types: ${name} fixture\n${result.output}`);
   }
   const leak = fixture("vue", ["vue"], {
@@ -220,7 +267,47 @@ function fixture(name, peers, { lib = ["ES2022", "DOM", "DOM.Iterable"], mutate 
     },
   });
   if (leak.ok) fail("red control: a React type leaked into vue.d.ts passed the Vue fixture");
-  else ok("red control: a React type leaked into vue.d.ts fails the Vue fixture");
+  else if (!/Cannot find module 'react'/.test(leak.output)) fail(`red control: the Vue fixture failed for another reason\n${leak.output}`);
+  else ok("red control: a React type leaked into vue.d.ts fails the Vue fixture (react is not reachable)");
+}
+
+// 7. vue.d.ts: one-argument DefineComponent only.
+/** The type arguments of each `DefineComponent<…>` in `text`, split at their top-level commas. */
+function defineComponentUses(text) {
+  const uses = [];
+  for (let at = text.indexOf("DefineComponent<"); at >= 0; at = text.indexOf("DefineComponent<", at + 1)) {
+    let depth = 0;
+    let start = at + "DefineComponent<".length;
+    const args = [];
+    for (let i = start; i < text.length; i++) {
+      const ch = text[i];
+      if (ch === "<" || ch === "(" || ch === "{" || ch === "[") depth++;
+      else if ((ch === ">" && text[i - 1] !== "=") || ch === ")" || ch === "}" || ch === "]") {
+        if (depth === 0) {
+          args.push(text.slice(start, i).trim());
+          break;
+        }
+        depth--;
+      } else if (ch === "," && depth === 0) {
+        args.push(text.slice(start, i).trim());
+        start = i + 1;
+      }
+    }
+    uses.push(args);
+  }
+  return uses;
+}
+{
+  const text = stripComments(read(join(dist, "vue.d.ts")));
+  const uses = defineComponentUses(text);
+  const expanded = uses.filter((args) => args.length !== 1);
+  // Red control: the expanded form a newer compiler writes is caught, arrow types and nested generics included.
+  const sample = defineComponentUses("declare const C: DefineComponent<{ a: () => Map<string, number> }, {}, {}, {}, {}, ComponentOptionsMixin>;");
+  if (sample.length !== 1 || sample[0].length !== 6) fail(`red control: an expanded DefineComponent read as ${JSON.stringify(sample)}`);
+  if (uses.length === 0) fail("vue.d.ts: no DefineComponent<…> (PhoneSim is not typed as DefineComponent<PhoneSimVueProps>)");
+  else if (expanded.length > 0) fail(`vue.d.ts: DefineComponent with ${expanded.map((args) => args.length).join(", ")} type arguments (older Vues take at most 13; expected 1)`);
+  else if (!/export declare const PhoneSim: DefineComponent<PhoneSimVueProps>;/.test(text)) fail("vue.d.ts: PhoneSim is not DefineComponent<PhoneSimVueProps>");
+  else ok("vue: PhoneSim is DefineComponent<PhoneSimVueProps> (one type argument, Vue 3.3 and up)");
 }
 
 if (failures > 0) {
