@@ -1,6 +1,7 @@
 import { decidePress, resolveSwipeThresholds, shouldCommitSwipe } from "../core/swipe.js";
 import type { MouseSwipeThresholds, SwipeAxis } from "../core/types.js";
-import { isElement, isPressExcluded, isShadowRoot, type MouseSwipeExclusions } from "./exclusions.js";
+import { inComposedSubtree, isSlot } from "./composed.js";
+import { isElement, isPressExcluded, type MouseSwipeExclusions } from "./exclusions.js";
 import { holdSwiping, markSwipeSurface } from "./markers.js";
 import { CLICK_SWALLOW_MS, armClickSwallow, clearClickSwallow, type Claim } from "./swallow.js";
 
@@ -69,6 +70,8 @@ interface Press {
   readonly at: number;
   /** From the pressed node out to the surface: where the sink's events go, even if the pressed node leaves the page. */
   readonly path: ReadonlyArray<EventTarget>;
+  /** The slots on `path`: the press went through them, so they tell which pressed elements are slotted into the surface. */
+  readonly slots: readonly HTMLSlotElement[];
   readonly axis: SwipeAxis;
   readonly thresholds: Readonly<Required<MouseSwipeThresholds>>;
   readonly scale: number;
@@ -137,23 +140,14 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
   };
 
   /**
-   * Whether `node` is in the surface's reach: inside it, or under a shadow host it sits in (a light-DOM child slotted
-   * into the surface), even after the surface left the page with it.
-   */
-  const inSurfaceScope = (node: Node): boolean => {
-    if (node === surface || surface.contains(node)) return true;
-    for (let root = surface.getRootNode(); isShadowRoot(root); root = root.host.getRootNode()) if (root.host.contains(node)) return true;
-    return false;
-  };
-
-  /**
-   * Where the sink's events go: the deepest pressed element still in the page and in the surface's reach (one moved
-   * out of the surface mid-swipe is skipped); if none is in the page (the surface left it), the deepest in its reach,
-   * so pagers under the press still hear the swipe end; else the surface.
+   * Where the sink's events go: the deepest pressed element still in the page and below the surface in the composed
+   * tree (inside it, in a shadow root under it, or slotted into it; one moved out of the surface or to another slot
+   * mid-swipe is skipped); if none is in the page (the surface left it), the deepest still below it, so pagers under
+   * the press still hear the swipe end; else the surface.
    */
   const targetOf = (p: Press): Element => {
-    for (const node of p.path) if (isElement(node) && node.isConnected && inSurfaceScope(node)) return node;
-    for (const node of p.path) if (isElement(node) && inSurfaceScope(node)) return node;
+    for (const node of p.path) if (isElement(node) && node.isConnected && inComposedSubtree(node, surface, p.slots)) return node;
+    for (const node of p.path) if (isElement(node) && inComposedSubtree(node, surface, p.slots)) return node;
     return surface;
   };
 
@@ -343,6 +337,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
       y: event.clientY,
       at: event.timeStamp,
       path,
+      slots: path.filter(isSlot),
       axis,
       thresholds: resolveSwipeThresholds(options),
       scale: Number.isFinite(scale) && scale > 0 ? scale : 1,
