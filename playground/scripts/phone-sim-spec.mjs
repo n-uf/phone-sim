@@ -17,7 +17,9 @@
 // its presses, every preset's status bar at 320 px without overlaps, the click guard (element.click() during the
 // release, expiry with no click, sibling surfaces, a release outside the surface), the lifecycle of a press (bindings
 // sharing a composed sink, nested and closed shadow roots, slotted buttons, frames and hosts removed or put back
-// mid-swipe), and scrollbar gutters on both edges under a scale.
+// mid-swipe), the click guard's host settled from the release (clicks made while the sink hears the end, a stopped
+// release, another pointer let go meanwhile), where a swipe's events go when a slotted pressed element moves or the
+// pager sits in a shadow root under the surface, and scrollbar gutters on both edges under a scale.
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
@@ -582,6 +584,101 @@ await scene("press lifecycle", "/edges.html", async (page) => {
   before = (await life("lifeCalls")).length;
   await drag(page, center(await rectOf(page, "#life-card")), -150, 0);
   check("frame put back inside its teardown cancel: it swipes again", await callsSince(before), ["life:start", "life:end"]);
+});
+
+// 8d. The click guard's host settled from the release, and where a swipe's events go. A submit button in a form on a
+// surface in an open root inside a closed one, dragged: a counted click on a sibling in either root made inside the
+// sink's onEnd or a short drag's onCancel, or at the mouseup after a page listener stopped the release at the
+// document, passes, and the button's own click is still swallowed (the form is not submitted). Released on the closed
+// root's sibling, which stops the release, while a pen, a finger or a second mouse is let go on the surface: the
+// click on the host is swallowed. A slotted pager whose pressed card is moved mid-swipe to another slot or out of
+// every slot (then the host taken out with its swipe, or not) hears the end or the cancel and is idle. A pager in a
+// shadow root under the surface hears the whole swipe.
+await scene("release and reach", "/edges.html", async (page) => {
+  await scrollTo(page, "#release-reach");
+  const guardState = () =>
+    page.evaluate(() => {
+      const g = window.phoneSimEdges.guard;
+      return { clicks: g.clicks.slice(), calls: g.calls.slice(), submits: g.submits() };
+    });
+  const resetGuard = () =>
+    page.evaluate(() => {
+      window.phoneSimEdges.guard.clicks.length = 0;
+      window.phoneSimEdges.guard.calls.length = 0;
+    });
+  const plan = (p) => page.evaluate((x) => window.phoneSimEdges.guard.plan(x), p);
+  const guardBox = (part) => page.evaluate((p) => window.phoneSimEdges.guard.box(p), part);
+
+  const submit = await guardBox("submit");
+  const from = { x: submit.x + submit.width - 30, y: submit.y + submit.height / 2 };
+  for (const [when, how, dx, last] of [
+    ["end", "inside onEnd", -150, "end"],
+    ["cancel", "inside a short drag's onCancel", -16, "cancel:short-drag"],
+    ["mouseup", "at the mouseup after the document stopped the release", -150, "end"],
+  ]) {
+    for (const on of ["outer", "inner"]) {
+      await resetGuard();
+      const sent = (await guardState()).submits;
+      await plan({ click: { on, when }, ...(when === "mouseup" ? { stopAt: "document" } : {}) });
+      await drag(page, from, dx, 0);
+      const s = await guardState();
+      const label = `submit button dragged, a counted click on the ${on} sibling ${how}`;
+      check(`${label}: the swipe's last call`, s.calls.at(-1), last);
+      check(`${label}: it passes, the button's own click is swallowed, the form not submitted`, [s.clicks, s.submits - sent], [[`${on}-sibling:1`, "host:1"], 0]);
+    }
+  }
+
+  const outerSibling = center(await guardBox("outer-sibling"));
+  for (const second of ["pen", "touch", "mouse"]) {
+    await resetGuard();
+    await plan({ stopAt: "outer-sibling", second });
+    await drag(page, from, outerSibling.x - from.x, 0);
+    const s = await guardState();
+    const label = `released on the closed root's sibling, which stops the release, a ${second === "mouse" ? "second mouse" : second} let go on the surface meanwhile`;
+    check(`${label}: the swipe ended`, s.calls.at(-1), "end");
+    check(`${label}: the click on the host is swallowed`, s.clicks, []);
+  }
+
+  await resetGuard();
+  const sent = (await guardState()).submits;
+  await page.mouse.click(submit.x + 20, submit.y + submit.height / 2);
+  const plain = await guardState();
+  check("then a plain click on the submit button submits", [plain.clicks, plain.submits - sent], [["submit:1", "host:1"], 1]);
+
+  // A slotted pager whose pressed card moves mid-swipe.
+  const movedOf = () => page.evaluate(() => ({ heard: window.phoneSimEdges.moved.heard.slice(), phase: window.phoneSimEdges.moved.phase() }));
+  await scrollTo(page, "#moved-pager-stage");
+  const card = center(await rectOf(page, "#moved-card"));
+  for (const [mode, how] of [
+    ["to-other-slot", "to another slot beside the surface"],
+    ["out-of-slots", "out of every slot under the same host"],
+    ["to-other-slot-then-remove", "to another slot, then the host taken out with its swipe"],
+    ["out-of-slots-then-remove", "out of every slot, then the host taken out with its swipe"],
+  ]) {
+    const before = (await movedOf()).heard.length;
+    await page.evaluate((m) => window.phoneSimEdges.moved.setMode(m), mode);
+    let tracking = null;
+    await drag(page, card, -150, 0, 8, async () => (tracking = (await movedOf()).phase));
+    const m = await movedOf();
+    const removed = mode.endsWith("then-remove");
+    // Before the release: still tracking, or (the host taken out) already let go of.
+    check(`slotted pager, its pressed card moved ${how}: the pager hears the ${removed ? "cancel" : "end"} and is idle`, [removed || tracking, m.heard.slice(before).at(-1), m.phase], [removed || "tracking", removed ? "cancel" : "mouse-end", "idle"]);
+    await page.evaluate(() => window.phoneSimEdges.moved.restore());
+  }
+  const before = (await movedOf()).heard.length;
+  await drag(page, center(await rectOf(page, "#moved-card")), -150, 0);
+  const again = await movedOf();
+  check("slotted pager put back together: it swipes again and ends idle", [again.heard.slice(before).at(0), again.heard.at(-1), again.phase], ["mouse-start", "mouse-end", "idle"]);
+
+  // A pager in a shadow root under the surface.
+  const nestedOf = () => page.evaluate(() => ({ heard: window.phoneSimEdges.nested.heard.slice(), phase: window.phoneSimEdges.nested.phase(), targets: window.phoneSimEdges.nested.targets.slice() }));
+  await scrollTo(page, "#nested-pager-surface");
+  let tracking = null;
+  await drag(page, center(await rectOf(page, "#nested-pager-host")), -150, 0, 8, async () => (tracking = (await nestedOf()).phase));
+  const n = await nestedOf();
+  check("pager in a shadow root under the surface: it hears the start, the moves and the end", [n.heard[0], n.heard.includes("mouse-move"), n.heard.at(-1)], ["mouse-start", true, "mouse-end"]);
+  check("pager in a shadow root under the surface: it tracks the drag and ends idle", [tracking, n.phase], ["tracking", "idle"]);
+  check("pager in a shadow root under the surface: the sink's target is the pressed card", n.targets, ["life-card"]);
 });
 
 // 9. Scrollbar gutters on both edges (`scrollbar-gutter: stable both-edges`), with borders, under transform: scale.

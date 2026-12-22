@@ -119,6 +119,20 @@
         display: block;
         padding: 24px;
       }
+      #release-reach {
+        display: grid;
+        gap: 16px;
+        padding: 16px;
+        background: #e4e4ea;
+      }
+      #release-reach .surface {
+        width: auto;
+        height: auto;
+      }
+      #moved-pager-host {
+        display: block;
+        min-height: 72px;
+      }
     </style>
   </head>
   <body>
@@ -157,6 +171,13 @@
         <div id="life-stage">
           <phone-sim id="life-phone" preset="iphone" orientation="landscape"><div id="life-pager" class="life-pager"><div id="life-holder"><span id="life-card" class="life-card">Pager in a frame: drag me</span></div></div></phone-sim>
         </div>
+      </div>
+    </section>
+    <section>
+      <div id="release-reach">
+        <div id="guard-host"></div>
+        <div id="moved-pager-stage"><div id="moved-pager-host"><div id="moved-pager" class="life-pager"><span id="moved-card" class="life-card">Slotted pager, its card moved mid-swipe: drag me</span></div></div></div>
+        <div id="nested-pager-surface" class="surface"><div id="nested-pager-host"></div></div>
       </div>
     </section>
     <section>

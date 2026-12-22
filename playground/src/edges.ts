@@ -2,8 +2,10 @@
 // click guard, the guard's claims (nested surfaces, two bindings on one element, open and closed shadow roots), the
 // lifecycle of a press (two bindings sharing a composed sink, a surface in an open root inside a closed one, slotted
 // buttons, a release on a closed root's direct child, frames and hosts removed or put back mid-swipe, a pressed
-// element moved out of its surface) and a scaled list with scrollbar gutters on both edges. The spec reads
-// `window.phoneSimEdges`.
+// element moved out of its surface), the click guard's host settled from the release (clicks made while the sink
+// hears the end, a stopped release, another pointer let go meanwhile), where a swipe's events go (a slotted pressed
+// card moved to another slot or out of every slot, a pager in a shadow root under the surface) and a scaled list with
+// scrollbar gutters on both edges. The spec reads `window.phoneSimEdges`.
 import "@n-uf/phone-sim/styles.css";
 import "@n-uf/phone-sim/element/register";
 import { createBrowserClock, pagedSwipeOn } from "@n-uf/motion/browser";
@@ -195,6 +197,136 @@ lifePhone.sink = composeSinks(
   named("life"),
 );
 
+// The click guard's host, settled from the release: a submit button in a form on a surface in an open root inside a
+// closed one, with a sibling button in each root. For the next release, a counted click on a sibling can be made
+// inside the sink's onEnd or a short drag's onCancel, or at the mouseup after it; a page listener can stop the
+// release at the document or at the closed root's sibling; and another pointer can be let go on the submit button.
+const guardOuter = byId("guard-host").attachShadow({ mode: "closed" });
+guardOuter.innerHTML = `<style>:host { display: flex; align-items: center; gap: 16px; } .sibling { width: 140px; height: 48px; }</style><div class="inner-host"></div><button class="sibling" type="button">Sibling in the closed root</button>`;
+const guardInnerHost = guardOuter.querySelector(".inner-host") as HTMLElement;
+const guardInner = guardInnerHost.attachShadow({ mode: "open" });
+guardInner.innerHTML = `<style>:host { display: flex; align-items: center; gap: 16px; } .surface { padding: 16px; background: #fff; } form { margin: 0; } .wide { display: block; width: 360px; height: 48px; } .sibling { width: 140px; height: 48px; }</style><div class="surface"><form><button class="wide" type="submit">Submit in an open root in a closed one: drag me</button></form></div><button class="sibling" type="button">Sibling in the open root</button>`;
+const guard = {
+  host: byId("guard-host"),
+  surface: guardInner.querySelector(".surface") as HTMLElement,
+  submit: guardInner.querySelector(".wide") as HTMLElement,
+  outerSibling: guardOuter.querySelector(".sibling") as HTMLElement,
+  innerSibling: guardInner.querySelector(".sibling") as HTMLElement,
+};
+const guardCalls: string[] = [];
+const guardClicks: string[] = [];
+let guardSubmits = 0;
+(guardInner.querySelector("form") as HTMLFormElement).addEventListener("submit", (event) => {
+  event.preventDefault();
+  guardSubmits += 1;
+});
+for (const [element, name] of [
+  [guard.host, "host"],
+  [guard.outerSibling, "outer-sibling"],
+  [guard.innerSibling, "inner-sibling"],
+  [guard.submit, "submit"],
+] as const) {
+  element.addEventListener("click", (event) => guardClicks.push(`${name}:${(event as MouseEvent).detail}`));
+}
+
+interface GuardPlan {
+  /** A counted click on this sibling, made inside the sink's onEnd or short-drag onCancel, or at the mouseup. */
+  readonly click?: { readonly on: "outer" | "inner"; readonly when: "end" | "cancel" | "mouseup" };
+  /** Where a page listener stops the release. */
+  readonly stopAt?: "document" | "outer-sibling";
+  /** Another pointer let go on the submit button at the mouseup. */
+  readonly second?: "pen" | "touch" | "mouse";
+}
+let guardPlan: GuardPlan = {};
+const countedClick = (on: "outer" | "inner"): void => {
+  (on === "outer" ? guard.outerSibling : guard.innerSibling).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, detail: 1 }));
+};
+const SECOND_POINTERS = {
+  pen: { pointerType: "pen", pointerId: 21, isPrimary: true },
+  touch: { pointerType: "touch", pointerId: 22, isPrimary: true },
+  mouse: { pointerType: "mouse", pointerId: 23, isPrimary: false },
+} as const;
+attachMouseSwipe(guard.surface, {
+  sink: {
+    onStart: () => guardCalls.push("start"),
+    onEnd: () => {
+      guardCalls.push("end");
+      if (guardPlan.click?.when === "end") countedClick(guardPlan.click.on);
+    },
+    onCancel: (e) => {
+      guardCalls.push(`cancel:${e.reason}`);
+      if (e.reason === "short-drag" && guardPlan.click?.when === "cancel") countedClick(guardPlan.click.on);
+    },
+  },
+});
+const stopRelease = (event: Event): void => event.stopPropagation();
+const planGuard = (plan: GuardPlan): void => {
+  guardPlan = plan;
+  if (plan.stopAt === "document") document.addEventListener("pointerup", stopRelease, { capture: true });
+  if (plan.stopAt === "outer-sibling") guard.outerSibling.addEventListener("pointerup", stopRelease);
+  window.addEventListener(
+    "mouseup",
+    () => {
+      const { click, second } = guardPlan;
+      if (click?.when === "mouseup") countedClick(click.on);
+      if (second !== undefined) {
+        const r = guard.submit.getBoundingClientRect();
+        guard.submit.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true, composed: true, clientX: r.x + 10, clientY: r.y + 10, button: 0, buttons: 0, ...SECOND_POINTERS[second] }));
+      }
+      document.removeEventListener("pointerup", stopRelease, { capture: true });
+      guard.outerSibling.removeEventListener("pointerup", stopRelease);
+      guardPlan = {};
+    },
+    { capture: true, once: true },
+  );
+};
+
+// A closed shadow host whose surface shows its slotted pager, with another slot beside the surface. Mid-swipe the
+// pressed card is moved to the other slot or out of every slot, and the host may then be taken out as its component
+// would, letting go of its swipe.
+const movedHost = byId("moved-pager-host");
+const movedRoot = movedHost.attachShadow({ mode: "closed" });
+movedRoot.innerHTML = `<style>:host { display: flex; align-items: center; gap: 16px; } .surface { padding: 16px; background: #fff; min-width: 360px; }</style><slot name="out"></slot><div class="surface"><slot></slot></div>`;
+const movedPagerEl = byId("moved-pager");
+const movedCard = byId("moved-card");
+const movedPager = lifePager(movedPagerEl);
+let movedMode: "none" | "to-other-slot" | "out-of-slots" | "to-other-slot-then-remove" | "out-of-slots-then-remove" = "none";
+let stopMoved: () => void = () => {};
+let movedMoves = 0;
+const bindMoved = (): void => {
+  stopMoved = attachMouseSwipe(movedRoot.querySelector(".surface") as HTMLElement, {
+    sink: composeSinks(motionSwipeSink(), {
+      onStart: () => {
+        movedMoves = 0;
+      },
+      onMove: () => {
+        movedMoves += 1;
+        if (movedMode === "none" || movedMoves !== 3) return;
+        const mode = movedMode;
+        movedMode = "none";
+        movedCard.slot = mode.startsWith("to-other-slot") ? "out" : "nowhere";
+        movedHost.append(movedCard);
+        if (mode.endsWith("then-remove")) {
+          movedHost.remove();
+          stopMoved();
+        }
+      },
+    }),
+  });
+};
+bindMoved();
+
+// A pager in an open shadow root under the surface.
+const nestedRoot = byId("nested-pager-host").attachShadow({ mode: "open" });
+nestedRoot.innerHTML = `<style>.life-pager { overflow: hidden; background: #fff; } .life-card { display: block; padding: 24px; }</style><div class="life-pager"><span class="life-card">Pager in a shadow root under the surface: drag me</span></div>`;
+const nestedPager = lifePager(nestedRoot.querySelector(".life-pager") as HTMLElement);
+const nestedTargets: string[] = [];
+attachMouseSwipe(byId("nested-pager-surface"), {
+  sink: composeSinks(motionSwipeSink(), {
+    onStart: (e) => nestedTargets.push(e.target.className),
+  }),
+});
+
 Object.assign(window, {
   phoneSimEdges: {
     landscapeCalls,
@@ -238,6 +370,30 @@ Object.assign(window, {
       if (!lifePhone.isConnected) lifeStage.append(lifePhone);
       if (lifeHolder.parentElement !== byId("life-pager")) byId("life-pager").append(lifeHolder);
     },
+    guard: {
+      calls: guardCalls,
+      clicks: guardClicks,
+      submits: () => guardSubmits,
+      box: (part: "submit" | "outer-sibling" | "inner-sibling") => box({ submit: guard.submit, "outer-sibling": guard.outerSibling, "inner-sibling": guard.innerSibling }[part]),
+      plan: planGuard,
+    },
+    moved: {
+      heard: movedPager.heard,
+      phase: movedPager.phase,
+      setMode: (mode: typeof movedMode) => {
+        movedMode = mode;
+      },
+      /** The card back in the pager, the host back in the page with its swipe. */
+      restore: () => {
+        movedCard.removeAttribute("slot");
+        movedPagerEl.append(movedCard);
+        if (!movedHost.isConnected) {
+          byId("moved-pager-stage").append(movedHost);
+          bindMoved();
+        }
+      },
+    },
+    nested: { heard: nestedPager.heard, phase: nestedPager.phase, targets: nestedTargets },
     lifeState: () => ({
       connected: lifePhone.isConnected,
       swipeMark: lifePhone.hasAttribute("data-phone-sim-swipe"),
