@@ -50,23 +50,34 @@ export function createSwipeBinding(): { update(element: HTMLElement | null | und
   let current: MouseSwipeBinding = {};
   let attachedTo: HTMLElement | null = null;
   let detach: (() => void) | null = null;
+  /** Counts `update` and `destroy` calls, so one resumed after a reentrant call made inside it stops. */
+  let generation = 0;
   const live = liveSwipeOptions(() => current);
-  const destroy = (): void => {
-    detach?.();
+  /** Published before the swipe's teardown cancel runs: the sink may update or destroy the binding inside it. */
+  const stop = (): void => {
+    const stopSwipe = detach;
     detach = null;
     attachedTo = null;
+    stopSwipe?.();
   };
   return {
     update(element, binding) {
+      const mine = ++generation;
       const target = bindingWants(binding) && element != null ? element : null;
-      // Detach before the new options apply: a swipe under way is cancelled on the sink it started with.
-      if (target !== attachedTo) destroy();
+      // A swipe under way keeps the sink it read at its press, so the new options can apply first.
       current = binding ?? {};
-      if (target !== null && target !== attachedTo) {
-        detach = attachMouseSwipe(target, live);
+      if (target !== attachedTo) {
+        stop();
+        if (generation !== mine) return;
+      }
+      if (target !== null && attachedTo === null) {
         attachedTo = target;
+        detach = attachMouseSwipe(target, live);
       }
     },
-    destroy,
+    destroy() {
+      generation += 1;
+      stop();
+    },
   };
 }

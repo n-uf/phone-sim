@@ -46,21 +46,35 @@ export function createFrameController(root: HTMLElement): FrameController {
     scale = 1;
   };
 
+  /** Set for good by `destroy`. */
+  let destroyed = false;
+  /** Counts `update` and `destroy` calls, so one resumed after a reentrant call made inside it stops. */
+  let generation = 0;
+
   return {
     update(next: PhoneSimOptions): void {
+      if (destroyed) return;
+      const mine = ++generation;
       const active = next.active !== false;
       const wantSwipe = active && next.interactive !== false && next.sink != null;
-      // Detach before the new options apply: a swipe under way is cancelled on the sink it started with.
-      if (!wantSwipe && detach !== null) {
-        detach();
-        detach = null;
-      }
+      // A swipe under way keeps the sink it read at its press, so the new options can apply first.
       options = next;
+      if (!wantSwipe && detach !== null) {
+        // Published before the swipe's teardown cancel runs: the sink may update or destroy this controller inside it,
+        // and then that call has the last word.
+        const stopSwipe = detach;
+        detach = null;
+        stopSwipe();
+        if (destroyed || generation !== mine) return;
+      }
       if (wantSwipe && detach === null) detach = attachMouseSwipe(root, live);
 
       const lock = active ? overscrollLock(next) : null;
       if (lock !== locked) {
-        unlock?.();
+        const stopOverscroll = unlock;
+        unlock = null;
+        locked = null;
+        stopOverscroll?.();
         unlock = lock === null ? null : lockOverscroll(lock, root.ownerDocument);
         locked = lock;
       }
@@ -78,12 +92,18 @@ export function createFrameController(root: HTMLElement): FrameController {
       }
     },
     destroy(): void {
-      detach?.();
+      if (destroyed) return;
+      destroyed = true;
+      generation += 1;
+      const stopSwipe = detach;
+      const stopOverscroll = unlock;
       detach = null;
-      unlock?.();
       unlock = null;
       locked = null;
       stopScaling();
+      stopOverscroll?.();
+      // Last: its teardown cancel may call back into this controller, which is already gone.
+      stopSwipe?.();
     },
   };
 }
