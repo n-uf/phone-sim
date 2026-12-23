@@ -2,8 +2,8 @@
 @import "./tokens.css";
 
 /*
- * The site's look. The frame's own styles come first and stay outside any layer, as the package ships them. Text styles
- * live under `.prose`, so they never reach the live demos.
+ * The site's look: text on one plain ground, parted by hairlines, never in boxes. The frame's own styles come first and
+ * stay outside any layer, as the package ships them. Text styles live under `.prose`, so they never reach the live demos.
  */
 *,
 *::before,
@@ -22,10 +22,14 @@ body {
   flex-direction: column;
   min-height: 100vh;
   margin: 0;
-  background: var(--site-bg);
+  background: var(--site-sky) no-repeat var(--site-bg);
   color: var(--site-ink);
   font: 16px/1.6 var(--site-sans);
   overflow-wrap: break-word;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--vivid) 38%, transparent);
 }
 
 ::view-transition-old(root),
@@ -35,14 +39,22 @@ body {
 
 a {
   color: var(--site-accent-ink);
-  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--site-accent) 55%, transparent);
   text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition:
+    color 160ms ease,
+    text-decoration-color 160ms ease;
+}
+
+a:hover {
+  text-decoration-color: currentColor;
 }
 
 :where(a, button, pre, [tabindex]):focus-visible {
   outline: 2px solid var(--site-accent);
-  outline-offset: 2px;
-  border-radius: 4px;
+  outline-offset: 3px;
+  border-radius: 3px;
 }
 
 .wrap {
@@ -69,31 +81,27 @@ a {
 }
 
 /* Header and footer. */
-.site-head {
-  border-bottom: 1px solid var(--site-border);
-}
-
 .site-head .wrap {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 20px;
-  padding-block: 12px;
+  gap: 6px 26px;
+  padding-block: 14px;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-right: auto;
 }
 
 .brand-home {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   color: var(--site-ink);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 650;
   letter-spacing: -0.01em;
   text-decoration: none;
@@ -106,66 +114,65 @@ a {
 }
 
 .brand-org {
-  padding: 1px 8px;
-  border: 1px solid var(--site-border);
-  border-radius: 99px;
   color: var(--site-muted);
-  font: 500 12px/1.6 var(--site-mono);
-  text-decoration: none;
-  transition:
-    color 160ms ease,
-    border-color 160ms ease;
+  font: 500 13px/1.6 var(--site-mono);
+  text-decoration-color: transparent;
 }
 
 .brand-org:hover {
-  border-color: var(--site-accent);
-  color: var(--site-accent-ink);
+  color: var(--site-ink);
 }
 
 .site-nav {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 24px;
   font-size: 15px;
 }
 
-.site-nav a {
-  padding: 6px 10px;
-  border-radius: 7px;
+/* A menu's link: a thin line under the one you are on, drawn in from the left. */
+.line-link {
+  position: relative;
+  padding-block: 5px;
   color: var(--site-copy);
   text-decoration: none;
-  transition:
-    color 160ms ease,
-    background-color 160ms ease;
 }
 
-.site-nav a:hover {
-  background: var(--site-stage);
+.line-link::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1.5px;
+  background: var(--site-accent);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.line-link:is(:hover, [aria-current]) {
   color: var(--site-ink);
 }
 
-.site-nav a[aria-current] {
-  background: var(--site-accent-soft);
-  color: var(--site-accent-ink);
+.line-link[aria-current]::after {
+  transform: scaleX(1);
 }
 
 .theme {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   height: 34px;
-  padding: 0 11px;
-  border: 1px solid var(--site-border);
-  border-radius: 8px;
-  background: var(--site-elev);
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--site-copy);
-  font: 500 14px/1 var(--site-sans);
+  font: 500 15px/1 var(--site-sans);
   cursor: pointer;
-  transition: border-color 160ms ease;
+  transition: color 160ms ease;
 }
 
 .theme:hover {
-  border-color: var(--site-accent);
+  color: var(--site-ink);
 }
 
 .theme-dot {
@@ -215,8 +222,6 @@ a {
 
 .site-foot {
   margin-top: auto;
-  border-top: 1px solid var(--site-border);
-  background: var(--site-stage);
   color: var(--site-copy);
   font-size: 14px;
 }
@@ -226,7 +231,15 @@ a {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px 32px;
-  padding-block: 24px;
+  padding-block: 26px 32px;
+}
+
+.site-foot .wrap::before {
+  content: "";
+  flex: 1 0 100%;
+  height: 1px;
+  margin-bottom: 14px;
+  background: var(--site-border);
 }
 
 .foot-links {
@@ -240,12 +253,12 @@ a {
 }
 
 .foot-links a:hover {
-  color: var(--site-accent-ink);
+  color: var(--site-ink);
 }
 
 /* Shared pieces. */
 .crumbs {
-  margin: 0 0 18px;
+  margin: 0 0 20px;
   color: var(--site-muted);
   font-size: 14px;
 }
@@ -254,83 +267,96 @@ a {
   color: inherit;
 }
 
+.crumbs a:hover {
+  color: var(--site-ink);
+}
+
 .page {
-  padding-block: 32px 72px;
+  padding-block: 40px 88px;
 }
 
 .title {
-  margin: 0 0 14px;
-  font-size: clamp(30px, 4.4vw, 42px);
+  margin: 0 0 18px;
+  font-size: clamp(33px, 4.6vw, 50px);
   font-weight: 700;
-  line-height: 1.14;
-  letter-spacing: -0.025em;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
+/* Where a demo stands: a lit wall on the dark pages, plain white on the light ones. */
 .stage {
   border: 1px solid var(--site-border);
-  border-radius: 16px;
-  background-color: var(--site-stage);
-  background-image: radial-gradient(var(--site-dot) 1px, transparent 1px);
-  background-size: 14px 14px;
+  border-radius: 20px;
+  background: var(--site-stage);
 }
 
-.card-link {
+/* A link to another page with its description: a row under a hairline, the line lights up from the left. */
+.row-link {
+  position: relative;
   display: block;
-  padding: 20px 22px;
-  border: 1px solid var(--site-border);
-  border-radius: 12px;
-  background: var(--site-elev);
+  padding: 20px 0 22px;
+  border-top: 1px solid var(--site-border);
   color: var(--site-copy);
   text-decoration: none;
-  transition: border-color 160ms ease;
 }
 
-.card-link:hover {
-  border-color: var(--site-accent);
+.row-link::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 1px;
+  background: var(--site-accent);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.card-link strong {
+.row-link:is(:hover, :focus-visible)::before {
+  transform: scaleX(1);
+}
+
+.row-link strong {
   display: block;
   color: var(--site-ink);
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 650;
   line-height: 1.35;
+  letter-spacing: -0.01em;
 }
 
-.card-link small {
+.row-link small {
   display: block;
-  margin-bottom: 4px;
-  color: var(--site-accent-ink);
-  font: 500 12.5px/1.5 var(--site-mono);
+  margin-bottom: 6px;
+  color: var(--site-muted);
+  font: 500 13px/1.5 var(--site-mono);
 }
 
 .copy {
-  min-width: 68px;
+  min-width: 58px;
   height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--site-border);
-  border-radius: 7px;
-  background: var(--site-elev);
-  color: var(--site-copy);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--site-muted);
   font: 500 13px/1 var(--site-sans);
+  text-align: right;
   cursor: pointer;
   transition:
-    border-color 160ms ease,
     color 160ms ease,
     opacity 160ms ease;
 }
 
 .copy:hover,
 .copy[data-copied] {
-  border-color: var(--site-accent);
   color: var(--site-accent-ink);
 }
 
 /* Running text: articles, docs and the home page's paragraphs. */
 .prose {
-  max-width: 740px;
+  max-width: 720px;
   color: var(--site-copy);
+  font-size: 17px;
 }
 
 .prose :is(p, ul, ol) {
@@ -355,18 +381,18 @@ a {
 }
 
 .prose h2 {
-  margin: 44px 0 12px;
+  margin: 56px 0 14px;
   color: var(--site-ink);
-  font-size: 25px;
+  font-size: 28px;
   font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.018em;
+  line-height: 1.2;
+  letter-spacing: -0.022em;
 }
 
 .prose h3 {
-  margin: 26px 0 6px;
+  margin: 30px 0 6px;
   color: var(--site-ink);
-  font-size: 18px;
+  font-size: 18.5px;
   font-weight: 650;
   line-height: 1.35;
 }
@@ -393,16 +419,17 @@ a {
 
 .prose.lead {
   margin-bottom: 8px;
-  font-size: 18px;
+  font-size: 19px;
 }
 
+/* Code in a sentence has the ink of a strong word, and no box. */
 .prose :not(pre) > code {
-  padding: 2px 5px;
-  border: 1px solid var(--site-border);
-  border-radius: 5px;
-  background: var(--site-code-bg);
   color: var(--site-ink);
-  font: 0.87em/1.4 var(--site-mono);
+  font: 500 0.9em/1.4 var(--site-mono);
+}
+
+.prose a > code {
+  color: inherit;
 }
 
 .prose td:first-child > code {
@@ -410,36 +437,34 @@ a {
 }
 
 .table-wrap {
-  margin: 0 0 20px;
+  margin: 4px 0 26px;
   overflow-x: auto;
-  border: 1px solid var(--site-border);
-  border-radius: 10px;
-  background: var(--site-elev);
 }
 
 .prose table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 15px;
+  font-size: 15.5px;
   line-height: 1.5;
 }
 
 .prose :is(th, td) {
   min-width: 108px;
-  padding: 10px 14px;
+  padding: 11px 24px 11px 0;
   border-bottom: 1px solid var(--site-border);
   text-align: left;
   vertical-align: top;
 }
 
-.prose th {
-  background: var(--site-code-bg);
-  color: var(--site-ink);
-  font-weight: 600;
+.prose :is(th, td):last-child {
+  padding-right: 0;
 }
 
-.prose tr:last-child td {
-  border-bottom: 0;
+.prose th {
+  padding-top: 0;
+  color: var(--site-muted);
+  font-size: 14px;
+  font-weight: 500;
 }
 
 @media (max-width: 640px) {
@@ -448,21 +473,23 @@ a {
     line-height: 1.42;
   }
 
+  .prose th {
+    font-size: 13px;
+  }
+
   .prose :is(th, td) {
     min-width: 0;
-    padding: 8px 8px;
+    padding: 9px 14px 9px 0;
   }
 }
 
-/* Highlighted code: both themes are in the markup, the page's theme picks one. */
+/* Highlighted code, in the site's own colours (src/lib/code-theme.mjs): plain lines between two hairlines. */
 .astro-code {
-  margin: 0 0 20px;
-  padding: 16px 18px;
+  margin: 4px 0 28px;
+  padding: 16px 0;
   overflow-x: auto;
-  border: 1px solid var(--site-border);
-  border-radius: 10px;
-  background: var(--site-code-bg);
-  font: 13.5px/1.6 var(--site-mono);
+  border-block: 1px solid var(--site-border);
+  font: 14px/1.65 var(--site-mono);
   tab-size: 2;
 }
 
@@ -491,10 +518,16 @@ a {
   position: relative;
 }
 
+/* Two blocks in a row share one line. (The boxes come from src/scripts/site.ts.) */
+.astro-code + .astro-code,
+.code-box + .code-box > .astro-code {
+  margin-top: -29px;
+}
+
 .code-box > .copy {
   position: absolute;
   top: 9px;
-  right: 9px;
+  right: 0;
   opacity: 0;
 }
 
@@ -517,29 +550,32 @@ a {
   .site-nav {
     order: 3;
     width: 100%;
-    margin-inline: -10px;
   }
 
   .page {
-    padding-top: 22px;
+    padding-block: 24px 64px;
+  }
+
+  .prose {
+    font-size: 16.5px;
   }
 
   .prose h2 {
-    margin-top: 36px;
-    font-size: 23px;
+    margin-top: 44px;
+    font-size: 24px;
   }
 
   .prose.lead {
-    font-size: 17px;
+    font-size: 18px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .skip,
-  .brand-org,
-  .site-nav a,
+  a,
+  .line-link::after,
+  .row-link::before,
   .theme,
-  .card-link,
   .copy,
   .prose :is(h2, h3) > a::after {
     transition: none;
