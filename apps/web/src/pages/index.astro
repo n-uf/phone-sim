@@ -1,0 +1,36 @@
+---
+// TEMPORARY SCAFFOLD, not the home page: a technical placeholder until the keyword plan and the HTML sketch are
+// approved. Every sentence comes from README.md; the title, headings, copy and layout will all be replaced. It is here
+// to prove the plumbing (head, JSON-LD) and to run the published package's own Astro components.
+import "@n-uf/phone-sim/styles.css";
+import PhoneSim from "@n-uf/phone-sim/astro";
+import MotionPhoneSim from "@n-uf/phone-sim/astro/motion";
+import Base from "../layouts/Base.astro";
+import { loadSite } from "../lib/content";
+import { organization, sourceCode, website } from "../lib/jsonld.mjs";
+import { DESCRIPTION, PACKAGE, REPO } from "../lib/site.mjs";
+
+// loading here also validates all content on every build, with or without article pages
+const { sections } = await loadSite();
+const nav = sections.filter((section) => section.entries.length > 0);
+---
+
+<Base title="phone-sim: phone frame and mouse swipe for web pages" description={DESCRIPTION} jsonLd={[organization, website, sourceCode(DESCRIPTION)]}>
+  {nav.length > 0 && <nav>{nav.map((section) => <a href={section.path}>{section.title}</a>)}</nav>}
+  <main>
+    <h1>{PACKAGE}</h1>
+    <p>A phone frame for web pages, and mouse drags that swipe as a finger does.</p>
+    <pre><code>npm install {PACKAGE}</code></pre>
+    <p><a href={REPO}>Source on GitHub</a></p>
+
+    <h2>Astro</h2>
+    <PhoneSim preset="iphone" interactive={false}>
+      <p>Device presets with a status bar, island / notch / punch-hole cutouts and a home indicator.</p>
+    </PhoneSim>
+
+    <h2>With @n-uf/motion</h2>
+    <MotionPhoneSim preset="iphone">
+      <p>Portrait and landscape; plain CSS you theme with custom properties.</p>
+    </MotionPhoneSim>
+  </main>
+</Base>

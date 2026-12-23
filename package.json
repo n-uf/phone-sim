@@ -17,7 +17,11 @@
     "check": "pnpm lint && pnpm build && pnpm typecheck && pnpm --filter @n-uf/phone-sim test && pnpm --filter @n-uf/phone-sim check:dist",
     "spec:browser": "pnpm build && pnpm --filter phone-sim-playground spec",
     "playground": "pnpm build && pnpm --filter phone-sim-playground dev",
-    "release:next-version": "pnpm --filter @n-uf/phone-sim release:next-version",
+    "web:dev": "pnpm build && pnpm --filter @n-uf/phone-sim-web dev",
+    "web:build": "pnpm build && pnpm --filter @n-uf/phone-sim-web build",
+    "web:test": "pnpm --filter @n-uf/phone-sim-web test",
+    "web:check": "pnpm lint && pnpm web:test && pnpm web:build",
+    "release:next-version":"pnpm --filter @n-uf/phone-sim release:next-version",
     "version:bump": "pnpm --filter @n-uf/phone-sim version:bump"
   },
   "devDependencies": {

@@ -1,0 +1,15 @@
+---
+// One page per entry of this build: live entries, plus drafts in dev and previews.
+import Article from "../../layouts/Article.astro";
+import { loadSite } from "../../lib/content";
+
+export async function getStaticPaths() {
+  const { sections } = await loadSite();
+  return sections
+    .filter((section) => section.dir === "blog")
+    .flatMap((section) => section.entries.map((entry) => ({ params: { slug: entry.id }, props: { section, entry } })));
+}
+const { section, entry } = Astro.props;
+---
+
+<Article section={section} entry={entry} />

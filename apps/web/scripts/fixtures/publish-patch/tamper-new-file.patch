@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/content/blog/planted.md b/apps/web/src/content/blog/planted.md
+new file mode 100644
+index 0000000..78fedb7
+--- /dev/null
++++ b/apps/web/src/content/blog/planted.md
+@@ -0,0 +1,6 @@
++---
++title: "New"
++draft: false
++---
++
++planted
