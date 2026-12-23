@@ -91,7 +91,7 @@
 }
 
 .ps-demo input[type="text"]::placeholder {
-  color: color-mix(in srgb, currentColor 55%, transparent);
+  color: color-mix(in srgb, currentColor 65%, transparent);
 }
 
 .ps-demo pre,
