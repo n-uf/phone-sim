@@ -50,40 +50,44 @@
 
 .ff-switcher {
   container-type: inline-size;
-  padding: clamp(12px, 3vw, 24px);
-  border: 1px solid var(--ff-border);
-  border-radius: var(--ff-radius);
-  background: var(--ff-bg);
 }
 
 .ff-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  margin-bottom: 20px;
+  gap: 0 26px;
+  margin-bottom: 28px;
   border-bottom: 1px solid var(--ff-border);
 }
 
 .ff-tab {
+  position: relative;
   margin: 0;
-  padding: 9px 14px 8px;
+  padding: 9px 0 11px;
   border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 8px 8px 0 0;
   background: transparent;
   color: var(--ff-muted);
-  font: 500 14px/1.2 var(--ff-font);
+  font: 500 15px/1.2 var(--ff-font);
   cursor: pointer;
 }
 
-.ff-tab:hover {
+/* The chosen tab lights up its part of the hairline. */
+.ff-tab::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1.5px;
+  background: var(--ff-accent);
+  transform: scaleX(0);
+}
+
+.ff-tab:hover,
+.ff-tab[aria-selected="true"] {
   color: var(--ff-ink);
 }
 
-.ff-tab[aria-selected="true"] {
-  border-bottom-color: var(--ff-accent);
-  background: var(--ff-surface);
-  color: var(--ff-ink);
+.ff-tab[aria-selected="true"]::after {
+  transform: none;
 }
 
 .ff-tab:focus-visible,
@@ -96,7 +100,7 @@
 .ff-panel {
   display: grid;
   grid-template-columns: minmax(0, var(--demo-stage-width, 310px)) minmax(0, 1fr);
-  gap: 28px;
+  gap: 28px clamp(28px, 6cqi, 72px);
   align-items: start;
 }
 
@@ -112,15 +116,8 @@
 
 /* On phones the tabs keep one row. */
 @media (max-width: 420px) {
-  .ff-tab {
-    padding-inline: 8px;
-  }
-}
-
-/* The narrowest phones: give the frame the width, so its status icons clear the island. */
-@media (max-width: 360px) {
-  .ff-switcher {
-    padding-inline: 8px;
+  .ff-tabs {
+    column-gap: 18px;
   }
 }
 
@@ -134,24 +131,24 @@
 .ff-import {
   align-self: flex-start;
   max-width: 100%;
-  padding: 4px 10px;
-  border: 1px solid var(--ff-border);
-  border-radius: 999px;
-  background: var(--ff-surface);
-  font: 12px/1.5 var(--ff-mono);
+  color: var(--ff-muted);
+  font: 13px/1.5 var(--ff-mono);
   overflow-wrap: anywhere;
 }
 
+/* Code is plain text between two hairlines. */
 .ff-code {
   margin: 0;
-  padding: 14px 16px;
+  padding: 14px 0;
   overflow-x: auto;
-  border: 1px solid var(--ff-border);
-  border-radius: var(--ff-radius);
-  background: var(--ff-surface);
+  border-block: 1px solid var(--ff-border);
   color: var(--ff-ink);
-  font: 12.5px/1.6 var(--ff-mono);
+  font: 13px/20px var(--ff-mono);
   tab-size: 2;
+}
+
+.ff-code + div > .ff-code {
+  border-top: 0;
 }
 
 .ff-code code {
@@ -208,7 +205,7 @@
 }
 
 .ff-button:hover {
-  background: var(--ff-surface);
+  border-color: var(--ff-accent);
 }
 
 .ff-primary,
@@ -313,6 +310,7 @@
   align-items: center;
   gap: 6px;
   padding: 18px 12px;
+  border: 1px solid var(--ff-border);
   border-radius: var(--ff-radius);
   background: var(--ff-surface);
 }
@@ -358,6 +356,11 @@
       background-color var(--ff-duration) ease,
       border-color var(--ff-duration) ease,
       filter var(--ff-duration) ease;
+  }
+
+  .ff-tab::after {
+    transform-origin: 0 50%;
+    transition: transform var(--ff-duration) ease;
   }
 
   .ff-switch,
