@@ -31,6 +31,9 @@ the time and icons keep clear of the corners. A preset of your own keeps the lan
 - `attachMouseSwipe` takes `toLocal`, for a surface that is turned or seen at an angle.
 - New entry `./touch`: `attachFinger(target)` makes the mouse one finger on an element or in a framed page of the same
   origin, with touch events, scrolling, flicks, snapping and the give at an end. Nothing else in the package imports it.
+- New entry `./3d`, with a stylesheet of its own, `3d.css`: `attachPhone3D(frame)` draws a real body around the live page with
+  WebGL2. It turns by hand, folds with the frame's `fold` and takes its finish; the page is clicked, typed in and scrolled
+  at every angle. `body3d` gives a preset of your own a depth and cameras.
 - Core: `resolvePhoneFinish`, `resolvePhoneBody`, and presets take `body`, `body3d` and `landscape`.
 
 ## 26.12.1 — 2026-12-22
