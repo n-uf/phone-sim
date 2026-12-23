@@ -1,6 +1,6 @@
-Pick one of five phones, turn it on its side, change its colors, or describe a phone of your own. Try the options here; the line under the demo shows the markup for what you picked.
+Pick one of nine phones, turn it on its side, change its colors, or describe a phone of your own. Try the options here; the line under the demo shows the markup for what you picked.
 
-## The five phones
+## The phones
 
 | Preset | Size in CSS pixels | Cutout | Home indicator |
 |---|---|---|---|
@@ -9,8 +9,14 @@ Pick one of five phones, turn it on its side, change its colors, or describe a p
 | `iphone-notch` | 390 × 844 | notch | on |
 | `iphone-se` | 375 × 667 | none | off |
 | `android` | 412 × 915 | punch-hole camera | on |
+| `iphone-18-pro` | 402 × 874 | small island | on |
+| `iphone-18-pro-max` | 440 × 956 | small island | on |
+| `iphone-air` | 420 × 912 | island | on |
+| `iphone-duo` | 890 × 626 | none when open | on |
 
-The size includes the frame's border. The last column is the default, and `homeIndicator` changes it.
+The size includes the frame's thin border. With a `finish`, which draws the phone's metal body, the frame is wider and taller than that, by 16 pixels on each side on most phones. The last column is the default, and `homeIndicator` changes it.
+
+`iphone-duo` folds. `fold` is its angle: 180, the default, is open, 90 is half folded, and 0 is closed. Every other phone ignores it.
 
 ```tsx
 <PhoneSim preset="android">
@@ -20,13 +26,13 @@ The size includes the frame's border. The last column is the default, and `homeI
 
 ## Landscape
 
-`orientation="landscape"` swaps the two sides and moves the cutout to the left edge. The default is `"portrait"`.
+`orientation="landscape"` turns the phone on its side, with the cutout at the left. `"landscape-secondary"` holds it the other way round, with the cutout at the right. The default is `"portrait"`. An iPhone on its side shows no status bar, as the real one doesn't.
 
 ## Fit the frame to its space
 
 `fit` decides what happens when there's less room than the phone needs:
 
-- `"contain"`, the default, makes the frame narrower or shorter with CSS. Your content rearranges to fit.
+- `"contain"`, the default, makes the frame narrower or shorter with CSS. Your content rearranges to fit, but the phone loses its proportions.
 - `"scale"` draws the whole phone smaller, text included, once the page has loaded. It keeps its full, unscaled space in the layout, so whatever follows starts lower than you'd expect. In Astro it needs the script that `interactive={false}` leaves out.
 - `"none"` keeps the full size, even if it doesn't fit.
 
@@ -55,7 +61,7 @@ Pass the result as `preset`, as in `preset={compact}`. On `<phone-sim>`, set the
 
 | Option | Default | What it does |
 |---|---|---|
-| `statusBar` | `true` | Draws the status bar. `false` removes the cutout too, because it's part of the bar. |
+| `statusBar` | `"auto"` | Shows the time and the icons when the real phone would. `true` always shows them. `false` hides them, and the cutout too unless the phone has a `finish`. |
 | `time` | `"9:41"` | The clock's text. It's fixed, so the server and the browser draw the same thing. |
 | `homeIndicator` | the phone's own | `true` or `false` turns the bar at the bottom on or off. |
 

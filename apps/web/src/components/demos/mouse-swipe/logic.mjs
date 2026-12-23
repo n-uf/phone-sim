@@ -1,5 +1,8 @@
 // Pure helpers of the two demos (no DOM writes); tested by apps/web/scripts/demo-mouse-swipe.test.mjs.
-import { DEFAULT_SWIPE_THRESHOLDS, DEVICE_PRESET_IDS } from "@n-uf/phone-sim";
+import { DEFAULT_SWIPE_THRESHOLDS, DEVICE_PRESETS, DEVICE_PRESET_IDS } from "@n-uf/phone-sim";
+
+/** The phones a narrow column has room for: every one but the foldable, which is wider than it is high. */
+export const UPRIGHT_PRESET_IDS = DEVICE_PRESET_IDS.filter((id) => DEVICE_PRESETS[id].width < DEVICE_PRESETS[id].height);
 
 /* ---- The mouse swipe demo ---- */
 

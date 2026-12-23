@@ -1,9 +1,10 @@
-// The React use case's demo: a small app with its own state in the frame, the five phones, and a switch that turns the
-// frame off. The app is never mounted again, so its counts and its day stay.
+// The React use case's demo: a small app with its own state in the frame, the phones that fit, and a switch that turns
+// the frame off. The app is never mounted again, so its counts and its day stay.
 import { useState } from "react";
 import { PhoneSim } from "@n-uf/phone-sim/react";
-import { DEVICE_PRESET_IDS, type DevicePresetId } from "@n-uf/phone-sim";
+import type { DevicePresetId } from "@n-uf/phone-sim";
 import "@n-uf/phone-sim/styles.css";
+import { UPRIGHT_PRESET_IDS } from "../mouse-swipe/logic.mjs";
 import "./react-mockup.css";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday"];
@@ -67,7 +68,7 @@ export default function ReactMockupDemo() {
     <div className="rm stage" data-demo="react-mockup">
       <div className="rm-controls">
         <div className="rm-presets" role="group" aria-label="Phone">
-          {DEVICE_PRESET_IDS.map((id) => (
+          {UPRIGHT_PRESET_IDS.map((id) => (
             <button key={id} type="button" className="rm-preset" data-rm-preset={id} aria-pressed={id === preset} onClick={() => setPreset(id)}>
               {id}
             </button>
