@@ -429,6 +429,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   let depth = 1;
   let halfW = 1;
   const draw = (): void => {
+    if (under.hidden) return;
     if (s.morph.x !== built) {
       model = s.morph.x === 1 ? to : mix(from, to, s.morph.x);
       built = s.morph.x;
@@ -617,7 +618,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     const [x0, y0, k] = middle();
     for (const pane of ["main", "second"] as const) {
       const on = panes[pane];
-      if (weight === "light" || on === undefined || !faces(on.plane, depth)) continue;
+      if (on === undefined || !faces(on.plane, depth)) continue;
       const [px, py] = unproject(on.plane, depth, (clientX - x0) / k, (clientY - y0) / k);
       const [x, y] = [px - on.region.x, py - on.region.y];
       if (x >= 0 && y >= 0 && x <= on.region.w && y <= on.region.h) return { x, y, pane };
@@ -643,6 +644,17 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     drawMark(markCanvas, of);
     if (!gl.lost) gl.paint(markCanvas);
   };
+  /** Shows what is ours, or hides it while the light frame is there and while the frame has no size: says which. */
+  const shows = (): boolean => {
+    const { w, h } = now.glass;
+    const hidden = weight === "light" || !(w > 0 && h > 0);
+    under.hidden = over.hidden = hidden;
+    if (hidden) {
+      panes = {};
+      ring = null;
+    }
+    return !hidden;
+  };
   /** Goes over to 3D, or back to the light frame, and says so. */
   const settle = (): void => {
     const next = !gone && !gl.lost && said("") !== "inactive" ? "3d" : "light";
@@ -651,7 +663,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     letLayout(frame);
     // Before the frame's own word, for the picture that is drawn first; a frame turned off has no weight.
     if (said("") !== "inactive") frame.setAttribute("data-phone-sim-weight", next);
-    under.hidden = over.hidden = next === "light";
+    shows();
     clearPapers();
     wall?.el.remove();
     wall = null;
@@ -679,7 +691,13 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     const was = now;
     now = read();
     settle();
-    if (weight === "light") return;
+    const unseen = under.hidden;
+    if (!shows()) return;
+    if (unseen) {
+      // It has a size now. Nobody saw what changed in between.
+      swap();
+      jump(s.show, 1);
+    }
     if (now.shape !== laid.shape) holdLayout(frame);
     else {
       // With a finish or without, the page is the same and only the frame's border is another.
@@ -772,7 +790,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     toLocal,
     toScreen(x, y, pane = "main") {
       const on = panes[pane];
-      if (weight === "light" || on === undefined) return null;
+      if (on === undefined) return null;
       const [x0, y0, k] = middle();
       const [X, Y] = project(on.plane, depth, x + on.region.x, y + on.region.y);
       return { x: x0 + X * k, y: y0 + Y * k };
