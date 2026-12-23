@@ -29,6 +29,8 @@ the time and icons keep clear of the corners. A preset of your own keeps the lan
   has none.
 - `styles.css` ships without its comments; the commented source is in the repository.
 - `attachMouseSwipe` takes `toLocal`, for a surface that is turned or seen at an angle.
+- New entry `./touch`: `attachFinger(target)` makes the mouse one finger on an element or in a framed page of the same
+  origin, with touch events, scrolling, flicks, snapping and the give at an end. Nothing else in the package imports it.
 - Core: `resolvePhoneFinish`, `resolvePhoneBody`, and presets take `body`, `body3d` and `landscape`.
 
 ## 26.12.1 — 2026-12-22
