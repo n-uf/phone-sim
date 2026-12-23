@@ -1,6 +1,6 @@
 {
   "name": "@n-uf/phone-sim",
-  "version": "26.12.1",
+  "version": "26.12.2",
   "description": "A phone frame and desktop mouse-swipe for web pages: device presets, a status bar with cutouts, and mouse drags that swipe as a finger does. Zero dependencies; vanilla DOM, a Light-DOM custom element, React, Vue, Svelte and Astro.",
   "keywords": [
     "phone",
