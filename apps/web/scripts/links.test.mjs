@@ -84,6 +84,30 @@ test("a preview may build a draft, with noindex only, and never lists it", () =>
   bad(run(draftSite({ "dist/llms.txt": `- [x](https://${HOST}/blog/soon/): y` }), preview), /lists the draft/);
 });
 
+const noindex = page("", `${head}<meta name="robots" content="noindex">`);
+const locs = (...paths) => paths.map((path) => `<url><loc>https://${HOST}${path}</loc></url>`).join("");
+
+test("the list page of a section with only drafts is a draft too", () => {
+  const preview = { VERCEL_ENV: "preview" };
+  const built = { "dist/blog/index.html": noindex, "dist/blog/soon/index.html": noindex };
+  ok(run(draftSite({ ...built, "dist/sitemap-0.xml": locs("/") }), preview));
+  bad(run(draftSite({ ...built, "dist/sitemap-0.xml": locs("/", "/blog/") }), preview), /sitemap-0\.xml: lists the draft \/blog\/ /);
+  bad(run(draftSite({ ...built, "dist/llms.txt": `- [Blog](https://${HOST}/blog/): b` }), preview), /llms\.txt: lists the draft \/blog\/ /);
+  bad(run(draftSite({ "dist/blog/index.html": page() }), preview), /\/blog\/: a draft preview without noindex/);
+  bad(run(draftSite({ "dist/blog/index.html": noindex })), /\/blog\/: a draft is built/);
+});
+
+test("once a section has a live page, its list page may be listed", () => {
+  const files = {
+    "src/content/blog/now.md": "---\nupdated: 2026-11-01\n---\nBody\n",
+    "dist/blog/index.html": page(),
+    "dist/blog/now/index.html": page(),
+    "dist/sitemap-0.xml": locs("/blog/", "/blog/now/"),
+  };
+  ok(run(draftSite(files)));
+  ok(run(draftSite({ ...files, "dist/blog/soon/index.html": noindex }), { VERCEL_ENV: "preview" }));
+});
+
 test("usage: no host, or a host with a scheme, exits 2", () => {
   assert.equal(spawnSync(process.execPath, [script], { encoding: "utf8" }).status, 2);
   assert.equal(spawnSync(process.execPath, [script, "--host", `https://${HOST}`], { encoding: "utf8" }).status, 2);

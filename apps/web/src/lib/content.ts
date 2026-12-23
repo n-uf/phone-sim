@@ -1,7 +1,7 @@
 // The site's content as the routes see it. Every load validates every page, drafts too (live-blocks.mjs), so a build
 // fails on a bad link or live block before the page's day comes.
 import { getCollection, type CollectionEntry } from "astro:content";
-import { applyLiveBlocks, validatePage } from "./live-blocks.mjs";
+import { applyLiveBlocks, parseLiveBlocks, validatePage } from "./live-blocks.mjs";
 import { isLive, showsDrafts } from "./live.mjs";
 import { SECTIONS, SITE } from "./site.mjs";
 
@@ -29,6 +29,8 @@ const files: Record<string, object> = {
 export const day = (date: Date) => date.toISOString().slice(0, 10);
 export const pathOf = (section: { dir: string }, entry: { id: string }) => `/${section.dir}/${entry.id}/`;
 const fileOf = (dir: string, entry: Article) => entry.filePath ?? `src/content/${dir}/${entry.id}.md`;
+// by name, not by object: dev loads again for each page, and Astro hands out new entry objects each time
+const keyOf = (entry: Article) => `${entry.collection}/${entry.id}`;
 
 async function load() {
   const all = await Promise.all(
@@ -55,12 +57,20 @@ async function load() {
     }
   }
 
+  // the pages with a real {{live:}} block; `{{` alone is ordinary text (React `style={{ }}`, Vue `{{ }}`)
+  const liveBlockEntries = new Set<string>();
   for (const { section, entries } of all) {
     for (const entry of entries) {
       const file = fileOf(section.dir, entry);
       if (entry.body?.trim() && !entry.rendered?.html) throw new Error(`${file}: no rendered HTML to validate`);
+      const html = entry.rendered?.html ?? "";
+      if (parseLiveBlocks(html, file).length > 0) {
+        // drafts too: this must fail when the page is merged, not on the day it goes live
+        if (html.includes("__ASTRO_IMAGE_")) throw new Error(`${file}: live blocks and local images in one page are not supported yet`);
+        liveBlockEntries.add(keyOf(entry));
+      }
       validatePage({
-        html: entry.rendered?.html ?? "",
+        html,
         where: file,
         path: pathOf(section, entry),
         draft: !isLive(entry),
@@ -104,10 +114,8 @@ async function load() {
 
   /** The entry's body with its live blocks resolved, or null when it has none (render it the usual way). */
   const liveHtml = (entry: Article): string | null => {
-    const html = entry.rendered?.html;
-    if (!html?.includes("{{")) return null;
-    if (html.includes("__ASTRO_IMAGE_")) throw new Error(`${entry.filePath}: live blocks and local images in one page are not supported yet`);
-    return applyLiveBlocks(html, status, entry.filePath ?? entry.id);
+    if (!liveBlockEntries.has(keyOf(entry))) return null;
+    return applyLiveBlocks(entry.rendered?.html ?? "", status, entry.filePath ?? entry.id);
   };
 
   return { sections, info, liveHtml };

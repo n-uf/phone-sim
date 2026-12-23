@@ -4,8 +4,9 @@
 //     up here, since production builds no page for a draft);
 //   - a page without og:image or twitter:image, or with one that is not a built file;
 //   - a `{{live` marker left in any built text file;
-//   - a leaked draft: a draft's page, sitemap entry or llms.txt line. In a Vercel preview, where drafts are built on
-//     purpose, its page must instead carry noindex and stay out of the sitemap and llms.txt.
+//   - a leaked draft: a draft's page, sitemap entry or llms.txt line, or those of the list page of a section that has
+//     only drafts. In a Vercel preview, where drafts are built on purpose, such a page must instead carry noindex and
+//     stay out of the sitemap and llms.txt.
 //
 //   node scripts/check-links.mjs --host <host> [--content <app root>] [dist-dir]
 //     --host     the site's own bare host; an absolute link to it counts as internal
@@ -14,8 +15,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readEntries } from "../src/lib/lastmod.mjs";
-import { isLive, showsDrafts } from "../src/lib/live.mjs";
+import { draftPaths } from "../src/lib/lastmod.mjs";
+import { showsDrafts } from "../src/lib/live.mjs";
 
 const app = fileURLToPath(new URL("..", import.meta.url));
 const args = process.argv.slice(2);
@@ -112,17 +113,16 @@ const preview = showsDrafts({ vercelEnv: process.env.VERCEL_ENV });
 const listings = [...files(dist)]
   .filter((file) => /(?:^|\/)(?:sitemap[^/]*\.xml|llms\.txt)$/.test(file))
   .map((file) => [sitePath(file), readFileSync(file, "utf8")]);
-for (const entry of readEntries(content)) {
-  if (isLive(entry)) continue;
-  const file = join(dist, entry.path, "index.html");
+for (const path of draftPaths(content)) {
+  const file = join(dist, path, "index.html");
   if (existsSync(file)) {
-    if (!preview) problems.push(`${entry.path}: a draft is built (leaked)`);
-    else if (!/noindex/i.test(meta(readFileSync(file, "utf8"), "robots") ?? "")) problems.push(`${entry.path}: a draft preview without noindex`);
+    if (!preview) problems.push(`${path}: a draft is built (leaked)`);
+    else if (!/noindex/i.test(meta(readFileSync(file, "utf8"), "robots") ?? "")) problems.push(`${path}: a draft preview without noindex`);
   }
   for (const [name, text] of listings) {
     // the whole address: followed by the end of a tag or of a markdown link
-    if (new RegExp(`https://${host.replace(/\./g, "\\.")}${entry.path}(?=[<)\\s"]|$)`).test(text)) {
-      problems.push(`${name}: lists the draft ${entry.path} (leaked)`);
+    if (new RegExp(`https://${host.replace(/\./g, "\\.")}${path}(?=[<)\\s"]|$)`).test(text)) {
+      problems.push(`${name}: lists the draft ${path} (leaked)`);
     }
   }
 }

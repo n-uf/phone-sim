@@ -53,9 +53,22 @@ export function buildLastmod({ site, root }) {
   return lastmod;
 }
 
-/** The full addresses of the drafts, to keep out of the sitemap where drafts are built. */
+/**
+ * The site paths that are not live: each draft, and the index of a section that has drafts but no live page.
+ * @param {string} [root] apps/web
+ * @returns {string[]}
+ */
+export function draftPaths(root) {
+  const entries = readEntries(root);
+  const drafts = entries.filter((entry) => !isLive(entry));
+  const liveDirs = new Set(entries.filter(isLive).map((entry) => entry.dir));
+  const indexes = new Set(drafts.filter((entry) => !liveDirs.has(entry.dir)).map((entry) => `/${entry.dir}/`));
+  return [...drafts.map((entry) => entry.path), ...indexes];
+}
+
+/** The full addresses of `draftPaths`, to keep out of the sitemap where drafts are built. */
 export function draftUrls({ site, root }) {
-  return new Set(readEntries(root).filter((entry) => !isLive(entry)).map((entry) => `${site}${entry.path}`));
+  return new Set(draftPaths(root).map((path) => `${site}${path}`));
 }
 
 /** The `serialize` function of `@astrojs/sitemap` for a lastmod map. */

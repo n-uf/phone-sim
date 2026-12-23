@@ -1,11 +1,12 @@
 // Tests for the site's small modules (src/lib): schema, the live rule, lastmod, JSON-LD, llms.txt, and the share image.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { faqPage, inlineHtml, organization, plainText, scriptJson, website } from "../src/lib/jsonld.mjs";
-import { buildLastmod, draftUrls, lastmodSerialize } from "../src/lib/lastmod.mjs";
+import { buildLastmod, draftPaths, draftUrls, lastmodSerialize } from "../src/lib/lastmod.mjs";
 import { isLive, showsDrafts } from "../src/lib/live.mjs";
 import { llmsTxt } from "../src/lib/llms.mjs";
 import { articleSchema } from "../src/lib/schema.mjs";
@@ -140,4 +141,92 @@ test("public/og.png is a 1200x630 PNG", () => {
   const png = readFileSync(new URL("../public/og.png", import.meta.url));
   assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+});
+
+test("only a draft may have a future `updated` day", () => {
+  const ahead = { published: "2026-11-01", updated: "2999-01-01" };
+  const result = articleSchema.safeParse({ ...valid(), ...ahead });
+  assert.equal(result.success, false);
+  assert.deepEqual(result.error.issues.map((issue) => issue.path), [["updated"]]);
+  assert.equal(parses({ ...ahead, draft: true }), true);
+  assert.equal(parses({ published: "2999-01-01", updated: "2999-02-01", draft: true }), true);
+});
+
+test("a section index counts as a draft only while the section has drafts and no live page", () => {
+  const root = mkdtempSync(join(tmpdir(), "draft-paths-"));
+  mkdirSync(join(root, "src/content/blog"), { recursive: true });
+  mkdirSync(join(root, "src/content/use-cases"), { recursive: true });
+  const write = (name, draft) => writeFileSync(join(root, "src/content", name), `---\nupdated: 2026-11-01\ndraft: ${draft}\n---\n`);
+  assert.deepEqual(draftPaths(root), []); // an empty section has no index to hide
+  write("blog/soon.md", true);
+  write("blog/later.md", true);
+  assert.deepEqual(draftPaths(root), ["/blog/later/", "/blog/soon/", "/blog/"]);
+  assert.ok(draftUrls({ site: SITE, root }).has(`${SITE}/blog/`));
+  write("use-cases/live.md", false);
+  assert.ok(!draftPaths(root).includes("/use-cases/"));
+  write("blog/now.md", false);
+  assert.deepEqual(draftPaths(root), ["/blog/later/", "/blog/soon/"]);
+  assert.ok(!draftUrls({ site: SITE, root }).has(`${SITE}/blog/`));
+});
+
+// ---- src/lib/content.ts, run as it is: Astro's collections and Vite's `import.meta` are stood in for
+registerHooks({
+  resolve: (specifier, context, next) => (specifier === "astro:content" ? { url: "stub:astro-content", shortCircuit: true } : next(specifier, context)),
+  load(url, context, next) {
+    if (url === "stub:astro-content") {
+      return { format: "module", shortCircuit: true, source: "export const getCollection = async (name) => globalThis.testSite.collection(name);" };
+    }
+    if (!new URL(url).pathname.endsWith("/src/lib/content.ts")) return next(url, context);
+    const source = readFileSync(new URL(url), "utf8")
+      .replaceAll("import.meta.glob(", "globalThis.testSite.glob(")
+      .replaceAll("import.meta.env.DEV", "false");
+    return { format: "module-typescript", shortCircuit: true, source };
+  },
+});
+
+let loads = 0;
+/** Loads content.ts over these blog entries, fresh each time. As Astro does, each read hands out new entry objects. */
+async function loadBlog(entries) {
+  globalThis.testSite = {
+    glob: (pattern) => (pattern.includes("/blog/") ? Object.fromEntries(entries.map((e) => [`../content/blog/${e.id}.md`, null])) : {}),
+    collection: async () => entries.map((e) => ({ ...e })),
+  };
+  loads += 1;
+  const content = await import(`../src/lib/content.ts?load=${loads}`);
+  return content.loadSite();
+}
+const entry = (id, html, draft = false) => ({
+  id,
+  collection: "blog",
+  filePath: `src/content/blog/${id}.md`,
+  body: "x",
+  rendered: { html },
+  data: { draft, published: new Date("2026-11-01"), updated: new Date("2026-11-01"), related: [], h1: id, description: id },
+});
+const image = '<p><img __ASTRO_IMAGE_="{&#x22;src&#x22;:&#x22;./a.png&#x22;}"></p>';
+const liveBlock = '<p>{{live:/blog/target/}}<a href="/blog/target/">Next</a>.{{/live}}</p>';
+
+test("a live block with a local image fails at load, in a draft as in a live page", async () => {
+  for (const draft of [true, false]) {
+    await assert.rejects(
+      loadBlog([entry("target", "<p>t</p>"), entry("both", liveBlock + image, draft)]),
+      /src\/content\/blog\/both\.md: live blocks and local images in one page are not supported yet/,
+    );
+  }
+});
+
+test("`{{` with no live block is ordinary text, with a local image too: the page renders the usual way", async () => {
+  for (const code of ['<p><code>style={{ color: "red" }}</code></p>', "<p><code>{{ count }}</code></p>", "<p>{{ count }}</p>"]) {
+    for (const draft of [true, false]) {
+      const page = entry("plain", code + image, draft);
+      const site = await loadBlog([page]);
+      assert.equal(site.liveHtml(page), null, code);
+    }
+  }
+});
+
+test("a live block is resolved for an entry object from another read, too", async () => {
+  const page = entry("with-block", liveBlock);
+  const site = await loadBlog([entry("target", "<p>t</p>", true), page]);
+  assert.equal(site.liveHtml({ ...page }), "");
 });

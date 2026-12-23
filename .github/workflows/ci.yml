@@ -1,7 +1,8 @@
 name: CI
 
 # Every push and pull request: lint (with the public-words check), types, build, the unit, property and framework
-# tests, the dist check (exports, isolation, six isolated peer type checks) and a pack dry run. Installs need no
+# tests, the dist check (exports, isolation, six isolated peer type checks), a pack dry run, and the tests and build
+# of the site (apps/web). Installs need no
 # tokens: every dependency comes from npmjs. The browser spec (`pnpm spec:browser`) needs a local Chromium and runs
 # on a laptop, not here.
 
@@ -45,3 +46,9 @@ jobs:
 
       - name: Pack (dry run)
         run: pnpm --filter @n-uf/phone-sim pack --dry-run
+
+      # apps/web, the site: its tests, and a build with the content and link checks
+      - name: Web (test and build)
+        run: |
+          pnpm web:test
+          pnpm web:build

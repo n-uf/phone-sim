@@ -28,6 +28,10 @@ export const articleSchema = z
     message: "published is a future date but the page is not a draft: set draft: true (it goes live on that date)",
     path: ["published"],
   })
+  .refine((d) => d.draft || day(d.updated) <= day(new Date()), {
+    message: "updated is a future date but the page is not a draft",
+    path: ["updated"],
+  })
   // {{live:/path/}}…{{/live}} works only in the markdown body: in front matter it would show as is in titles, meta
   // tags, FAQ and JSON-LD
   .refine((d) => !/\{\{\s*\/?\s*live/i.test(JSON.stringify(d)), {
