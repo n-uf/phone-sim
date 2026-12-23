@@ -3,6 +3,33 @@
 Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the release, and a counter that starts at
 `0` each month.
 
+## Unreleased
+
+**Landscape on the built-in presets looks different, because it was wrong.** It left a blank band on the cutout's side
+only, ran the battery into the rounded corner, and drew a status bar no iPhone shows there. Now both sides keep the same
+margin, the status bar is off unless you set `statusBar` to `true` (`android` keeps its own, and its one-sided margin), and
+the time and icons keep clear of the corners. A preset of your own keeps the landscape of 26.12.1 until it has a
+`landscape` field. Portrait is the same, pixel for pixel, with no new props.
+
+- Phones: `iphone-18-pro`, `iphone-18-pro-max`, `iphone-air` and the foldable `iphone-duo`. `fold` (0 to 180) shows a
+  foldable's cover, half its inner screen, or all of it.
+- `finish`: a metal band, a black rim and the side buttons in CSS alone, in eight finishes (`PHONE_FINISHES`) or your own.
+  The frame's box is then the body's. `surface` now says the tone of the screen: with a finish it sets the ink and the
+  default background, with `viewportFit="cover"` the ink.
+- `viewportFit="cover"` lets the page fill the glass, and gives it the hardware's insets as `--phone-sim-safe-*`. Without
+  it those are now `0px`; the frame pads by names of its own.
+- `statusBar` also takes `"auto"`, its new default: the phone's own, for the orientation. In landscape the cutout stays
+  without the bar. `orientation` also takes `"landscape-secondary"` and the other words of `screen.orientation.type`.
+- Changes of phone, orientation, fold and finish move, with `--phone-sim-duration` and `--phone-sim-easing`, and not under
+  reduced motion.
+- The root is a size container named `phone-sim`, fires `phone-sim-change`, says more in `data-phone-sim-*`, and hides the
+  page while it has `data-phone-sim-wait`.
+- One tree: the frame's elements are the same for every phone. The cutout moved out of the status bar to a place of its
+  own on the root, above an empty layer for later entries; the bars and the cutout are hidden, not removed, when a phone
+  has none.
+- `attachMouseSwipe` takes `toLocal`, for a surface that is turned or seen at an angle.
+- Core: `resolvePhoneFinish`, `resolvePhoneBody`, and presets take `body`, `body3d` and `landscape`.
+
 ## 26.12.1 — 2026-12-22
 
 First automated release published from GitHub Actions with npm trusted publishing (OIDC) and SLSA provenance, plus
