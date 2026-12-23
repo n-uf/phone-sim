@@ -249,7 +249,6 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   under.hidden = over.hidden = true; // until there is a body to draw
   over.ariaHidden = shade.ariaHidden = "true";
   grip.role = "group";
-  grip.ariaLabel = "3D phone, turned by the arrow keys";
   under.append(shade, grip);
   over.append(canvas);
   frame.after(under, over);
@@ -581,7 +580,6 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       place(on.canvas, hw, hh, move);
       gl.draw({ ...all, H: [hw, hh] }, uniforms, on);
     };
-    grip.tabIndex = given.turnable === false ? -1 : 0;
     place(grip, reachX + AROUND, reachY + AROUND);
 
     const closed = 1 - clamp01(lift * 4);
@@ -758,7 +756,10 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     given = { ...given, pose: undefined };
     wake();
   });
-  attachTurning(grip, s, hand);
+  const allow = attachTurning(grip, s, hand);
+  /** Not left to the next picture: out of view there is none, and the keys are the page's at once. */
+  const allowTurning = (): void => allow(given.turnable !== false, given.pose !== undefined);
+  allowTurning();
   /** Another display, or a zoom, has other pixels, and the picture is drawn for them. */
   const sharpen = (): void => {
     const pixels = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
@@ -788,6 +789,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       if (gone) return;
       const { mark: old } = given;
       given = { ...given, ...next };
+      allowTurning();
       if (given.mark !== old) mark();
       if (next.second !== undefined) {
         takeSecond(next.second);

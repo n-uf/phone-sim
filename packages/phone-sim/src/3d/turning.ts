@@ -59,7 +59,13 @@ export function createHand(springs: Readonly<Record<PhoneAxis, Spring>>, fixed: 
   };
 }
 
-export function attachTurning(grip: HTMLElement, springs: Readonly<Record<PhoneAxis, Spring>>, hand: Hand): void {
+/**
+ * Listens on the grip. What it returns allows turning or ends it, a drag included: at once and without a flick. The
+ * phone then goes on to its pose if it is `posed`, and stays where the drag had it if not. The focus stays on the grip,
+ * from where the next Tab goes on: taken away, a keyboard's user would have lost the place, and the keys are the page's
+ * again anyway.
+ */
+export function attachTurning(grip: HTMLElement, springs: Readonly<Record<PhoneAxis, Spring>>, hand: Hand): (allowed: boolean, posed: boolean) => void {
   let drag: { x: number; y: number; t: number; vx: number; vy: number } | null = null;
 
   grip.addEventListener("pointerdown", (event) => {
@@ -70,7 +76,7 @@ export function attachTurning(grip: HTMLElement, springs: Readonly<Record<PhoneA
   });
   // While it is captured every move is ours; a second finger has no capture and is not heard.
   grip.addEventListener("pointermove", (event) => {
-    if (drag === null || grip.tabIndex < 0 || !grip.hasPointerCapture(event.pointerId)) return;
+    if (drag === null || !grip.hasPointerCapture(event.pointerId)) return;
     const { clientX: x, clientY: y, timeStamp: t } = event;
     const dx = (x - drag.x) * TURN;
     const dy = (drag.y - y) * TURN;
@@ -88,11 +94,22 @@ export function attachTurning(grip: HTMLElement, springs: Readonly<Record<PhoneA
   });
   grip.addEventListener("keydown", (event) => {
     const key = KEYS[event.key];
-    // Not turnable any more, it may still have the focus.
     if (key === undefined || grip.tabIndex < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     const s = springs[key[0]];
     const to = (s.to ?? s.x) + key[1];
     hand.letGo(key[0], 0, key[0] === "yaw" ? to : clamp(to, REST));
   });
+
+  return (allowed, posed) => {
+    grip.tabIndex = allowed ? 0 : -1;
+    grip.ariaLabel = `3D phone${allowed ? ", turned by the arrow keys" : ""}`;
+    if (allowed || drag === null) return;
+    drag = null;
+    if (posed) springs.yaw.held = springs.pitch.held = false;
+    else {
+      hand.letGo("yaw", 0, springs.yaw.x);
+      hand.letGo("pitch", 0, LEVEL);
+    }
+  };
 }
