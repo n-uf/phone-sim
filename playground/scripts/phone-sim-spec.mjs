@@ -354,6 +354,8 @@ await scene("landscape chrome", "/edges.html", async (page) => {
 // covering, with a page of its own background.
 await scene("finish and surface", "/frame.html?bare&preset=iphone-18-pro&page=own&fit=none&status-bar=true", async (page) => {
   await page.addStyleTag({ content: "#phone { --phone-sim-duration: 0s }" });
+  // The page sets the frame up after it is drawn: that change still moves at the usual pace.
+  await page.waitForFunction(() => document.getAnimations().length === 0);
   for (const finish of ["black", "silver"]) {
     for (const surface of ["light", "dark"]) {
       for (const orientation of ["portrait", "landscape"]) {
