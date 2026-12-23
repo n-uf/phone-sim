@@ -755,6 +755,15 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     wake();
   });
   attachTurning(grip, s, hand);
+  /** Another display, or a zoom, has other pixels, and the picture is drawn for them. */
+  const sharpen = (): void => {
+    const pixels = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+    pixels.addEventListener("change", () => {
+      sharpen();
+      wake();
+    }, { once: true, signal: life.signal });
+  };
+  sharpen();
 
   /* ---------- start ---------- */
   takeSecond(given.second ?? null);
