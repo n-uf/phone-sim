@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>phone-sim in 3D</title>
+  </head>
+  <body>
+    <main>
+      <section class="stage" id="stage">
+        <!-- The frame stands in the page's own layout; the page scales it to the room it has. -->
+        <div class="place" id="place"><phone-sim id="phone" class="page" viewport-fit="cover" surface="dark" fit="none" overscroll="none"></phone-sim></div>
+        <div class="finishes" id="finishes" role="group" aria-label="Finish"></div>
+        <div class="controls" id="controls">
+          <div class="fold" id="fold-row" inert>
+            <label for="fold">Fold</label>
+            <input id="fold" type="range" min="0" max="180" value="180" />
+            <output id="degrees" for="fold">180°</output>
+          </div>
+          <div class="row" id="holds" role="group" aria-label="View"></div>
+          <div class="row" id="presets" role="group" aria-label="Phone"></div>
+        </div>
+      </section>
+      <section class="several">
+        <h2>Several phones, one WebGL context</h2>
+        <p>Each is live. They draw only while they move and while you can see them.</p>
+        <div class="shelf" id="shelf"></div>
+      </section>
+    </main>
+    <script type="module" src="./src/3d.ts"></script>
+  </body>
+</html>
