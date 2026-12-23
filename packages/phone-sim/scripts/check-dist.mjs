@@ -10,12 +10,14 @@
 //      links into the workspace, so nothing next to them in the store can be found), plus a red control: a React type
 //      leaked into vue.d.ts must fail the Vue fixture;
 //   7. vue.d.ts types the component as a one-argument `DefineComponent<…>`, which every Vue from 3.3 accepts (the
-//      expanded form a newer Vue's compiler writes has more type arguments than older Vues declare).
+//      expanded form a newer Vue's compiler writes has more type arguments than older Vues declare);
+//   8. the light frame, the React entry and the styles both minified and gzipped, is at most 15 KB (15 000 bytes).
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { scanText } from "../../../scripts/public-words.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -308,6 +310,27 @@ function defineComponentUses(text) {
   else if (expanded.length > 0) fail(`vue.d.ts: DefineComponent with ${expanded.map((args) => args.length).join(", ")} type arguments (older Vues take at most 13; expected 1)`);
   else if (!/export declare const PhoneSim: DefineComponent<PhoneSimVueProps>;/.test(text)) fail("vue.d.ts: PhoneSim is not DefineComponent<PhoneSimVueProps>");
   else ok("vue: PhoneSim is DefineComponent<PhoneSimVueProps> (one type argument, Vue 3.3 and up)");
+}
+
+// 8. The size of the light frame, as a site delivers it: the React entry bundled and minified (React itself apart), and
+// styles.css, which the build has already squeezed, each gzipped.
+{
+  const LIMIT = 15_000;
+  const { build } = await import("vite");
+  const result = await build({
+    root,
+    configFile: false,
+    logLevel: "silent",
+    build: { write: false, minify: true, rollupOptions: { input: join(dist, "react.js"), external: /^react(\/|$)/, preserveEntrySignatures: "strict" } },
+  });
+  const chunks = [result].flat().flatMap((one) => one.output);
+  const js = chunks.reduce((sum, chunk) => sum + gzipSync(chunk.code ?? chunk.source, { level: 9 }).length, 0);
+  const css = gzipSync(read(join(dist, "styles.css")), { level: 9 }).length;
+  const sizes = `React entry ${js} B + styles ${css} B = ${js + css} B gzipped, limit ${LIMIT} B`;
+  if (/\/\*/.test(read(join(dist, "styles.css")))) fail("size: dist/styles.css still has comments");
+  if (chunks.length !== 1 || !chunks[0].code.includes("useMouseSwipe")) fail("size: the React entry was not bundled whole");
+  if (js + css > LIMIT) fail(`size: ${sizes}`);
+  else ok(`size: ${sizes}`);
 }
 
 if (failures > 0) {
