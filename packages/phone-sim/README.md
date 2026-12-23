@@ -16,6 +16,7 @@ motion bridge.
 | `@n-uf/phone-sim` | Presets, finishes, geometry, CSS custom properties, icons, press rules. No DOM. | — |
 | `@n-uf/phone-sim/dom` | `attachMouseSwipe`, `lockOverscroll`, `composeSinks` | a DOM |
 | `@n-uf/phone-sim/touch` | `attachFinger`: [the mouse as a finger](#the-mouse-as-a-finger) | a DOM |
+| `@n-uf/phone-sim/3d` | `attachPhone3D`, `PHONE_POSTURES`: [a body in 3D](#in-3d) | a DOM, WebGL2 |
 | `@n-uf/phone-sim/motion` | `motionSwipeSink`, `connectPhoneSimMotion` | `@n-uf/motion` |
 | `@n-uf/phone-sim/element` | `<phone-sim>` (`PhoneSimElement`, `definePhoneSimElement`) | a DOM |
 | `@n-uf/phone-sim/element/register` | defines `<phone-sim>` | a DOM |
@@ -25,6 +26,7 @@ motion bridge.
 | `@n-uf/phone-sim/astro` | `<PhoneSim>` (zero client JS when `interactive={false}`) | `astro` 5–7 |
 | `@n-uf/phone-sim/astro/motion` | `<MotionPhoneSim>` | `astro`, `@n-uf/motion` |
 | `@n-uf/phone-sim/styles.css` | the frame's CSS | — |
+| `@n-uf/phone-sim/3d.css` | what `./3d` adds to it | — |
 
 Import the CSS once, wherever your app loads global styles:
 
@@ -302,6 +304,51 @@ small dot of that colour at it. On a surface that is turned or seen at an angle,
 
 Most of these events are made by script, so their `isTrusted` is false, and `:hover` styles still apply. Test on a phone
 before you ship.
+
+## In 3D
+
+`attachPhone3D` draws a real body around the frame, with WebGL2 and no 3D library. The page stays the live element it was:
+it is clicked, typed in and scrolled at every angle, and never remounted.
+
+```js
+import "@n-uf/phone-sim/styles.css";
+import "@n-uf/phone-sim/3d.css"; // after styles.css
+import { attachPhone3D } from "@n-uf/phone-sim/3d";
+
+const phone3d = attachPhone3D(phone, { pose: "angle", ring: true }); // the frame's root element
+phone3d.set({ pose: "back" }); // "front", "angle", "side", "back" or { yaw, pitch }
+phone3d.destroy(); // the light frame again
+```
+
+The frame still says which phone it is: change its `preset`, `finish`, `orientation` and `fold`, and the body turns, folds
+and is repainted. `PHONE_POSTURES` lists ways to hold a foldable, each a `fold` and an `orientation` for the frame and a
+`pose` for the body.
+
+| Option | |
+|---|---|
+| `pose` | how one looks at the phone; default `"angle"` |
+| `turnable` | turn it by dragging the body and by the arrow keys; default `true`. `false` with the pose `"front"` fixes it |
+| `ring` | a ring of light around its foot that turns with it, in the colour `--phone-sim-ring` of the frame |
+| `second` | an element for the other half of a folded phone |
+| `mark` | text or a picture for the back |
+| `exploded` | takes the page, the frame's chrome and the glass apart |
+| `onFrame` | gets `state` after every picture: the angles, the fold, and where a point of the ring appears |
+
+- `hold(axis)`, `turn(axis, degrees)` and `letGo(axis, speed, to)` are for a control of your own.
+- `toLocal` and `toScreen` map the window onto the glass and back. The mouse swipe uses that by itself; the finger is given
+  it: `attachFinger(phone, { toLocal: phone3d.toLocal })`. Beside the glass a drag still turns the phone.
+- When the page gets a new shape, its content fades into its own wallpaper, changes, and fades in again. So the frame's box
+  has its new size a moment after you asked for it: watch it with a `ResizeObserver`. The wallpaper is the background of
+  the frame and of the elements that fill it.
+- Without WebGL2, and while the browser has taken the context away, the light frame is there: `state.weight` and
+  `data-phone-sim-weight` say which. All phones of a page share one context. At rest and out of view nothing runs.
+- Under `prefers-reduced-motion: reduce` the phone goes to each new state at once.
+- The body is drawn beside the frame, up to `--phone-sim-bleed` (on the frame) beyond its box. What the frame stands in may
+  scroll, move and scale it, but not rotate it. A scroller around it that isn't positioned gets `position: relative`.
+
+A preset of your own has the body that its `body` describes, with a plain back. `body3d` adds to it, in the body's px and
+seen from behind, from its top left corner: `depth`, a camera `plate` (`[x, y, half width, half height, radius, height]`),
+up to three in `lens` (`[x, y, radius]` each) and a `flash` (`[x, y, radius]`).
 
 ## With @n-uf/motion
 
