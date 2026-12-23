@@ -18,9 +18,9 @@ const { shared = false } = Astro.props;
     <span class="ff-badge">{shared ? "Adds 0 bytes client JS" : "0 bytes client JS"}</span>
   </div>
   <div class="ff-stage">
-    <PhoneSim preset="iphone" interactive={false} class="ff-phone">
-      <nav slot="header" class="ff-nav">{SCREEN.title}</nav>
-      <main class="ff-screen">
+    <PhoneSim preset="iphone" interactive={false} overscroll="none" class="ff-phone">
+      <div slot="header" class="ff-nav">{SCREEN.title}</div>
+      <div class="ff-screen">
         <div class="ff-card">
           <span class="ff-card-label">{SCREEN.countLabel}</span>
           <output class="ff-count">0</output>
@@ -29,7 +29,7 @@ const { shared = false } = Astro.props;
         <ul class="ff-rows">
           {SCREEN.rows.map((row) => <li>{row}</li>)}
         </ul>
-      </main>
+      </div>
     </PhoneSim>
   </div>
   <p class="ff-note">

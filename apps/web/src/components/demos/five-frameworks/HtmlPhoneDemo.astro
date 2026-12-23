@@ -13,9 +13,9 @@ import { SCREEN } from "./screen.mjs";
     <button type="button" class="ff-button" data-ff-check>Check DOM</button>
   </div>
   <div class="ff-stage">
-    <phone-sim preset="iphone" class="ff-phone">
-      <nav slot="header" class="ff-nav">{SCREEN.title}</nav>
-      <main class="ff-screen">
+    <phone-sim preset="iphone" overscroll="none" class="ff-phone">
+      <div slot="header" class="ff-nav">{SCREEN.title}</div>
+      <div class="ff-screen">
         <div class="ff-card">
           <span class="ff-card-label">{SCREEN.countLabel}</span>
           <output class="ff-count" data-ff-count>0</output>
@@ -24,7 +24,7 @@ import { SCREEN } from "./screen.mjs";
         <ul class="ff-rows">
           {SCREEN.rows.map((row, index) => <li data-demo-probe={index === 0 ? "" : undefined}>{row}</li>)}
         </ul>
-      </main>
+      </div>
     </phone-sim>
   </div>
   <p class="ff-note" role="status" data-ff-report>{SCREEN.keptNote}</p>

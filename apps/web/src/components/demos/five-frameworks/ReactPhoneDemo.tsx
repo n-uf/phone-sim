@@ -8,7 +8,7 @@ import { SCREEN } from "./screen.mjs";
 function CounterScreen() {
   const [count, setCount] = useState(0);
   return (
-    <main className="ff-screen">
+    <div className="ff-screen">
       <div className="ff-card">
         <span className="ff-card-label">{SCREEN.countLabel}</span>
         <output className="ff-count" data-ff-count="">
@@ -23,7 +23,7 @@ function CounterScreen() {
           <li key={row}>{row}</li>
         ))}
       </ul>
-    </main>
+    </div>
   );
 }
 
@@ -37,7 +37,7 @@ export default function ReactPhoneDemo() {
         </button>
       </div>
       <div className="ff-stage">
-        <PhoneSim preset="iphone" className="ff-phone" active={active} header={<nav className="ff-nav">{SCREEN.title}</nav>}>
+        <PhoneSim preset="iphone" overscroll="none" className="ff-phone" active={active} header={<div className="ff-nav">{SCREEN.title}</div>}>
           <CounterScreen />
         </PhoneSim>
       </div>

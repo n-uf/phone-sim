@@ -5,7 +5,7 @@
   let count = $state(0);
 </script>
 
-<main class="ff-screen">
+<div class="ff-screen">
   <div class="ff-card">
     <span class="ff-card-label">{SCREEN.countLabel}</span>
     <output class="ff-count" data-ff-count>{count}</output>
@@ -16,4 +16,4 @@
       <li>{row}</li>
     {/each}
   </ul>
-</main>
+</div>

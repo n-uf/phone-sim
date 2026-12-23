@@ -7,7 +7,7 @@ const count = ref(0);
 </script>
 
 <template>
-  <main class="ff-screen">
+  <div class="ff-screen">
     <div class="ff-card">
       <span class="ff-card-label">{{ SCREEN.countLabel }}</span>
       <output class="ff-count" data-ff-count>{{ count }}</output>
@@ -16,5 +16,5 @@ const count = ref(0);
     <ul class="ff-rows">
       <li v-for="row in SCREEN.rows" :key="row">{{ row }}</li>
     </ul>
-  </main>
+  </div>
 </template>

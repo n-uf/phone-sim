@@ -17,9 +17,9 @@ const active = ref(true);
       </button>
     </div>
     <div class="ff-stage">
-      <PhoneSim preset="iphone" class="ff-phone" :active="active">
+      <PhoneSim preset="iphone" overscroll="none" class="ff-phone" :active="active">
         <template #header>
-          <nav class="ff-nav">{{ SCREEN.title }}</nav>
+          <div class="ff-nav">{{ SCREEN.title }}</div>
         </template>
         <VueCounterScreen />
       </PhoneSim>

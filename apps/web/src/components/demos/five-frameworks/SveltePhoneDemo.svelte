@@ -15,8 +15,8 @@
     </button>
   </div>
   <div class="ff-stage">
-    <PhoneSim preset="iphone" class="ff-phone" {active}>
-      {#snippet header()}<nav class="ff-nav">{SCREEN.title}</nav>{/snippet}
+    <PhoneSim preset="iphone" overscroll="none" class="ff-phone" {active}>
+      {#snippet header()}<div class="ff-nav">{SCREEN.title}</div>{/snippet}
       <SvelteCounterScreen />
     </PhoneSim>
   </div>
