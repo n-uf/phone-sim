@@ -289,13 +289,16 @@ finger.destroy(); // for good
 - Fields keep the mouse, for the caret and the selection. So do scrollbars, the wheel, other buttons, pens and real fingers.
 - With the mouse swipe on the same press, the swipe decides first. What it claims, the finger does not scroll; the page
   still hears the touch.
-- Escape ends a drag. Under `prefers-reduced-motion: reduce` a flick is where it would come to rest at once.
+- Escape ends a drag. A press that has not moved yet is no drag, so there Escape goes to the page. A drag takes the focus
+  into its window, as a pressed mouse does, so a page around the frame does not hear that Escape. In one and the same window,
+  a capture listener added before the press still hears it first.
+- Under `prefers-reduced-motion: reduce` a flick is where it would come to rest at once.
 - A framed page is let go when it is left. Attach again on the frame's `load`, and on its window's `pageshow` when
   `event.persisted` is true. A window of another origin is left alone.
 
 `{ spot: false }` keeps the arrow. The round fingertip takes `--phone-sim-finger-size`, `-fill`, `-edge` and `-press` (its
-scale while pressed) from the target. On a surface that is turned or seen at an angle, pass `toLocal`, as for the mouse
-swipe.
+scale while pressed) from the target. Where the exact point matters, as in a drawing, `--phone-sim-finger-dot: #000` puts a
+small dot of that colour at it. On a surface that is turned or seen at an angle, pass `toLocal`, as for the mouse swipe.
 
 Most of these events are made by script, so their `isTrusted` is false, and `:hover` styles still apply. Test on a phone
 before you ship.
