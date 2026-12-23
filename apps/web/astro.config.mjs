@@ -5,6 +5,7 @@ import sitemap from "@astrojs/sitemap";
 import svelte from "@astrojs/svelte";
 import vue from "@astrojs/vue";
 import { defineConfig } from "astro/config";
+import { CODE_THEMES } from "./src/lib/code-theme.mjs";
 import { buildLastmod, draftUrls, lastmodSerialize } from "./src/lib/lastmod.mjs";
 import { SITE } from "./src/lib/site.mjs";
 
@@ -27,7 +28,7 @@ export default defineConfig({
   // straight quotes stay as written, and code carries the colours of both themes (src/styles/site.css picks one)
   markdown: {
     smartypants: false,
-    shikiConfig: { themes: { light: "github-light-default", dark: "github-dark-default" }, defaultColor: false },
+    shikiConfig: { themes: CODE_THEMES,defaultColor: false },
   },
   build: { inlineStylesheets: "always" },
   devToolbar: { enabled: false },

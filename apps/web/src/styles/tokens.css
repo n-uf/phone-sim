@@ -1,19 +1,36 @@
-/* The site's colours, light and dark. The theme follows the system until the header's toggle sets `data-theme`. */
+/*
+ * The site's colours. Nine steps of one hue, burgundy, from src/lib/colour.mjs (scripts/colour.test.mjs compares them),
+ * and the finish of its phones. Everything else on the site is one of these or pure white.
+ */
 :root {
-  --site-bg: #fafaf8;
+  --lit: #8f1b39;
+  --wall: #450014;
+  --deep: #190004;
+  --panel: #31000c;
+  --line: #70303b;
+  --tint: #ffd9dd;
+  --soft: #e1aeb3;
+  --vivid: #fa7f91;
+  --strong: #b51446;
+  --metal: #7c3b49;
+}
+
+/* What each step does, light and dark. The theme follows the system until the header's toggle sets `data-theme`. */
+:root {
+  --site-bg: #ffffff;
+  --site-sky: none;
   --site-elev: #ffffff;
-  --site-stage: #f1f0ec;
-  --site-dot: rgba(20, 21, 24, 0.11);
-  --site-ink: #141518;
-  --site-copy: #474c56;
-  --site-muted: #636b77;
-  --site-border: #e3e1da;
-  --site-accent: #2563eb;
-  --site-accent-soft: rgba(37, 99, 235, 0.09);
-  --site-accent-ink: #1d4ed8;
+  --site-stage: #ffffff;
+  --site-ink: var(--deep);
+  --site-copy: var(--wall);
+  --site-muted: var(--line);
+  --site-border: var(--tint);
+  --site-accent: var(--strong);
+  --site-accent-soft: color-mix(in srgb, var(--tint) 55%, transparent);
+  --site-accent-ink: var(--strong);
   --site-on-accent: #ffffff;
-  --site-code-bg: #f4f3ef;
-  --site-phone-border: rgba(20, 21, 24, 0.24);
+  --site-surface: #ffffff;
+  --site-phone-border: var(--metal);
   --site-scheme: light;
   --phone-sim-cutout-ring: transparent;
   --demo-cutout-ring: transparent;
@@ -23,44 +40,44 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --site-bg: #0c0d10;
-    --site-elev: #14161b;
-    --site-stage: #111318;
-    --site-dot: rgba(242, 242, 240, 0.11);
-    --site-ink: #f2f2f0;
-    --site-copy: #b8bcc4;
-    --site-muted: #848b98;
-    --site-border: #23262e;
-    --site-accent: #60a5fa;
-    --site-accent-soft: rgba(96, 165, 250, 0.14);
-    --site-accent-ink: #93c5fd;
-    --site-on-accent: #0c0d10;
-    --site-code-bg: #15181e;
-    --site-phone-border: rgba(242, 242, 240, 0.22);
+    --site-bg: var(--panel);
+    --site-sky: linear-gradient(var(--deep), var(--panel) 560px);
+    --site-elev: var(--deep);
+    --site-stage: radial-gradient(70% 80% at 50% 44%, var(--lit), color-mix(in oklab, var(--lit) 45%, var(--wall)) 40%, var(--wall) 72%, var(--panel));
+    --site-ink: var(--tint);
+    --site-copy: var(--soft);
+    --site-muted: var(--soft);
+    --site-border: var(--line);
+    --site-accent: var(--vivid);
+    --site-accent-soft: color-mix(in srgb, var(--vivid) 20%, transparent);
+    --site-accent-ink: var(--tint);
+    --site-on-accent: var(--deep);
+    --site-surface: var(--wall);
+    --site-phone-border: var(--metal);
     --site-scheme: dark;
-    --phone-sim-cutout-ring: rgba(255, 255, 255, 0.22);
-    --demo-cutout-ring: rgba(255, 255, 255, 0.22);
+    --phone-sim-cutout-ring: var(--line);
+    --demo-cutout-ring: var(--line);
   }
 }
 
 :root[data-theme="dark"] {
-  --site-bg: #0c0d10;
-  --site-elev: #14161b;
-  --site-stage: #111318;
-  --site-dot: rgba(242, 242, 240, 0.11);
-  --site-ink: #f2f2f0;
-  --site-copy: #b8bcc4;
-  --site-muted: #848b98;
-  --site-border: #23262e;
-  --site-accent: #60a5fa;
-  --site-accent-soft: rgba(96, 165, 250, 0.14);
-  --site-accent-ink: #93c5fd;
-  --site-on-accent: #0c0d10;
-  --site-code-bg: #15181e;
-  --site-phone-border: rgba(242, 242, 240, 0.22);
+  --site-bg: var(--panel);
+  --site-sky: linear-gradient(var(--deep), var(--panel) 560px);
+  --site-elev: var(--deep);
+  --site-stage: radial-gradient(70% 80% at 50% 44%, var(--lit), color-mix(in oklab, var(--lit) 45%, var(--wall)) 40%, var(--wall) 72%, var(--panel));
+  --site-ink: var(--tint);
+  --site-copy: var(--soft);
+  --site-muted: var(--soft);
+  --site-border: var(--line);
+  --site-accent: var(--vivid);
+  --site-accent-soft: color-mix(in srgb, var(--vivid) 20%, transparent);
+  --site-accent-ink: var(--tint);
+  --site-on-accent: var(--deep);
+  --site-surface: var(--wall);
+  --site-phone-border: var(--metal);
   --site-scheme: dark;
-  --phone-sim-cutout-ring: rgba(255, 255, 255, 0.22);
-  --demo-cutout-ring: rgba(255, 255, 255, 0.22);
+  --phone-sim-cutout-ring: var(--line);
+  --demo-cutout-ring: var(--line);
 }
 
 :root {
@@ -73,8 +90,7 @@
   --demo-muted: var(--site-muted);
   --demo-line: var(--site-border);
   --demo-border: var(--site-border);
-  --demo-surface: var(--site-code-bg);
-  --demo-code-bg: var(--site-code-bg);
+  --demo-surface: var(--site-surface);
   --demo-accent: var(--site-accent);
   --demo-accent-ink: var(--site-on-accent);
   --demo-frame-color: var(--site-phone-border);
