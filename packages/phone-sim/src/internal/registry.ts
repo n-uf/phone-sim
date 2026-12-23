@@ -3,12 +3,15 @@
 // the options as objects, and the function that maps the mouse onto the glass. A module both import, not a global.
 // Internal: import it by relative path.
 import type { PhoneGeometry } from "../core/geometry.js";
+import type { DevicePreset } from "../core/types.js";
 import type { ToLocal } from "../dom/attach.js";
 import type { PhoneSimOptions } from "./view.js";
 
 /** What the frame draws now. `geometry` is `null` while it is inactive. */
 export interface FrameState {
   readonly options: PhoneSimOptions;
+  /** The preset `options.preset` names, as the whole object: its `body` and `body3d` are here for every phone. */
+  readonly preset: DevicePreset;
   readonly geometry: PhoneGeometry | null;
 }
 

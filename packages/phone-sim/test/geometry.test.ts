@@ -18,8 +18,8 @@ type Resolve = (preset: DevicePreset, orientation: PhoneOrientation) => PhoneGeo
 type Vars = (geometry: PhoneGeometry) => Record<string, string>;
 
 const LENGTH = /^-?\d+(\.\d+)?px$/;
-/** An angle, places as a `calc()` from an edge, and the room an island may ask for (landscape.test.ts, body.test.ts). */
-const NOT_LENGTHS = new Set(["--phone-sim-fold", "--phone-sim-cutout-left", "--phone-sim-cutout-top", "--phone-sim-status-gap"]);
+/** An angle, half the glass, places as a `calc()` from an edge, and the room an island may ask for (landscape.test.ts, body.test.ts). */
+const NOT_LENGTHS = new Set(["--phone-sim-fold", "--phone-sim-glass","--phone-sim-cutout-left", "--phone-sim-cutout-top", "--phone-sim-status-gap"]);
 
 /** The laws for one preset; returns the broken ones. */
 function broken(preset: DevicePreset, resolve: Resolve, vars: Vars): string[] {

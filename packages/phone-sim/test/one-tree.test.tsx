@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 import { createApp, h, nextTick, shallowRef } from "vue";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { definePhoneSimElement, type PhoneSimChangeDetail, type PhoneSimElement } from "../dist/element.js";
+import { DEVICE_PRESETS, defineDevicePreset } from "../dist/index.js";
 import { frameStateOf, linkFrame } from "../dist/internal/registry.js";
 import { PhoneSim as ReactPhoneSim, type PhoneSimOptions } from "../dist/react.js";
 import { PhoneSim as VuePhoneSim } from "../dist/vue.js";
@@ -129,6 +130,27 @@ describe("the root says what is drawn", () => {
     expect(heard).toHaveLength(4);
   });
 
+  it("marks each change of place of the cutout, the time and the icons, and nothing else", () => {
+    const el = mountElement();
+    const mark = () => el.getAttribute("data-phone-sim-moved");
+    el.finish = "black";
+    el.surface = "dark";
+    el.statusBar = false;
+    expect(mark()).toBeNull();
+    el.orientation = "landscape";
+    expect(mark()).toBe("a");
+    el.time = "10:10";
+    expect(mark()).toBe("a");
+    el.orientation = "portrait";
+    expect(mark()).toBe("b");
+    // One that goes away fades by itself.
+    el.preset = "iphone-se";
+    expect(mark()).toBe("b");
+    el.active = false;
+    el.active = true;
+    expect(mark()).toBeNull();
+  });
+
   it("a listener that changes the frame has the last word", () => {
     const el = mountElement();
     el.addEventListener("phone-sim-change", () => {
@@ -152,6 +174,12 @@ describe("the root says what is drawn", () => {
     expect(el.getAttribute("data-phone-sim-weight")).toBe("3d");
     expect(frameStateOf(el)?.options.finish).toBe("sage");
     expect(frameStateOf(el)?.geometry?.band?.finish.id).toBe("sage");
+    expect([el.style.getPropertyValue("--phone-sim-metal"), el.style.getPropertyValue("--phone-sim-back")]).toEqual(["#a4b38c", "#a3b28f"]);
+    // The preset as an object, whether it was given as one or by its id: what only the 3D body needs comes along.
+    expect(frameStateOf(el)?.preset).toBe(DEVICE_PRESETS.iphone);
+    const body3d = { depth: 40, lens: [1, 2, 3] };
+    el.preset = defineDevicePreset({ id: "own", width: 300, height: 600, body3d });
+    expect(frameStateOf(el)?.preset.body3d).toBe(body3d);
     linkFrame(el, null);
     expect(el.getAttribute("data-phone-sim-weight")).toBe("light");
     expect(heard.at(-1)).toMatchObject({ weight: "light", pose: null });
