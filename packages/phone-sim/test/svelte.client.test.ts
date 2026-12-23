@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { PhoneSimOptions } from "../dist/svelte/index.js";
 import { counts } from "./fixtures/counts.js";
 import SvelteHarness from "./fixtures/SvelteHarness.svelte";
+import SvelteStyled from "./fixtures/SvelteStyled.svelte";
 import { expectedStructure, rootStructure } from "./helpers/structure.js";
 
 describe("no remount on toggle: Svelte", () => {
@@ -28,6 +29,22 @@ describe("no remount on toggle: Svelte", () => {
       expect(rootStructure(harness.root() as Element)).toBe(expectedStructure({ active: next, homeIndicator: true }, true));
     }
     unmount(harness);
+  });
+});
+
+describe('fit="scale": Svelte', () => {
+  it("a new style of the page's own keeps the scale", () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const styled = mount(SvelteStyled, { target: host }) as { setStyle(next: string): void; root(): HTMLDivElement | null };
+    flushSync();
+    const root = styled.root() as HTMLDivElement;
+    const scale = root.style.getPropertyValue("--phone-sim-scale");
+    expect(scale).not.toBe("");
+    styled.setStyle("--phone-sim-bg: blue");
+    flushSync();
+    expect(root.style.getPropertyValue("--phone-sim-bg")).toBe("blue");
+    expect(root.style.getPropertyValue("--phone-sim-scale")).toBe(scale);
+    unmount(styled);
   });
 });
 
