@@ -1,0 +1,477 @@
+#!/usr/bin/env node
+// The finger of @n-uf/phone-sim/touch against real touch. Real touch is the measure: each case runs once with touch
+// input made by the browser itself (Chromium's `Input.dispatchTouchEvent`, in a context with `hasTouch`, no finger
+// attached) and once with the mouse through `attachFinger`, on the same page (touch.html). It compares the order of
+// the events the page hears, which of them were cancelable and prevented, how far everything scrolled, the focus and
+// the clicks. What can't be compared (Escape, a release outside, the mouse swipe on the same press, the window at rest,
+// a real finger beside the mouse, …) is checked on its own after that.
+//
+//   pnpm build && node playground/scripts/touch-compare.mjs [--browser chromium,firefox,webkit] [--only <text>] [--verbose]
+//
+// The mouse runs in every browser named; real touch only in Chromium, which is then the measure for the others too. The
+// browsers come from playwright-core, or from the Playwright at PHONE_SIM_PLAYWRIGHT (a path to its package) with
+// PLAYWRIGHT_BROWSERS_PATH.
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createServer } from "vite";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
+const browsers = (option("--browser") ?? "chromium").split(",");
+const only = option("--only");
+const verbose = process.argv.includes("--verbose");
+const playwright = createRequire(import.meta.url)(process.env.PHONE_SIM_PLAYWRIGHT ?? "playwright-core");
+
+/**
+ * Where the finger differs from real touch on purpose, or because a browser leaves no other way. Each is taken out of
+ * both sides before they are compared; anything else that differs is a failure.
+ */
+const EXPECTED = {
+  trusted: "Events other than pointerdown, the capture events and click are made by script, so `isTrusted` is false: not compared.",
+  moves: "How many moves a drag has depends on the input's rate: runs of one event count as one.",
+  selectstart: "The finger never starts a selection, and Chromium asks for one on every tap on text: not compared.",
+  caught: "A press that stops a flick is no click, as the contract says and as phones do; headless Chromium's touch input still clicks there. The mouse events, focus and click are not compared.",
+  fields: "A press on a text field is left to the browser as a mouse press (caret, selection), as the contract says: the page hears the mouse there. Only the focus and the click are compared.",
+};
+
+const server = await createServer({ root, configFile: resolve(root, "vite.config.ts"), logLevel: "error", server: { port: 0, host: "127.0.0.1" } });
+await server.listen();
+const base = `http://127.0.0.1:${server.httpServer.address().port}`;
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+let passed = 0;
+const failures = [];
+const check = (name, good, detail) => {
+  if (good) passed += 1;
+  else failures.push(`${name}${detail === undefined ? "" : `  ${JSON.stringify(detail)}`}`);
+  if (verbose || !good) console.log(`${good ? "ok  " : "FAIL"} ${name}${good || detail === undefined ? "" : `  ${JSON.stringify(detail)}`}`);
+};
+
+/** A page of touch.html with its input: real touch, or the mouse through the finger. */
+async function open(browser, kind, scene, query = "", contextOptions = {}) {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, ...(kind === "touch" ? { hasTouch: true } : {}), ...contextOptions });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${base}/touch.html?scene=${scene}${kind === "touch" ? "&finger=off" : ""}${query}`);
+  await page.waitForFunction(() => window.touchLab?.ready === true);
+  const cdp = kind === "touch" || contextOptions.hasTouch ? await context.newCDPSession(page) : null;
+  const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+  const input =
+    kind === "touch"
+      ? { down: (p) => touch("touchStart", [p]), move: (p) => touch("touchMove", [p]), up: () => touch("touchEnd", []) }
+      : {
+          // Playwright leaves counting the clicks of a double one to its caller.
+          down: async (p, clickCount = 1) => (await page.mouse.move(...p), await page.mouse.down({ clickCount })),
+          move: (p) => page.mouse.move(...p),
+          up: (clickCount = 1) => page.mouse.up({ clickCount }),
+        };
+  const d = {
+    page,
+    errors,
+    touch,
+    ...input,
+    wait,
+    /** A point in the window: a share of `selector`'s box. */
+    at: (selector, x = 0.5, y = 0.5) =>
+      page.evaluate(
+        ([s, a, b]) => {
+          const r = document.querySelector(s).getBoundingClientRect();
+          return [Math.round(r.left + r.width * a), Math.round(r.top + r.height * b)];
+        },
+        [selector, x, y],
+      ),
+    async drag(from, [dx, dy], { steps = 12, ms = 16, hold = 150, up = true, flick = false } = {}) {
+      await d.down(from);
+      const sent = [];
+      const began = performance.now();
+      for (let i = 1; i <= steps; i += 1) {
+        // A flick is sent by the clock, not when the browser has taken the last move: both sides get one speed.
+        await wait(flick ? Math.max(0, began + i * ms - performance.now()) : ms);
+        const move = d.move([from[0] + (dx * i) / steps, from[1] + (dy * i) / steps]);
+        if (flick) sent.push(move);
+        else await move;
+      }
+      if (hold > 0) await wait(hold);
+      if (up) sent.push(d.up());
+      await Promise.all(sent);
+    },
+    async tap(from) {
+      await d.down(from);
+      await wait(40);
+      await d.up();
+      await wait(120);
+    },
+    clear: () => page.evaluate(() => window.touchLab.clear()),
+    heard: () => page.evaluate(() => window.touchLab.heard()),
+    /** Where every scroller of the page is. */
+    scrolled: () =>
+      page.evaluate(() =>
+        Object.fromEntries(
+          Array.from(document.querySelectorAll("#page, #page *"))
+            .filter((el) => el.id !== "" && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1))
+            .map((el) => [el.id, [Math.round(el.scrollLeft), Math.round(el.scrollTop)]]),
+        ),
+      ),
+    focus: () => page.evaluate(() => (document.activeElement === document.body ? "" : document.activeElement.id || document.activeElement.textContent)),
+    close: () => context.close(),
+  };
+  return d;
+}
+
+/** The events as one line each, runs of the same one counting once. */
+function lines(heard, skip = () => false) {
+  const list = [];
+  for (const e of heard) {
+    if (e.type === "selectstart" || skip(e)) continue;
+    const pointer = e.pointerType === null || e.pointerType === "" ? "" : `(${e.pointerType})`;
+    const line = `${e.type}${pointer} ${e.target}${e.cancelable ? "" : " fixed"}${e.prevented ? " prevented" : ""}${/click/.test(e.type) ? ` detail ${e.detail}` : ""}`;
+    if (list[list.length - 1] !== line) list.push(line);
+  }
+  return list;
+}
+
+/** A drag let go of while it moves. */
+const FLICK = { steps: 6, ms: 20, hold: 0, flick: true };
+
+/** The cases that run on both sides. `run` returns the scroll positions at its checkpoints. */
+const CASES = [
+  {
+    name: "tap",
+    scene: "list",
+    async run(d) {
+      await d.tap(await d.at("#list"));
+    },
+  },
+  {
+    name: "double tap",
+    scene: "list",
+    async run(d) {
+      const p = await d.at("#list");
+      for (let i = 0; i < 2; i += 1) {
+        await d.down(p, i + 1);
+        await wait(20);
+        await d.up(i + 1);
+        await wait(40);
+      }
+      await wait(200);
+    },
+  },
+  {
+    name: "tap, then another row",
+    scene: "list",
+    async run(d) {
+      await d.tap(await d.at("#list"));
+      await wait(500);
+      await d.clear();
+      await d.tap(await d.at("#list", 0.5, 0.7));
+    },
+  },
+  {
+    name: "tap that wanders less than the slop",
+    scene: "list",
+    async run(d) {
+      const p = await d.at("#list");
+      await d.down(p);
+      await wait(30);
+      await d.move([p[0] + 6, p[1] + 6]);
+      await wait(30);
+      await d.up();
+      await wait(120);
+    },
+  },
+  {
+    name: "tap on a checkbox",
+    scene: "fields",
+    async run(d) {
+      await d.tap(await d.at("#check"));
+      return [await d.page.evaluate(() => ({ checked: [Number(document.querySelector("#check").checked), 0] }))];
+    },
+  },
+  {
+    name: "tap on a field",
+    scene: "fields",
+    field: true,
+    async run(d) {
+      await d.tap(await d.at("#name"));
+    },
+  },
+  {
+    name: "tap beside a focused field",
+    scene: "fields",
+    async run(d) {
+      await d.page.focus("#name");
+      await d.clear();
+      await d.tap(await d.at("#outer", 0.97, 0.02));
+    },
+  },
+  ...["touchstart", "touchend", "pointerdown", "mousedown"].map((type) => ({
+    name: `tap with ${type} prevented`,
+    scene: "list",
+    async run(d) {
+      await d.page.evaluate((t) => document.querySelector("#list").addEventListener(t, (e) => e.preventDefault(), { passive: false }), type);
+      await d.tap(await d.at("#list"));
+    },
+  })),
+  {
+    name: "drag down the list and back",
+    scene: "list",
+    async run(d) {
+      const p = await d.at("#list");
+      await d.drag(p, [0, -200]);
+      await wait(200);
+      const first = await d.scrolled();
+      await d.drag(p, [0, 90]);
+      await wait(200);
+      return [first, await d.scrolled()];
+    },
+  },
+  {
+    name: "drag past the start",
+    scene: "list",
+    async run(d) {
+      await d.drag(await d.at("#list"), [0, 120]);
+      await wait(900);
+      return [await d.scrolled()];
+    },
+  },
+  {
+    name: "drag across",
+    scene: "wide",
+    async run(d) {
+      const p = await d.at("#wide", 0.8);
+      await d.drag(p, [-140, 0]);
+      await wait(200);
+      return [await d.scrolled()];
+    },
+  },
+  {
+    name: "drag across a list that only goes down",
+    scene: "list",
+    async run(d) {
+      await d.drag(await d.at("#list"), [-140, 0]);
+      await wait(200);
+      return [await d.scrolled()];
+    },
+  },
+  {
+    name: "slanted drags on a row in a list",
+    scene: "wide",
+    async run(d) {
+      const at = [];
+      for (const travel of [[-60, -80], [-100, -40], [-100, -8]]) {
+        const p = await d.at("#phone", 0.7, 0.12);
+        await d.page.evaluate(() => document.querySelector("#wide").scrollTo(0, 0));
+        await d.page.evaluate(() => document.querySelector("#outer").scrollTo(0, 0));
+        await wait(80);
+        await d.drag(p, travel, { steps: 20 });
+        await wait(150);
+        at.push(await d.scrolled());
+      }
+      return at;
+    },
+  },
+  ...["nested", "contain"].map((scene) => ({
+    name: scene === "nested" ? "nested scrollers" : "overscroll-behavior: contain",
+    scene,
+    async run(d) {
+      const at = [];
+      const p = await d.at("#inner");
+      // Down the inner one, past its end in one drag, then once more from its end.
+      for (const y of [-200, -220, -60]) {
+        await d.drag(p, [0, y]);
+        await wait(700);
+        at.push(await d.scrolled());
+      }
+      return at;
+    },
+  })),
+  ...["none", "pan-y"].map((scene) => ({
+    name: `touch-action: ${scene}`,
+    scene,
+    async run(d) {
+      const p = await d.at("#phone", 0.6, 0.25);
+      await d.drag(p, [-100, 0]);
+      await wait(150);
+      const across = await d.scrolled();
+      await d.drag(p, [0, -90]);
+      await wait(150);
+      return [across, await d.scrolled()];
+    },
+  })),
+  {
+    name: "touchmove prevented",
+    scene: "list",
+    async run(d) {
+      await d.page.evaluate(() => document.querySelector("#list").addEventListener("touchmove", (e) => e.preventDefault(), { passive: false }));
+      await d.drag(await d.at("#list"), [0, -120]);
+      await wait(150);
+      return [await d.scrolled()];
+    },
+  },
+  {
+    name: "touchmove prevented for a while",
+    scene: "list",
+    async run(d) {
+      await d.page.evaluate(() => {
+        let n = 0;
+        document.querySelector("#list").addEventListener("touchmove", (e) => (n += 1) <= 3 && e.preventDefault(), { passive: false });
+      });
+      await d.drag(await d.at("#list"), [0, -144]);
+      await wait(150);
+      return [await d.scrolled()];
+    },
+  },
+  ...["pager", "pager-always"].map((scene) => ({
+    name: scene === "pager" ? "snapping pager" : "snapping pager, one page at a time",
+    scene,
+    async run(d) {
+      const at = [];
+      // A short slow drag, a long slow one, small and hard flicks, a flick back.
+      for (const [x, options] of [[-100, { steps: 20 }], [-230, { steps: 20 }], [-90, FLICK], [-170, FLICK], [90, FLICK], [-110, { ...FLICK, steps: 14 }]]) {
+        await d.page.evaluate(() => document.querySelector("#pager").scrollTo({ left: 720, behavior: "instant" }));
+        await wait(200);
+        await d.drag(await d.at("#pager"), [x, 0], options);
+        await wait(1600);
+        at.push(await d.scrolled());
+      }
+      return at;
+    },
+    // Each round starts with a scripted scroll, whose `scrollend` is no finger's.
+    skip: (e) => e.type === "scrollend",
+  })),
+  {
+    name: "flick",
+    scene: "list",
+    // Its speed, and so its way, depends on when each side's input arrives.
+    tolerance: 0.2,
+    async run(d) {
+      await d.drag(await d.at("#list", 0.5, 0.8), [0, -150], { ...FLICK, steps: 8 });
+      await wait(2200);
+      return [await d.scrolled()];
+    },
+  },
+  {
+    name: "press that stops a flick",
+    scene: "list",
+    expected: "caught",
+    async run(d) {
+      const p = await d.at("#list", 0.5, 0.8);
+      await d.drag(p, [0, -220], FLICK);
+      await wait(150);
+      await d.clear();
+      await d.down(p);
+      await wait(60);
+      const caught = await d.scrolled();
+      await wait(120);
+      const later = await d.scrolled();
+      await d.up();
+      await wait(300);
+      const [a, b, c] = [caught, later, await d.scrolled()].map((s) => s.list[1]);
+      return [{ stayed: [Number(a === b && b === c), 0] }];
+    },
+    skip: (e) => e.type === "scrollend" || /^(mouse|focus|click)/.test(e.type),
+  },
+  {
+    name: "slanted drags on a map",
+    scene: "map",
+    async run(d) {
+      const at = [];
+      for (const travel of [[-70, -70], [-100, -88], [-100, -75], [-100, -30], [-20, -100]]) {
+        await d.page.evaluate(() => document.querySelector("#map").scrollTo(0, 0));
+        await wait(80);
+        await d.drag(await d.at("#map"), travel, { steps: 20 });
+        await wait(150);
+        at.push(await d.scrolled());
+      }
+      return at;
+    },
+    skip: (e) => e.type === "scrollend",
+  },
+  {
+    name: "pointer captured by another element",
+    scene: "none",
+    async run(d) {
+      await d.page.evaluate(() => {
+        const area = document.querySelector("#area");
+        area.addEventListener("pointerdown", (e) => document.querySelector("#outer").setPointerCapture(e.pointerId));
+      });
+      await d.drag(await d.at("#phone", 0.5, 0.2), [0, 60]);
+      await wait(150);
+    },
+  },
+];
+
+/** What a run of a case leaves: the events, positions, focus and clicks. */
+async function result(browser, kind, item) {
+  const d = await open(browser, kind, item.scene, item.query);
+  try {
+    if (kind === "mouse") {
+      // The mouse is already over the phone, as it is before any press.
+      await d.page.mouse.move(...(await d.at("#phone", 0.5, 0.4)));
+      await d.clear();
+    }
+    const positions = (await item.run(d)) ?? [];
+    const heard = await d.heard();
+    return { heard, positions, focus: await d.focus(), clicks: heard.filter((e) => e.type === "click").length, errors: d.errors };
+  } finally {
+    await d.close();
+  }
+}
+
+/** Real touch rounds to whole px and moves by its own steps. */
+const NEAR = 3;
+
+function compare(engine, item, real, mouse) {
+  const name = `${engine}: ${item.name}`;
+  check(`${name}: no error in the page`, mouse.errors.length === 0, mouse.errors);
+  if (item.field !== true) {
+    const a = lines(real.heard, item.skip);
+    const b = lines(mouse.heard, item.skip);
+    const at = a.findIndex((line, i) => line !== b[i]);
+    const first = at < 0 ? a.length : at;
+    check(`${name}: events`, JSON.stringify(a) === JSON.stringify(b), { index: first, real: a.slice(Math.max(0, first - 2), first + 6), mouse: b.slice(Math.max(0, first - 2), first + 6) });
+  }
+  if (item.expected === "caught") check(`${name}: no click`, mouse.clicks === 0, mouse.clicks);
+  else {
+    check(`${name}: focus`, real.focus === mouse.focus, { real: real.focus, mouse: mouse.focus });
+    check(`${name}: clicks`, real.clicks === mouse.clicks, { real: real.clicks, mouse: mouse.clicks });
+  }
+  const near = (a, b) => Math.abs(a - b) <= Math.max(NEAR, (item.tolerance ?? 0) * Math.abs(a));
+  const same = real.positions.every((scrollers, i) => Object.entries(scrollers).every(([id, [x, y]]) => near(x, mouse.positions[i]?.[id]?.[0]) && near(y, mouse.positions[i]?.[id]?.[1])));
+  check(`${name}: positions`, same, { real: real.positions, mouse: mouse.positions });
+  return same;
+}
+
+const chromium = await playwright.chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+const cases = CASES.filter((item) => only === null || item.name.includes(only));
+const real = new Map();
+for (const item of cases) real.set(item, await result(chromium, "touch", item));
+
+const table = [];
+for (const engine of browsers) {
+  const browser = engine === "chromium" ? chromium : await playwright[engine].launch();
+  for (const item of cases) {
+    const before = failures.length;
+    const mouse = await result(browser, "mouse", item);
+    compare(engine, item, real.get(item), mouse);
+    const show = (r) => r.positions.map((s) => Object.values(s).map(([x, y]) => (x !== 0 && y !== 0 ? `${x},${y}` : String(x || y))).join("/")).join("  ");
+    table.push([engine, item.name, failures.length === before ? "same" : "DIFFERS", show(real.get(item)), show(mouse), `${real.get(item).clicks}/${mouse.clicks}`]);
+  }
+  if (only === null || only === "alone") {
+    const { alone } = await import("./touch-alone.mjs");
+    await alone({ engine, browser, open, check, wait, lines, base });
+  }
+  if (browser !== chromium) await browser.close();
+}
+await chromium.close();
+await server.close();
+
+console.log("\nWhere real touch and the finger differ on purpose:");
+for (const [name, why] of Object.entries(EXPECTED)) console.log(`  ${name}: ${why}`);
+console.log("\n| Browser | Case | Result | Scrolled, real touch | Scrolled, finger | Clicks |\n|---|---|---|---|---|---|");
+for (const row of table) console.log(`| ${row.join(" | ")} |`);
+console.log(`\ntouch-compare: ${passed} passed, ${failures.length} failed`);
+for (const line of failures) console.log(`  FAIL ${line}`);
+process.exit(failures.length > 0 ? 1 : 0);

@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>phone-sim: the mouse as a finger</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --line: #d9dbe3;
+        --soft: #6a6d78;
+        --accent: #2f5bea;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 20px 24px;
+        font: 15px/1.45 system-ui, sans-serif;
+        background: #f1f2f6;
+        color: #1b1c20;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 20px;
+      }
+      #intro {
+        margin: 0 0 16px;
+        max-width: 72ch;
+        color: var(--soft);
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 16px;
+      }
+      nav a {
+        padding: 5px 11px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #fff;
+        color: inherit;
+        text-decoration: none;
+      }
+      nav a[aria-current] {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: #fff;
+      }
+      #stage {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        align-items: flex-start;
+      }
+      /* The finger is attached to #phone; the events are read on #page, inside it. */
+      #phone {
+        flex: none;
+        width: 360px;
+        height: 560px;
+        overflow: hidden;
+        border-radius: 28px;
+        background: #fff;
+        box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgb(20 24 40 / 12%);
+      }
+      #phone.scaled {
+        transform: scale(0.5);
+        transform-origin: 0 0;
+      }
+      #page {
+        height: 100%;
+      }
+      #events {
+        flex: 1 1 320px;
+        min-width: 280px;
+        height: 560px;
+        margin: 0;
+        overflow: auto;
+        padding: 14px 16px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fff;
+        font: 12.5px/1.6 ui-monospace, monospace;
+      }
+      .scroll-y {
+        height: 100%;
+        overflow-x: hidden;
+        overflow-y: auto;
+      }
+      .scroll-x {
+        display: flex;
+        overflow-x: auto;
+        overflow-y: hidden;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        height: 60px;
+        padding: 0 18px;
+        border: 0;
+        border-bottom: 1px solid var(--line);
+        background: #fff;
+        font: inherit;
+        text-align: left;
+      }
+      .row:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+      }
+      .tile {
+        flex: none;
+        width: 110px;
+        height: 110px;
+        margin: 10px 0 10px 10px;
+        padding: 10px;
+        border-radius: 12px;
+        background: #e3e8fb;
+      }
+      .inner {
+        height: 240px;
+        margin: 12px;
+        overflow-y: auto;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .map {
+        height: 100%;
+        overflow: auto;
+      }
+      .map > div {
+        width: 900px;
+      }
+      .contain {
+        overscroll-behavior: contain;
+      }
+      .pager {
+        display: flex;
+        height: 220px;
+        overflow-x: scroll;
+        overflow-y: hidden;
+        scroll-snap-type: x mandatory;
+      }
+      .pager > div {
+        flex: none;
+        width: 100%;
+        padding: 24px;
+        scroll-snap-align: start;
+      }
+      .pager > div:nth-child(odd) {
+        background: #e3e8fb;
+      }
+      .pager > div:nth-child(even) {
+        background: #fbeee0;
+      }
+      .always > div {
+        scroll-snap-stop: always;
+      }
+      .area {
+        display: grid;
+        place-items: center;
+        width: 720px;
+        height: 200px;
+        background: #e8f4ea;
+      }
+      .fields {
+        display: grid;
+        gap: 14px;
+        padding: 18px;
+      }
+      .fields :is(input, textarea, select) {
+        width: 100%;
+        height: 44px;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fff;
+        font: inherit;
+      }
+      .swipe {
+        display: grid;
+        place-items: center;
+        height: 180px;
+        background: #e3e8fb;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>The mouse as a finger</h1>
+    <p id="intro">Press, drag and flick with the mouse. The list on the right is what the page inside the phone hears.</p>
+    <nav id="scenes" aria-label="Scenes"></nav>
+    <div id="stage">
+      <div id="phone"><div id="page"></div></div>
+      <pre id="events" aria-label="Events heard by the page"></pre>
+    </div>
+
+    <template data-scene="list" data-title="List"><div id="list" class="scroll-y" data-rows="40"></div></template>
+    <template data-scene="wide" data-title="Across">
+      <div id="outer" class="scroll-y"><div id="wide" class="scroll-x" data-tiles="12"></div><div data-rows="20"></div></div>
+    </template>
+    <template data-scene="map" data-title="Both ways">
+      <div id="map" class="map"><div data-rows="20"></div></div>
+    </template>
+    <template data-scene="nested" data-title="Nested">
+      <div id="outer" class="scroll-y"><div id="inner" class="inner" data-rows="10"></div><div data-rows="20"></div></div>
+    </template>
+    <template data-scene="contain" data-title="Contained">
+      <div id="outer" class="scroll-y"><div id="inner" class="inner contain" data-rows="10"></div><div data-rows="20"></div></div>
+    </template>
+    <template data-scene="none" data-title="touch-action: none">
+      <div id="outer" class="scroll-y"><div id="area" class="area" style="touch-action: none">No panning here</div><div data-rows="20"></div></div>
+    </template>
+    <template data-scene="pan-y" data-title="touch-action: pan-y">
+      <div id="outer" class="scroll-y"><div id="wide" class="scroll-x"><div id="area" class="area" style="touch-action: pan-y">Only up and down here</div></div><div data-rows="20"></div></div>
+    </template>
+    <template data-scene="pager" data-title="Pager">
+      <div id="outer" class="scroll-y"><div id="pager" class="pager" data-pages="8"></div><div data-rows="20"></div></div>
+    </template>
+    <template data-scene="pager-always" data-title="Pager, one at a time">
+      <div id="outer" class="scroll-y"><div id="pager" class="pager always" data-pages="8"></div><div data-rows="20"></div></div>
+    </template>
+    <template data-scene="fields" data-title="Fields">
+      <div id="outer" class="scroll-y">
+        <div class="fields">
+          <input id="name" value="A text field" aria-label="Name" />
+          <textarea id="notes" aria-label="Notes">Some notes</textarea>
+          <label><input id="check" type="checkbox" style="width: auto; height: auto" /> A checkbox</label>
+        </div>
+        <div data-rows="20"></div>
+      </div>
+    </template>
+    <template data-scene="swipe" data-title="With the mouse swipe">
+      <div id="list" class="scroll-y"><div id="swipe" class="swipe">Swipe across, or scroll</div><div data-rows="20"></div></div>
+    </template>
+    <template data-scene="frame" data-title="Framed page"><iframe id="frame" title="A page of its own"></iframe></template>
+
+    <script type="module" src="./src/touch.ts"></script>
+  </body>
+</html>
