@@ -1,34 +1,61 @@
 ---
-// TEMPORARY unstyled scaffold of a section's list. It is built only while the section has a page in this build.
+// A section's list page. It is built only while the section has a page in this build.
 import { day, drafts, pathOf, type Section } from "../lib/content";
 import { breadcrumbs, organization, webPage, website } from "../lib/jsonld.mjs";
 import { isLive } from "../lib/live.mjs";
+import { SECTIONS } from "../lib/site.mjs";
 import Base from "./Base.astro";
 
 interface Props {
   section: Section;
 }
 const { section } = Astro.props;
+const title = SECTIONS.find(({ dir }) => dir === section.dir)?.pageTitle ?? section.title;
 const jsonLd = [
   organization,
   website,
-  webPage({ path: section.path, name: section.title, description: section.description, type: "CollectionPage" }),
+  webPage({ path: section.path, name: title, description: section.description, type: "CollectionPage" }),
   breadcrumbs([{ name: "Home", path: "/" }, { name: section.title, path: section.path }]),
 ];
 // a list with only drafts (a preview) is not for search results
 ---
 
-<Base title={`${section.title} | phone-sim`} description={section.description} jsonLd={jsonLd} noindex={!section.hasLive}>
-  <nav aria-label="Breadcrumb"><a href="/">Home</a></nav>
-  <main>
-    <h1>{section.title}: phone-sim</h1>
-    <ul>
+<Base title={title} description={section.description} jsonLd={jsonLd} noindex={!section.hasLive}>
+  <main id="content" class="wrap page">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <span aria-current="page">{section.title}</span></nav>
+    <h1 class="title">{section.title}</h1>
+    <ul class="cards">
       {section.entries.map((entry) => (
         <li>
-          <a href={pathOf(section, entry)}>{entry.data.h1}</a>
-          {drafts && !isLive(entry) && <span data-scheduled>Scheduled for {day(entry.data.published)}</span>}
+          <a class="card-link" href={pathOf(section, entry)}>
+            {drafts && !isLive(entry) && <small data-scheduled>Scheduled for {day(entry.data.published)}</small>}
+            <strong>{entry.data.h1}</strong>
+            <span>{entry.data.description}</span>
+          </a>
         </li>
       ))}
     </ul>
   </main>
 </Base>
+
+<style>
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: 16px;
+    margin: 28px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .card-link {
+    height: 100%;
+    padding: 24px 26px;
+  }
+
+  .card-link strong {
+    margin-bottom: 8px;
+    font-size: 21px;
+    letter-spacing: -0.01em;
+  }
+</style>

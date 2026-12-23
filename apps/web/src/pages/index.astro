@@ -1,36 +1,307 @@
 ---
-// TEMPORARY SCAFFOLD, not the home page: a technical placeholder until the keyword plan and the HTML sketch are
-// approved. Every sentence comes from README.md; the title, headings, copy and layout will all be replaced. It is here
-// to prove the plumbing (head, JSON-LD) and to run the published package's own Astro components.
-import "@n-uf/phone-sim/styles.css";
-import PhoneSim from "@n-uf/phone-sim/astro";
-import MotionPhoneSim from "@n-uf/phone-sim/astro/motion";
+import FiveFrameworksDemo from "../components/demos/five-frameworks/FiveFrameworksDemo.astro";
+import MouseSwipeDemo from "../components/demos/mouse-swipe/MouseSwipeDemo.astro";
+import PhoneRow from "../components/PhoneRow.astro";
 import Base from "../layouts/Base.astro";
 import { loadSite } from "../lib/content";
-import { organization, sourceCode, website } from "../lib/jsonld.mjs";
-import { DESCRIPTION, PACKAGE, REPO } from "../lib/site.mjs";
+import { HOME_DESCRIPTION, HOME_FAQ, HOME_H1, HOME_TITLE } from "../lib/home.mjs";
+import { faqPage, inlineHtml, organization, sourceCode, website } from "../lib/jsonld.mjs";
+import { PACKAGE, REPO } from "../lib/site.mjs";
 
-// loading here also validates all content on every build, with or without article pages
-const { sections } = await loadSite();
-const nav = sections.filter((section) => section.entries.length > 0);
+// loading here also validates all content on every build
+await loadSite();
+const install = `npm install ${PACKAGE}`;
 ---
 
-<Base title="phone-sim: phone frame and mouse swipe for web pages" description={DESCRIPTION} jsonLd={[organization, website, sourceCode(DESCRIPTION)]}>
-  {nav.length > 0 && <nav>{nav.map((section) => <a href={section.path}>{section.title}</a>)}</nav>}
-  <main>
-    <h1>{PACKAGE}</h1>
-    <p>A phone frame for web pages, and mouse drags that swipe as a finger does.</p>
-    <pre><code>npm install {PACKAGE}</code></pre>
-    <p><a href={REPO}>Source on GitHub</a></p>
+<Base title={HOME_TITLE} description={HOME_DESCRIPTION} jsonLd={[organization, website, sourceCode(HOME_DESCRIPTION), faqPage(HOME_FAQ)]}>
+  <main id="content">
+    <div class="wrap hero">
+      <div class="intro">
+        <h1>{HOME_H1}</h1>
+        <p class="lead">
+          phone-sim puts your live page in a phone frame, with a status bar and, depending on the phone, a camera cutout and a home indicator. Drag with the mouse and the page can follow, as it would under a finger. It's one package for plain HTML, React, Vue, Svelte and Astro.
+        </p>
+        <p class="note">
+          It's a frame, not an emulator: your page still runs in the desktop browser you're using. Media queries still follow the browser window, so put a page that depends on them <a href="/use-cases/phone-preview-in-docs/">in an iframe inside the frame</a>.
+        </p>
+        <div class="install">
+          <code>{install}</code>
+          <button class="copy" type="button" data-copy={install}>Copy</button>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="/docs/">Install guide</a>
+          <a class="btn" href={REPO} target="_blank" rel="noopener">Source on GitHub</a>
+        </div>
+      </div>
+      <div class="stage hero-stage"><MouseSwipeDemo showPresetPicker /></div>
+    </div>
 
-    <h2>Astro</h2>
-    <PhoneSim preset="iphone" interactive={false}>
-      <p>Device presets with a status bar, island / notch / punch-hole cutouts and a home indicator.</p>
-    </PhoneSim>
+    <section class="wrap sec" aria-labelledby="phones">
+      <div class="head">
+        <h2 id="phones">Five phones, upright or on their side</h2>
+        <p>
+          A phone with an island, a larger one, one with a notch, a compact one and an Android phone with a punch-hole camera. Turn any of them to landscape, or describe your own with its size and cutout.
+        </p>
+      </div>
+      <div class="stage row"><PhoneRow /></div>
+    </section>
 
-    <h2>With @n-uf/motion</h2>
-    <MotionPhoneSim preset="iphone">
-      <p>Portrait and landscape; plain CSS you theme with custom properties.</p>
-    </MotionPhoneSim>
+    <section class="wrap sec" aria-labelledby="swipes">
+      <div class="head">
+        <h2 id="swipes">Mouse drags that act like swipes</h2>
+        <p>
+          Desktop browsers don't turn a mouse drag into a swipe. phone-sim does, and tells your code when the swipe starts, moves and ends. Form fields, code, sliders and scrollbars keep working as usual. To select text, hold the button for half a second before you drag.
+        </p>
+      </div>
+    </section>
+
+    <section class="wrap sec" aria-labelledby="frameworks">
+      <div class="head">
+        <h2 id="frameworks">The same frame in every framework</h2>
+        <p>
+          The options have the same names and defaults everywhere, from React to plain HTML. In Astro, a frame that nobody swipes needs no JavaScript at all.
+        </p>
+      </div>
+      <FiveFrameworksDemo label="Framework" />
+    </section>
+
+    <section class="wrap sec" aria-labelledby="yours">
+      <div class="head">
+        <h2 id="yours">Your page stays your page</h2>
+        <p>
+          The phone mockup is ordinary HTML and CSS, with no shadow DOM. Your styles and scripts reach the content as before, and turning the frame on or off never resets it.
+        </p>
+      </div>
+    </section>
+
+    <section class="wrap sec" aria-labelledby="use">
+      <div class="head">
+        <h2 id="use">See it in use</h2>
+        <ul>
+          <li><a href="https://hypr-tiling.n-uf.com/phone" target="_blank" rel="noopener">hypr-tiling's phone view</a> shows a whole React layout in the frame.</li>
+          <li><a href="/use-cases/react-device-mockup/">Build a React device mockup</a></li>
+          <li><a href="/use-cases/phone-preview-in-docs/">Show a phone preview in your docs</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="wrap sec" aria-labelledby="questions">
+      <h2 id="questions">Questions</h2>
+      <div class="faq">
+        {HOME_FAQ.map(({ q, a }) => (<div><h3 set:html={inlineHtml(q)} /><p set:html={inlineHtml(a)} /></div>))}
+      </div>
+    </section>
   </main>
 </Base>
+
+<style>
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+    gap: 32px 64px;
+    align-items: center;
+    padding-block: 36px 56px;
+  }
+
+  h1 {
+    margin: 0 0 18px;
+    font-size: clamp(32px, 4.3vw, 50px);
+    font-weight: 700;
+    line-height: 1.09;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+
+  .lead {
+    margin: 0 0 18px;
+    color: var(--site-copy);
+    font-size: 18px;
+  }
+
+  .note {
+    margin: 0 0 24px;
+    padding: 12px 16px;
+    border-left: 3px solid var(--site-accent);
+    border-radius: 0 8px 8px 0;
+    background: var(--site-stage);
+    color: var(--site-copy);
+    font-size: 15px;
+  }
+
+  .install {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 14px;
+    padding: 8px 8px 8px 16px;
+    border: 1px solid var(--site-border);
+    border-radius: 10px;
+    background: var(--site-code-bg);
+  }
+
+  .install code {
+    min-width: 0;
+    font: 15px/1.6 var(--site-mono);
+  }
+
+  .install .copy {
+    flex: none;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .btn {
+    padding: 9px 18px;
+    border: 1px solid var(--site-border);
+    border-radius: 9px;
+    background: var(--site-elev);
+    color: var(--site-ink);
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease;
+  }
+
+  .btn:hover {
+    border-color: var(--site-accent);
+  }
+
+  .primary {
+    border-color: var(--site-accent);
+    background: var(--site-accent);
+    color: var(--site-on-accent);
+  }
+
+  .primary:hover {
+    background: color-mix(in srgb, var(--site-accent) 88%, var(--site-ink));
+  }
+
+  .hero-stage {
+    --demo-bg: transparent;
+    --demo-padding: 20px 16px 12px;
+    --demo-frame-height: clamp(540px, 74vh, 700px);
+
+    min-width: 0;
+  }
+
+  .sec {
+    padding-block: 52px 0;
+  }
+
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 10px 48px;
+    align-items: start;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 27px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  .head p,
+  .head ul {
+    margin: 0;
+    color: var(--site-copy);
+    font-size: 17px;
+  }
+
+  .head ul {
+    padding-left: 20px;
+  }
+
+  .head li + li {
+    margin-top: 6px;
+  }
+
+  .head + :global(*) {
+    margin-top: 28px;
+  }
+
+  .row {
+    padding: 32px 40px 26px;
+  }
+
+  .faq {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 48px;
+    margin-top: 24px;
+  }
+
+  h3 {
+    margin: 0 0 6px;
+    font-size: 17px;
+    font-weight: 650;
+    line-height: 1.4;
+  }
+
+  .faq p {
+    margin: 0;
+    color: var(--site-copy);
+    font-size: 15.5px;
+  }
+
+  @media (max-width: 1000px) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 760px) {
+    .head,
+    .faq {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .hero {
+      padding-block: 26px 28px;
+    }
+
+    .lead {
+      font-size: 17px;
+    }
+
+    .install {
+      width: 100%;
+    }
+
+    .install code {
+      font-size: 13.5px;
+    }
+
+    .hero-stage {
+      --demo-padding: 16px 10px 8px;
+    }
+
+    .row {
+      padding: 24px 14px 20px;
+    }
+
+    h2 {
+      font-size: 24px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn {
+      transition: none;
+    }
+  }
+</style>

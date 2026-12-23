@@ -1,0 +1,174 @@
+---
+// A docs page: the menu of all docs pages beside the text, links to its own sections, then the next page and a use case.
+import type { MarkdownInstance } from "astro";
+import { loadSite } from "../lib/content";
+import { pageHtml, splitLead } from "../lib/html.mjs";
+import { breadcrumbs, organization, webPage, website } from "../lib/jsonld.mjs";
+import { DOCS, SITE } from "../lib/site.mjs";
+import Base from "./Base.astro";
+
+interface Props {
+  path: string;
+  /** the page's text, a file of src/docs */
+  doc: MarkdownInstance<Record<string, unknown>>;
+}
+const { path, doc } = Astro.props;
+const index = DOCS.findIndex((page) => page.path === path);
+const page = DOCS[index];
+if (page === undefined) throw new Error(`${path} is not in DOCS (src/lib/site.mjs)`);
+// the last page leads back to the first
+const next = DOCS[(index + 1) % DOCS.length] ?? page;
+const useCase = (await loadSite()).info(page.useCase);
+if (useCase === undefined) throw new Error(`${path}: its use case ${page.useCase} is not a page of this build`);
+
+const [lead, rest] = splitLead(pageHtml(await doc.compiledContent(), SITE));
+const sections = doc.getHeadings().filter((heading) => heading.depth === 2);
+const crumbs = [{ name: "Home", path: "/" }, { name: "Docs", path: "/docs/" }];
+if (path !== "/docs/") crumbs.push({ name: page.label, path });
+const jsonLd = [organization, website, webPage({ path, name: page.title, description: page.description }), breadcrumbs(crumbs)];
+---
+
+<Base title={page.title} description={page.description} jsonLd={jsonLd}>
+  <div class="wrap page docs">
+    <nav class="menu" aria-label="Docs">
+      <span class="menu-title">Docs</span>
+      <ul>
+        {DOCS.map(({ path: href, label }) => <li><a href={href} aria-current={href === path ? "page" : undefined}>{label}</a></li>)}
+      </ul>
+    </nav>
+    <main id="content">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        {crumbs.map(({ name, path: href }, i) => (i < crumbs.length - 1 ? <><a href={href}>{name}</a> / </> : <span aria-current="page">{name}</span>))}
+      </nav>
+      <h1 class="title">{page.h1}</h1>
+      <div class="prose lead" set:html={lead} />
+      <nav class="toc" aria-label="On this page">
+        {sections.map(({ slug, text }) => <a href={`#${slug}`}>{text}</a>)}
+      </nav>
+      <slot />
+      <div class="prose" set:html={rest} />
+      <div class="more">
+        <a class="card-link" href={next.path}><small>{index + 1 < DOCS.length ? "Next page" : "Back to the start"}</small><strong>{next.h1}</strong></a>
+        <a class="card-link" href={page.useCase}><small>Use case</small><strong>{useCase.title}</strong></a>
+      </div>
+    </main>
+  </div>
+</Base>
+
+<style>
+  .docs {
+    display: grid;
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 24px 56px;
+    align-items: start;
+  }
+
+  .menu {
+    position: sticky;
+    top: 24px;
+  }
+
+  .menu-title {
+    display: block;
+    padding: 0 12px 8px;
+    color: var(--site-muted);
+    font: 500 13px/1.6 var(--site-mono);
+  }
+
+  .menu ul {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .menu a {
+    display: block;
+    padding: 7px 12px;
+    border-radius: 7px;
+    color: var(--site-copy);
+    font-size: 15px;
+    line-height: 1.4;
+    text-decoration: none;
+    transition:
+      background-color 160ms ease,
+      color 160ms ease;
+  }
+
+  .menu a:hover {
+    background: var(--site-stage);
+    color: var(--site-ink);
+  }
+
+  .menu a[aria-current] {
+    background: var(--site-accent-soft);
+    color: var(--site-accent-ink);
+  }
+
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 20px 0 34px;
+  }
+
+  .toc a {
+    padding: 4px 11px;
+    border: 1px solid var(--site-border);
+    border-radius: 99px;
+    background: var(--site-elev);
+    color: var(--site-copy);
+    font-size: 14px;
+    text-decoration: none;
+    transition:
+      border-color 160ms ease,
+      color 160ms ease;
+  }
+
+  .toc a:hover {
+    border-color: var(--site-accent);
+    color: var(--site-accent-ink);
+  }
+
+  .more {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 14px;
+    max-width: 740px;
+    margin-top: 48px;
+  }
+
+  @media (max-width: 860px) {
+    .docs {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .menu {
+      position: static;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--site-border);
+    }
+
+    .menu-title {
+      display: none;
+    }
+
+    .menu ul {
+      display: flex;
+      flex-wrap: wrap;
+      margin-inline: -4px;
+    }
+
+    .menu a {
+      padding: 6px 10px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .menu a,
+    .toc a {
+      transition: none;
+    }
+  }
+</style>

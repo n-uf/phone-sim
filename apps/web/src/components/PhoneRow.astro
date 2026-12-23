@@ -1,0 +1,78 @@
+---
+// The five phones side by side, drawn from the package's own presets.
+import { DEVICE_PRESETS, DEVICE_PRESET_IDS } from "@n-uf/phone-sim";
+
+const phones = DEVICE_PRESET_IDS.map((id) => DEVICE_PRESETS[id]);
+---
+
+<ul class="phones">
+  {
+    phones.map(({ id, width, height, cornerRadius, cutout, homeIndicator }) => (
+      <li>
+        <svg viewBox={`-3 -3 ${width + 6} ${height + 6}`} style={`width:${(width + 6) / 4.4}px`} aria-hidden="true">
+          <rect class="body" width={width} height={height} rx={cornerRadius} />
+          {cutout.kind !== "none" && <rect class="cut" x={(width - cutout.width) / 2} y={cutout.offset} width={cutout.width} height={cutout.height} rx={cutout.radius} />}
+          {homeIndicator !== null && (
+            <rect class="cut" x={(width - homeIndicator.width) / 2} y={height - homeIndicator.offset - homeIndicator.height} width={homeIndicator.width} height={homeIndicator.height} rx={homeIndicator.height / 2} />
+          )}
+        </svg>
+        <code>{id}</code>
+        <span>
+          {width} × {height}
+        </span>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .phones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px 18px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    justify-items: center;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  svg {
+    display: block;
+    height: auto;
+    margin-bottom: 10px;
+  }
+
+  .body {
+    fill: var(--site-elev);
+    stroke: var(--site-accent);
+    stroke-width: 6;
+  }
+
+  .cut {
+    fill: var(--site-accent);
+  }
+
+  code {
+    color: var(--site-ink);
+    font: 500 13px/1.6 var(--site-mono);
+  }
+
+  span {
+    color: var(--site-copy);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 640px) {
+    .phones {
+      justify-content: space-evenly;
+    }
+  }
+</style>

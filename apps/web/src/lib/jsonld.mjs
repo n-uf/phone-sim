@@ -1,5 +1,5 @@
 // Structured data (JSON-LD). The Organization node is the one every n-uf site uses. Plain JS with no Astro imports.
-import { NAME, PACKAGE, REPO, SITE } from "./site.mjs";
+import { NAME, OG_IMAGE, PACKAGE, REPO, SITE } from "./site.mjs";
 
 const context = "https://schema.org";
 
@@ -65,7 +65,7 @@ export const webPage = ({ path, name, description, type = "WebPage" }) => ({
   publisher: orgRef,
 });
 
-export const article = ({ path, headline, description, published, updated, image = "/og.png" }) => ({
+export const article = ({ path, headline, description, published, updated, image = OG_IMAGE }) => ({
   "@context": context,
   "@type": "Article",
   "@id": `${abs(path)}#article`,

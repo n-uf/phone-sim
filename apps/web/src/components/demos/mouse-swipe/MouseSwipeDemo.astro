@@ -1,11 +1,18 @@
 ---
 // The mouse swipe demo: a three-page mobile app in the frame, paged by @n-uf/motion under a mouse used as a finger,
 // with the controls a real app has so you can see which presses stay the browser's. No site copy or styling of its
-// own beyond the demo: colours and motion come from the `--demo-*` properties (demo.css).
+// own beyond the demo: colours and motion come from the `--demo-*` properties (demo.css). With `showPresetPicker` it is
+// one narrow column: a button per phone above the frame, and a short readout below it.
 import MotionPhoneSim from "@n-uf/phone-sim/astro/motion";
 import "@n-uf/phone-sim/styles.css";
 import "./demo.css";
-import { MIN_COMMIT_PX, PAGE_TITLES, pageLabel } from "./logic.mjs";
+import { MIN_COMMIT_PX, PAGE_TITLES, PRESET_IDS, pageLabel } from "./logic.mjs";
+
+interface Props {
+  /** Show the five phones as buttons that change the frame live. */
+  showPresetPicker?: boolean;
+}
+const { showPresetPicker = false } = Astro.props;
 
 const chips = ["All", "Unread", "Flagged", "Today", "This week", "Shared", "Drafts", "Archive", "Photos", "Links"];
 const messages = [
@@ -16,8 +23,21 @@ const messages = [
 ];
 ---
 
-<section class="ps-demo demo-swipe" data-demo="mouse-swipe" data-page="0" aria-label="Mouse swipe demo">
-  <p class="cue">Drag horizontally with your mouse as a finger; hold 500 ms to select text.</p>
+<section class:list={["ps-demo", "demo-swipe", { "with-picker": showPresetPicker }]} data-demo="mouse-swipe" data-page="0" aria-label="Mouse swipe demo">
+  {
+    showPresetPicker && (
+      <div class="presets" role="group" aria-label="Phone">
+        {PRESET_IDS.map((id, i) => (
+          <button type="button" class="preset" data-demo-preset={id} aria-pressed={i === 0 ? "true" : "false"}>
+            {id}
+          </button>
+        ))}
+      </div>
+    )
+  }
+  <p class="cue">
+    {showPresetPicker ? "Drag the screen sideways, or pick another phone." : "Drag horizontally with your mouse as a finger; hold 500 ms to select text."}
+  </p>
   <div class="layout">
     <div class="frame-slot">
       <MotionPhoneSim preset="iphone">
@@ -76,7 +96,23 @@ phone.sink = motionSwipeSink();`}</pre>
       </MotionPhoneSim>
     </div>
 
-    <div class="panel">
+    {
+      showPresetPicker && (
+        <div class="bar" role="group" aria-label="Page navigation">
+          <button type="button" data-demo-prev aria-disabled="true">
+            Previous
+          </button>
+          <div class="status">
+            <span data-demo-page-readout>{pageLabel(0)}</span>
+            <span data-demo-gesture aria-live="polite">Waiting for a press</span>
+          </div>
+          <button type="button" data-demo-next aria-disabled="false">
+            Next
+          </button>
+        </div>
+      )
+    }
+    {!showPresetPicker && <div class="panel">
       <div class="nav" role="group" aria-label="Page navigation">
         <button type="button" data-demo-prev aria-disabled="true">Previous</button>
         <button type="button" data-demo-next aria-disabled="false">Next</button>
@@ -101,7 +137,7 @@ phone.sink = motionSwipeSink();`}</pre>
 [data-phone-sim-swipe] code {
   cursor: text;
 }`}</pre>
-    </div>
+    </div>}
   </div>
 </section>
 
@@ -432,5 +468,92 @@ phone.sink = motionSwipeSink();`}</pre>
   .tip {
     color: var(--_demo-muted);
     border: 1px solid var(--_demo-line);
+  }
+
+  /* With the phone buttons: one column at any width. */
+  .with-picker .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .with-picker .frame-slot {
+    align-items: center;
+  }
+
+  .with-picker .frame-slot :global(phone-sim) {
+    transition:
+      width var(--_demo-ms) var(--_demo-ease),
+      height var(--_demo-ms) var(--_demo-ease),
+      border-radius var(--_demo-ms) var(--_demo-ease);
+  }
+
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .ps-demo .preset {
+    min-height: 32px;
+    padding: 4px 11px;
+    border-color: var(--_demo-line);
+    border-radius: 8px;
+    background: var(--_demo-panel);
+    color: var(--_demo-ink);
+    font: 500 13px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+    transition:
+      background-color var(--_demo-ms) ease,
+      border-color var(--_demo-ms) ease,
+      color var(--_demo-ms) ease;
+  }
+
+  .ps-demo .preset:hover {
+    border-color: var(--_demo-accent);
+    background: var(--_demo-panel);
+  }
+
+  /* Choosing changes colours only, so nothing moves. */
+  .ps-demo .preset[aria-pressed="true"] {
+    border-color: var(--_demo-accent);
+    background: var(--_demo-accent);
+    color: var(--_demo-accent-ink);
+  }
+
+  .bar {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr) 92px;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    max-width: 430px;
+  }
+
+  .bar button {
+    padding-inline: 0;
+  }
+
+  .bar button:not([aria-disabled="true"]) {
+    background: var(--_demo-panel);
+  }
+
+  /* Room for the longest message, so nothing moves when it changes. */
+  .status {
+    display: grid;
+    align-content: center;
+    height: 60px;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .status [data-demo-page-readout] {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .status [data-demo-gesture] {
+    color: var(--_demo-muted);
   }
 </style>

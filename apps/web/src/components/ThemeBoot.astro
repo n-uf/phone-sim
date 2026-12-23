@@ -1,0 +1,19 @@
+---
+// Runs in <head> before the first paint: applies the saved theme, so nothing flashes or moves. It also follows a change
+// made in another document of this site, such as the page around an example shown in an iframe.
+---
+
+<script is:inline>
+  (() => {
+    const root = document.documentElement;
+    const apply = () => {
+      try {
+        const saved = localStorage.getItem("phone-sim-theme");
+        if (saved === "light" || saved === "dark") root.dataset.theme = saved;
+      } catch {}
+    };
+    root.dataset.js = "";
+    apply();
+    addEventListener("storage", apply);
+  })();
+</script>

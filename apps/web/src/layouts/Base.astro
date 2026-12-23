@@ -1,8 +1,10 @@
 ---
-// TEMPORARY unstyled scaffold: the head every page needs (search, share and structured data). The visual design waits
-// for the approved HTML sketch.
+// Every page: the head (search, share and structured data), the header and the footer.
+import PhoneMark from "../components/PhoneMark.astro";
+import ThemeBoot from "../components/ThemeBoot.astro";
 import { scriptJson } from "../lib/jsonld.mjs";
-import { NAME } from "../lib/site.mjs";
+import { ASSET_VERSION, LICENSE_URL, NAME, NPM, OG_IMAGE, ORG_URL, REPO } from "../lib/site.mjs";
+import "../styles/site.css";
 
 interface Props {
   title: string;
@@ -13,7 +15,13 @@ interface Props {
 }
 const { title, description, jsonLd = [], noindex = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const image = new URL("/og.png", Astro.site);
+const hidden = noindex || process.env.VERCEL_ENV === "preview";
+const path = Astro.url.pathname;
+const nav = [
+  { href: "/docs/", label: "Docs" },
+  { href: "/use-cases/", label: "Use cases" },
+];
+const current = (href: string) => (path === href ? "page" : path.startsWith(href) ? "true" : undefined);
 ---
 
 <!doctype html>
@@ -21,25 +29,64 @@ const image = new URL("/og.png", Astro.site);
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <ThemeBoot />
     <title>{title}</title>
     <meta name="description" content={description} />
-    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    {hidden && <meta name="robots" content="noindex" />}
+    {!noindex && <link rel="canonical" href={canonical} />}
+    <link rel="icon" href={`/favicon.ico${ASSET_VERSION}`} sizes="48x48" />
+    <link rel="icon" href={`/favicon.svg${ASSET_VERSION}`} type="image/svg+xml" sizes="any" />
+    {[48, 96, 192].map((size) => <link rel="icon" href={`/favicon-${size}.png${ASSET_VERSION}`} type="image/png" sizes={`${size}x${size}`} />)}
+    <link rel="apple-touch-icon" href={`/apple-touch-icon.png${ASSET_VERSION}`} sizes="180x180" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={NAME} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     {!noindex && <meta property="og:url" content={canonical} />}
-    <meta property="og:image" content={image} />
+    <meta property="og:image" content={OG_IMAGE} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={image} />
+    <meta name="twitter:image" content={OG_IMAGE} />
     {jsonLd.map((node) => <script is:inline type="application/ld+json" set:html={scriptJson(node)} />)}
   </head>
   <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-head">
+      <div class="wrap">
+        <div class="brand">
+          <a class="brand-home" href="/"><PhoneMark />{NAME}</a>
+          <a class="brand-org" href={ORG_URL} target="_blank" rel="noopener">n-uf</a>
+        </div>
+        <nav class="site-nav" aria-label="Site">
+          {nav.map(({ href, label }) => <a href={href} aria-current={current(href)}>{label}</a>)}
+          <a href={REPO} target="_blank" rel="noopener">GitHub</a>
+          <a href={NPM} target="_blank" rel="noopener">npm</a>
+        </nav>
+        <button class="theme" type="button" data-theme-toggle aria-label="Dark theme" aria-pressed="false">
+          <span class="theme-dot" aria-hidden="true"></span>
+          <span class="theme-word" aria-hidden="true"><span class="is-light">Light</span><span class="is-dark">Dark</span></span>
+        </button>
+      </div>
+    </header>
     <slot />
+    <footer class="site-foot">
+      <div class="wrap">
+        <span>phone-sim is an independent project. It isn't affiliated with Apple or Google.</span>
+        <nav class="foot-links" aria-label="Footer">
+          {nav.map(({ href, label }) => <a href={href}>{label}</a>)}
+          <a href={ORG_URL} target="_blank" rel="noopener">n-uf</a>
+          <a href={REPO} target="_blank" rel="noopener">GitHub</a>
+          <a href={NPM} target="_blank" rel="noopener">npm</a>
+          <a href={LICENSE_URL} target="_blank" rel="noopener">MIT license</a>
+        </nav>
+      </div>
+    </footer>
+    <script>
+      import "../scripts/site";
+    </script>
   </body>
 </html>

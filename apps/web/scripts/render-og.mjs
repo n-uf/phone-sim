@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+// Draws the site's icons and its share image into apps/web/public, in a local headless Chromium:
+//   favicon.svg, favicon-48.png, favicon-96.png, favicon-192.png, favicon.ico (16, 32 and 48), apple-touch-icon.png
+//   (180) and og.png (1200x630).
+//
+//   node apps/web/scripts/render-og.mjs
+//
+// Everything is plain geometry and system fonts: no logo and no product photo. After a change, raise ASSET_VERSION in
+// src/lib/site.mjs so browsers and share previews fetch the new files. It needs the Chromium playwright-core finds in
+// ~/Library/Caches/ms-playwright (or PHONE_SIM_SPEC_CHROMIUM); playwright-core is the playground's.
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const app = fileURLToPath(new URL("..", import.meta.url));
+const out = join(app, "public");
+const { chromium } = createRequire(resolve(app, "../../playground/package.json"))("playwright-core");
+
+function findChromium() {
+  if (process.env.PHONE_SIM_SPEC_CHROMIUM) return process.env.PHONE_SIM_SPEC_CHROMIUM;
+  const cache = resolve(homedir(), "Library/Caches/ms-playwright");
+  if (!existsSync(cache)) return undefined;
+  const dirs = readdirSync(cache)
+    .filter((dir) => dir.startsWith("chromium_headless_shell-"))
+    .sort((a, b) => Number(b.split("-").pop()) - Number(a.split("-").pop()));
+  return dirs
+    .flatMap((dir) => ["arm64", "x64"].map((cpu) => resolve(cache, dir, `chrome-headless-shell-mac-${cpu}/chrome-headless-shell`)))
+    .find((path) => existsSync(path));
+}
+
+const ACCENT = "#2563eb";
+
+/** The mark: a phone outline in a 32x32 box. `stroke` is wider for the smallest sizes. */
+const mark = (stroke = 2.6) => {
+  const inset = 1 + stroke / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none"><rect x="${6 + inset}" y="${inset}" width="${20 - 2 * inset}" height="${32 - 2 * inset}" rx="4.4" stroke="${ACCENT}" stroke-width="${stroke}"/><rect x="12.8" y="5.6" width="6.4" height="2.4" rx="1.2" fill="${ACCENT}"/></svg>`;
+};
+
+/** An .ico file holding PNG images. */
+function ico(images) {
+  const header = Buffer.alloc(6 + 16 * images.length);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(images.length, 4);
+  let offset = header.length;
+  images.forEach(({ size, png }, i) => {
+    const at = 6 + 16 * i;
+    header.writeUInt8(size, at);
+    header.writeUInt8(size, at + 1);
+    header.writeUInt16LE(1, at + 4);
+    header.writeUInt16LE(32, at + 6);
+    header.writeUInt32LE(png.length, at + 8);
+    header.writeUInt32LE(offset, at + 12);
+    offset += png.length;
+  });
+  return Buffer.concat([header, ...images.map(({ png }) => png)]);
+}
+
+const share = `<!doctype html><meta charset="utf-8"><style>
+  * { box-sizing: border-box; margin: 0; }
+  body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #f1f0ec radial-gradient(rgba(20, 21, 24, 0.13) 1.5px, transparent 1.5px) 0 0 / 24px 24px; color: #141518; font-family: ui-sans-serif, system-ui, sans-serif; }
+  .card { position: absolute; left: 56px; top: 56px; width: 700px; height: 518px; padding: 48px 52px; border: 1.5px solid #e3e1da; border-radius: 24px; background: #fafaf8; display: flex; flex-direction: column; }
+  .name { display: flex; align-items: center; gap: 14px; font-size: 32px; font-weight: 650; letter-spacing: -0.01em; }
+  .name svg { width: 46px; height: 46px; margin-left: -8px; }
+  h1 { margin-top: auto; font-size: 64px; line-height: 1.08; letter-spacing: -0.032em; font-weight: 700; }
+  p { margin-top: 24px; font-size: 25px; line-height: 1.42; color: #474c56; }
+  .phone { position: absolute; left: 812px; top: 44px; }
+</style>
+<div class="card">
+  <div class="name">${mark()}phone-sim</div>
+  <h1>CSS phone frame for web pages, with mouse swipe</h1>
+  <p>One package for HTML, React, Vue, Svelte and Astro · phone-sim.n-uf.com</p>
+</div>
+<svg class="phone" width="332" height="560" viewBox="0 0 332 560" fill="none" stroke="${ACCENT}" stroke-width="3">
+  <rect x="32" y="8" width="268" height="544" rx="44" fill="#ffffff" stroke-width="4"/>
+  <rect x="124" y="24" width="84" height="25" rx="12.5" fill="#141518" stroke="none"/>
+  <rect x="116" y="534" width="100" height="5" rx="2.5" fill="#141518" stroke="none"/>
+  <g stroke="#c9c6bc" stroke-width="2.5">
+    <rect x="52" y="78" width="228" height="176" rx="18" fill="#f4f3ef"/>
+    <rect x="52" y="272" width="106" height="92" rx="14"/>
+    <rect x="174" y="272" width="106" height="92" rx="14"/>
+    <path d="M56 396H276M56 424H236" stroke-linecap="round" stroke-width="8" stroke="#e3e1da"/>
+  </g>
+  <path d="M222 166H112M134 144L112 166L134 188" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <g stroke="none"><rect x="140" y="482" width="28" height="9" rx="4.5" fill="${ACCENT}"/><circle cx="182" cy="486.5" r="4.5" fill="#c9c6bc"/><circle cx="198" cy="486.5" r="4.5" fill="#c9c6bc"/></g>
+</svg>`;
+
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ executablePath: findChromium() });
+try {
+  const page = await browser.newPage();
+  const draw = async (html, width, height, omitBackground = false) => {
+    await page.setViewportSize({ width, height });
+    await page.setContent(html);
+    return page.screenshot({ omitBackground });
+  };
+  const icon = (size, stroke) => draw(`<style>*{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${mark(stroke)}`, size, size, true);
+
+  const files = { "favicon.svg": `${mark()}\n` };
+  for (const size of [48, 96, 192]) files[`favicon-${size}.png`] = await icon(size);
+  files["favicon.ico"] = ico([
+    { size: 16, png: await icon(16, 3.4) },
+    { size: 32, png: await icon(32, 3) },
+    { size: 48, png: files["favicon-48.png"] },
+  ]);
+  // a home screen shows this one as a filled square
+  files["apple-touch-icon.png"] = await draw(`<style>*{margin:0}body{display:grid;place-items:center;height:180px;background:#fafaf8}svg{width:124px}</style>${mark()}`, 180, 180);
+  files["og.png"] = await draw(share, 1200, 630);
+  for (const [name, data] of Object.entries(files)) {
+    writeFileSync(join(out, name), data);
+    console.log(`${name}: ${data.length} bytes`);
+  }
+} finally {
+  await browser.close();
+}
