@@ -19,7 +19,7 @@
     "playground": "pnpm build && pnpm --filter phone-sim-playground dev",
     "web:dev": "pnpm build && pnpm --filter @n-uf/phone-sim-web dev",
     "web:build": "pnpm build && pnpm --filter @n-uf/phone-sim-web build",
-    "web:test": "pnpm --filter @n-uf/phone-sim-web test",
+    "web:test": "pnpm build && pnpm --filter @n-uf/phone-sim-web test",
     "web:check": "pnpm lint && pnpm web:test && pnpm web:build",
     "release:next-version":"pnpm --filter @n-uf/phone-sim release:next-version",
     "version:bump": "pnpm --filter @n-uf/phone-sim version:bump"

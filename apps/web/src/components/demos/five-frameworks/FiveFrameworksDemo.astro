@@ -1,0 +1,98 @@
+---
+// One package, five renderers: a tab per renderer with its live demo, subpath import and usage snippet. The framework
+// islands hydrate when their tab is first seen. Without scripts every panel shows, one after another.
+import "@n-uf/phone-sim/styles.css";
+import "./demo.css";
+import AstroPhoneDemo from "./AstroPhoneDemo.astro";
+import HtmlPhoneDemo from "./HtmlPhoneDemo.astro";
+import ReactPhoneDemo from "./ReactPhoneDemo.tsx";
+import SveltePhoneDemo from "./SveltePhoneDemo.svelte";
+import VuePhoneDemo from "./VuePhoneDemo.vue";
+import { RENDERERS, STYLES_IMPORT } from "./renderers.mjs";
+
+interface Props {
+  /** Prefix of the tab and panel ids: give each demo on one page its own. */
+  id?: string;
+  /** The tab list's accessible name. */
+  label?: string;
+}
+const { id = "five-frameworks", label = "Renderer" } = Astro.props;
+---
+
+<div class="ff ff-switcher" data-ff-switcher>
+  <div class="ff-tabs" role="tablist" aria-label={label}>
+    {
+      RENDERERS.map((renderer, index) => (
+        <button
+          type="button"
+          role="tab"
+          class="ff-tab"
+          id={`${id}-tab-${renderer.id}`}
+          aria-controls={`${id}-panel-${renderer.id}`}
+          aria-selected={index === 0 ? "true" : "false"}
+          tabindex={index === 0 ? 0 : -1}
+        >
+          {renderer.label}
+        </button>
+      ))
+    }
+  </div>
+  {
+    RENDERERS.map((renderer, index) => (
+      <div role="tabpanel" class="ff-panel" id={`${id}-panel-${renderer.id}`} aria-labelledby={`${id}-tab-${renderer.id}`} hidden={index !== 0}>
+        {renderer.id === "html" && <HtmlPhoneDemo />}
+        {renderer.id === "react" && <ReactPhoneDemo client:visible />}
+        {renderer.id === "vue" && <VuePhoneDemo client:visible />}
+        {renderer.id === "svelte" && <SveltePhoneDemo client:visible />}
+        {renderer.id === "astro" && <AstroPhoneDemo shared />}
+        <div class="ff-info">
+          <code class="ff-import">{renderer.importPath}</code>
+          <pre class="ff-code ff-usage" tabindex="0" aria-label={`${renderer.label} usage`}><code>{renderer.snippet}</code></pre>
+          <div>
+            <pre class="ff-code" tabindex="0" aria-label="Stylesheet import"><code>{STYLES_IMPORT}</code></pre>
+            <p class="ff-caption">Import the CSS once, wherever your app loads global styles.</p>
+          </div>
+        </div>
+      </div>
+    ))
+  }
+</div>
+<noscript>
+  <style is:inline>
+    .ff-switcher .ff-tabs {
+      display: none;
+    }
+    .ff-switcher .ff-panel[hidden] {
+      display: grid;
+    }
+  </style>
+</noscript>
+
+<script>
+  import { nextTabIndex } from "./helpers.mjs";
+
+  for (const switcher of document.querySelectorAll("[data-ff-switcher]")) {
+    const tabs = Array.from(switcher.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const panels = Array.from(switcher.querySelectorAll<HTMLElement>(':scope > [role="tabpanel"]'));
+    const select = (chosen: HTMLButtonElement): void => {
+      tabs.forEach((tab, i) => {
+        const on = tab === chosen;
+        tab.setAttribute("aria-selected", String(on));
+        tab.tabIndex = on ? 0 : -1;
+        const panel = panels[i];
+        if (panel !== undefined) panel.hidden = !on;
+      });
+    };
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => select(tab));
+      tab.addEventListener("keydown", (event) => {
+        const next = nextTabIndex(event.key, index, tabs.length);
+        const target = next === null ? undefined : tabs[next];
+        if (target === undefined) return;
+        event.preventDefault();
+        select(target);
+        target.focus();
+      });
+    });
+  }
+</script>

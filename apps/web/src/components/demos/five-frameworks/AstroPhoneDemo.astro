@@ -1,0 +1,38 @@
+---
+// Astro, static: `<PhoneSim interactive={false}>` is server-rendered and this component ships no client code. Keep it
+// that way: nothing here may add a client tag or an island.
+import "@n-uf/phone-sim/styles.css";
+import PhoneSim from "@n-uf/phone-sim/astro";
+import "./demo.css";
+import { SCREEN } from "./screen.mjs";
+
+interface Props {
+  /** The page holds other demos too: one of them may define `<phone-sim>`, which then upgrades this frame. */
+  shared?: boolean;
+}
+const { shared = false } = Astro.props;
+---
+
+<div class="ff ff-demo" data-ff-demo="astro">
+  <div class="ff-controls">
+    <span class="ff-badge">{shared ? "Adds 0 bytes client JS" : "0 bytes client JS"}</span>
+  </div>
+  <div class="ff-stage">
+    <PhoneSim preset="iphone" interactive={false} overscroll="none" class="ff-phone">
+      <div slot="header" class="ff-nav">{SCREEN.title}</div>
+      <div class="ff-screen">
+        <div class="ff-card">
+          <span class="ff-card-label">{SCREEN.countLabel}</span>
+          <output class="ff-count">0</output>
+          <span class="ff-static">Static HTML</span>
+        </div>
+        <ul class="ff-rows">
+          {SCREEN.rows.map((row) => <li>{row}</li>)}
+        </ul>
+      </div>
+    </PhoneSim>
+  </div>
+  <p class="ff-note">
+    {shared ? "Server-rendered. Alone it needs no script; here the HTML tab defines <phone-sim>." : "Server-rendered. This frame needs no script."}
+  </p>
+</div>

@@ -1,6 +1,9 @@
 // @ts-check
 import { fileURLToPath } from "node:url";
+import react from "@astrojs/react";
 import sitemap from "@astrojs/sitemap";
+import svelte from "@astrojs/svelte";
+import vue from "@astrojs/vue";
 import { defineConfig } from "astro/config";
 import { buildLastmod, draftUrls, lastmodSerialize } from "./src/lib/lastmod.mjs";
 import { SITE } from "./src/lib/site.mjs";
@@ -14,7 +17,12 @@ const drafts = draftUrls({ site: SITE, root });
 export default defineConfig({
   site: SITE,
   trailingSlash: "always",
-  integrations: [sitemap({ filter: (page) => !drafts.has(page), serialize: lastmodSerialize(lastmod) })],
+  integrations: [
+    react(),
+    vue(),
+    svelte(),
+    sitemap({ filter: (page) => !drafts.has(page), serialize: lastmodSerialize(lastmod) }),
+  ],
   build: { inlineStylesheets: "always" },
   devToolbar: { enabled: false },
 });
