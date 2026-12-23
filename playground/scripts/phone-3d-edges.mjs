@@ -11,11 +11,21 @@ const tools = () => {
   const wait = (ms) => new Promise((next) => setTimeout(next, ms));
   window.edge = {
     wait,
+    /** Until it has come to rest. It starts to move in the next picture, and a busy browser takes its time for that one. */
     rest: async (phone) => {
+      for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
       do await wait(60);
       while (phone.state.moving);
     },
     canvas: (root) => [...root.parentElement.querySelectorAll("[data-phone-sim-3d=body]")].at(-1),
+    pixels: (canvas) => canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height),
+    /** The share of two pictures' pixels that clearly differ. */
+    differ: (a, b) => {
+      if (a.width !== b.width || a.height !== b.height) return 1;
+      let count = 0;
+      for (let i = 0; i < a.data.length; i += 4) if ([0, 1, 2, 3].some((k) => Math.abs(a.data[i + k] - b.data[i + k]) > 24)) count += 1;
+      return count / (a.data.length / 4);
+    },
     /** The names of our elements that take up room, and our properties on the frame. */
     traces: (root) => [
       ...[...root.parentElement.querySelectorAll("[data-phone-sim-3d]")].filter((el) => el.getClientRects().length > 0).map((el) => el.getAttribute("data-phone-sim-3d")),
@@ -156,6 +166,109 @@ export async function edges({ open, ok, near, turn, done }) {
     await page.keyboard.press("ArrowUp");
     const after = await page.evaluate(async () => (await window.edge.rest(window.phone3d.phone), [window.phone3d.phone.state.yaw, window.phone3d.phone.state.pitch]));
     ok("not turnable, it doesn't hear the arrow keys either, though it had the focus", before === after[0] && after[1] === 6, [before, after]);
+    const keyboard = await page.evaluate(() => {
+      const { phone } = window.phone3d;
+      const grip = document.querySelector("[data-phone-sim-3d=grip]");
+      const says = () => {
+        const event = new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true });
+        grip.dispatchEvent(event);
+        return [event.defaultPrevented, grip.tabIndex, grip.ariaLabel, document.activeElement === grip];
+      };
+      const off = says();
+      phone.set({ turnable: true });
+      const on = says();
+      phone.set({ turnable: false });
+      return { off, on, again: says() };
+    });
+    ok("the keys are the page's or the phone's at once, and the focus stays where it is", keyboard.off.join() === "false,-1,3D phone,true" && keyboard.on.join() === "true,0,3D phone, turned by the arrow keys,true" && keyboard.again.join() === keyboard.off.join(), keyboard);
+    await done(page);
+  }
+
+  { // not turnable, while it is out of view
+    const page = await visit("clean&hold=angle");
+    await page.evaluate(async () => {
+      const { phone } = window.phone3d;
+      await window.edge.rest(phone);
+      document.querySelector(".several").style.minHeight = "3000px";
+      document.querySelector("[data-phone-sim-3d=grip]").focus({ preventScroll: true });
+      window.scrollTo(0, 1500);
+      await window.edge.wait(200);
+      phone.set({ turnable: false });
+      // Not how far it scrolls: in Playwright's WebKit an arrow key scrolls no page at all.
+      window.kept = [];
+      document.querySelector("main").addEventListener("keydown", (event) => window.kept.push(event.defaultPrevented));
+      await window.edge.wait(100);
+    });
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowDown");
+    const out = await page.evaluate(async () => {
+      const { phone } = window.phone3d;
+      window.scrollTo(0, 0);
+      await window.edge.wait(300);
+      await window.edge.rest(phone);
+      return [window.kept.join(), phone.state.yaw, phone.state.pitch];
+    });
+    ok("not turnable and out of view, the arrow keys are left to the page and turn nothing", out[0] === "false,false" && out[1] === -32 && out[2] === 6, out);
+    await done(page);
+  }
+
+  { // a drag that is no longer allowed
+    const page = await visit("clean&hold=angle&ring=no");
+    const start = async () => {
+      const from = await page.evaluate(async () => {
+        const { phone } = window.phone3d;
+        phone.set({ pose: "angle", turnable: true });
+        await window.edge.rest(phone);
+        await window.edge.wait(700); // the page scales the frame
+        const box = document.querySelector("[data-phone-sim-3d=grip]").getBoundingClientRect();
+        return [box.x + 6, box.y + box.height / 2];
+      });
+      await page.mouse.move(...from);
+      await page.mouse.down();
+      return from;
+    };
+    /** Changes the options in the middle of a drag, goes on dragging, and lets go in full swing. */
+    const cut = async (options, by = 60) => {
+      const [x, y] = await start();
+      if (by > 0) await page.mouse.move(x + by, y + 20, { steps: 5 });
+      const held = await page.evaluate((next) => {
+        const { phone } = window.phone3d;
+        const { yaw } = phone.state;
+        window.said = [];
+        document.getElementById("phone").addEventListener("phone-sim-change", ({ detail }) => window.said.push(detail.pose));
+        phone.set(next);
+        return yaw;
+      }, options);
+      await page.mouse.move(x + by + 80, y + 20, { steps: 4 });
+      await page.mouse.up();
+      return page.evaluate(async (yaw) => {
+        const { phone } = window.phone3d;
+        await window.edge.rest(phone);
+        return { held: yaw, yaw: phone.state.yaw, pitch: phone.state.pitch, said: window.said };
+      }, held);
+    };
+    const back = await cut({ pose: "back", turnable: false });
+    ok("given another pose and no longer turnable in mid-drag, it goes to that pose", near(turn(back.yaw), 207, 0.1) && near(back.pitch, 7, 0.1) && back.said.every((pose) => pose === "back"), back);
+    const stays = await cut({ turnable: false });
+    ok("no longer turnable in mid-drag, it stays there, level and without a flick", near(turn(stays.held), 349.6, 1) && near(stays.yaw, stays.held, 0.1) && near(stays.pitch, 4, 0.1), stays);
+    const pressed = await cut({ turnable: false }, 0);
+    ok("no longer turnable when it was only pressed, it keeps its pose", turn(pressed.yaw) === 328 && pressed.pitch === 6 && pressed.said.length === 0, pressed);
+    const control = await page.evaluate(async () => {
+      const { phone } = window.phone3d;
+      const { rest, wait } = window.edge;
+      phone.set({ pose: "angle", turnable: true });
+      await rest(phone);
+      phone.hold("yaw");
+      phone.turn("yaw", 12);
+      phone.set({ turnable: false });
+      await wait(150);
+      const held = phone.state.yaw;
+      phone.turn("yaw", 10);
+      phone.letGo("yaw", 0, 40);
+      await rest(phone);
+      return [held, phone.state.yaw];
+    });
+    ok("a control of the page's own goes on holding and turning it", near(turn(control[0]), 340, 0.1) && near(control[1], 40, 0.1), control);
     await done(page);
   }
 
@@ -250,7 +363,7 @@ export async function edges({ open, ok, near, turn, done }) {
   }
 
   { // a finish changed while the light frame is there
-    /** The middle colour of what the body covers: in Firefox two pages differ by a grain here and there. */
+    /** The middle colour of what the body covers. */
     const colour = (page) =>
       page.evaluate(() => {
         const canvas = window.edge.canvas(document.getElementById("phone"));
@@ -335,6 +448,26 @@ export async function edges({ open, ok, near, turn, done }) {
     ok("attached without a size, nothing is drawn", out.hidden[0].length === 0 && !out.hidden[1] && out.hidden[2] === null, out.hidden);
     ok("and it is there when it gets one", out.shown.join() === "true,false,true,true,true", out.shown);
     await done(page);
+
+    const folded = await visit("clean&preset=iphone-duo&hold=half");
+    const second = await folded.evaluate(async () => {
+      const { phone } = window.phone3d;
+      const { rest, wait } = window.edge;
+      const root = document.getElementById("phone");
+      const pane = document.getElementById("second");
+      const look = () => [getComputedStyle(pane).visibility, phone.toScreen(50, 50, "second") !== null].join();
+      await rest(phone);
+      const out = [look()];
+      root.style.display = "none"; // the frame alone: the pane beside it still has room
+      await wait(150);
+      out.push(look());
+      root.style.display = "";
+      await rest(phone);
+      await wait(100);
+      return [...out, look()];
+    });
+    ok("the second pane goes with the body, and comes back with it", second.join(" ") === "visible,true hidden,false visible,true", second);
+    await done(folded);
   }
 
   { // another display
@@ -391,7 +524,7 @@ export async function edges({ open, ok, near, turn, done }) {
     await page.waitForFunction(() => window.app !== undefined);
     const out = await page.evaluate(async () => {
       const { React, createRoot, PhoneSim, defineDevicePreset, attachPhone3D } = window.app;
-      const { rest, wait, canvas } = window.edge;
+      const { rest, wait, canvas, pixels, differ } = window.edge;
       const shape = { width: 300, height: 600, cornerRadius: 33, body: { width: 334, height: 634, cornerRadius: 50 } };
       const lens = [[167, 90, 48]];
       const plain = defineDevicePreset({ id: "mine", ...shape });
@@ -413,7 +546,7 @@ export async function edges({ open, ok, near, turn, done }) {
           await show(preset);
           await wait(60);
           await rest(phone);
-          pictures.push(canvas(place.querySelector("[data-phone-sim]")).toDataURL());
+          pictures.push(pixels(canvas(place.querySelector("[data-phone-sim]"))));
         }
         phone.destroy();
         const wanted = [];
@@ -422,12 +555,13 @@ export async function edges({ open, ok, near, turn, done }) {
           await wait(500);
           phone = attachPhone3D(place.querySelector("[data-phone-sim]"), look);
           await rest(phone);
-          wanted.push(canvas(place.querySelector("[data-phone-sim]")).toDataURL());
+          wanted.push(pixels(canvas(place.querySelector("[data-phone-sim]"))));
           phone.destroy();
         }
         end();
         place.replaceChildren();
-        return [...wanted, wanted[0]].map((picture, i) => picture === pictures[i]).concat(new Set(wanted).size === 3);
+        const [a, b, c] = wanted;
+        return { off: [a, b, c, a].map((picture, i) => differ(picture, pictures[i])), kinds: [differ(a, b), differ(b, c), differ(a, c)] };
       };
       const react = await run(() => {
         const box = document.createElement("div");
@@ -437,13 +571,13 @@ export async function edges({ open, ok, near, turn, done }) {
       });
       return { react, events: events.length };
     });
-    ok("in React the body follows every preset, also one that differs in its body3d alone", out.react.every(Boolean), out);
+    ok("in React the body follows every preset, also one that differs in its body3d alone", Math.max(...out.react.off) < 0.001 && Math.min(...out.react.kinds) > 0.01, out);
     await done(page);
 
     const plainPage = await visit("clean&light");
     const element = await plainPage.evaluate(async () => {
       const { attachPhone3D } = window.phone3d;
-      const { rest, wait, canvas } = window.edge;
+      const { rest, wait, canvas, pixels, differ } = window.edge;
       const root = document.getElementById("phone");
       const shape = { width: 300, height: 600, cornerRadius: 33, bezelWidth: 1, insetPadding: 0, statusBarHeight: 40, trackWidth: 100, label: "Mine", cutout: { kind: "none" }, homeIndicator: null, body: { width: 334, height: 634, cornerRadius: 50 } };
       const [plain, deep] = [{ id: "mine", ...shape }, { id: "mine", ...shape, body3d: { depth: 90 } }];
@@ -451,19 +585,19 @@ export async function edges({ open, ok, near, turn, done }) {
       await wait(600);
       const phone = attachPhone3D(root, { pose: "back" });
       await rest(phone);
-      const before = canvas(root).toDataURL();
+      const before = pixels(canvas(root));
       root.preset = deep;
       await wait(60);
       const between = phone.state.moving;
       await rest(phone);
-      const after = canvas(root).toDataURL();
+      const after = pixels(canvas(root));
       phone.destroy();
       await wait(600);
       const again = attachPhone3D(root, { pose: "back" });
       await rest(again);
-      return [before !== after, after === canvas(root).toDataURL(), between];
+      return [differ(before, after), differ(after, pixels(canvas(root))), between];
     });
-    ok("the element's body follows a preset that differs in its body3d alone, and glides to it", element.every(Boolean), element);
+    ok("the element's body follows a preset that differs in its body3d alone, and glides to it", element[0] > 0.01 && element[1] < 0.001 && element[2], element);
     await done(plainPage);
   }
 }

@@ -320,7 +320,11 @@ for (const hold of HOLDS) {
     const said = [];
     root.addEventListener("phone-sim-change", (event) => said.push(event.detail.weight));
     const ext = window.spy.contexts[0].getExtension("WEBGL_lose_context");
-    const wait = () => new Promise((next) => setTimeout(next, 700)); // the light frame glides back to its place
+    // The light frame glides back to its place, for as long as this browser takes.
+    const wait = async () => {
+      await new Promise((next) => setTimeout(next, 700));
+      for (let i = 0; i < 40 && root.getAnimations().length > 0; i += 1) await new Promise((next) => setTimeout(next, 50));
+    };
     ext.loseContext();
     await wait();
     const lost = [phone.state.webgl, phone.state.weight, root.dataset.phoneSimWeight, getComputedStyle(root).transform, phone.toLocal(600, 300)];
