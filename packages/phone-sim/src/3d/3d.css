@@ -1,0 +1,223 @@
+/*
+ * @n-uf/phone-sim/3d.css: the light frame while a 3D body is drawn around it. Unlayered, like styles.css, and after it.
+ *
+ * The script writes only custom properties and `data-phone-sim-*` attributes on the frame's root, so a framework that
+ * owns its `style` and the script never undo each other's `transform`. They don't inherit: a new value at every frame
+ * must not restyle the page inside.
+ */
+@property --phone-sim-3d-transform {
+  syntax: "*";
+  inherits: false;
+}
+@property --phone-sim-3d-clip {
+  syntax: "*";
+  inherits: false;
+}
+@property --phone-sim-3d-opacity {
+  syntax: "*";
+  inherits: false;
+}
+@property --phone-sim-bleed {
+  syntax: "*";
+  inherits: false;
+}
+/* What the frame's box is made of. Registered, so that it can wait: browsers hold back only what they know the kind of. */
+@property --phone-sim-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --phone-sim-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --phone-sim-bezel {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 1px;
+}
+@property --phone-sim-pad-top {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --phone-sim-pad-right {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --phone-sim-pad-bottom {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --phone-sim-pad-left {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --phone-sim-safe-top {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --phone-sim-safe-right {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --phone-sim-safe-bottom {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --phone-sim-safe-left {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/*
+ * The page under the glass. Its box in the layout stays; the transform is paint only. The body covers the rim, so the
+ * clip alone cuts the corners, a little less round than the glass, and with them all that the light frame draws of a
+ * body. The other pane, the sheets of an exploded phone and the wallpaper that hides a change of shape lie the same way.
+ *
+ * The transition is how the frame's new layout waits. Its attributes and its inline style change at once and the body
+ * starts to turn; the properties its box is made of keep their old values for a moment, and with them the box, the safe
+ * area and the chrome. Then all of it changes in one go, while a sheet of the page's wallpaper hides the content. The
+ * script holds these changes for as long as that takes, with reduced motion not at all (it finds them by their zero
+ * duration), so the delay is only what happens without it. The page needs no rule: its container queries and safe-area
+ * properties change with the box.
+ *
+ * On the root only custom properties wait, never `width` or `padding` themselves: WebKit forgets a transition of those
+ * when a registered property they are made of has one too. So every custom property that the size, the border or the
+ * padding of the root is made of has to be registered above and listed here.
+ */
+[data-phone-sim="active"][data-phone-sim-weight="3d"][data-phone-sim-weight="3d"],
+:is([data-phone-sim-3d="second"], [data-phone-sim-3d="paper"]) {
+  z-index: 1;
+  transform: var(--phone-sim-3d-transform, none);
+  transform-origin: 0 0;
+  clip-path: var(--phone-sim-3d-clip, none);
+  opacity: var(--phone-sim-3d-opacity, 1);
+  border-radius: 0;
+  transition: 0s 130ms;
+  transition-property:
+    --phone-sim-width, --phone-sim-height, --phone-sim-bezel, --phone-sim-pad-top, --phone-sim-pad-right, --phone-sim-pad-bottom, --phone-sim-pad-left,
+    --phone-sim-safe-top, --phone-sim-safe-right, --phone-sim-safe-bottom, --phone-sim-safe-left;
+}
+/* The glass is there without a finish too. */
+[data-phone-sim-weight="3d"][data-phone-sim-surface]:not([data-phone-sim-finish]) {
+  --phone-sim-screen: var(--phone-sim-bg, var(--_paper));
+  color: var(--phone-sim-ink, var(--_pen));
+}
+/* The body draws the other half of a folded phone. */
+[data-phone-sim-weight="3d"][data-phone-sim-hinge]::after {
+  content: none;
+}
+/*
+ * The chrome waits too. Its animations get no time, rather than being taken away: then they aren't played once more when
+ * the light frame is back.
+ */
+[data-phone-sim-weight="3d"][data-phone-sim-weight="3d"] > :is([data-phone-sim-status-bar], [data-phone-sim-home-indicator], [data-phone-sim-cutout]),
+[data-phone-sim-weight="3d"][data-phone-sim-weight="3d"] > [data-phone-sim-status-bar] > * {
+  animation-duration: 0s;
+  transition: 0s 130ms;
+  transition-property: inset, width, height, margin, padding, border-radius, opacity, visibility;
+  transition-behavior: allow-discrete;
+}
+[data-phone-sim-3d="paper"] {
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/*
+ * A scroller around the frame that isn't positioned would leave our two points behind when it scrolls. The script marks
+ * it; a page that positions it itself needs no mark.
+ */
+:where([data-phone-sim-ground]) {
+  position: relative;
+}
+
+/* The other half of a foldable. */
+[data-phone-sim-3d="second"] {
+  position: absolute;
+  z-index: var(--phone-sim-3d-order, 1);
+  box-sizing: border-box;
+  width: var(--phone-sim-3d-width);
+  height: var(--phone-sim-3d-height);
+  margin: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+[data-phone-sim-3d="second"][data-phone-sim-shown] {
+  visibility: visible;
+}
+
+/*
+ * Ours: two points beside the frame, out of the layout, one painted under it and one over it. Layout containment keeps
+ * what sticks out of them from making the page scroll.
+ */
+:is([data-phone-sim-3d="under"], [data-phone-sim-3d="over"]) {
+  position: absolute;
+  z-index: 0;
+  width: 0;
+  height: 0;
+  contain: layout;
+}
+[data-phone-sim-3d="over"] {
+  z-index: 2;
+}
+:is([data-phone-sim-3d="body"], [data-phone-sim-3d="shadow"], [data-phone-sim-3d="grip"]) {
+  position: absolute;
+  left: var(--phone-sim-3d-left);
+  top: var(--phone-sim-3d-top);
+  width: var(--phone-sim-3d-width);
+  height: var(--phone-sim-3d-height);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  opacity: var(--phone-sim-3d-opacity);
+  pointer-events: none;
+}
+[data-phone-sim-3d="shadow"] {
+  filter: var(--phone-sim-3d-shadow, brightness(0) blur(34px) opacity(0.55));
+}
+/* What a hand takes hold of: under the page, as large as the body looks. */
+[data-phone-sim-3d="grip"][tabindex="0"] {
+  border-radius: 48px;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-phone-sim-3d="grip"][tabindex="0"]:active {
+  cursor: grabbing;
+}
+
+/* Taken apart: the page, over it a copy of the frame's chrome, and a sheet of glass. The body lies under them all. */
+[data-phone-sim-exploded] > :is([data-phone-sim-status-bar], [data-phone-sim-home-indicator], [data-phone-sim-layer], [data-phone-sim-cutout]) {
+  clip-path: inset(50%);
+}
+:is([data-phone-sim-3d="chrome"], [data-phone-sim-3d="glass"])[data-phone-sim="active"] {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: none;
+  border-color: transparent;
+  pointer-events: none;
+}
+[data-phone-sim-3d="glass"][data-phone-sim-weight="3d"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 1;
+  border-radius: var(--phone-sim-radius);
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.02) 42%, rgba(255, 255, 255, 0.1));
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5);
+}

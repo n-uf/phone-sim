@@ -1,8 +1,9 @@
 // Builds dist/ one file per source file, so no declaration is shared between entries:
 //   1. tsc: the core, the DOM layer, the motion bridge, the custom element, React and Vue (JS and .d.ts).
 //   2. @sveltejs/package: the Svelte component and action (dist/svelte, TypeScript stripped).
-//   3. The Astro components and their hand-written types, copied as they are, and styles.css without its comments and
-//      needless spaces: a site may deliver it as it is.
+//   3. The Astro components and their hand-written types, copied as they are, and styles.css and 3d.css without their
+//      comments and needless spaces: a site may deliver them as they are.
+//   4. The 3D entry's shaders without their comments and spaces, which no JavaScript minifier may touch.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -32,9 +33,23 @@ const squeezeCss = (css) =>
     .replace(/([(:]) | (?=\))/g, "$1")
     .replace(/;}/g, "}")
     .trim();
-writeFileSync(join(dist, "styles.css"), `${squeezeCss(readFileSync(join(root, "src/styles.css"), "utf8"))}\n`);
+for (const [from, to] of [["styles.css", "styles.css"], ["3d/3d.css", "3d.css"]]) writeFileSync(join(dist, to), `${squeezeCss(readFileSync(join(root, "src", from), "utf8"))}\n`);
 
-for (const required of ["index.js", "svelte/index.js", "svelte/PhoneSim.svelte", "astro/PhoneSim.astro", "styles.css"]) {
+/** GLSL without comments and needless spaces; `#version` keeps its line. */
+const squeezeGlsl = (glsl) =>
+  glsl
+    .replace(/\/\/.*$/gm, "")
+    .split("\n")
+    .map((line) => (line.startsWith("#") ? `${line.trim()}\n` : `${line.trim()} `))
+    .join("")
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ ?([-+*/=<>!&|?:;,(){}[\]]) ?/g, "$1")
+    .replace(/(\.\d*[1-9])0+\b/g, "$1")
+    .trim();
+const shaders = join(dist, "3d/shader.js");
+writeFileSync(shaders, readFileSync(shaders, "utf8").replace(/`[^`]*`/g, (text) => (text.startsWith("`#version") ? `\`${squeezeGlsl(text.slice(1, -1))}\`` : text)));
+
+for (const required of ["index.js", "3d.js", "3d.css", "svelte/index.js", "svelte/PhoneSim.svelte", "astro/PhoneSim.astro", "styles.css"]) {
   if (!existsSync(join(dist, required))) throw new Error(`build: dist/${required} is missing`);
 }
 console.log("build: dist/ ready");
