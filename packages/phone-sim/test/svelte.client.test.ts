@@ -2,6 +2,7 @@
 // the same chrome as the server.
 import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it } from "vitest";
+import type { PhoneSimOptions } from "../dist/svelte/index.js";
 import { counts } from "./fixtures/counts.js";
 import SvelteHarness from "./fixtures/SvelteHarness.svelte";
 import { expectedStructure, rootStructure } from "./helpers/structure.js";
@@ -25,6 +26,32 @@ describe("no remount on toggle: Svelte", () => {
       expect(document.activeElement).toBe(input);
       expect(counts).toEqual({ mounted: 1, unmounted: 0 });
       expect(rootStructure(harness.root() as Element)).toBe(expectedStructure({ active: next, homeIndicator: true }, true));
+    }
+    unmount(harness);
+  });
+});
+
+describe("one tree: Svelte", () => {
+  it("turning, folding and changing the phone keeps the cutout, the layer, the bars and the page", () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const harness = mount(SvelteHarness, { target: host }) as { setOptions(next: PhoneSimOptions): void; root(): HTMLDivElement | null };
+    flushSync();
+    const parts = ["[data-phone-sim-status-bar]", "[data-phone-sim-home-indicator]", "[data-phone-sim-layer]", "[data-phone-sim-cutout]", "[data-probe]"];
+    const root = harness.root() as HTMLDivElement;
+    const nodes = parts.map((part) => root.querySelector(part));
+    const steps: PhoneSimOptions[] = [
+      { orientation: "landscape" },
+      { orientation: "landscape-secondary", finish: "black", viewportFit: "cover" },
+      { preset: "iphone-se", statusBar: false },
+      { preset: "iphone-duo", finish: "navy", fold: 0 },
+      { preset: "iphone-duo", fold: 120 },
+      {},
+    ];
+    for (const step of steps) {
+      harness.setOptions(step);
+      flushSync();
+      expect(parts.map((part, i) => root.querySelector(part) === nodes[i])).toEqual(parts.map(() => true));
+      expect(rootStructure(root)).toBe(expectedStructure({ homeIndicator: true, ...step }, true));
     }
     unmount(harness);
   });
