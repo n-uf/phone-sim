@@ -27,6 +27,9 @@ the time and icons keep clear of the corners. A preset of your own keeps the lan
 - One tree: the frame's elements are the same for every phone. The cutout moved out of the status bar to a place of its
   own on the root, above an empty layer for later entries; the bars and the cutout are hidden, not removed, when a phone
   has none.
+- `toPhoneStyleVars` no longer gives plain `px` lengths only. `--phone-sim-cutout-left` and `-top` are now `calc()` from the
+  nearest edge, so that the cutout keeps its place while the frame changes size; the lengths they had are in the new
+  `--phone-sim-cutout-x` and `-y`.
 - `styles.css` ships without its comments; the commented source is in the repository.
 - `attachMouseSwipe` takes `toLocal`, for a surface that is turned or seen at an angle.
 - New entry `./touch`: `attachFinger(target)` makes the mouse one finger on an element or in a framed page of the same
