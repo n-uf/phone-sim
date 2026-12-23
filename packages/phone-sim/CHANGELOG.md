@@ -16,8 +16,8 @@ the time and icons keep clear of the corners. A preset of your own keeps the lan
 - `finish`: a metal band, a black rim and the side buttons in CSS alone, in eight finishes (`PHONE_FINISHES`) or your own.
   The frame's box is then the body's. `surface` now says the tone of the screen: with a finish it sets the ink and the
   default background, with `viewportFit="cover"` the ink.
-- `viewportFit="cover"` lets the page fill the glass, and gives it the hardware's insets as `--phone-sim-safe-*`. Without
-  it those are now `0px`; the frame pads by names of its own.
+- `viewportFit="cover"` lets the page fill the glass, and gives it the insets of the hardware and of a shown status bar as
+  `--phone-sim-safe-*`. Without it those are now `0px`; the frame pads by names of its own.
 - `statusBar` also takes `"auto"`, its new default: the phone's own, for the orientation. In landscape the cutout stays
   without the bar. `orientation` also takes `"landscape-secondary"` and the other words of `screen.orientation.type`.
 - Changes of phone, orientation, fold and finish move, with `--phone-sim-duration` and `--phone-sim-easing`, and not under
@@ -27,6 +27,7 @@ the time and icons keep clear of the corners. A preset of your own keeps the lan
 - One tree: the frame's elements are the same for every phone. The cutout moved out of the status bar to a place of its
   own on the root, above an empty layer for later entries; the bars and the cutout are hidden, not removed, when a phone
   has none.
+- `styles.css` ships without its comments; the commented source is in the repository.
 - `attachMouseSwipe` takes `toLocal`, for a surface that is turned or seen at an angle.
 - Core: `resolvePhoneFinish`, `resolvePhoneBody`, and presets take `body`, `body3d` and `landscape`.
 

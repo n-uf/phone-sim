@@ -197,7 +197,7 @@ on most phones; the side buttons lie 3 px outside it.
 
 `viewportFit="cover"` runs the page under the status bar, the cutout and the home bar, as `viewport-fit=cover` does on a
 phone, so an app with a background of its own shows no band above it. The frame then gives the page what the hardware
-takes. These lines are right in the frame and on a phone:
+takes, and the status bar's height while it is shown. These lines are right in the frame and on a phone:
 
 ```css
 .app {
@@ -299,8 +299,9 @@ ancestor:
 | `--phone-sim-duration` | `450ms`: how long a change of phone, orientation, fold or finish takes |
 | `--phone-sim-easing` | `cubic-bezier(0.32, 0.72, 0, 1)` |
 
-Changes move with CSS transitions, and not at all under `prefers-reduced-motion: reduce`. A `transition` of your own on
-the frame replaces the library's.
+Changes move with CSS transitions, and not at all under `prefers-reduced-motion: reduce`. The cutout, the time and the icons
+never cross the page: they fade out where they are and in at their new place. A `transition` of your own on the frame
+replaces the library's.
 
 The frame is `box-sizing: border-box` (exactly 390 × 844 without any reset). Centring it is yours: nothing sets
 `margin: auto` or `align-self`. While inactive the root has no box rules at all.
