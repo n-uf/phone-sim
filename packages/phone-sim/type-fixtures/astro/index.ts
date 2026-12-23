@@ -7,7 +7,7 @@ const exclusions: PhoneSimAstroExclusions = { selector: ".map", includeDefaults:
 // A server cannot send a function.
 // @ts-expect-error shouldExclude is client-only
 const withPredicate: PhoneSimAstroExclusions = { shouldExclude: () => true };
-const props: PhoneSimAstroProps = { preset: "android", interactive: false, class: "frame", "data-demo": "1", overscroll: "none", exclusions };
+const props: PhoneSimAstroProps = { preset: "android", interactive: false, class: "frame", "data-demo": "1", overscroll: "none", finish: "orange", viewportFit: "cover", statusBar: "auto", fold: 0, exclusions };
 export { withPredicate };
 const fromComponent: Parameters<typeof PhoneSim>[0] = props;
 const fromMotion: Parameters<typeof MotionPhoneSim>[0] = { ...props, interactive: true };

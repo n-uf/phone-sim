@@ -7,8 +7,11 @@ export const optionsArb: fc.Arbitrary<PhoneSimOptions & { header: boolean }> = f
   {
     active: fc.boolean(),
     preset: fc.constantFrom(...DEVICE_PRESET_IDS),
-    orientation: fc.constantFrom("portrait" as const, "landscape" as const),
-    statusBar: fc.boolean(),
+    orientation: fc.constantFrom("portrait" as const, "landscape" as const, "landscape-secondary" as const, "landscape-primary" as const),
+    fold: fc.constantFrom(0, 90, 180),
+    finish: fc.constantFrom("burgundy" as const, "black" as const, { id: "mint", label: "Mint", metal: "#aaccbb", back: "#99bbaa" }),
+    viewportFit: fc.constantFrom("contain" as const, "cover" as const),
+    statusBar: fc.constantFrom(true, false, "auto" as const),
     homeIndicator: fc.boolean(),
     surface: fc.constantFrom("auto" as const, "light" as const, "dark" as const),
     fit: fc.constantFrom("contain" as const, "scale" as const, "none" as const),

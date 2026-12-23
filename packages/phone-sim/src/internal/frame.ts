@@ -1,9 +1,15 @@
 // The client side every renderer shares: the mouse swipe, the overscroll lock and `fit="scale"` on the root element,
-// kept in step with the props. Internal: renderers import it by relative path.
+// kept in step with the props, and the `phone-sim-change` event. Internal: renderers import it by relative path.
+import { resolvePhoneGeometry } from "../core/geometry.js";
 import { attachMouseSwipe } from "../dom/attach.js";
 import { lockOverscroll } from "../dom/markers.js";
 import { liveSwipeOptions } from "./live.js";
-import { normalizeAxis, overscrollLock, resolvePhoneView, type PhoneSimOptions } from "./view.js";
+import { entryOf } from "./registry.js";
+import { normalizeAxis, overscrollLock, type PhoneSimChangeDetail, type PhoneSimOptions } from "./view.js";
+
+/** On a root whose frame has been drawn: styles.css moves only those. */
+const DRAWN = "data-phone-sim-drawn";
+const WEIGHT = "data-phone-sim-weight";
 
 export interface FrameController {
   /** Brings the root in step with `options`. Cheap when nothing changed. */
@@ -19,12 +25,21 @@ export function createFrameController(root: HTMLElement): FrameController {
   let observer: ResizeObserver | null = null;
   let scale = 1;
   let size: { readonly width: number; readonly height: number } | null = null;
+  const entry = entryOf(root);
 
-  // Read at each press, so prop changes apply without re-attaching.
-  const live = liveSwipeOptions(() => ({ ...options.thresholds, axis: normalizeAxis(options.axis), exclusions: options.exclusions, sink: options.sink, getScale: () => scale }));
+  // Read at each press, so prop changes apply without re-attaching. An entry that draws the frame another way maps the
+  // mouse onto the glass itself.
+  const live = liveSwipeOptions(() => ({
+    ...options.thresholds,
+    axis: normalizeAxis(options.axis),
+    exclusions: options.exclusions,
+    sink: options.sink,
+    getScale: () => scale,
+    toLocal: entry.link?.toLocal,
+  }));
 
-  const applyScale = (): void => {
-    if (size === null) return;
+  const fitScale = (): number => {
+    if (size === null) return 1;
     const parent = root.parentElement;
     let next = 1;
     if (parent !== null) {
@@ -34,8 +49,33 @@ export function createFrameController(root: HTMLElement): FrameController {
       const height = parent.clientHeight - pad(style?.paddingTop) - pad(style?.paddingBottom);
       next = Math.min(1, width > 0 ? width / size.width : 1, height > 0 ? height / size.height : 1);
     }
-    scale = Number.isFinite(next) && next > 0 ? next : 1;
+    return Number.isFinite(next) && next > 0 ? next : 1;
+  };
+
+  const applyScale = (): void => {
+    scale = fitScale();
     root.style.setProperty("--phone-sim-scale", String(scale));
+  };
+
+  /**
+   * Marks a drawn frame, which turns its transitions on. The style is settled first, so the frame itself appears at once
+   * and only what changes later moves.
+   */
+  const markDrawn = (active: boolean): void => {
+    if (root.hasAttribute(DRAWN) === active) return;
+    if (!active) root.removeAttribute(DRAWN);
+    else {
+      void root.ownerDocument.defaultView?.getComputedStyle(root).opacity;
+      root.setAttribute(DRAWN, "");
+    }
+  };
+
+  /** The container changed size: the frame follows it at once, without the transition a new geometry gets. */
+  const followContainer = (): void => {
+    if (size === null || fitScale() === scale) return;
+    markDrawn(false);
+    applyScale();
+    markDrawn(true);
   };
 
   const stopScaling = (): void => {
@@ -44,6 +84,25 @@ export function createFrameController(root: HTMLElement): FrameController {
     size = null;
     if (scale !== 1 || root.style.getPropertyValue("--phone-sim-scale") !== "") root.style.removeProperty("--phone-sim-scale");
     scale = 1;
+  };
+
+  /** What the last `phone-sim-change`, or the first drawing, told. */
+  let told: string | null = null;
+
+  /** Brings the root and the registry in step, and tells the page when the phone it sees is another one. */
+  const announce = (): void => {
+    const { link } = entry;
+    const active = options.active !== false;
+    const drawn = resolvePhoneGeometry(options.preset ?? "iphone", options);
+    entry.state = { options, geometry: active ? drawn : null };
+    const weight = link?.weight ?? "light";
+    if (active && root.getAttribute(WEIGHT) !== weight) root.setAttribute(WEIGHT, weight);
+    const detail: PhoneSimChangeDetail = { preset: drawn.presetId, orientation: drawn.orientation, fold: drawn.fold ?? 180, pose: link?.pose ?? null, weight };
+    const now = JSON.stringify([active, detail, options.preset, drawn.band?.finish, drawn.viewportFit]);
+    const before = told;
+    told = now;
+    const view = root.ownerDocument.defaultView as (Window & typeof globalThis) | null;
+    if (before !== null && before !== now && view !== null) root.dispatchEvent(new view.CustomEvent("phone-sim-change", { bubbles: true, detail }));
   };
 
   /** Set for good by `destroy`. */
@@ -79,28 +138,34 @@ export function createFrameController(root: HTMLElement): FrameController {
         locked = lock;
       }
 
-      const geometry = active && next.fit === "scale" ? resolvePhoneView(next).geometry : null;
+      const geometry = active && next.fit === "scale" ? resolvePhoneGeometry(next.preset ?? "iphone", next) : null;
       if (geometry === null) stopScaling();
       else {
         size = { width: geometry.width, height: geometry.height };
         const Observer = root.ownerDocument.defaultView?.ResizeObserver;
         if (observer === null && Observer !== undefined && root.parentElement !== null) {
-          observer = new Observer(applyScale);
+          observer = new Observer(followContainer);
           observer.observe(root.parentElement);
         }
         applyScale();
       }
+      markDrawn(active);
+      entry.announce = announce;
+      // Last: a listener may update or destroy this controller.
+      announce();
     },
     destroy(): void {
       if (destroyed) return;
       destroyed = true;
       generation += 1;
+      if (entry.announce === announce) entry.announce = entry.state = null;
       const stopSwipe = detach;
       const stopOverscroll = unlock;
       detach = null;
       unlock = null;
       locked = null;
       stopScaling();
+      markDrawn(false);
       stopOverscroll?.();
       // Last: its teardown cancel may call back into this controller, which is already gone.
       stopSwipe?.();

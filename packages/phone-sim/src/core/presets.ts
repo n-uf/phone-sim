@@ -1,163 +1,110 @@
-import type { DevicePreset, DevicePresetId, PhoneCutout, PhoneHomeIndicator } from "./types.js";
+// The built-in presets as plain data. The tests put each through `defineDevicePreset` and expect it back unchanged.
+import type { DevicePreset, DevicePresetId, PhoneBody, PhoneButton, PhoneCutout, PhoneEdge, PhoneHomeIndicator, PhoneLandscape } from "./types.js";
 
 /** The home indicator drawn when one is asked for on a preset that has none by default. */
 export const DEFAULT_HOME_INDICATOR: PhoneHomeIndicator = Object.freeze({ width: 134, height: 5, offset: 8 });
 
-/** A preset as {@link defineDevicePreset} takes it: the frame's size, the rest optional. */
-export interface DevicePresetInput {
-  readonly id: string;
-  readonly label?: string;
-  readonly width: number;
-  readonly height: number;
-  /** Default `min(width, height) / 10`. */
-  readonly cornerRadius?: number;
-  /** Default `1`. */
-  readonly bezelWidth?: number;
-  /** Default `2`. */
-  readonly insetPadding?: number;
-  /** Default `44`. */
-  readonly statusBarHeight?: number;
-  /** Default: the widest track that leaves room for the cutout, at most 120. */
-  readonly trackWidth?: number;
-  /** Default `{ kind: "none" }`. */
-  readonly cutout?: PhoneCutout;
-  /** Default `null`. */
-  readonly homeIndicator?: PhoneHomeIndicator | null;
-}
+/** The width between the status bar's two tracks, or beside them, that a cutout takes. */
+export const takenBy = (cutout: PhoneCutout): number => (cutout.kind === "none" ? 0 : cutout.width + (cutout.right ?? 0));
 
-const positive = (name: string, value: number): number => {
-  if (!Number.isFinite(value) || value <= 0) throw new RangeError(`Device preset: ${name} must be a finite number above 0 (got ${value}).`);
-  return value;
-};
-const nonNegative = (name: string, value: number): number => {
-  if (!Number.isFinite(value) || value < 0) throw new RangeError(`Device preset: ${name} must be a finite number of 0 or more (got ${value}).`);
-  return value;
+/** The widest track, at most 120, that leaves room for the cutout in a bar of `inner` px. */
+export const defaultTrackWidth = (cutout: PhoneCutout, inner: number): number => Math.max(0, Math.min(120, Math.floor((inner - takenBy(cutout)) / 2)));
+
+const button = (id: string, edge: PhoneEdge, offset: number, length: number): PhoneButton => ({ id, edge, offset, length });
+
+/** An even band of `band` px around a screen, with three buttons on the left and one on the right, in proportion to its height. */
+const bodyAround = (width: number, height: number, cornerRadius: number, band: number): PhoneBody => {
+  const tall = height + 2 * band;
+  const at = (px: number): number => Math.round((px * tall) / 906);
+  return {
+    width: width + 2 * band,
+    height: tall,
+    cornerRadius: cornerRadius + band,
+    buttons: [button("action", "left", at(185), at(40)), button("volume-up", "left", at(258), at(66)), button("volume-down", "left", at(344), at(66)), button("side", "right", at(281), at(106))],
+  };
 };
 
-/**
- * A device preset from its parts, with defaults filled in and every length checked: finite, not negative, and the two
- * status tracks plus the cutout fit inside the frame's portrait width. Throws a `RangeError` otherwise.
- */
-export function defineDevicePreset(input: DevicePresetInput): DevicePreset {
-  if (typeof input.id !== "string" || input.id.length === 0) throw new RangeError("Device preset: id must be a non-empty string.");
-  const width = positive("width", input.width);
-  const height = positive("height", input.height);
-  const bezelWidth = nonNegative("bezelWidth", input.bezelWidth ?? 1);
-  const insetPadding = nonNegative("insetPadding", input.insetPadding ?? 2);
-  const cornerRadius = nonNegative("cornerRadius", input.cornerRadius ?? Math.round(Math.min(width, height) / 10));
-  const statusBarHeight = positive("statusBarHeight", input.statusBarHeight ?? 44);
-  const source: PhoneCutout = input.cutout ?? { kind: "none" };
-  const cutout: PhoneCutout =
-    source.kind === "none"
-      ? Object.freeze({ kind: "none" })
-      : Object.freeze({
-          kind: source.kind,
-          width: positive("cutout.width", source.width),
-          height: positive("cutout.height", source.height),
-          offset: nonNegative("cutout.offset", source.offset),
-          radius: nonNegative("cutout.radius", source.radius),
-        });
-  const inner = width - 2 * (bezelWidth + insetPadding);
-  const cutoutWidth = cutout.kind === "none" ? 0 : cutout.width;
-  const trackWidth = nonNegative("trackWidth", input.trackWidth ?? Math.max(0, Math.min(120, Math.floor((inner - cutoutWidth) / 2))));
-  if (2 * trackWidth + cutoutWidth > inner) {
-    throw new RangeError(`Device preset: two tracks of ${trackWidth} px and a cutout of ${cutoutWidth} px do not fit in ${inner} px.`);
-  }
-  if (cutout.kind !== "none" && cutout.offset + cutout.height > height) throw new RangeError("Device preset: the cutout runs past the frame.");
-  const home = input.homeIndicator ?? null;
-  const homeIndicator: PhoneHomeIndicator | null =
-    home === null
-      ? null
-      : Object.freeze({ width: positive("homeIndicator.width", home.width), height: positive("homeIndicator.height", home.height), offset: nonNegative("homeIndicator.offset", home.offset) });
-  return Object.freeze({
-    id: input.id,
-    label: input.label ?? input.id,
+/** The body a finish draws around a preset's screen: its own, or an even band of 16 px with the usual buttons. */
+export const resolvePhoneBody = (preset: DevicePreset): PhoneBody => preset.body ?? bodyAround(preset.width, preset.height, preset.cornerRadius, 16);
+
+const frozen = <T extends object>(value: T): T => {
+  for (const part of Object.values(value) as unknown[]) if (typeof part === "object" && part !== null) frozen(part);
+  return Object.freeze(value);
+};
+
+const cutout = (kind: "island" | "notch" | "punch-hole", width: number, height: number, offset: number, radius: number): PhoneCutout => ({ kind, width, height, offset, radius });
+const home = (width: number, height = 5): PhoneHomeIndicator => ({ width, height, offset: 8 });
+
+/** What the presets share: a phone lies down without a status bar and with the same margin on both sides. */
+const phone = (
+  id: DevicePresetId,
+  label: string,
+  [width, height, cornerRadius, insetPadding, statusBarHeight, trackWidth]: readonly [number, number, number, number, number, number],
+  hole: PhoneCutout,
+  homeIndicator: PhoneHomeIndicator | null,
+  body: PhoneBody | number,
+  landscape: PhoneLandscape = { statusBar: false, insets: "both" },
+): DevicePreset =>
+  frozen({
+    id,
+    label: `${label}, ${width} × ${height}`,
     width,
     height,
     cornerRadius,
-    bezelWidth,
+    bezelWidth: 1,
     insetPadding,
     statusBarHeight,
     trackWidth,
-    cutout,
+    cutout: hole,
     homeIndicator,
+    body: typeof body === "number" ? bodyAround(width, height, cornerRadius, body) : body,
+    landscape,
   });
-}
+
+const NO_CUTOUT: PhoneCutout = { kind: "none" };
+const SMALL_ISLAND = cutout("island", 95, 36, 14, 18);
+const LOW_HOME: PhoneHomeIndicator = { ...home(140), space: 34 };
 
 /**
  * The built-in presets. `"iphone"` is the default: 390 × 844 with a 122 × 36 island 11 px from the top, a 60 px
  * status bar with 119 px tracks, a 40 px corner radius, and no home indicator unless one is asked for.
  */
 export const DEVICE_PRESETS: Readonly<Record<DevicePresetId, DevicePreset>> = Object.freeze({
-  iphone: defineDevicePreset({
-    id: "iphone",
-    label: "Phone with an island, 390 × 844",
-    width: 390,
-    height: 844,
-    cornerRadius: 40,
-    bezelWidth: 1,
-    insetPadding: 2,
-    statusBarHeight: 60,
-    trackWidth: 119,
-    cutout: { kind: "island", width: 122, height: 36, offset: 11, radius: 18 },
-    homeIndicator: null,
-  }),
-  "iphone-max": defineDevicePreset({
-    id: "iphone-max",
-    label: "Large phone with an island, 430 × 932",
-    width: 430,
-    height: 932,
-    cornerRadius: 55,
-    bezelWidth: 1,
-    insetPadding: 2,
-    statusBarHeight: 60,
-    trackWidth: 139,
-    cutout: { kind: "island", width: 126, height: 37, offset: 11, radius: 18.5 },
-    homeIndicator: { width: 134, height: 5, offset: 8 },
-  }),
-  "iphone-notch": defineDevicePreset({
-    id: "iphone-notch",
-    label: "Phone with a notch, 390 × 844",
-    width: 390,
-    height: 844,
-    cornerRadius: 40,
-    bezelWidth: 1,
-    insetPadding: 2,
-    statusBarHeight: 47,
-    trackWidth: 105,
-    cutout: { kind: "notch", width: 162, height: 30, offset: 0, radius: 16 },
-    homeIndicator: { width: 134, height: 5, offset: 8 },
-  }),
-  "iphone-se": defineDevicePreset({
-    id: "iphone-se",
-    label: "Compact phone, 375 × 667",
-    width: 375,
-    height: 667,
-    cornerRadius: 28,
-    bezelWidth: 1,
-    insetPadding: 2,
-    statusBarHeight: 28,
-    trackWidth: 120,
-    cutout: { kind: "none" },
-    homeIndicator: null,
-  }),
-  android: defineDevicePreset({
-    id: "android",
-    label: "Phone with a punch-hole camera, 412 × 915",
-    width: 412,
-    height: 915,
-    cornerRadius: 36,
-    bezelWidth: 1,
-    insetPadding: 2,
-    statusBarHeight: 44,
-    trackWidth: 150,
-    cutout: { kind: "punch-hole", width: 20, height: 20, offset: 12, radius: 10 },
-    homeIndicator: { width: 108, height: 4, offset: 8 },
-  }),
+  iphone: phone("iphone", "Phone with an island", [390, 844, 40, 2, 60, 119], cutout("island", 122, 36, 11, 18), null, 16),
+  "iphone-max": phone("iphone-max", "Large phone with an island", [430, 932, 55, 2, 60, 139], cutout("island", 126, 37, 11, 18.5), home(134), 16),
+  "iphone-notch": phone("iphone-notch", "Phone with a notch", [390, 844, 40, 2, 47, 105], cutout("notch", 162, 30, 0, 16), home(134), 18),
+  "iphone-se": phone("iphone-se", "Compact phone", [375, 667, 28, 2, 28, 120], NO_CUTOUT, null, 18),
+  android: phone(
+    "android",
+    "Phone with a punch-hole camera",
+    [412, 915, 36, 2, 44, 150],
+    cutout("punch-hole", 20, 20, 12, 10),
+    home(108, 4),
+    { width: 434, height: 937, cornerRadius: 47, buttons: [button("volume", "right", 214, 96), button("side", "right", 362, 60)] },
+    { statusBar: true, insets: "cutout-side" },
+  ),
+  "iphone-18-pro": phone("iphone-18-pro", "Phone with a small island", [402, 874, 64, 0, 62, 130], SMALL_ISLAND, LOW_HOME, 16),
+  "iphone-18-pro-max": phone("iphone-18-pro-max", "Large phone with a small island", [440, 956, 64, 0, 62, 144], SMALL_ISLAND, LOW_HOME, 15),
+  "iphone-air": phone("iphone-air", "Thin phone with an island", [420, 912, 64, 0, 62, 136], cutout("island", 122, 36, 14, 18), LOW_HOME, 15),
+  "iphone-duo": phone(
+    "iphone-duo",
+    "Foldable phone",
+    [890, 626, 54, 0, 36, 140],
+    NO_CUTOUT,
+    home(140),
+    {
+      width: 930,
+      height: 666,
+      cornerRadius: 74,
+      buttons: [button("volume-up", "top", 677, 64), button("volume-down", "top", 750, 65), button("side", "right", 186, 107)],
+      cover: { width: 466, height: 678, cornerRadius: 56, hingeRadius: 9, statusBarHeight: 72, cutout: { ...cutout("punch-hole", 36, 36, 27, 18), right: 32 } as PhoneCutout },
+    },
+    { statusBar: true, insets: "both" },
+  ),
 });
 
 /** The built-in preset ids, in catalogue order. */
-export const DEVICE_PRESET_IDS: readonly DevicePresetId[] = Object.freeze(Object.keys(DEVICE_PRESETS) as DevicePresetId[]);
+export const DEVICE_PRESET_IDS: readonly DevicePresetId[] = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.keys(DEVICE_PRESETS) as DevicePresetId[]);
 
 /** Whether `id` names a built-in preset. */
 export function isDevicePresetId(id: unknown): id is DevicePresetId {

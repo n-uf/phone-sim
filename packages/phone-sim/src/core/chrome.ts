@@ -47,16 +47,29 @@ function icon(name: string, data: PhoneIcon): ChromeNode {
   };
 }
 
-/** The status bar's children: the time, the cutout (when there is one) and the indicators. */
-export function statusBarChildren(geometry: PhoneGeometry, time: string): ChromeNode[] {
-  const nodes: ChromeNode[] = [{ tag: "span", attrs: { "data-phone-sim-time": "" }, children: [time] }];
-  if (geometry.cutout !== null) nodes.push({ tag: "span", attrs: { "data-phone-sim-cutout": geometry.cutout.kind }, children: [] });
-  nodes.push({
-    tag: "span",
-    attrs: { "data-phone-sim-indicators": "" },
-    children: [icon("signal", PHONE_ICONS.signal), icon("wifi", PHONE_ICONS.wifi), icon("battery", PHONE_ICONS.battery)],
-  });
-  return nodes;
+/** The empty layer above the page and the bars, under the cutout, where later entries draw. */
+export const SYSTEM_LAYER_ATTRS: Readonly<Record<string, string>> = Object.freeze({
+  "data-phone-sim-layer": "system",
+  "data-phone-sim-keep": "",
+});
+
+/** Attributes of the cutout element, by the kind drawn. It is always there; `"none"` is not seen. */
+export const cutoutAttrs = (geometry: PhoneGeometry): Readonly<Record<string, string>> => ({
+  "data-phone-sim-cutout": geometry.cutout?.kind ?? "none",
+  "data-phone-sim-keep": "",
+  "aria-hidden": "true",
+});
+
+/** The status bar's children: the time and the indicators. styles.css hides them while the bar is off. */
+export function statusBarChildren(time: string): readonly ChromeNode[] {
+  return [
+    { tag: "span", attrs: { "data-phone-sim-time": "" }, children: [time] },
+    {
+      tag: "span",
+      attrs: { "data-phone-sim-indicators": "" },
+      children: [icon("signal", PHONE_ICONS.signal), icon("wifi", PHONE_ICONS.wifi), icon("battery", PHONE_ICONS.battery)],
+    },
+  ];
 }
 
 const escapeText = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

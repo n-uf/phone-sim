@@ -2,7 +2,7 @@
 // The phone frame for Astro: server-rendered <phone-sim> with its chrome. With `interactive` (the default) a module
 // script defines <phone-sim>, which keeps this markup in place and adds the overscroll lock (and the mouse swipe,
 // once a sink is given). With `interactive={false}` the page gets no script at all. Never imports @n-uf/motion.
-import { HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, resolvePhoneView, styleVarsToString } from "../internal/view.js";
+import { HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTRS, resolvePhoneView, styleVarsToString } from "../internal/view.js";
 
 const {
   active = true,
@@ -10,6 +10,9 @@ const {
   orientation,
   fit,
   surface,
+  finish,
+  viewportFit,
+  fold,
   time,
   statusBar,
   homeIndicator,
@@ -22,7 +25,7 @@ const {
   ...rest
 } = Astro.props;
 
-const view = resolvePhoneView({ active, preset, orientation, fit, surface, time, statusBar, homeIndicator, interactive, axis, thresholds, exclusions, overscroll });
+const view = resolvePhoneView({ active, preset, orientation, fit, surface, finish, viewportFit, fold, time, statusBar, homeIndicator, interactive, axis, thresholds, exclusions, overscroll });
 const bool = (value) => (value === undefined ? undefined : value ? "true" : "false");
 // Every exclusion field a server can send (`shouldExclude` is a function: client-only). A lone selector stays the
 // readable `exclude-selector`; anything more goes as the `exclusions` attribute's JSON.
@@ -42,8 +45,11 @@ const config = {
   orientation,
   fit,
   surface,
+  finish: typeof finish === "object" && finish !== null ? JSON.stringify(finish) : finish,
+  "viewport-fit": viewportFit,
+  fold,
   time,
-  "status-bar": bool(statusBar),
+  "status-bar": statusBar === "auto" ? statusBar : bool(statusBar),
   "home-indicator": bool(homeIndicator),
   interactive: interactive === false ? "false" : undefined,
   axis,
@@ -54,7 +60,8 @@ const config = {
 };
 const rootStyle = [styleVarsToString(view.styleVars), typeof style === "string" ? style : undefined].filter((part) => part).join(";") || undefined;
 const hasHeader = Astro.slots.has("header");
+const drawn = view.cutout !== null;
 ---
 
-<phone-sim {...rest} {...config} {...view.rootAttrs} style={rootStyle}>{view.statusBar !== null && <div {...STATUS_BAR_ATTRS} set:html={view.statusBarHtml} />}{hasHeader && <div slot="header" data-phone-sim-header="" data-phone-sim-keep=""><slot name="header" /></div>}<slot />{view.homeIndicator && <div {...HOME_INDICATOR_ATTRS} />}</phone-sim>
+<phone-sim {...rest} {...config} {...view.rootAttrs} style={rootStyle}>{drawn && <div {...STATUS_BAR_ATTRS} set:html={view.statusBarHtml} />}{hasHeader && <div slot="header" data-phone-sim-header="" data-phone-sim-keep=""><slot name="header" /></div>}<slot />{drawn && <div {...HOME_INDICATOR_ATTRS} />}{drawn && <div {...SYSTEM_LAYER_ATTRS} />}{drawn && <div {...view.cutout} />}</phone-sim>
 {interactive !== false && <script>import "../element/register.js";</script>}

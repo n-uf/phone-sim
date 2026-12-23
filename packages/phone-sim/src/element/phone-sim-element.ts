@@ -1,17 +1,17 @@
-import { renderChromeHtml } from "../core/chrome.js";
-import { defineDevicePreset } from "../core/presets.js";
-import { PHONE_STYLE_VAR_NAMES } from "../core/geometry.js";
-import type { DevicePreset, DevicePresetId, MouseSwipeThresholds, PhoneFit, PhoneOrientation, PhoneSurface, SwipeAxis } from "../core/types.js";
+import { defineDevicePreset } from "../core/define-preset.js";
+import { PHONE_STYLE_VAR_NAMES } from "../core/style-var-names.js";
+import type { DevicePreset, DevicePresetId, MouseSwipeThresholds, PhoneFinish, PhoneFinishId, PhoneFit, PhoneOrientation, PhoneSurface, PhoneViewportFit, SwipeAxis } from "../core/types.js";
 import type { MouseSwipeSink } from "../dom/attach.js";
 import type { MouseSwipeExclusions } from "../dom/exclusions.js";
 import { createFrameController, type FrameController } from "../internal/frame.js";
-import { HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, resolvePhoneView, type PhoneSimOptions, type PhoneSimOverscroll } from "../internal/view.js";
+import { HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTRS, resolvePhoneView, type PhoneSimChangeDetail, type PhoneSimOptions, type PhoneSimOverscroll } from "../internal/view.js";
 
 /** On a server there is no `HTMLElement`: the module still loads, and defines nothing. */
 const Base: typeof HTMLElement = typeof HTMLElement === "undefined" ? (class {} as unknown as typeof HTMLElement) : HTMLElement;
 
-const ROOT_ATTRS = ["data-phone-sim", "data-phone-sim-preset", "data-phone-sim-orientation", "data-phone-sim-surface", "data-phone-sim-fit"] as const;
-const UPGRADED = ["active", "preset", "orientation", "fit", "surface", "time", "statusBar", "homeIndicator", "interactive", "sink", "axis", "thresholds", "exclusions", "overscroll"] as const;
+/** Every attribute a view can put on the root, to clear those a new one drops. */
+const ROOT_ATTRS = ["", "-preset", "-orientation", "-surface", "-fit", "-viewport-fit", "-weight", "-posture", "-status", "-home", "-hinge", "-finish"].map((name) => `data-phone-sim${name}`);
+const UPGRADED = ["active", "preset", "orientation", "fold", "fit", "surface", "finish", "viewportFit", "time", "statusBar", "homeIndicator", "interactive", "sink", "axis", "thresholds", "exclusions", "overscroll"] as const;
 
 /** `"false"` is false, any other value true, no attribute the default. */
 const parseBool = (value: string | null, fallback: boolean | undefined): boolean | undefined => (value === null ? fallback : value.trim() !== "false");
@@ -39,7 +39,7 @@ function parseExclusions(value: string | null): MouseSwipeExclusions | undefined
 }
 
 /** The property a changed attribute takes back over from: setting the attribute again makes it count. */
-type Override = "preset" | "overscroll" | "thresholds" | "exclusions";
+type Override = "preset" | "finish" | "overscroll" | "thresholds" | "exclusions";
 
 const ownChild = (host: Element, attribute: string): HTMLElement | null => {
   for (const child of Array.from(host.children)) if (child.hasAttribute(attribute)) return child as HTMLElement;
@@ -51,20 +51,27 @@ const ownChild = (host: Element, attribute: string): HTMLElement | null => {
  * and `parentElement` walks reach its children as on any element.
  *
  * Its children are the screen's content; a child with `slot="header"` sits under the status bar. It adds the status bar
- * at the start and the home indicator at the end, and orders them with CSS `order`; it never moves its children.
- * Markup rendered on a server (the Astro component) is kept in place. Attributes: `active`, `preset`, `orientation`,
- * `fit`, `surface`, `time`, `status-bar`, `home-indicator`, `interactive`, `axis`, `exclude-selector`, `overscroll`,
- * `thresholds` (JSON), `exclusions` (JSON, every field but `shouldExclude`); boolean ones take `"true"` / `"false"`.
- * `sink`, `exclusions` (with `shouldExclude`) and object presets are properties. A property set from script
- * (`preset`, `overscroll`, `thresholds`, `exclusions`) wins over its attribute until that attribute is set again.
+ * at the start and the home indicator, the system layer and the cutout at the end, and orders them with CSS; it never
+ * moves its children. Markup rendered on a server (the Astro component) is kept in place. Attributes: `active`, `preset`,
+ * `orientation`, `fold`, `fit`, `surface`, `finish`, `viewport-fit`, `time`, `status-bar`, `home-indicator`,
+ * `interactive`, `axis`, `exclude-selector`, `overscroll`, `thresholds` (JSON), `exclusions` (JSON, every field but
+ * `shouldExclude`); boolean ones take `"true"` / `"false"`, `status-bar` also `"auto"`, and `preset` and `finish` an id or
+ * JSON. `sink`, `exclusions` (with `shouldExclude`) and object presets and finishes are properties. A property set from
+ * script (`preset`, `finish`, `overscroll`, `thresholds`, `exclusions`) wins over its attribute until that attribute is
+ * set again.
+ *
+ * It fires `phone-sim-change` (see {@link PhoneSimChangeDetail}).
  */
 export class PhoneSimElement extends Base {
   static readonly observedAttributes: readonly string[] = [
     "active",
     "preset",
     "orientation",
+    "fold",
     "fit",
     "surface",
+    "finish",
+    "viewport-fit",
     "time",
     "status-bar",
     "home-indicator",
@@ -78,6 +85,7 @@ export class PhoneSimElement extends Base {
 
   #sink: MouseSwipeSink | null = null;
   #preset: DevicePreset | null = null;
+  #finish: PhoneFinish | null = null;
   #thresholds: MouseSwipeThresholds | undefined = undefined;
   #exclusions: MouseSwipeExclusions | undefined = undefined;
   #overscroll: PhoneSimOverscroll | undefined = undefined;
@@ -131,11 +139,23 @@ export class PhoneSimElement extends Base {
     }
   }
 
+  /** `"portrait"`, `"landscape"` or `"landscape-secondary"`; set, also the other words of `screen.orientation.type`. */
   get orientation(): PhoneOrientation {
-    return this.getAttribute("orientation") === "landscape" ? "landscape" : "portrait";
+    const value = this.getAttribute("orientation");
+    return value === "landscape-secondary" ? value : value === "landscape" || value === "landscape-primary" ? "landscape" : "portrait";
   }
   set orientation(value: PhoneOrientation) {
     this.#setString("orientation", value);
+  }
+
+  /** A foldable's angle, 0 (closed) to 180 (flat). Default `180`. */
+  get fold(): number {
+    const value = this.getAttribute("fold");
+    const angle = value === null || value.trim() === "" ? 180 : Number(value);
+    return Number.isFinite(angle) ? angle : 180;
+  }
+  set fold(value: number | undefined) {
+    this.#setString("fold", value === undefined ? value : String(value));
   }
 
   get fit(): PhoneFit {
@@ -154,6 +174,28 @@ export class PhoneSimElement extends Base {
     this.#setString("surface", value);
   }
 
+  /** A built-in finish id (attribute) or your own finish (property, or JSON in the attribute). Default: none. */
+  get finish(): PhoneFinishId | PhoneFinish | undefined {
+    if (this.#finish !== null) return this.#finish;
+    const source = this.getAttribute("finish")?.trim();
+    if (!source) return undefined;
+    return source.startsWith("{") ? parseJson<PhoneFinish>(source) : (source as PhoneFinishId);
+  }
+  set finish(value: PhoneFinishId | PhoneFinish | undefined) {
+    const own = value != null && typeof value === "object";
+    this.#finish = own ? value : null;
+    if (!own) this.#setString("finish", value);
+    this.#sync();
+  }
+
+  /** `"cover"` lets the page fill the glass. Default `"contain"`. */
+  get viewportFit(): PhoneViewportFit {
+    return this.getAttribute("viewport-fit") === "cover" ? "cover" : "contain";
+  }
+  set viewportFit(value: PhoneViewportFit) {
+    this.#setString("viewport-fit", value);
+  }
+
   /** The status bar's clock. Default `"9:41"`. */
   get time(): string | undefined {
     return this.getAttribute("time") ?? undefined;
@@ -162,11 +204,14 @@ export class PhoneSimElement extends Base {
     this.#setString("time", value);
   }
 
-  get statusBar(): boolean {
-    return this.#bool("status-bar", true) ?? true;
+  /** Default `"auto"`: the preset's, for the orientation. */
+  get statusBar(): boolean | "auto" {
+    const value = this.getAttribute("status-bar");
+    return value === null || value.trim() === "auto" ? "auto" : value.trim() !== "false";
   }
-  set statusBar(value: boolean) {
-    this.#setBool("status-bar", value);
+  set statusBar(value: boolean | "auto" | undefined) {
+    if (value === "auto") this.setAttribute("status-bar", value);
+    else this.#setBool("status-bar", value);
   }
 
   /** Default: the preset's. */
@@ -246,8 +291,11 @@ export class PhoneSimElement extends Base {
       active: this.active,
       preset: this.preset,
       orientation: this.orientation,
+      fold: this.fold,
       fit: this.fit,
       surface: this.surface,
+      finish: this.finish,
+      viewportFit: this.viewportFit,
       time: this.time,
       statusBar: this.statusBar,
       homeIndicator: this.homeIndicator,
@@ -292,6 +340,9 @@ export class PhoneSimElement extends Base {
       case "preset":
         this.#preset = null;
         break;
+      case "finish":
+        this.#finish = null;
+        break;
       case "overscroll":
         this.#overscroll = undefined;
         break;
@@ -320,7 +371,8 @@ export class PhoneSimElement extends Base {
     for (const name of ROOT_ATTRS) {
       const value = view.rootAttrs[name];
       if (value === undefined) this.removeAttribute(name);
-      else if (this.getAttribute(name) !== value) this.setAttribute(name, value);
+      // The weight is the controller's once it is there: an entry may draw this frame another way.
+      else if (this.getAttribute(name) !== value && !(name === "data-phone-sim-weight" && this.hasAttribute(name))) this.setAttribute(name, value);
     }
     const vars = view.styleVars as Readonly<Record<string, string>>;
     for (const name of PHONE_STYLE_VAR_NAMES) {
@@ -330,25 +382,27 @@ export class PhoneSimElement extends Base {
       } else if (this.style.getPropertyValue(name).trim() !== value) this.style.setProperty(name, value);
     }
 
-    let bar = ownChild(this, "data-phone-sim-status-bar");
-    if (view.statusBar === null) bar?.remove();
-    else {
-      if (bar === null) {
-        bar = this.ownerDocument.createElement("div");
-        for (const [name, value] of Object.entries(STATUS_BAR_ATTRS)) bar.setAttribute(name, value);
-        this.prepend(bar);
-      }
-      // A server-rendered bar with the same content is kept as it is.
-      if (bar.innerHTML !== view.statusBarHtml) bar.innerHTML = renderChromeHtml(view.statusBar);
-    }
+    const { cutout } = view;
+    const bar = this.#part("data-phone-sim-status-bar", cutout && STATUS_BAR_ATTRS, true);
+    // A server-rendered bar with the same content is kept as it is.
+    if (bar !== null && bar.innerHTML !== view.statusBarHtml) bar.innerHTML = view.statusBarHtml;
+    this.#part("data-phone-sim-home-indicator", cutout && HOME_INDICATOR_ATTRS);
+    this.#part("data-phone-sim-layer", cutout && SYSTEM_LAYER_ATTRS);
+    // One element through every change of phone and orientation: only its kind changes.
+    this.#part("data-phone-sim-cutout", cutout)?.setAttribute("data-phone-sim-cutout", cutout?.["data-phone-sim-cutout"] ?? "none");
+  }
 
-    let home = ownChild(this, "data-phone-sim-home-indicator");
-    if (!view.homeIndicator) home?.remove();
-    else if (home === null) {
-      home = this.ownerDocument.createElement("div");
-      for (const [name, value] of Object.entries(HOME_INDICATOR_ATTRS)) home.setAttribute(name, value);
-      this.append(home);
+  /** The chrome element marked `name`, made with `attrs` at the start or the end when it is missing; `null` takes it away. */
+  #part(name: string, attrs: Readonly<Record<string, string>> | null, first = false): HTMLElement | null {
+    let part = ownChild(this, name);
+    if (attrs === null) part?.remove();
+    else if (part === null) {
+      part = this.ownerDocument.createElement("div");
+      for (const [attribute, value] of Object.entries(attrs)) part.setAttribute(attribute, value);
+      if (first) this.prepend(part);
+      else this.append(part);
     }
+    return attrs === null ? null : part;
   }
 }
 
@@ -369,5 +423,8 @@ export function definePhoneSimElement(tagName = "phone-sim"): typeof PhoneSimEle
 declare global {
   interface HTMLElementTagNameMap {
     "phone-sim": PhoneSimElement;
+  }
+  interface HTMLElementEventMap {
+    "phone-sim-change": CustomEvent<PhoneSimChangeDetail>;
   }
 }

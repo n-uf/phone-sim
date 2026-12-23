@@ -143,7 +143,7 @@ describe("no remount on toggle", () => {
       if (next) expect(rootStructure(el)).toBe(expectedStructure({ active: next, homeIndicator: true }));
     }
     // Consumer nodes keep their order; the chrome sits around them and is placed by CSS order.
-    expect(Array.from(el.children).map((c) => c.getAttribute("slot") ?? c.tagName.toLowerCase())).toEqual(["div", "header", "probe-node", "div"]);
+    expect(Array.from(el.children).map((c) => c.getAttribute("slot") ?? c.tagName.toLowerCase())).toEqual(["div", "header", "probe-node", "div", "div", "div"]);
   });
 
   it("light-DOM <phone-sim> keeps server-rendered chrome in place", () => {

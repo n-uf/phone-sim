@@ -2,9 +2,11 @@
 // properties, then each chrome child with all its attributes, text and SVG. Consumer content, comments, whitespace and
 // the root's tag (`div` or `phone-sim`) are left out, so every renderer's markup compares with every other's.
 import { Window } from "happy-dom";
-import { HEADER_ATTRS, HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, resolvePhoneView, styleVarsToString, type PhoneSimOptions } from "../../src/internal/view.js";
+import { HEADER_ATTRS, HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTRS, resolvePhoneView, styleVarsToString, type PhoneSimOptions } from "../../src/internal/view.js";
 
-const CHROME = ["data-phone-sim-status-bar", "data-phone-sim-header", "data-phone-sim-home-indicator"];
+const CHROME = ["data-phone-sim-status-bar", "data-phone-sim-header", "data-phone-sim-home-indicator", "data-phone-sim-layer", "data-phone-sim-cutout"];
+/** Marks the client side puts on the root, which no renderer draws. */
+const CLIENT_MARKS = ["data-phone-sim-swipe", "data-phone-sim-motion", "data-phone-sim-drawn"];
 
 const sortedAttrs = (el: Element, keep: (name: string) => boolean): string =>
   Array.from(el.attributes)
@@ -48,7 +50,7 @@ export function rootStructure(root: Element): string {
     .filter((child) => !(inactive && child.getAttribute("slot") === "header"))
     .map(node)
     .join("");
-  return `ROOT ${sortedAttrs(root, (name) => name.startsWith("data-phone-sim") && name !== "data-phone-sim-swipe" && name !== "data-phone-sim-motion")} {${style}} ${chrome}`;
+  return `ROOT ${sortedAttrs(root, (name) => name.startsWith("data-phone-sim") && !CLIENT_MARKS.includes(name))} {${style}} ${chrome}`;
 }
 
 const attrs = (a: Readonly<Record<string, string>>): string =>
@@ -61,9 +63,9 @@ export function expectedStructure(options: PhoneSimOptions, header = false): str
   const view = resolvePhoneView(options);
   const style = styleVarsToString(view.styleVars);
   let html = `<div${attrs(view.rootAttrs)}${style ? ` style="${style}"` : ""}>`;
-  if (view.statusBar !== null) html += `<div${attrs(STATUS_BAR_ATTRS)}>${view.statusBarHtml}</div>`;
-  if (view.active && header) html += `<div${attrs(HEADER_ATTRS)}>h</div>`;
+  if (view.cutout !== null) html += `<div${attrs(STATUS_BAR_ATTRS)}>${view.statusBarHtml}</div>`;
+  if (view.cutout !== null && header) html += `<div${attrs(HEADER_ATTRS)}>h</div>`;
   html += `<p>content</p>`;
-  if (view.homeIndicator) html += `<div${attrs(HOME_INDICATOR_ATTRS)}></div>`;
+  if (view.cutout !== null) html += [HOME_INDICATOR_ATTRS, SYSTEM_LAYER_ATTRS, view.cutout].map((part) => `<div${attrs(part)}></div>`).join("");
   return frameStructure(`${html}</div>`);
 }

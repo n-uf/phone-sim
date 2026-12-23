@@ -18,6 +18,8 @@ type Resolve = (preset: DevicePreset, orientation: PhoneOrientation) => PhoneGeo
 type Vars = (geometry: PhoneGeometry) => Record<string, string>;
 
 const LENGTH = /^-?\d+(\.\d+)?px$/;
+/** An angle, places as a `calc()` from an edge, and the room an island may ask for (landscape.test.ts, body.test.ts). */
+const NOT_LENGTHS = new Set(["--phone-sim-fold", "--phone-sim-cutout-left", "--phone-sim-cutout-top", "--phone-sim-status-gap"]);
 
 /** The laws for one preset; returns the broken ones. */
 function broken(preset: DevicePreset, resolve: Resolve, vars: Vars): string[] {
@@ -31,6 +33,7 @@ function broken(preset: DevicePreset, resolve: Resolve, vars: Vars): string[] {
       if (!Number.isFinite(side) || side < preset.insetPadding) out.push("safe area finite and >= inset");
     }
     for (const [name, value] of Object.entries(vars(g))) {
+      if (NOT_LENGTHS.has(name)) continue;
       if (!LENGTH.test(value) || !Number.isFinite(Number.parseFloat(value))) out.push(`finite length ${name}=${value}`);
     }
   }
@@ -40,7 +43,12 @@ function broken(preset: DevicePreset, resolve: Resolve, vars: Vars): string[] {
   if (2 * preset.trackWidth + cutoutWidth > preset.width - 2 * (preset.bezelWidth + preset.insetPadding)) out.push("tracks fit");
   if (preset.cutout.kind !== "none") {
     if (landscape.cutout?.edge !== "left") out.push("landscape cutout on the left edge");
-    if (landscape.safeArea.left !== preset.cutout.offset + preset.cutout.height + preset.insetPadding) out.push("landscape safe-left clears the cutout");
+    // 26.12.1 kept only the left side clear, on every preset. Now that is what a preset asks for, or says nothing of.
+    const { offset, height } = preset.cutout;
+    const both = preset.landscape?.insets === "both";
+    const clear = offset + height + (both ? Math.max(preset.insetPadding, Math.min(offset, 12)) : preset.insetPadding);
+    if (landscape.safeArea.left !== clear) out.push("landscape safe-left clears the cutout");
+    if (landscape.safeArea.right !== (both ? clear : preset.insetPadding)) out.push("landscape safe-right follows the preset");
     if (portrait.cutout?.edge !== "top") out.push("portrait cutout on the top edge");
   }
   return out;
@@ -85,7 +93,11 @@ const real: Resolve = (preset, orientation) => resolvePhoneGeometry(preset, { or
 
 describe("presets and orientation", () => {
   it("the built-in catalogue", () => {
-    expect(DEVICE_PRESET_IDS).toEqual(["iphone", "iphone-max", "iphone-notch", "iphone-se", "android"]);
+    expect(DEVICE_PRESET_IDS).toEqual(["iphone", "iphone-max", "iphone-notch", "iphone-se", "android", "iphone-18-pro", "iphone-18-pro-max", "iphone-air", "iphone-duo"]);
+    expect(DEVICE_PRESETS["iphone-18-pro"]).toMatchObject({ width: 402, height: 874, cutout: { kind: "island" } });
+    expect(DEVICE_PRESETS["iphone-18-pro-max"]).toMatchObject({ width: 440, height: 956, cutout: { kind: "island" } });
+    expect(DEVICE_PRESETS["iphone-air"]).toMatchObject({ width: 420, height: 912, cutout: { kind: "island" } });
+    expect(DEVICE_PRESETS["iphone-duo"]).toMatchObject({ width: 890, height: 626, body: { cover: { width: 466, height: 678, cutout: { kind: "punch-hole" } } } });
     const iphone = DEVICE_PRESETS.iphone;
     expect(iphone).toMatchObject({ width: 390, height: 844, cornerRadius: 40, bezelWidth: 1, insetPadding: 2, statusBarHeight: 60, trackWidth: 119, homeIndicator: null });
     expect(iphone.cutout).toEqual({ kind: "island", width: 122, height: 36, offset: 11, radius: 18 });
