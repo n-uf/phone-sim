@@ -34,6 +34,9 @@ export function liveSwipeOptions(read: () => MouseSwipeBinding): AttachMouseSwip
       return read().axisRatio;
     },
     getScale: () => read().getScale?.() ?? 1,
+    get toLocal() {
+      return read().toLocal;
+    },
     // The sink itself, not a wrapper that reads it at each call: attachMouseSwipe keeps the one read at the press, so a
     // swipe ends on the sink it started with. Nullish here means the press stays native.
     get sink(): MouseSwipeSink {
