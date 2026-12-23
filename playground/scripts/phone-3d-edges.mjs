@@ -1,0 +1,469 @@
+// The edges of the 3D phone's life, for phone-3d-spec.mjs: frames that aren't there or have no size, a hand that is
+// still on the phone when it is fixed, what outlives `destroy()`, and changes the frame tells in no attribute.
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const LIBRARY = resolve(dirname(fileURLToPath(import.meta.url)), "../../packages/phone-sim");
+
+/** What every page here gets: waits, and what one can see of a phone. */
+const tools = () => {
+  const wait = (ms) => new Promise((next) => setTimeout(next, ms));
+  window.edge = {
+    wait,
+    rest: async (phone) => {
+      do await wait(60);
+      while (phone.state.moving);
+    },
+    canvas: (root) => [...root.parentElement.querySelectorAll("[data-phone-sim-3d=body]")].at(-1),
+    /** The names of our elements that take up room, and our properties on the frame. */
+    traces: (root) => [
+      ...[...root.parentElement.querySelectorAll("[data-phone-sim-3d]")].filter((el) => el.getClientRects().length > 0).map((el) => el.getAttribute("data-phone-sim-3d")),
+      ...[...root.style].filter((name) => name.startsWith("--phone-sim-3d")),
+    ],
+  };
+};
+
+/** React, the React frame and the 3D entry in one script, sharing their modules as in an app. */
+async function reactPage() {
+  const { build } = await import(pathToFileURL(createRequire(join(LIBRARY, "package.json")).resolve("vite")).href);
+  const code = `
+    import * as React from "react";
+    import { createRoot } from "react-dom/client";
+    import { PhoneSim } from ${JSON.stringify(join(LIBRARY, "dist/react.js"))};
+    import { defineDevicePreset } from ${JSON.stringify(join(LIBRARY, "dist/index.js"))};
+    import { attachPhone3D } from ${JSON.stringify(join(LIBRARY, "dist/3d.js"))};
+    window.app = { React, createRoot, PhoneSim, defineDevicePreset, attachPhone3D };`;
+  const { output } = await build({
+    root: LIBRARY,
+    configFile: false,
+    logLevel: "error",
+    mode: "production",
+    plugins: [{ name: "page", resolveId: (id) => (id === "page" ? join(LIBRARY, "page.js") : null), load: (id) => (id === join(LIBRARY, "page.js") ? code : null) }],
+    build: { write: false, rolldownOptions: { input: "page" } },
+  });
+  return output[0].code;
+}
+
+export async function edges({ open, ok, near, turn, done }) {
+  const visit = async (query, options) => {
+    const page = await open(query, options);
+    await page.evaluate(tools);
+    return page;
+  };
+
+  { // a frame that is turned off, and one whose context is lost
+    const page = await visit("clean&light");
+    const off = await page.evaluate(async () => {
+      const { attachPhone3D } = window.phone3d;
+      const { traces, wait, rest } = window.edge;
+      const root = document.getElementById("phone");
+      root.active = false;
+      const phone = attachPhone3D(root, { ring: true });
+      const [first, weight] = [traces(root), phone.state.weight];
+      await wait(200);
+      const later = traces(root);
+      phone.set({ pose: "back" });
+      await wait(100);
+      const asked = traces(root);
+      root.active = true;
+      await rest(phone);
+      const on = [phone.state.weight, root.getAttribute("data-phone-sim-weight"), traces(root).includes("body"), Math.round(phone.state.yaw)];
+      root.active = false;
+      await wait(100);
+      return { first, weight, later, asked, on, again: traces(root) };
+    });
+    ok("on a frame that is turned off nothing is drawn, until it is on", [off.first, off.later, off.asked, off.again].every((list) => list.length === 0) && off.weight === "light" && off.on[0] === "3d" && off.on[1] === "3d" && off.on[2] && turn(off.on[3]) === 207, off);
+    await done(page);
+
+    const lost = await visit("clean&hold=angle");
+    const out = await lost.evaluate(async () => {
+      const { attachPhone3D, phone } = window.phone3d;
+      const { traces, wait, rest } = window.edge;
+      const box = document.createElement("div");
+      box.innerHTML = `<phone-sim preset="android" finish="sage" fit="none"><p>Page</p></phone-sim>`;
+      document.getElementById("stage").after(box);
+      await rest(phone);
+      const ext = window.spy.contexts[0].getExtension("WEBGL_lose_context");
+      ext.loseContext();
+      await wait(700);
+      const root = box.firstElementChild;
+      const late = attachPhone3D(root);
+      const [first, says] = [traces(root), [late.state.weight, late.state.webgl]];
+      await wait(150);
+      const later = traces(root);
+      ext.restoreContext();
+      await wait(200);
+      root.scrollIntoView();
+      await rest(late);
+      return { first, says, later, back: [late.state.weight, phone.state.weight, traces(root).includes("body")] };
+    });
+    ok("attached while the context is lost it waits, and is there when the context is", out.first.length === 0 && out.later.length === 0 && out.says.join() === "light,lost" && out.back.join() === "3d,3d,true", out);
+    await done(lost);
+  }
+
+  { // fixed while a hand is on it
+    const page = await visit("clean&hold=front");
+    const held = await page.evaluate(async () => {
+      const { phone } = window.phone3d;
+      const { rest } = window.edge;
+      await rest(phone);
+      phone.hold("yaw", "pitch");
+      phone.turn("yaw", 40);
+      phone.set({ pose: "front", turnable: false });
+      await rest(phone);
+      const fixed = phone.state.yaw;
+      phone.letGo("yaw", 0);
+      phone.letGo("pitch", 0);
+      phone.set({ turnable: true, pose: "back" });
+      await rest(phone);
+      return [fixed, phone.state.yaw];
+    });
+    ok("fixed while it is held, it goes to the front, and can be turned again later", turn(held[0]) === 0 && turn(held[1]) === 207, held);
+    await page.evaluate(() => window.phone3d.phone.set({ pose: "front" }));
+    await page.evaluate(() => window.edge.rest(window.phone3d.phone));
+    const from = await page.evaluate(() => {
+      const box = document.getElementById("phone").getBoundingClientRect();
+      return [box.x + 3, box.y + box.height / 2];
+    });
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(from[0] - 70, from[1], { steps: 5 });
+    const dragged = await page.evaluate(async () => {
+      const { phone } = window.phone3d;
+      const { yaw } = phone.state;
+      phone.set({ pose: "front", turnable: false });
+      await window.edge.wait(60);
+      return yaw;
+    });
+    await page.mouse.move(from[0] - 90, from[1], { steps: 3 });
+    await page.mouse.up();
+    const after = await page.evaluate(async () => (await window.edge.rest(window.phone3d.phone), window.phone3d.phone.state.yaw));
+    ok("fixed in the middle of a drag, it goes to the front", dragged < -10 && Math.abs(after) % 360 === 0, [dragged, after]);
+    await done(page);
+  }
+
+  { // not turnable, in a view of its own
+    const page = await visit("clean&hold=angle");
+    await page.evaluate(() => window.edge.rest(window.phone3d.phone));
+    await page.focus("[data-phone-sim-3d=grip]");
+    const before = await page.evaluate(async () => {
+      window.phone3d.phone.set({ turnable: false });
+      await window.edge.rest(window.phone3d.phone);
+      return window.phone3d.phone.state.yaw;
+    });
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowUp");
+    const after = await page.evaluate(async () => (await window.edge.rest(window.phone3d.phone), [window.phone3d.phone.state.yaw, window.phone3d.phone.state.pitch]));
+    ok("not turnable, it doesn't hear the arrow keys either, though it had the focus", before === after[0] && after[1] === 6, [before, after]);
+    await done(page);
+  }
+
+  for (const lost of [false, true]) { // what outlives destroy
+    const page = await visit("clean&hold=angle");
+    let send;
+    const asked = new Promise((next) => (send = next));
+    await page.route("**/late.png", async (route) => {
+      await asked;
+      await route.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
+    });
+    const back = () => page.evaluate(async () => {
+      const { phone } = window.phone3d;
+      phone.set({ pose: "back" });
+      await window.edge.rest(phone);
+      return window.edge.canvas(document.getElementById("phone")).toDataURL();
+    });
+    await back();
+    await page.waitForTimeout(700); // the page scales the frame
+    const marked = await back();
+    const listens = await page.evaluate(async (lost) => {
+      const { phone, attachPhone3D } = window.phone3d;
+      const gl = window.spy.contexts[0];
+      window.alive = 0;
+      for (const [name, by] of [["createBuffer", 1], ["createTexture", 1], ["deleteBuffer", -1], ["deleteTexture", -1]]) {
+        const own = gl[name].bind(gl);
+        gl[name] = (what) => (by > 0 || what ? (window.alive += by) : 0, own(what));
+      }
+      const root = document.createElement("div");
+      const { frame } = window.phone3d;
+      root.innerHTML = `<phone-sim preset="android" finish="${frame.options.finish}" fit="none"></phone-sim>`;
+      document.getElementById("stage").after(root);
+      const mark = new Image();
+      let listeners = 0;
+      const add = mark.addEventListener.bind(mark);
+      mark.addEventListener = (type, ...rest) => (type === "load" && (listeners += 1), add(type, ...rest));
+      mark.src = "/late.png";
+      window.late = new Promise((next) => add("load", next));
+      const body = attachPhone3D(root.firstElementChild, { mark });
+      body.set({ mark: "words" });
+      body.set({ mark });
+      const heard = listeners;
+      // A context that goes takes what a body had in it, so that body would make it anew.
+      const ext = gl.getExtension("WEBGL_lose_context");
+      if (lost) ext.loseContext();
+      if (lost) await window.edge.wait(100);
+      body.destroy();
+      if (lost) ext.restoreContext();
+      if (lost) await window.edge.wait(700);
+      await window.edge.rest(phone);
+      phone.set({});
+      await window.edge.wait(100);
+      return [heard, window.alive];
+    }, lost);
+    send();
+    const alive = await page.evaluate(async () => (await window.late, await window.edge.wait(60), window.alive));
+    const when = lost ? "after the context was lost and came back" : "with another phone there";
+    ok(`${when}, a picture that comes after destroy() takes no memory`, alive === listens[1], [listens, alive]);
+    ok(`${when}, it isn't painted on another phone`, (await back()) === marked);
+    ok(`${when}, a picture that is waited for is waited for once`, listens[0] === 1, listens);
+    await done(page);
+  }
+
+  { // two phones in one scroller that isn't positioned
+    const page = await visit("clean&light");
+    const out = await page.evaluate(async () => {
+      const { attachPhone3D } = window.phone3d;
+      const { wait, rest, canvas } = window.edge;
+      const box = document.createElement("div");
+      box.style.cssText = "overflow:auto;width:400px;height:420px";
+      const one = `<div><phone-sim preset="android" finish="sage" fit="none"><p>Page</p></phone-sim></div>`;
+      box.innerHTML = one + one;
+      document.getElementById("stage").before(box);
+      const [a, b] = box.querySelectorAll("phone-sim");
+      const [first, other] = [a, b].map((root) => attachPhone3D(root, { pose: "front" }));
+      await rest(first);
+      await rest(other);
+      const off = () => {
+        const [p, q] = [b, canvas(b)].map((el) => el.getBoundingClientRect());
+        return Math.abs(p.y + p.height / 2 - q.y - q.height / 2);
+      };
+      first.destroy();
+      box.scrollTop = 300;
+      await wait(100);
+      const apart = off();
+      const marked = box.hasAttribute("data-phone-sim-ground");
+      other.destroy();
+      return { apart, marked, left: box.hasAttribute("data-phone-sim-ground") };
+    });
+    ok("the first of two phones to go leaves the other its place in the scroller", out.apart < 0.6 && out.marked && !out.left, out);
+    await done(page);
+  }
+
+  { // a finish changed while the light frame is there
+    /** The middle colour of what the body covers: in Firefox two pages differ by a grain here and there. */
+    const colour = (page) =>
+      page.evaluate(() => {
+        const canvas = window.edge.canvas(document.getElementById("phone"));
+        const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+        const sum = [0, 0, 0, 0];
+        for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 250) [0, 1, 2, 3].forEach((k) => (sum[k] += k === 3 ? 1 : data[i + k]));
+        return sum.slice(0, 3).map((v) => v / sum[3]);
+      });
+    const apart = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+    const fresh = await visit("clean&hold=angle&ring=no&finish=sage");
+    await fresh.evaluate(() => window.edge.rest(window.phone3d.phone));
+    await fresh.waitForTimeout(700);
+    await fresh.evaluate(() => (window.phone3d.phone.set({}), window.edge.rest(window.phone3d.phone)));
+    const wanted = await colour(fresh);
+    await done(fresh);
+    for (const how of ["the context was lost", "the frame was off"]) {
+      const page = await visit("clean&hold=angle&ring=no&finish=orange");
+      await page.evaluate(() => window.edge.rest(window.phone3d.phone));
+      const before = await colour(page);
+      await page.evaluate(async (lost) => {
+        const root = document.getElementById("phone");
+        const ext = window.spy.contexts[0].getExtension("WEBGL_lose_context");
+        const { wait, rest } = window.edge;
+        if (lost) ext.loseContext();
+        else root.active = false;
+        await wait(700);
+        window.phone3d.frame.set({ finish: "sage" });
+        await wait(100);
+        if (lost) ext.restoreContext();
+        else root.active = true;
+        await wait(700);
+        window.phone3d.phone.set({});
+        await rest(window.phone3d.phone);
+      }, how === "the context was lost");
+      const now = await colour(page);
+      ok(`a finish given while ${how} is there when the body is back`, apart(now, wanted) < 0.5 && apart(now, before) > 5, [now, wanted, before]);
+      await done(page);
+    }
+  }
+
+  { // no size
+    const page = await visit("clean&hold=angle&ring=no");
+    const out = await page.evaluate(async () => {
+      const { phone, attachPhone3D } = window.phone3d;
+      const { rest, wait, traces, canvas } = window.edge;
+      const root = document.getElementById("phone");
+      const place = document.getElementById("place");
+      await rest(phone);
+      await wait(700);
+      phone.set({});
+      await rest(phone);
+      const picture = canvas(root).toDataURL();
+      const at = phone.toScreen(50, 50);
+      const events = [];
+      root.addEventListener("phone-sim-change", ({ detail }) => events.push(detail.weight));
+      place.style.display = "none";
+      await wait(100);
+      phone.set({ pose: "angle" });
+      await wait(100);
+      const none = { style: root.style.cssText.includes("NaN"), at: phone.toScreen(50, 50), local: phone.toLocal(600, 300) };
+      place.style.display = "";
+      await rest(phone);
+      await wait(800); // the page scales the frame
+      const back = phone.toScreen(50, 50);
+      const same = [picture === canvas(root).toDataURL(), back === null ? null : Math.hypot(back.x - at.x, back.y - at.y)];
+      // One that has no size from the start: hidden by itself, so our elements beside it would show.
+      const box = document.createElement("div");
+      box.innerHTML = `<phone-sim preset="android" finish="sage" fit="none" style="display:none"><p>Page</p></phone-sim>`;
+      document.getElementById("stage").before(box);
+      const own = box.firstElementChild;
+      const other = attachPhone3D(own, { pose: "angle", ring: true });
+      await wait(150);
+      const hidden = [traces(own).filter((name) => !name.startsWith("--")), own.style.cssText.includes("NaN"), other.toScreen(9, 9)];
+      own.style.display = "";
+      await rest(other);
+      const [p, q] = [own, canvas(own)].map((el) => el.getBoundingClientRect());
+      const shown = [traces(own).includes("body"), own.style.cssText.includes("NaN"), other.toScreen(200, 400) !== null, q.height > 800, Math.abs(p.x + p.width / 2 - q.x - q.width / 2) < 40];
+      return { none, same, events, hidden, shown };
+    });
+    ok("without a size it says of no point where it is, and writes no nonsense", !out.none.style && out.none.at === null && out.none.local === null, out.none);
+    ok("with its size back it is as it was", out.same[0] && out.same[1] < 0.1 && out.events.length === 0, [out.same, out.events]);
+    ok("attached without a size, nothing is drawn", out.hidden[0].length === 0 && !out.hidden[1] && out.hidden[2] === null, out.hidden);
+    ok("and it is there when it gets one", out.shown.join() === "true,false,true,true,true", out.shown);
+    await done(page);
+  }
+
+  { // another display
+    const page = await visit("clean&hold=angle&ring=no", {
+      init: () => {
+        // No engine here can move a window to another display, so the page is told that it was.
+        const own = window.matchMedia.bind(window);
+        window.dpr = { now: 1, asked: [] };
+        Object.defineProperty(window, "devicePixelRatio", { get: () => window.dpr.now });
+        window.matchMedia = (query) => {
+          const list = own(query);
+          if (!query.includes("resolution")) return list;
+          const fake = new EventTarget();
+          window.dpr.asked.push(fake);
+          const add = fake.addEventListener.bind(fake);
+          fake.heard = 0;
+          fake.addEventListener = (type, run, options) => {
+            fake.heard += 1;
+            options?.signal?.addEventListener("abort", () => (fake.heard -= 1));
+            add(type, run, options);
+          };
+          const drop = fake.removeEventListener.bind(fake);
+          fake.removeEventListener = (...all) => ((fake.heard -= 1), drop(...all));
+          return fake;
+        };
+        window.dpr.move = (to) => {
+          window.dpr.now = to;
+          for (const fake of window.dpr.asked.splice(0)) fake.dispatchEvent(new Event("change"));
+        };
+      },
+    });
+    const sizes = await page.evaluate(async () => {
+      const { phone } = window.phone3d;
+      const { rest, wait, canvas } = window.edge;
+      const root = document.getElementById("phone");
+      await rest(phone);
+      await wait(700);
+      const out = [];
+      for (const to of [1, 2, 1]) {
+        if (window.dpr.now !== to) window.dpr.move(to);
+        await wait(150);
+        out.push(canvas(root).width / Number.parseFloat(getComputedStyle(canvas(root)).width));
+      }
+      phone.destroy();
+      return [...out, window.dpr.asked.reduce((sum, { heard }) => sum + heard, 0)];
+    });
+    ok("at rest, a display with other pixels gets a picture of its own, each time, until destroy()", near(sizes[0], 1, 0.01) && near(sizes[1], 2, 0.01) && near(sizes[2], 1, 0.01) && sizes[3] === 0, sizes);
+    await done(page);
+  }
+
+  { // told by the event alone, or before the frame has said it: React, then the element
+    const page = await visit("clean&light");
+    await page.addScriptTag({ content: await reactPage(), type: "module" });
+    await page.waitForFunction(() => window.app !== undefined);
+    const out = await page.evaluate(async () => {
+      const { React, createRoot, PhoneSim, defineDevicePreset, attachPhone3D } = window.app;
+      const { rest, wait, canvas } = window.edge;
+      const shape = { width: 300, height: 600, cornerRadius: 33, body: { width: 334, height: 634, cornerRadius: 50 } };
+      const lens = [[167, 90, 48]];
+      const plain = defineDevicePreset({ id: "mine", ...shape });
+      const deep = defineDevicePreset({ id: "mine", ...shape, body3d: { depth: 90, plate: [167, 90, 60, 60, 60, 16], lens } });
+      const other = defineDevicePreset({ id: "other", ...shape, body3d: { depth: 20, plate: [90, 90, 60, 60, 60, 16], lens: [[90, 90, 40]] } });
+      const place = document.createElement("div");
+      place.style.cssText = "padding:60px;width:600px";
+      document.getElementById("stage").before(place);
+      const look = { pose: "back", turnable: true };
+      const events = [];
+      place.addEventListener("phone-sim-change", ({ detail }) => events.push(detail.preset));
+      /** The pictures of one frame through three presets, and of a new frame for each. */
+      const run = async (make) => {
+        const pictures = [];
+        const [show, end] = make();
+        await show(plain);
+        let phone = attachPhone3D(place.querySelector("[data-phone-sim]"), look);
+        for (const preset of [plain, deep, other, plain]) {
+          await show(preset);
+          await wait(60);
+          await rest(phone);
+          pictures.push(canvas(place.querySelector("[data-phone-sim]")).toDataURL());
+        }
+        phone.destroy();
+        const wanted = [];
+        for (const preset of [plain, deep, other]) {
+          await show(preset);
+          await wait(500);
+          phone = attachPhone3D(place.querySelector("[data-phone-sim]"), look);
+          await rest(phone);
+          wanted.push(canvas(place.querySelector("[data-phone-sim]")).toDataURL());
+          phone.destroy();
+        }
+        end();
+        place.replaceChildren();
+        return [...wanted, wanted[0]].map((picture, i) => picture === pictures[i]).concat(new Set(wanted).size === 3);
+      };
+      const react = await run(() => {
+        const box = document.createElement("div");
+        place.append(box);
+        const root = createRoot(box);
+        return [async (preset) => (root.render(React.createElement(PhoneSim, { preset, finish: "sage", fit: "none" }, "Page")), await wait(30)), () => root.unmount()];
+      });
+      return { react, events: events.length };
+    });
+    ok("in React the body follows every preset, also one that differs in its body3d alone", out.react.every(Boolean), out);
+    await done(page);
+
+    const plainPage = await visit("clean&light");
+    const element = await plainPage.evaluate(async () => {
+      const { attachPhone3D } = window.phone3d;
+      const { rest, wait, canvas } = window.edge;
+      const root = document.getElementById("phone");
+      const shape = { width: 300, height: 600, cornerRadius: 33, bezelWidth: 1, insetPadding: 0, statusBarHeight: 40, trackWidth: 100, label: "Mine", cutout: { kind: "none" }, homeIndicator: null, body: { width: 334, height: 634, cornerRadius: 50 } };
+      const [plain, deep] = [{ id: "mine", ...shape }, { id: "mine", ...shape, body3d: { depth: 90 } }];
+      root.preset = plain;
+      await wait(600);
+      const phone = attachPhone3D(root, { pose: "back" });
+      await rest(phone);
+      const before = canvas(root).toDataURL();
+      root.preset = deep;
+      await wait(60);
+      const between = phone.state.moving;
+      await rest(phone);
+      const after = canvas(root).toDataURL();
+      phone.destroy();
+      await wait(600);
+      const again = attachPhone3D(root, { pose: "back" });
+      await rest(again);
+      return [before !== after, after === canvas(root).toDataURL(), between];
+    });
+    ok("the element's body follows a preset that differs in its body3d alone, and glides to it", element.every(Boolean), element);
+    await done(plainPage);
+  }
+}

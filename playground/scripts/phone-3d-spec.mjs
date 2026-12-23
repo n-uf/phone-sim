@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Browser spec of @n-uf/phone-sim/3d, with a real mouse on playground/3d.html.
 //
-//   node scripts/phone-3d-spec.mjs [--url http://localhost:5173] [--engine chromium|firefox|webkit]
+//   node scripts/phone-3d-spec.mjs [--url http://localhost:5173] [--engine chromium|firefox|webkit] [--edges]
+//
+// `--edges` runs only what phone-3d-edges.mjs holds.
 //
 // Without --url it starts the playground's Vite dev server on a free port and stops it at the end. PW names another
 // Playwright package folder. What it checks: the page lies where the light frame had it, stays clickable at every angle,
@@ -11,6 +13,7 @@
 // hears; the finger of ./touch on a turned glass; nothing runs at rest or out of view, and nothing listens on the
 // window; one shared context, lost and back; no WebGL2; reduced motion; destroy.
 import { createRequire } from "node:module";
+import { edges } from "./phone-3d-edges.mjs";
 import { findChromium, startPlayground } from "./playground-server.mjs";
 
 const flag = (name, other) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : other);
@@ -79,6 +82,15 @@ const middle = (page, selector) =>
 const turn = (yaw) => ((yaw % 360) + 360) % 360;
 const near = (a, b, by) => Math.abs(a - b) <= by;
 const done = (page) => page.context().close();
+const finish = async () => {
+  await browser.close();
+  await server.stop();
+  console.log(`${engine}: ${passed} passed, ${failed} failed`);
+  process.exit(failed === 0 ? 0 : 1);
+};
+
+await edges({ open, ok, near, turn, done });
+if (process.argv.includes("--edges")) await finish();
 
 { // the page is where the light frame had it
   const light = await open("light&clean&hold=front");
@@ -437,8 +449,10 @@ for (const hold of HOLDS) {
           dark,
           cutout: cutout.width > 1,
           fold: phone.state.fold,
+          home: [root.hasAttribute("data-phone-sim-across"), getComputedStyle(root.querySelector("[data-phone-sim-home-indicator]")).filter],
           // What the light frame would move by itself, on top of us. Its plain glass isn't there now, which WebKit's list doesn't know.
-          doubled: root.getAnimations({ subtree: true }).filter(({ effect }) => effect.getTiming().duration > 0 && !(effect.pseudoElement === "::after" && getComputedStyle(root, "::after").content === "none") && (effect.target === root || effect.target.closest("[data-phone-sim-status-bar], [data-phone-sim-cutout], [data-phone-sim-home-indicator]"))).map((one) => `${one.transitionProperty ?? one.animationName} of ${one.effect.target.getAttributeNames().join(" ")} ${one.effect.getTiming().duration}`),
+          // The one filter is ours: it takes the home bar away while the hinge under it bends.
+          doubled: root.getAnimations({ subtree: true }).filter(({ effect, transitionProperty }) => transitionProperty !== "filter" && effect.getTiming().duration > 0 && !(effect.pseudoElement === "::after" && getComputedStyle(root, "::after").content === "none") && (effect.target === root || effect.target.closest("[data-phone-sim-status-bar], [data-phone-sim-cutout], [data-phone-sim-home-indicator]"))).map((one) => `${one.transitionProperty ?? one.animationName} of ${one.effect.target.getAttributeNames().join(" ")} ${one.effect.getTiming().duration}`),
         };
       };
       const frames = [look()];
@@ -472,6 +486,8 @@ for (const hold of HOLDS) {
     ok(`${name}: the light frame's own transitions keep still`, frames.every(({ doubled }) => doubled.length === 0), [...new Set(frames.flatMap(({ doubled }) => doubled))]);
     ok(`${name}: its display never goes black`, Math.max(...frames.map(({ dark, seen }) => (seen < 45 ? 0 : dark))) < 0.75, Math.max(...frames.map(({ dark }) => dark)));
     if (duo) ok(`${name}: the cover's camera is only on the cover`, frames.every(({ cutout }, i) => !cutout || i === 0 || frames[i].shape === (name === "shut" ? frames.at(-1) : frames[0]).shape));
+    if (duo) ok(`${name}: the home bar goes while the hinge under it bends`, frames.some(({ home }) => home[0] && home[1] === "opacity(0)") && !frames.at(-1).home[0],[...new Set(frames.map(({ home }) => home.join()))]);
+    await page.waitForTimeout(150); // the home bar's way back
     const left = await page.evaluate(() => [document.querySelectorAll("[data-phone-sim-3d=paper]").length, document.getElementById("phone").getAnimations({ subtree: true }).length]);
     ok(`${name}: nothing is left of it`, left.join() === "0,0", left);
     await done(page);
@@ -708,7 +724,4 @@ for (const [width, height] of [[390, 780], [768, 1000], [1040, 640], [1920, 1080
   await done(page);
 }
 
-await browser.close();
-await server.stop();
-console.log(`${engine}: ${passed} passed, ${failed} failed`);
-process.exit(failed === 0 ? 0 : 1);
+await finish();
