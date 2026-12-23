@@ -3,6 +3,11 @@
 Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the release, and a counter that starts at
 `0` each month.
 
+## 26.12.1 — 2026-12-22
+
+First automated release published from GitHub Actions with npm trusted publishing (OIDC) and SLSA provenance, plus
+GitHub Packages.
+
 ## 26.12.0 — 2026-12-22
 
 First release.
