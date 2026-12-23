@@ -174,13 +174,13 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   /** What the page's present layout was made for; it lags behind `now` while a change of shape is held back. */
   let laid = now;
   let key = "";
-  let named: unknown = null;
+  let named = "";
   /** The phone the frame asks for; the same one while nothing about it changes. */
   const modelNow = (): PhoneModel => {
     const { preset, own, quarter, part, radius, glass, asked } = now;
     const [w, h] = now.shape === laid.shape ? [glass.w, glass.h] : asked;
     const next = [preset, quarter, part, w, h, radius].join();
-    const known = own ?? preset;
+    const known = own === undefined ? preset : JSON.stringify(own); // in words: a page may make the same one anew
     if (next === key && known === named) return to;
     key = next;
     const m = modelOf(preset, { w: quarter === 0 ? w : h, h: quarter === 0 ? h : w, r: radius, cover: part === 0 }, own);
@@ -664,6 +664,9 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
 
   /** Follows whatever changed on the frame or around it. */
   const follow = (): void => {
+    // React writes the attributes first and tells its frame a moment later, which then says so by `phone-sim-change`.
+    const [id, known] = [said("-preset"), frameStateOf(frame)?.preset.id];
+    if (id !== "" && known !== undefined && known !== id) return;
     const was = now;
     now = read();
     settle();
@@ -676,6 +679,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     }
     measure();
     const held = now.shape !== was.shape || now.fold !== was.fold;
+    const before = named;
     const next = modelNow();
     if (next !== to) {
       to = next;
@@ -683,7 +687,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       else {
         from = model;
         built = -1;
-        restart(s.morph, now.preset === was.preset);
+        restart(s.morph, named === before);
         s.show.to = 1;
       }
     }
@@ -703,6 +707,10 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
 
   const watch = new MutationObserver(follow);
   watch.observe(frame, { attributes: true });
+  // What changes in a preset of the page's own need not show in any attribute.
+  frame.addEventListener("phone-sim-change", () => {
+    if (frameStateOf(frame)?.preset !== now.own) follow();
+  }, { signal: life.signal });
   // Whatever sits around the frame can push it; that shows as a change of size, or of who is there.
   const sizes = new ResizeObserver(follow);
   const { parentElement: parent } = frame;
