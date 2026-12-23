@@ -1,0 +1,386 @@
+/* The 3D playground: a lit room in the finish's hue, the phone in its middle, the controls under it. */
+:root {
+  color-scheme: dark;
+  --h: 12;
+  --c: 1;
+  --lit: oklch(0.43 calc(0.15 * var(--c)) var(--h));
+  --wall: oklch(0.25 calc(0.1 * var(--c)) var(--h));
+  --deep: oklch(0.135 calc(0.055 * var(--c)) var(--h));
+  --tint: oklch(0.92 calc(0.045 * var(--c)) var(--h));
+  --soft: oklch(0.8 calc(0.06 * var(--c)) var(--h));
+  --vivid: oklch(0.74 calc(0.15 * var(--c)) var(--h));
+  --strong: oklch(0.5 calc(0.19 * var(--c)) var(--h));
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@property --h {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 12;
+}
+@property --c {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    transition: --h 0.6s ease, --c 0.6s ease;
+  }
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--deep);
+  color: var(--tint);
+  font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+h2,
+h3,
+p {
+  margin: 0;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+:where(button, input, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--vivid);
+  outline-offset: 3px;
+}
+
+/* The stage */
+.stage {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 560px;
+  overflow: hidden;
+  background: radial-gradient(58% 74% at 50% 42%, var(--lit) 0%, color-mix(in oklab, var(--lit) 45%, var(--wall)) 34%, var(--wall) 60%, var(--deep) 100%);
+}
+/* A point the frame is centred on, whatever its size. */
+.place {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 74px);
+  width: 0;
+  height: 0;
+  display: grid;
+  grid-template: 0 / 0;
+  place-items: center;
+}
+.word {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  color: var(--tint);
+  font-size: 20px;
+  font-weight: 650;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .place {
+    transition: scale 0.6s var(--ease);
+  }
+}
+.controls {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 0 16px 18px;
+  pointer-events: none;
+}
+.controls > * {
+  pointer-events: auto;
+}
+.row {
+  display: flex;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 3px;
+  border-radius: 22px;
+  background: color-mix(in oklab, var(--deep) 72%, transparent);
+}
+.row button {
+  flex: none;
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 19px;
+  background: none;
+  color: var(--soft);
+  font-size: 14.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.row button:hover {
+  color: var(--tint);
+}
+.row button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--deep);
+}
+#holds {
+  min-height: 44px;
+}
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 26px;
+  font-size: 14px;
+  color: var(--soft);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.fold:not([inert]) {
+  opacity: 1;
+}
+.fold input {
+  width: 220px;
+  accent-color: var(--tint);
+}
+.fold output {
+  min-width: 42px;
+  color: var(--tint);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.finishes {
+  position: absolute;
+  right: 20px;
+  top: 42%;
+  z-index: 5;
+  display: grid;
+  gap: 2px;
+  translate: 0 -50%;
+}
+@media (max-width: 700px) {
+  .finishes {
+    top: 12px;
+    right: auto;
+    left: 50%;
+    grid-auto-flow: column;
+    translate: -50% 0;
+  }
+  .place {
+    margin-top: 20px;
+  }
+}
+.finishes button {
+  width: 36px;
+  height: 36px;
+  padding: 7px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  transition: box-shadow 0.18s ease;
+}
+.finishes button::before {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(140deg, color-mix(in oklab, var(--m) 62%, white), var(--m) 46%, color-mix(in oklab, var(--m) 66%, black));
+}
+.finishes button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--tint);
+}
+
+/* The page in the phone. It fills the glass and keeps its content clear of the safe area. */
+.app {
+  background: radial-gradient(120% 60% at 18% 0%, var(--strong), transparent 70%), radial-gradient(90% 50% at 100% 100%, color-mix(in oklab, var(--strong) 70%, var(--vivid)), transparent 75%), linear-gradient(170deg, var(--wall), var(--deep));
+  color: #fff;
+}
+.other {
+  color: #fff;
+  background: radial-gradient(90% 60% at 100% 100%, color-mix(in oklab, var(--strong) 70%, var(--vivid)), transparent 75%), linear-gradient(200deg, var(--wall), var(--deep));
+}
+.app {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  container: app / inline-size;
+}
+.app-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: calc(var(--phone-sim-safe-top) + 14px) calc(var(--phone-sim-safe-right) + 16px) calc(var(--phone-sim-safe-bottom) + 16px) calc(var(--phone-sim-safe-left) + 16px);
+}
+.page h3 {
+  font-size: 30px;
+  font-weight: 720;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.page header {
+  padding: 2px 4px 6px;
+}
+.page header p {
+  margin-top: 6px;
+  font-size: 17px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.86);
+}
+.card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 24px;
+  background: rgba(0, 0, 0, 0.32);
+}
+.card b {
+  display: block;
+  font-size: 18px;
+}
+.card span {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.8);
+}
+.card input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 18px;
+}
+.card button,
+.tiles button {
+  border: 0;
+  cursor: pointer;
+}
+.card:not(.tiles) > button {
+  flex: none;
+  min-width: 92px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 20px;
+  background: #fff;
+  color: #000;
+  font-weight: 620;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(58px, 20%), 1fr));
+  gap: 12px 6px;
+}
+.tiles button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 550;
+}
+.tiles i {
+  width: min(58px, 86%);
+  aspect-ratio: 1;
+  border-radius: 18px;
+  background: linear-gradient(150deg, color-mix(in oklab, var(--m) 60%, white), var(--m) 40%, var(--b));
+  box-shadow: 0 0 0 0 #fff;
+  transition: box-shadow 0.25s var(--ease);
+}
+.tiles button[aria-pressed="true"] i {
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 0 4.5px #fff;
+}
+.note {
+  display: block;
+  min-height: 96px;
+}
+@container app (min-width: 560px) {
+  .app-in {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .page header {
+    grid-column: 1 / -1;
+  }
+}
+.pane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 36px 24px 40px 16px;
+}
+.pane strong {
+  margin-bottom: auto;
+  font-size: 120px;
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+.pane p {
+  font-size: 17px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.field {
+  height: 40px;
+  margin-top: 10px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* The shelf */
+.several {
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: 72px 24px 96px;
+}
+.several h2 {
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.several > p {
+  margin-top: 8px;
+  color: var(--soft);
+}
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 28px;
+}
+.slot {
+  position: relative;
+  height: 460px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--wall);
+}
+.slot > .place {
+  top: 50%;
+}
+.slot .app {
+  display: grid;
+  place-content: center;
+  text-align: center;
+}

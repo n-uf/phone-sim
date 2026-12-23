@@ -21,6 +21,7 @@ export default defineConfig({
         edges: resolve(import.meta.dirname, "edges.html"),
         frame: resolve(import.meta.dirname, "frame.html"),
         touch: resolve(import.meta.dirname, "touch.html"),
+        "3d": resolve(import.meta.dirname, "3d.html"),
       },
     },
   },
