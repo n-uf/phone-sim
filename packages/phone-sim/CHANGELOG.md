@@ -3,7 +3,7 @@
 Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the release, and a counter that starts at
 `0` each month.
 
-## Unreleased
+## 26.12.2 — 2026-12-23
 
 **Landscape on the built-in presets looks different, because it was wrong.** It left a blank band on the cutout's side
 only, ran the battery into the rounded corner, and drew a status bar no iPhone shows there. Now both sides keep the same
