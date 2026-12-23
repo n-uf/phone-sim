@@ -48,9 +48,9 @@ export function createHand(springs: Readonly<Record<PhoneAxis, Spring>>, fixed: 
       moved();
     },
     letGo(axis, speed = 0, to) {
-      if (fixed()) return;
       const s = springs[axis];
       s.held = false;
+      if (fixed()) return;
       s.v = still() ? 0 : clamp(speed, FAST);
       s.to = to ?? (axis === "yaw" ? null : clamp(s.x + s.v / FRICTION, REST));
       if (still()) s.x = s.to ??= s.x;

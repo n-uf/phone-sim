@@ -319,6 +319,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       goals.yaw = yaw + 360 * Math.round((s.yaw.x - yaw) / 360); // the short way round
       goals.pitch = pitch;
     }
+    if (fixed()) s.yaw.held = s.pitch.held = false; // it leaves the hand it is in
     for (const [name, x] of Object.entries(goals)) {
       const one = s[name as keyof typeof s];
       if (atOnce) jump(one, x);
