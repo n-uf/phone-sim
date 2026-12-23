@@ -95,7 +95,15 @@ const GROUND = "data-phone-sim-ground";
 /** A display that lets less than this through is dark, and one that hides more than the rest hides everything. */
 const DARK = 0.03;
 
-const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+/** How many phones need a scroller to stay marked. */
+const grounds = new WeakMap<Element, number>();
+const markGround = (el: Element, by: 1 | -1): void => {
+  const phones = (grounds.get(el) ?? 0) + by;
+  grounds.set(el, phones);
+  el.toggleAttribute(GROUND, phones > 0);
+};
+
+const clamp01 =(v: number): number => Math.min(1, Math.max(0, v));
 const still = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The second pane, whose px are those of the half it lies on, turned by `quarter`. */
 const paneOf = (quarter: number, { w, h, q }: Display): Region => ({ x: 0, y: 0, w: (quarter === 0 ? w : h) / q, h: (quarter === 0 ? h : w) / q });
@@ -250,8 +258,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   // They scroll with whatever positions them. A scroller between the two that isn't positioned would leave them behind.
   let ground = frame.parentElement;
   while (ground !== null && ground !== document.body && getComputedStyle(ground).position === "static" && !/auto|scroll|hidden/.test(getComputedStyle(ground).overflow)) ground = ground.parentElement;
-  if (ground === document.body || (ground !== null && getComputedStyle(ground).position !== "static")) ground = null;
-  ground?.setAttribute(GROUND, "");
+  if (ground === document.body || (ground !== null && !ground.hasAttribute(GROUND) && getComputedStyle(ground).position !== "static")) ground = null;
+  if (ground !== null) markGround(ground, 1);
 
   let second: HTMLElement | null = null;
   let guest = false;
@@ -781,7 +789,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       takeSecond(null);
       under.remove();
       over.remove();
-      ground?.removeAttribute(GROUND);
+      if (ground !== null) markGround(ground, -1);
       gl.free();
     },
   };
