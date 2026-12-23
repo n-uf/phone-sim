@@ -1,0 +1,43 @@
+# Settings for nuf (the agent-burst tool), which runs this repository's checks on a rented machine: lint, types, the
+# build, the unit, property and framework tests, the dist check, a pack dry run, the site's tests and build, and the
+# headless browser spec. `runtime` names what the runner brings (Node, pnpm and Chromium's headless shell), so no step
+# installs a tool. Every dependency is public on npmjs.org, and the checks use no secrets and no local services.
+#
+# PHONE_SIM_SPEC_CHROMIUM stays unset: `playwright-core` (the version the lockfile pins) then drives the runner's
+# `chromium-headless-shell`, found through the inherited PLAYWRIGHT_BROWSERS_PATH. The spec still passes
+# `ignoreDefaultArgs: ["--hide-scrollbars"]`, which its scrollbar checks need.
+#
+# Check sets a request can name, with the sum of their step timeouts (each <= 19m, the `ceilings` total):
+#   - `full` (16m): `pnpm check`, then the site's tests and build.
+#   - `pack` (6m): a pack dry run of the library.
+#   - `ci` (19m): the same steps, in the same order, as .github/workflows/ci.yml.
+#   - `browser` (18m): the browser spec (`pnpm spec:browser` builds the library first).
+version: 1
+
+ceilings: { total: 19m }
+
+runtime:
+  node: "22.23.5"
+  pnpm: "10.34.10"
+  playwright_shell: true
+
+env:
+  CI: "1"
+  pnpm_config_manage_package_manager_versions: "false"
+
+checks:
+  full:
+    - { name: install, run: [pnpm, install, --frozen-lockfile], timeout: 3m, proving: false }
+    - { name: check, run: [pnpm, check], timeout: 8m, proving: true }
+    - { name: web-test, run: [pnpm, "web:test"], timeout: 2m, proving: true }
+    - { name: web-build, run: [pnpm, "web:build"], timeout: 3m, proving: true }
+
+  pack:
+    - install
+    - { name: pack, run: [pnpm, --filter, "@n-uf/phone-sim", pack, --dry-run], timeout: 3m, proving: true }
+
+  ci: [install, check, pack, web-test, web-build]
+
+  browser:
+    - install
+    - { name: browser, run: [pnpm, "spec:browser"], timeout: 15m, proving: true }
