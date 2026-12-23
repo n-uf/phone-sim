@@ -1,9 +1,10 @@
 // Builds dist/ one file per source file, so no declaration is shared between entries:
 //   1. tsc: the core, the DOM layer, the motion bridge, the custom element, React and Vue (JS and .d.ts).
 //   2. @sveltejs/package: the Svelte component and action (dist/svelte, TypeScript stripped).
-//   3. The Astro components and their hand-written types, and styles.css, copied as they are.
+//   3. The Astro components and their hand-written types, copied as they are, and styles.css without its comments and
+//      needless spaces: a site may deliver it as it is.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,7 +22,17 @@ mkdirSync(join(dist, "astro"), { recursive: true });
 for (const file of readdirSync(join(root, "src/astro"))) {
   if (file.endsWith(".astro") || file.endsWith(".d.ts")) cpSync(join(root, "src/astro", file), join(dist, "astro", file));
 }
-cpSync(join(root, "src/styles.css"), join(dist, "styles.css"));
+
+/** CSS on one line. Spaces stay where they mean something: between selectors and words, and around `+` and `-`. */
+const squeezeCss = (css) =>
+  css
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\s+/g, " ")
+    .replace(/ ?([{};,>]) ?/g, "$1")
+    .replace(/([(:]) | (?=\))/g, "$1")
+    .replace(/;}/g, "}")
+    .trim();
+writeFileSync(join(dist, "styles.css"), `${squeezeCss(readFileSync(join(root, "src/styles.css"), "utf8"))}\n`);
 
 for (const required of ["index.js", "svelte/index.js", "svelte/PhoneSim.svelte", "astro/PhoneSim.astro", "styles.css"]) {
   if (!existsSync(join(dist, required))) throw new Error(`build: dist/${required} is missing`);
