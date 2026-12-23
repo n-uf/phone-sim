@@ -133,7 +133,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
   let click: "tap" | "drag" | null = null;
   /** What moves by itself, or is held still by the finger that caught it. */
   const pans = new Set<Pan>();
-  let held: Pan | null = null;
+  const held = new Set<Pan>();
   /** The last pointer was a mouse, so the mouse events are its own and not made of a finger or a pen. */
   let mouse = true;
   /** A press is under way that stays the mouse's own: in a field, on a scrollbar, with another button. */
@@ -158,8 +158,17 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
   const hush = (event: Event): void => event.stopImmediatePropagation();
   const atRest = (pan: Pan): void => {
     pans.delete(pan);
-    if (held === pan) held = null;
+    held.delete(pan);
   };
+  /** What the finger caught goes on: it springs back, snaps, or stays. */
+  const free = (): void => {
+    for (const pan of held) {
+      held.delete(pan);
+      pan.release({ x: 0, y: 0 });
+    }
+  };
+  /** The press has ended, by itself or through a listener of the page. */
+  const over = (p: Press): boolean => press !== p || p.phase === "spent";
 
   /** `touchstart`, once the page has heard the browser's `pointerdown`. */
   const begin = (p: Press): void => {
@@ -190,8 +199,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
   const letGo = (p: Press, speed: Vec): void => {
     p.pan?.release(speed);
     p.pan = null;
-    if (held !== null) held.release({ x: 0, y: 0 });
-    held = null;
+    free();
   };
 
   /** The page hears that the press was taken away; the button may still be down. */
@@ -218,6 +226,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
   /** The button is up, or was lost. Its click comes in this same turn. */
   const end = (p: Press, tap: boolean): void => {
     press = null;
+    p.on.removeEventListener("pointerdown", watchPress);
     click = tap ? "tap" : "drag";
     safely(() => {
       if (edge.hasPointerCapture(p.id)) edge.releasePointerCapture(p.id);
@@ -252,7 +261,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     const along = (axis: Axis): boolean => steps[index]!.room[axis] !== null && (mayPan(steps, axis, -1) || mayPan(steps, axis, 1));
     const both = isSlanted(travel);
     const axes = { x: main === "x" || (both && along("x")), y: main === "y" || (both && along("y")) };
-    if (held?.el === box.el) held.stop();
+    for (const pan of held) if (pan.el === box.el) pan.stop();
     p.pan = startPan(box, axes, view, atRest);
     pans.add(p.pan);
     pull(p);
@@ -268,7 +277,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       caught = true;
       if (mouse && event.button === 0) {
         pan.hold();
-        held = pan;
+        held.add(pan);
       } else pan.stop();
     }
     if (!mouse) return spot.hide();
@@ -281,8 +290,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     const on = inner(event);
     const from = local(event);
     if (from === null || within.some((node) => isElement(node) && node.matches(FIELDS)) || onScrollbar(on, event, view)) {
-      held?.release({ x: 0, y: 0 });
-      return;
+      return free();
     }
     native = false;
     relabel(event);
@@ -311,8 +319,9 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     spot.at(event.clientX, event.clientY, true, on);
     cross("pointer", null, on, edge, event, view);
     safely(() => on.setPointerCapture(event.pointerId));
-    // The mouse swipe listens on the window from its own `pointerdown` on: the finger's listeners go after those.
-    if (hasSwipe(within)) on.addEventListener("pointerdown", watchPress, { capture: true, once: true, signal: life.signal });
+    // The mouse swipe listens on the window from its own `pointerdown` on, a capturing one: the finger's listeners go after
+    // those. Not capturing here, because on the target itself one more of those would only hear the next press.
+    if (hasSwipe(within)) on.addEventListener("pointerdown", watchPress, { once: true, signal: life.signal });
     else watchPress();
     // The browser sends no `mousedown` after a `pointerdown` the page prevented.
     view.setTimeout(() => {
@@ -346,7 +355,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     }
     onto(p, at);
     sendPointer(at, "pointermove", event, view);
-    if (press !== p) return;
+    if (over(p)) return;
     if (p.phase === "tap") {
       const screen = { x: event.clientX - p.down.clientX, y: event.clientY - p.down.clientY };
       const travel = { x: p.point.x - p.from.x, y: p.point.y - p.from.y };
@@ -356,12 +365,12 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       p.origin = { x: p.from.x + slop.x, y: p.from.y + slop.y };
       // As under a pressed mouse: Escape is then this page's to hear, not first that of a page around it.
       if (!doc.hasFocus()) view.focus();
-      if (press !== p) return;
+      if (over(p)) return;
     }
-    const free = sendTouch(p.on, "touchmove", event, view, !p.settled);
-    if (press !== p || p.phase !== "page" || p.settled) return;
+    const allowed = sendTouch(p.on, "touchmove", event, view, !p.settled);
+    if (over(p) || p.phase !== "page" || p.settled) return;
     // The page may hold the scrolling back for a while; it then begins from the last point it was held at.
-    if (!free || p.refused) p.origin = p.point;
+    if (!allowed || p.refused) p.origin = p.point;
     else {
       p.settled = true;
       if (!p.claimed) scroll(p, at);
@@ -407,8 +416,8 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       const still = p.phase === "tap";
       p.phase = "up";
       leave(p, "pointerup", inner(event));
-      const free = sendTouch(p.on, "touchend", event, view, !p.settled);
-      tap = still && free && press === p && !p.refused && !p.caught && !p.claimed;
+      const allowed = sendTouch(p.on, "touchend", event, view, !p.settled);
+      tap = still && allowed && press === p && !p.refused && !p.caught && !p.claimed;
       letGo(p, { x: 0, y: 0 });
       if (tap) tapped(p);
     }
@@ -481,6 +490,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
   /** Listens on the window, and on those around it, for as long as the press lasts. */
   const watchPress = (): void => {
     const p = press;
+    p?.on.removeEventListener("pointerdown", watchPress);
     if (p === null || watch !== null) return;
     watch = new AbortController();
     const once = { capture: true, signal: watch.signal };
@@ -534,7 +544,6 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
   const stop = (): void => {
     if (press !== null) cancel(press);
     for (const pan of pans) pan.stop();
-    held = null;
     spot.hide();
   };
   const finger: Finger = {
