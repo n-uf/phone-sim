@@ -59,8 +59,8 @@ It works with React 18 and 19. `header` is drawn under the status bar while the 
 import { useRef } from "react";
 import { useMouseSwipe } from "@n-uf/phone-sim/react";
 
-export function Pager({ onSwipe }) {
-  const ref = useRef(null);
+export function Pager({ onSwipe }: { onSwipe: (direction: -1 | 1) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
   useMouseSwipe(ref, { sink: { onEnd: ({ direction }) => onSwipe(direction) } });
   return <div ref={ref}>…</div>;
 }
