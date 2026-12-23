@@ -78,6 +78,8 @@
   let controller: FrameController | null = null;
   $effect(() => {
     const next = options;
+    // A new `style` replaces the whole attribute, and with it the scale that `fit="scale"` wrote there.
+    void rootStyle;
     if (element == null) return;
     controller ??= createFrameController(element);
     controller.update(next);
