@@ -10,7 +10,7 @@ export const ORG_URL = "https://n-uf.com";
 export const LICENSE_URL = `${REPO}/blob/main/LICENSE`;
 
 /** Added to the addresses of the icons and the share image: raise it when scripts/render-og.mjs draws new ones. */
-export const ASSET_VERSION = "?v=1";
+export const ASSET_VERSION = "?v=2";
 export const OG_IMAGE = `${SITE}/og.png${ASSET_VERSION}`;
 
 /** The home page's description, also the package's in structured data and llms.txt. 120 to 155 characters. */
