@@ -127,6 +127,15 @@
   transition-property: inset, width, height, margin, padding, border-radius, opacity, visibility;
   transition-behavior: allow-discrete;
 }
+/* While the hinge under it bends, the home bar is away. */
+[data-phone-sim-weight="3d"][data-phone-sim-weight="3d"] > [data-phone-sim-home-indicator] {
+  transition-property: inset, width, height, margin, padding, border-radius, opacity, visibility, filter;
+  transition-duration: 0s, 0s, 0s, 0s, 0s, 0s, 0s, 0s, 100ms;
+  transition-delay: 130ms, 130ms, 130ms, 130ms, 130ms, 130ms, 130ms, 130ms, 0s;
+}
+[data-phone-sim-across] > [data-phone-sim-home-indicator] {
+  filter: opacity(0);
+}
 [data-phone-sim-3d="paper"] {
   max-width: none;
   max-height: none;

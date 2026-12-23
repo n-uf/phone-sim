@@ -92,6 +92,7 @@ const FLAT = 180;
 const BENT = 166;
 const SHOWN = "data-phone-sim-shown";
 const GROUND = "data-phone-sim-ground";
+const ACROSS = "data-phone-sim-across";
 /** A display that lets less than this through is dark, and one that hides more than the rest hides everything. */
 const DARK = 0.03;
 
@@ -517,6 +518,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       wall?.el.remove();
       wall = null;
     }
+    // The home bar lies across the hinge then, and goes for as long.
+    frame.toggleAttribute(ACROSS, folds && part === 2 && flat < 0.9);
     // With the page on the cover the left half lies over the right one, and so does the page over what is there.
     if (part === 0 && wall !== null && wall.el.parentElement === over) under.append(wall.el);
 
@@ -677,6 +680,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       moving = false;
       takeApart(false);
       second?.removeAttribute(SHOWN);
+      frame.removeAttribute(ACROSS);
       clean(frame);
     }
     say();
