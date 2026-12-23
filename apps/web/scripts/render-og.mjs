@@ -13,6 +13,7 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { hex, SITE_COLOUR } from "../src/lib/colour.mjs";
 
 const app = fileURLToPath(new URL("..", import.meta.url));
 const out = join(app, "public");
@@ -30,12 +31,14 @@ function findChromium() {
     .find((path) => existsSync(path));
 }
 
-const ACCENT = "#2563eb";
+const { lit, wall, deep, line, tint, soft, vivid, strong } = SITE_COLOUR;
+/** Halfway between the two accents: a tab bar can be white or near black, and this reads 4 to 1 on both. */
+const ICON = hex(0.62, 0.2, 12);
 
 /** The mark: a phone outline in a 32x32 box. `stroke` is wider for the smallest sizes. */
-const mark = (stroke = 2.6) => {
+const mark = (stroke = 2.6, colour = ICON) => {
   const inset = 1 + stroke / 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none"><rect x="${6 + inset}" y="${inset}" width="${20 - 2 * inset}" height="${32 - 2 * inset}" rx="4.4" stroke="${ACCENT}" stroke-width="${stroke}"/><rect x="12.8" y="5.6" width="6.4" height="2.4" rx="1.2" fill="${ACCENT}"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none"><rect x="${6 + inset}" y="${inset}" width="${20 - 2 * inset}" height="${32 - 2 * inset}" rx="4.4" stroke="${colour}" stroke-width="${stroke}"/><rect x="12.8" y="5.6" width="6.4" height="2.4" rx="1.2" fill="${colour}"/></svg>`;
 };
 
 /** An .ico file holding PNG images. */
@@ -59,32 +62,36 @@ function ico(images) {
 
 const share = `<!doctype html><meta charset="utf-8"><style>
   * { box-sizing: border-box; margin: 0; }
-  body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #f1f0ec radial-gradient(rgba(20, 21, 24, 0.13) 1.5px, transparent 1.5px) 0 0 / 24px 24px; color: #141518; font-family: ui-sans-serif, system-ui, sans-serif; }
-  .card { position: absolute; left: 56px; top: 56px; width: 700px; height: 518px; padding: 48px 52px; border: 1.5px solid #e3e1da; border-radius: 24px; background: #fafaf8; display: flex; flex-direction: column; }
+  body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: radial-gradient(660px 600px at 958px 300px, ${lit}, color-mix(in oklab, ${lit} 45%, ${wall}) 36%, ${wall} 62%, ${deep}); color: ${tint}; font-family: ui-sans-serif, system-ui, sans-serif; }
+  .text { position: absolute; left: 72px; top: 64px; width: 700px; height: 502px; display: flex; flex-direction: column; }
   .name { display: flex; align-items: center; gap: 14px; font-size: 32px; font-weight: 650; letter-spacing: -0.01em; }
   .name svg { width: 46px; height: 46px; margin-left: -8px; }
-  h1 { margin-top: auto; font-size: 64px; line-height: 1.08; letter-spacing: -0.032em; font-weight: 700; }
-  p { margin-top: 24px; font-size: 25px; line-height: 1.42; color: #474c56; }
-  .host { display: block; margin-top: 6px; color: #636b77; font-size: 22px; }
-  .phone { position: absolute; left: 812px; top: 44px; }
+  h1 { margin-top: auto; font-size: 68px; line-height: 1.06; letter-spacing: -0.034em; font-weight: 700; text-wrap: balance; }
+  p { margin-top: 26px; font-size: 25px; line-height: 1.42; color: ${soft}; }
+  .host { display: block; margin-top: 6px; font-size: 22px; }
+  .phone { position: absolute; left: 792px; top: 35px; }
 </style>
-<div class="card">
-  <div class="name">${mark()}phone-sim</div>
+<div class="text">
+  <div class="name">${mark(2.2, tint)}phone-sim</div>
   <h1>CSS phone frame for web pages, with mouse swipe</h1>
   <p>One package for HTML, React, Vue, Svelte and Astro<span class="host">phone-sim.n-uf.com</span></p>
 </div>
-<svg class="phone" width="332" height="560" viewBox="0 0 332 560" fill="none" stroke="${ACCENT}" stroke-width="3">
-  <rect x="32" y="8" width="268" height="544" rx="44" fill="#ffffff" stroke-width="4"/>
-  <rect x="124" y="24" width="84" height="25" rx="12.5" fill="#141518" stroke="none"/>
-  <rect x="116" y="534" width="100" height="5" rx="2.5" fill="#141518" stroke="none"/>
-  <g stroke="#c9c6bc" stroke-width="2.5">
-    <rect x="52" y="78" width="228" height="176" rx="18" fill="#f4f3ef"/>
-    <rect x="52" y="272" width="106" height="92" rx="14"/>
-    <rect x="174" y="272" width="106" height="92" rx="14"/>
-    <path d="M56 396H276M56 424H236" stroke-linecap="round" stroke-width="8" stroke="#e3e1da"/>
+<svg class="phone" width="332" height="560" viewBox="0 0 332 560" fill="none" stroke="${tint}" stroke-width="2">
+  <defs>
+    <linearGradient id="screen" x1="0.1" y1="0" x2="0.5" y2="1"><stop stop-color="${strong}"/><stop offset="0.5" stop-color="${wall}"/><stop offset="1" stop-color="${deep}"/></linearGradient>
+    <linearGradient id="picture" x1="0" y1="0" x2="1" y2="0.7"><stop stop-color="#ffffff"/><stop offset="0.36" stop-color="${vivid}"/><stop offset="1" stop-color="${strong}"/></linearGradient>
+  </defs>
+  <rect x="32" y="8" width="268" height="544" rx="46" fill="url(#screen)" stroke-width="2.5"/>
+  <rect x="124" y="25" width="84" height="25" rx="12.5" fill="#000000" stroke="none"/>
+  <rect x="116" y="533" width="100" height="4" rx="2" fill="${tint}" stroke="none"/>
+  <rect x="54" y="80" width="224" height="172" rx="20" fill="url(#picture)" stroke="none"/>
+  <g stroke="${line}">
+    <rect x="55" y="273" width="104" height="90" rx="16"/>
+    <rect x="173" y="273" width="104" height="90" rx="16"/>
+    <path d="M55 396H277M55 430H277"/>
   </g>
-  <path d="M222 166H112M134 144L112 166L134 188" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-  <g stroke="none"><rect x="140" y="482" width="28" height="9" rx="4.5" fill="${ACCENT}"/><circle cx="182" cy="486.5" r="4.5" fill="#c9c6bc"/><circle cx="198" cy="486.5" r="4.5" fill="#c9c6bc"/></g>
+  <path d="M221 166H111M133 144L111 166L133 188" stroke="${deep}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <g stroke="none"><rect x="140" y="482" width="28" height="8" rx="4" fill="${tint}"/><circle cx="182" cy="486" r="4" fill="${line}"/><circle cx="198" cy="486" r="4" fill="${line}"/></g>
 </svg>`;
 
 mkdirSync(out, { recursive: true });
@@ -106,7 +113,7 @@ try {
     { size: 48, png: files["favicon-48.png"] },
   ]);
   // a home screen shows this one as a filled square
-  files["apple-touch-icon.png"] = await draw(`<style>*{margin:0}body{display:grid;place-items:center;height:180px;background:#fafaf8}svg{width:124px}</style>${mark()}`, 180, 180);
+  files["apple-touch-icon.png"] = await draw(`<style>*{margin:0}body{display:grid;place-items:center;height:180px;background:radial-gradient(circle at 34% 22%,${lit},${wall} 78%)}svg{width:124px}</style>${mark(2.2, tint)}`, 180, 180);
   files["og.png"] = await draw(share, 1200, 630);
   for (const [name, data] of Object.entries(files)) {
     writeFileSync(join(out, name), data);
