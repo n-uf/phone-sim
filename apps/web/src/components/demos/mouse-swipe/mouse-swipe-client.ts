@@ -130,7 +130,7 @@ function initDemo(root: HTMLElement): void {
   phone.addEventListener(
     "pointerdown",
     (event) => {
-      if (event.button !== 0) return;
+      if (event.pointerType !== "mouse" || event.button !== 0) return;
       const target = event.target instanceof Element ? event.target : null;
       const mine = { kind: pressKind(target, { codeKept: codeToggle.checked }), x: event.clientX, y: event.clientY, swiped: false };
       press = mine;

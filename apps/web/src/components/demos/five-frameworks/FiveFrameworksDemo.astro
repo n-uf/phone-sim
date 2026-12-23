@@ -73,14 +73,15 @@ const { id = "five-frameworks", label = "Renderer" } = Astro.props;
 
   for (const switcher of document.querySelectorAll("[data-ff-switcher]")) {
     const tabs = Array.from(switcher.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const panels = Array.from(switcher.querySelectorAll<HTMLElement>(':scope > [role="tabpanel"]'));
     const select = (chosen: HTMLButtonElement): void => {
-      for (const tab of tabs) {
+      tabs.forEach((tab, i) => {
         const on = tab === chosen;
         tab.setAttribute("aria-selected", String(on));
         tab.tabIndex = on ? 0 : -1;
-        const panel = document.getElementById(tab.getAttribute("aria-controls") ?? "");
-        if (panel !== null) panel.hidden = !on;
-      }
+        const panel = panels[i];
+        if (panel !== undefined) panel.hidden = !on;
+      });
     };
     tabs.forEach((tab, index) => {
       tab.addEventListener("click", () => select(tab));

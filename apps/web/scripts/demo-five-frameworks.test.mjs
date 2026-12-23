@@ -132,3 +132,9 @@ test("the light DOM report names what querySelector found", () => {
 test("the shared screen has something to show", () => {
   assert.ok(SCREEN.title && SCREEN.action && SCREEN.rows.length > 0);
 });
+
+test("server-rendered phone-sim frames are never hidden by the undefined-element reveal", () => {
+  const css = demo("demo.css");
+  assert.match(css, /\.ff-stage > phone-sim:not\(:defined\):not\(\[data-phone-sim\]\)/);
+  assert.doesNotMatch(css, /\.ff-stage > phone-sim:not\(:defined\)\s*\{/);
+});

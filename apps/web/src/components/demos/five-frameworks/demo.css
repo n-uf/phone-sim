@@ -378,8 +378,8 @@
   }
 }
 
-/* Until `<phone-sim>` is defined it has no frame: keep it unseen, and show it anyway if the script never runs. */
-.ff-stage > phone-sim:not(:defined) {
+/* Until `<phone-sim>` is defined it has no frame (unless server-rendered with `data-phone-sim`): keep it unseen, and show it anyway if the script never runs. */
+.ff-stage > phone-sim:not(:defined):not([data-phone-sim]) {
   animation: ff-reveal 1ms linear 2s both;
 }
 
