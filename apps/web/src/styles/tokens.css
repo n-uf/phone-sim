@@ -1,0 +1,83 @@
+/* The site's colours, light and dark. The theme follows the system until the header's toggle sets `data-theme`. */
+:root {
+  --site-bg: #fafaf8;
+  --site-elev: #ffffff;
+  --site-stage: #f1f0ec;
+  --site-dot: rgba(20, 21, 24, 0.11);
+  --site-ink: #141518;
+  --site-copy: #474c56;
+  --site-muted: #636b77;
+  --site-border: #e3e1da;
+  --site-accent: #2563eb;
+  --site-accent-soft: rgba(37, 99, 235, 0.09);
+  --site-accent-ink: #1d4ed8;
+  --site-on-accent: #ffffff;
+  --site-code-bg: #f4f3ef;
+  --site-phone-border: rgba(20, 21, 24, 0.24);
+  --site-scheme: light;
+  --phone-sim-cutout-ring: transparent;
+  --demo-cutout-ring: transparent;
+  --site-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --site-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --site-bg: #0c0d10;
+    --site-elev: #14161b;
+    --site-stage: #111318;
+    --site-dot: rgba(242, 242, 240, 0.11);
+    --site-ink: #f2f2f0;
+    --site-copy: #b8bcc4;
+    --site-muted: #848b98;
+    --site-border: #23262e;
+    --site-accent: #60a5fa;
+    --site-accent-soft: rgba(96, 165, 250, 0.14);
+    --site-accent-ink: #93c5fd;
+    --site-on-accent: #0c0d10;
+    --site-code-bg: #15181e;
+    --site-phone-border: rgba(242, 242, 240, 0.22);
+    --site-scheme: dark;
+    --phone-sim-cutout-ring: rgba(255, 255, 255, 0.22);
+    --demo-cutout-ring: rgba(255, 255, 255, 0.22);
+  }
+}
+
+:root[data-theme="dark"] {
+  --site-bg: #0c0d10;
+  --site-elev: #14161b;
+  --site-stage: #111318;
+  --site-dot: rgba(242, 242, 240, 0.11);
+  --site-ink: #f2f2f0;
+  --site-copy: #b8bcc4;
+  --site-muted: #848b98;
+  --site-border: #23262e;
+  --site-accent: #60a5fa;
+  --site-accent-soft: rgba(96, 165, 250, 0.14);
+  --site-accent-ink: #93c5fd;
+  --site-on-accent: #0c0d10;
+  --site-code-bg: #15181e;
+  --site-phone-border: rgba(242, 242, 240, 0.22);
+  --site-scheme: dark;
+  --phone-sim-cutout-ring: rgba(255, 255, 255, 0.22);
+  --demo-cutout-ring: rgba(255, 255, 255, 0.22);
+}
+
+:root {
+  color-scheme: var(--site-scheme);
+
+  /* What the live demos read (each demo.css names its own `--demo-*` properties). */
+  --demo-bg: var(--site-elev);
+  --demo-panel: var(--site-elev);
+  --demo-ink: var(--site-ink);
+  --demo-muted: var(--site-muted);
+  --demo-line: var(--site-border);
+  --demo-border: var(--site-border);
+  --demo-surface: var(--site-code-bg);
+  --demo-code-bg: var(--site-code-bg);
+  --demo-accent: var(--site-accent);
+  --demo-accent-ink: var(--site-on-accent);
+  --demo-frame-color: var(--site-phone-border);
+  --demo-radius: 12px;
+  --demo-color-scheme: var(--site-scheme);
+}

@@ -21,8 +21,14 @@ export default defineConfig({
     react(),
     vue(),
     svelte(),
-    sitemap({ filter: (page) => !drafts.has(page), serialize: lastmodSerialize(lastmod) }),
+    // the pages under /examples/ are shown inside the demos' iframes, not found by search
+    sitemap({ filter: (page) => !drafts.has(page) && !page.startsWith(`${SITE}/examples/`), serialize: lastmodSerialize(lastmod) }),
   ],
+  // straight quotes stay as written, and code carries the colours of both themes (src/styles/site.css picks one)
+  markdown: {
+    smartypants: false,
+    shikiConfig: { themes: { light: "github-light-default", dark: "github-dark-default" }, defaultColor: false },
+  },
   build: { inlineStylesheets: "always" },
   devToolbar: { enabled: false },
 });

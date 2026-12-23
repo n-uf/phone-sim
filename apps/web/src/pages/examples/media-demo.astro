@@ -1,0 +1,44 @@
+---
+// The page inside the iframe of the docs preview demo. It has no header or footer, and stays out of search results, the
+// sitemap and llms.txt.
+import MediaCard from "../../components/demos/use-cases/MediaCard.astro";
+import ThemeBoot from "../../components/ThemeBoot.astro";
+import { ASSET_VERSION, OG_IMAGE } from "../../lib/site.mjs";
+import "../../styles/tokens.css";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <ThemeBoot />
+    <title>Responsive demo page</title>
+    <meta name="description" content="A small page whose layout depends on a media query, shown inside a phone frame on phone-sim.n-uf.com." />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href={`/favicon.svg${ASSET_VERSION}`} type="image/svg+xml" />
+    <meta property="og:image" content={OG_IMAGE} />
+    <meta name="twitter:image" content={OG_IMAGE} />
+  </head>
+  <body>
+    <main><MediaCard heading="h1" /></main>
+  </body>
+</html>
+
+<style is:global>
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background: var(--site-elev);
+  }
+
+  main {
+    max-width: 900px;
+    margin-inline: auto;
+  }
+</style>

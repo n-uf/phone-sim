@@ -102,7 +102,10 @@ test("the Astro config has the three integrations and keeps the site's settings"
   assert.equal(config.trailingSlash, "always");
   assert.deepEqual(config.build, { inlineStylesheets: "always" });
   assert.deepEqual(config.devToolbar, { enabled: false });
-  assert.match(read("astro.config.mjs"), /sitemap\(\{ filter: \(page\) => !drafts\.has\(page\), serialize: lastmodSerialize\(lastmod\) \}\)/);
+  assert.match(
+    read("astro.config.mjs"),
+    /sitemap\(\{ filter: \(page\) => !drafts\.has\(page\) && !page\.startsWith\(`\$\{SITE\}\/examples\/`\), serialize: lastmodSerialize\(lastmod\) \}\)/,
+  );
 });
 
 test("the site runs the frameworks at the versions the package is checked with", () => {

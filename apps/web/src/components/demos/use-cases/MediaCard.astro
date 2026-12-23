@@ -1,0 +1,173 @@
+---
+// A small responsive page: three columns on a wide viewport, one column up to 500 px, by a media query alone. The docs
+// preview demo shows it directly in a frame, and /examples/media-demo/ is the same markup as a page of its own.
+interface Props {
+  /** "h1" on the page of its own, plain text inside another page */
+  heading?: "h1" | "p";
+}
+const { heading: Heading = "p" } = Astro.props;
+---
+
+<div class="media-card">
+  <div class="media-tag"><span class="wide">Wide layout</span><span class="narrow">Narrow layout</span></div>
+  <Heading class="media-title">Harbour walk</Heading>
+  <div class="media-grid">
+    <svg class="media-art" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect class="sky" width="160" height="100"></rect>
+      <circle class="sun" cx="118" cy="34" r="13"></circle>
+      <path class="hill" d="M0 66 L38 40 L72 64 L104 46 L160 70 V100 H0 Z"></path>
+      <path class="sea" d="M0 78 H160 V100 H0 Z"></path>
+    </svg>
+    <div class="media-text">
+      <strong>Two hours by the sea</strong>
+      <span>Start at the north gate, pass the lighthouse and end at the market.</span>
+    </div>
+    <div class="media-side">
+      <span>5.2 km</span>
+      <span>Easy</span>
+      <span>Free</span>
+    </div>
+  </div>
+  <div class="media-query">
+    <code>max-width: 500px</code>
+    <span class="wide">doesn't match</span><span class="narrow">matches</span>
+  </div>
+</div>
+
+<style>
+  .media-card {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    padding: 16px;
+    overflow: hidden auto;
+    color: var(--site-ink);
+    font: 15px/1.45 var(--site-sans);
+    text-align: left;
+  }
+
+  .media-card > * {
+    flex: none;
+  }
+
+  .media-tag {
+    width: fit-content;
+    padding: 2px 10px;
+    border-radius: 99px;
+    background: var(--site-accent-soft);
+    color: var(--site-accent-ink);
+    font: 500 12.5px/1.6 var(--site-mono);
+  }
+
+  .media-title {
+    margin: 0;
+    font-size: 25px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  .media-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+  }
+
+  .media-art {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 150px;
+    border-radius: 10px;
+  }
+
+  .sky {
+    fill: var(--site-accent-soft);
+  }
+
+  .sun {
+    fill: var(--site-accent);
+    opacity: 0.55;
+  }
+
+  .hill {
+    fill: var(--site-muted);
+    opacity: 0.4;
+  }
+
+  .sea {
+    fill: var(--site-accent);
+    opacity: 0.75;
+  }
+
+  .media-text {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+  }
+
+  .media-text span {
+    color: var(--site-copy);
+  }
+
+  .media-side {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+  }
+
+  .media-side span {
+    padding: 7px 10px;
+    border: 1px solid var(--site-border);
+    border-radius: 8px;
+    font-size: 14px;
+    text-align: center;
+  }
+
+  .media-query {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--site-border);
+    color: var(--site-copy);
+    font-size: 14px;
+  }
+
+  .media-query code {
+    font: 13px/1.6 var(--site-mono);
+  }
+
+  .narrow {
+    display: none;
+  }
+
+  @media (max-width: 500px) {
+    .wide {
+      display: none;
+    }
+
+    .narrow {
+      display: inline;
+    }
+
+    .media-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    .media-art {
+      height: 180px;
+    }
+
+    .media-text strong {
+      font-size: 18px;
+    }
+
+    .media-side {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>

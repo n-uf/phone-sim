@@ -9,8 +9,6 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HASHED = new Set([
-  "e3af796382941ee4",
-  "d0c3ef1607e354e5",
   "40108bfe5126f405",
   "5a43c676311a072e",
   "8b6ed0d0b4b5638c",

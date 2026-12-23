@@ -36,10 +36,12 @@ function initDemo(root: HTMLElement): void {
   const prev = find<HTMLButtonElement>(root, "[data-demo-prev]");
   const next = find<HTMLButtonElement>(root, "[data-demo-next]");
   const tap = find<HTMLButtonElement>(root, "[data-demo-tap]");
-  const codeToggle = find<HTMLInputElement>(root, "[data-demo-code-toggle]");
   const pageReadout = find(root, "[data-demo-page-readout]");
   const gesture = find(root, "[data-demo-gesture]");
-  const tapsReadout = find(root, "[data-demo-taps]");
+  // Only the demo without the phone buttons has these two; the buttons are only in the other one.
+  const codeToggle = root.querySelector<HTMLInputElement>("[data-demo-code-toggle]");
+  const tapsReadout = root.querySelector<HTMLElement>("[data-demo-taps]");
+  const presets = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-demo-preset]"));
 
   let index = 0;
   let taps = 0;
@@ -132,7 +134,7 @@ function initDemo(root: HTMLElement): void {
     (event) => {
       if (event.pointerType !== "mouse" || event.button !== 0) return;
       const target = event.target instanceof Element ? event.target : null;
-      const mine = { kind: pressKind(target, { codeKept: codeToggle.checked }), x: event.clientX, y: event.clientY, swiped: false };
+      const mine = { kind: pressKind(target, { codeKept: codeToggle?.checked ?? false }), x: event.clientX, y: event.clientY, swiped: false };
       press = mine;
       const done = new AbortController();
       window.addEventListener(
@@ -161,16 +163,31 @@ function initDemo(root: HTMLElement): void {
   tap.addEventListener("click", () => {
     taps += 1;
     find(tap, "[data-demo-count]").textContent = String(taps);
-    tapsReadout.textContent = String(taps);
+    if (tapsReadout !== null) tapsReadout.textContent = String(taps);
   });
 
   /* The production tip: keep inline code's drags native, and say so with the cursor. */
-  const applyCodeToggle = (): void => {
-    phone.exclusions = codeToggle.checked ? { selector: "code" } : undefined;
-    root.toggleAttribute("data-code-native", codeToggle.checked);
-  };
-  codeToggle.addEventListener("change", applyCodeToggle);
-  applyCodeToggle();
+  if (codeToggle !== null) {
+    const applyCodeToggle = (): void => {
+      phone.exclusions = codeToggle.checked ? { selector: "code" } : undefined;
+      root.toggleAttribute("data-code-native", codeToggle.checked);
+    };
+    codeToggle.addEventListener("change", applyCodeToggle);
+    applyCodeToggle();
+  }
+
+  /* The phone buttons: only the frame's `preset` changes, so the page, the taps and the field stay as they are. */
+  for (const button of presets) {
+    button.addEventListener("click", () => {
+      const id = button.dataset.demoPreset ?? "";
+      if (phone.getAttribute("preset") === id) return;
+      phone.setAttribute("preset", id);
+      for (const other of presets) other.setAttribute("aria-pressed", String(other === button));
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        phone.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+      }
+    });
+  }
 
   /* The kept card: its own drag moves the pin. */
   const card = find(root, "[data-demo-keep]");

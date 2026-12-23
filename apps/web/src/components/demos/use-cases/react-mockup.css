@@ -1,0 +1,303 @@
+/* The React use case's demo. Every class starts with `rm`; colours come from the site's tokens. */
+.rm {
+  --rm-ms: 220ms;
+  --rm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  justify-items: center;
+  padding: 20px 24px;
+  color: var(--site-ink);
+  font: 15px/1.45 var(--site-sans);
+}
+
+.rm button {
+  margin: 0;
+  border: 1px solid var(--site-border);
+  background: var(--site-elev);
+  color: var(--site-ink);
+  font: 500 14px/1.3 var(--site-sans);
+  cursor: pointer;
+  transition:
+    background-color var(--rm-ms) ease,
+    border-color var(--rm-ms) ease,
+    color var(--rm-ms) ease;
+}
+
+.rm button:hover {
+  border-color: var(--site-accent);
+}
+
+.rm-controls,
+.rm-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.rm-controls {
+  gap: 10px 20px;
+}
+
+.rm .rm-preset {
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 8px;
+  font: 500 13px/1.3 var(--site-mono);
+}
+
+/* Choosing changes colours only, so nothing moves. */
+.rm .rm-preset[aria-pressed="true"] {
+  border-color: var(--site-accent);
+  background: var(--site-accent);
+  color: var(--site-on-accent);
+}
+
+.rm .rm-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 99px;
+}
+
+.rm-switch {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: 99px;
+  background: var(--site-muted);
+  transition: background-color var(--rm-ms) ease;
+}
+
+.rm-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 99px;
+  background: var(--site-elev);
+  transition: transform var(--rm-ms) var(--rm-ease);
+}
+
+[aria-pressed="true"] > .rm-switch {
+  background: var(--site-accent);
+}
+
+[aria-pressed="true"] > .rm-switch::after {
+  transform: translateX(12px);
+}
+
+/* The stage keeps its height, whichever phone is in it and with the frame off. */
+.rm-slot {
+  --phone-sim-bg: var(--site-elev);
+  --phone-sim-ink: var(--site-ink);
+  --phone-sim-border-color: var(--site-phone-border);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 660px;
+}
+
+.rm-phone {
+  transition:
+    width var(--rm-ms) var(--rm-ease),
+    height var(--rm-ms) var(--rm-ease),
+    border-radius var(--rm-ms) var(--rm-ease);
+}
+
+.rm-phone[data-phone-sim="active"] {
+  animation: rm-frame-in var(--rm-ms) ease-out;
+}
+
+.rm-phone[data-phone-sim="inactive"] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  background: var(--site-elev);
+  animation: rm-screen-in var(--rm-ms) ease-out;
+}
+
+.rm-header {
+  padding: 6px 20px 12px;
+  border-bottom: 1px solid var(--site-border);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.rm-app {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.rm-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+}
+
+.rm-track {
+  display: flex;
+  height: 100%;
+  transition: transform 320ms var(--rm-ease);
+}
+
+.rm-track[data-dragging] {
+  transition: none;
+}
+
+.rm-day {
+  display: flex;
+  flex: 0 0 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px 20px;
+  overflow: hidden auto;
+}
+
+.rm-day-name {
+  color: var(--site-accent-ink);
+  font-weight: 600;
+}
+
+.rm-count {
+  font-size: 84px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.rm-goal {
+  color: var(--site-copy);
+}
+
+.rm-cups {
+  display: flex;
+  gap: 6px;
+  margin: 18px 0 26px;
+}
+
+.rm-cups i {
+  width: 22px;
+  height: 30px;
+  border: 1.5px solid color-mix(in srgb, var(--site-muted) 60%, transparent);
+  border-radius: 3px 3px 8px 8px;
+  background: transparent;
+  transition:
+    background-color var(--rm-ms) ease,
+    border-color var(--rm-ms) ease;
+}
+
+.rm-cups i[data-full] {
+  border-color: var(--site-accent);
+  background: var(--site-accent);
+}
+
+.rm-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.rm .rm-actions button {
+  min-height: 48px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.rm .rm-minus {
+  width: 48px;
+}
+
+.rm .rm-add {
+  padding: 0 26px;
+  border-color: var(--site-accent);
+  background: var(--site-accent);
+  color: var(--site-on-accent);
+}
+
+.rm .rm-add:hover {
+  background: color-mix(in srgb, var(--site-accent) 88%, var(--site-ink));
+}
+
+.rm-dots {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  padding-bottom: 22px;
+}
+
+.rm .rm-dots button {
+  width: 28px;
+  height: 28px;
+  padding: 10px;
+  border: 0;
+  background: var(--site-muted);
+  background-clip: content-box;
+  border-radius: 99px;
+  opacity: 0.45;
+  transition: opacity var(--rm-ms) ease;
+}
+
+.rm .rm-dots button[aria-pressed="true"] {
+  background-color: var(--site-accent);
+  opacity: 1;
+}
+
+.rm-note {
+  max-width: 56ch;
+  color: var(--site-copy);
+  font-size: 14.5px;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .rm {
+    padding: 16px 10px;
+  }
+}
+
+@keyframes rm-frame-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes rm-screen-in {
+  from {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rm {
+    --rm-ms: 0ms;
+  }
+
+  .rm-track,
+  .rm-phone {
+    transition: none;
+  }
+
+  .rm .rm-phone {
+    animation: none;
+  }
+}

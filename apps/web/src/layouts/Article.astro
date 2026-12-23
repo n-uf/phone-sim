@@ -1,10 +1,14 @@
 ---
-// TEMPORARY unstyled scaffold of one article (blog post or use case). The FAQ on the page and in the JSON-LD come from
-// the same front-matter array.
+// One article (a blog post or a use case). The FAQ on the page and in the JSON-LD come from the same front-matter
+// array. A use case with a live demo shows it after the first paragraph.
 import { render } from "astro:content";
+import DocsPreviewDemo from "../components/demos/use-cases/DocsPreviewDemo.astro";
+import ReactMockupDemo from "../components/demos/use-cases/ReactMockupDemo";
 import { day, drafts, loadSite, pathOf, type Article, type Section } from "../lib/content";
+import { pageHtml, splitLead } from "../lib/html.mjs";
 import { article, breadcrumbs, faqPage, inlineHtml, organization, webPage, website } from "../lib/jsonld.mjs";
 import { isLive } from "../lib/live.mjs";
+import { SITE } from "../lib/site.mjs";
 import Base from "./Base.astro";
 
 interface Props {
@@ -16,7 +20,11 @@ const { data } = entry;
 const path = pathOf(section, entry);
 const site = await loadSite();
 const { Content } = await render(entry);
-const html = site.liveHtml(entry);
+// Astro fills in a body's local images only when it renders the body itself
+const raw = site.liveHtml(entry) ?? entry.rendered?.html ?? "";
+const html = raw.includes("__ASTRO_IMAGE_") ? null : pageHtml(raw, SITE);
+const [lead, rest] = splitLead(html ?? "");
+const demo = section.dir === "use-cases" ? entry.id : null;
 const related = data.related.flatMap((target) => {
   const info = site.info(target);
   return info ? [{ path: target, ...info }] : [];
@@ -32,23 +40,97 @@ const jsonLd = [
 ---
 
 <Base title={data.title} description={data.description} jsonLd={jsonLd} noindex={!isLive(entry)}>
-  <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href={section.path}>{section.title}</a></nav>
-  <main>
+  <main id="content" class="wrap page">
     <article>
-      {drafts && !isLive(entry) && <p data-scheduled>Scheduled for <time datetime={day(data.published)}>{day(data.published)}</time></p>}
-      <h1>{data.h1}</h1>
-      <p>Updated <time datetime={day(data.updated)}>{day(data.updated)}</time></p>
-      <h2>Key takeaways</h2>
-      <ul>{data.takeaways.map((item) => <li set:html={inlineHtml(item)} />)}</ul>
-      {html === null ? <Content /> : <Fragment set:html={html} />}
-      <h2>FAQ</h2>
-      {data.faq.map(({ q, a }) => (<><h3 set:html={inlineHtml(q)} /><p set:html={inlineHtml(a)} /></>))}
-      {data.sources.length > 0 && (
-        <><h2>Sources</h2><ul>{data.sources.map((s) => <li><a href={s.url}>{s.title}</a> (checked {day(s.checked)})</li>)}</ul></>
-      )}
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> / <a href={section.path}>{section.title}</a> / <span aria-current="page">{data.h1}</span>
+      </nav>
+      {drafts && !isLive(entry) && <p class="scheduled" data-scheduled>Scheduled for <time datetime={day(data.published)}>{day(data.published)}</time></p>}
+      <h1 class="title">{data.h1}</h1>
+      <p class="date">Updated <time datetime={day(data.updated)}>{day(data.updated)}</time></p>
+      {lead !== "" && <div class="prose lead" set:html={lead} />}
+      {demo === "react-device-mockup" && <div class="demo"><ReactMockupDemo client:visible /></div>}
+      {demo === "phone-preview-in-docs" && <div class="demo"><DocsPreviewDemo /></div>}
+      <aside class="takeaways prose" aria-labelledby="takeaways">
+        <h2 id="takeaways">Key takeaways</h2>
+        <ul>{data.takeaways.map((item) => <li set:html={inlineHtml(item)} />)}</ul>
+      </aside>
+      {html === null ? <div class="prose"><Content /></div> : <div class="prose" set:html={rest} />}
+      <div class="prose after">
+        <h2>Questions</h2>
+        {data.faq.map(({ q, a }) => (<><h3 set:html={inlineHtml(q)} /><p set:html={inlineHtml(a)} /></>))}
+        {data.sources.length > 0 && (
+          <><h2>Sources</h2><ul>{data.sources.map((s) => <li><a href={s.url} target="_blank" rel="noopener">{s.title}</a> (checked {day(s.checked)})</li>)}</ul></>
+        )}
+      </div>
       {related.length > 0 && (
-        <><h2>Related</h2><ul>{related.map((r) => <li><a href={r.path}>{r.title}</a></li>)}</ul></>
+        <div class="related">
+          <h2>Related</h2>
+          {related.map((r) => <a class="card-link" href={r.path}><strong>{r.title}</strong><span>{r.description}</span></a>)}
+        </div>
       )}
     </article>
   </main>
 </Base>
+
+<style>
+  article {
+    max-width: 900px;
+    margin-inline: auto;
+  }
+
+  .date {
+    margin: 0 0 20px;
+    color: var(--site-muted);
+    font-size: 14px;
+  }
+
+  .scheduled {
+    width: fit-content;
+    margin: 0 0 12px;
+    padding: 2px 10px;
+    border-radius: 99px;
+    background: var(--site-accent-soft);
+    color: var(--site-accent-ink);
+    font-size: 14px;
+  }
+
+  .demo {
+    margin: 26px 0 32px;
+  }
+
+  .takeaways {
+    margin: 24px 0 36px;
+    padding: 18px 22px 8px;
+    border: 1px solid var(--site-border);
+    border-left: 3px solid var(--site-accent);
+    border-radius: 4px 12px 12px 4px;
+    background: var(--site-elev);
+  }
+
+  .takeaways h2 {
+    margin: 0 0 10px;
+    font-size: 17px;
+    letter-spacing: 0;
+  }
+
+  .after h2:first-child {
+    margin-top: 44px;
+  }
+
+  .related {
+    max-width: 740px;
+    margin-top: 40px;
+  }
+
+  .related h2 {
+    margin: 0 0 14px;
+    font-size: 25px;
+    letter-spacing: -0.018em;
+    line-height: 1.25;
+  }
+
+  .related .card-link + .card-link {
+    margin-top: 12px;
+  }
+</style>
