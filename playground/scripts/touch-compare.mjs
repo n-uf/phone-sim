@@ -465,6 +465,10 @@ for (const engine of browsers) {
     const { alone } = await import("./touch-alone.mjs");
     await alone({ engine, browser, open, check, wait, lines, base });
   }
+  if (only === null || only === "motion") {
+    const { pager } = await import("./touch-pager.mjs");
+    await pager({ engine, browser, check, wait, base });
+  }
   if (browser !== chromium) await browser.close();
 }
 await chromium.close();
