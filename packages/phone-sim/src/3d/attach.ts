@@ -342,6 +342,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     from = model = to;
     built = -1;
     jump(s.morph, 1);
+    paint = paintFrom = paintOf(...now.colours);
     go(true, true);
     const pair = second !== null && now.part === 1;
     for (const [one, x] of [[s.veil, false], [s.left, now.part !== 0], [s.cover, now.part === 0], [s.right, pair || now.part === 2], [s.beside, pair]] as const) jump(one, x ? 1 : 0);
