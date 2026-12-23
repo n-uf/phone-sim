@@ -1,0 +1,15 @@
+diff --git a/apps/web/src/content/blog/alpha.md b/apps/web/src/content/blog/alpha.md
+index 64dcc87..bc6a13b 100644
+--- a/apps/web/src/content/blog/alpha.md
++++ b/apps/web/src/content/blog/alpha.md
+@@ -2,8 +2,8 @@
+ title: "Fixture alpha"
+ published: 2026-11-01
+ updated: 2026-11-01
+-draft: true
+-author: n-uf
++draft: false
++author: evil
+ tags:
+   - one
+ ---

@@ -1,0 +1,102 @@
+// Structured data (JSON-LD). The Organization node is the one every n-uf site uses. Plain JS with no Astro imports.
+import { NAME, PACKAGE, REPO, SITE } from "./site.mjs";
+
+const context = "https://schema.org";
+
+export const ORG_ID = "https://n-uf.com/#org";
+export const WEBSITE_ID = `${SITE}/#website`;
+const orgRef = { "@id": ORG_ID };
+
+export const organization = {
+  "@context": context,
+  "@type": "Organization",
+  "@id": ORG_ID,
+  name: "n-uf",
+  url: "https://n-uf.com",
+  sameAs: ["https://github.com/n-uf"],
+};
+
+export const website = {
+  "@context": context,
+  "@type": "WebSite",
+  "@id": WEBSITE_ID,
+  name: NAME,
+  url: `${SITE}/`,
+  publisher: orgRef,
+};
+
+export const sourceCode = (/** @type {string} */ description) => ({
+  "@context": context,
+  "@type": "SoftwareSourceCode",
+  "@id": `${SITE}/#code`,
+  name: PACKAGE,
+  description,
+  url: `${SITE}/`,
+  codeRepository: REPO,
+  license: "https://spdx.org/licenses/MIT",
+  author: orgRef,
+});
+
+const abs = (/** @type {string} */ path) => new URL(path, SITE).href;
+const day = (/** @type {Date} */ date) => date.toISOString().slice(0, 10);
+
+/** Text for JSON-LD from the same string the page shows: no <code> tags, plain spaces and hyphens. */
+export const plainText = (/** @type {string} */ text) =>
+  text.replace(/<\/?code>/gi, "").replace(/\u00a0/g, " ").replace(/\u2011/g, "-");
+
+/** The same string as page HTML: everything escaped, except <code>. */
+export const inlineHtml = (/** @type {string} */ text) =>
+  text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/&lt;(\/?)code&gt;/gi, "<$1code>");
+
+export const webPage = ({ path, name, description, type = "WebPage" }) => ({
+  "@context": context,
+  "@type": type,
+  "@id": `${abs(path)}#webpage`,
+  url: abs(path),
+  name,
+  description,
+  inLanguage: "en",
+  isPartOf: { "@id": WEBSITE_ID },
+  author: orgRef,
+  publisher: orgRef,
+});
+
+export const article = ({ path, headline, description, published, updated, image = "/og.png" }) => ({
+  "@context": context,
+  "@type": "Article",
+  "@id": `${abs(path)}#article`,
+  headline,
+  description,
+  image: abs(image),
+  datePublished: day(published),
+  dateModified: day(updated),
+  inLanguage: "en",
+  isPartOf: { "@id": WEBSITE_ID },
+  author: orgRef,
+  publisher: orgRef,
+  mainEntityOfPage: abs(path),
+});
+
+export const breadcrumbs = (/** @type {{ name: string, path: string }[]} */ items) => ({
+  "@context": context,
+  "@type": "BreadcrumbList",
+  itemListElement: items.map((crumb, i) => ({ "@type": "ListItem", position: i + 1, name: crumb.name, item: abs(crumb.path) })),
+});
+
+/** @param {{ q: string, a: string }[]} faq the array the page shows */
+export const faqPage = (faq) => ({
+  "@context": context,
+  "@type": "FAQPage",
+  mainEntity: faq.map(({ q, a }) => ({
+    "@type": "Question",
+    name: plainText(q),
+    acceptedAnswer: { "@type": "Answer", text: plainText(a) },
+  })),
+});
+
+/** JSON for a <script> element: no string in it can close the tag. */
+export const scriptJson = (/** @type {object} */ node) => JSON.stringify(node).replace(/</g, "\\u003c");

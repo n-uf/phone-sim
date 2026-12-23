@@ -1,0 +1,293 @@
+# Scheduled publishing of apps/web (https://phone-sim.n-uf.com): every day at 00:10 UTC, pages merged as `draft: true`
+# whose `published` day has come are flipped to `draft: false` (apps/web/scripts/publish-due.mjs), built, committed as
+# `publish: <section>/<slug>[, <section>/<slug>]` and pushed to main. Nothing due: no commit, no deploy.
+#
+# Two jobs, so third-party code never shares a job with the write key:
+#   build   has no environment and no secret. It flips the due drafts, and uploads the flip as a patch with the page
+#           list before anything third-party runs; then it installs and builds. Only a green build sets `ready`.
+#   push    has `environment: publish` and the deploy key, and runs no node, npm, pnpm or npx. It checks out the same
+#           commit as build without credentials, downloads the artifact and runs
+#           apps/web/scripts/check-publish-patch.py (python3 standard library, from its own checkout) on it before
+#           applying: only `draft: true` -> `draft: false` on existing due content pages gets through. Only its last
+#           step sees the key: a mode-600 temp file, ssh reading no config, agent, proxy or system known_hosts, GitHub's
+#           ed25519 host key pinned. A push refused because main moved is rebased and checked again, 3 pushes at most.
+#   report  decides the colour of the run: red when build or push failed, or when publish-due exited 3.
+# A manual run with `verify-key` ticked runs only verify-key: the same key handling, then `git ls-remote`. It proves the
+# key, the ssh path and the host pin before the first real flip, and pushes nothing.
+# Only the page list and the patch cross from build to push, never a commit id.
+#
+# Secret: PUBLISH_DEPLOY_KEY, the private half of the repository's write deploy key, held only in the `publish`
+# environment, which releases it to runs on main alone. GitHub can start a schedule hours late, and switches schedules
+# off in a repository with no activity for 60 days.
+name: publish
+
+on:
+  schedule:
+    - cron: '10 0 * * *'
+  workflow_dispatch:
+    inputs:
+      verify-key:
+        description: "Only check the deploy key (key, ssh path and host pin, git ls-remote). Nothing is flipped, built or pushed."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read # the push goes over SSH with the deploy key, not with the job's token
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+# shell: bash makes GitHub run every script with -eo pipefail, so a failing command fails the step
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    if: github.repository == 'n-uf/phone-sim' && !inputs.verify-key
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.flip.outputs.changed }} # 'true' when something was due
+      code: ${{ steps.flip.outputs.code }} # publish-due.mjs's exit code (0 or 3)
+      ready: ${{ steps.ready.outputs.ready }} # 'true' only after the upload and a green build
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      # publish-due.mjs exits 0 (done), 3 (some page's front matter can't be read; the readable due pages were still
+      # flipped) or something else, which is a crash. The patch and page list are written before any install.
+      - name: Flip due drafts
+        id: flip
+        run: |
+          code=0
+          node apps/web/scripts/publish-due.mjs > "$RUNNER_TEMP/due.txt" || code=$?
+          cat "$RUNNER_TEMP/due.txt"
+          echo "code=${code}" >> "$GITHUB_OUTPUT"
+          if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then
+            echo "::error::publish-due.mjs crashed (exit ${code})"
+            exit "$code"
+          fi
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Nothing due."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ ! -s "$RUNNER_TEMP/due.txt" ]; then
+            echo "::error::files changed but publish-due.mjs listed no page; not committing"
+            git status --porcelain
+            exit 1
+          fi
+          mkdir "$RUNNER_TEMP/handoff"
+          git diff --no-color --no-ext-diff --no-renames --src-prefix=a/ --dst-prefix=b/ > "$RUNNER_TEMP/handoff/publish.patch"
+          cp "$RUNNER_TEMP/due.txt" "$RUNNER_TEMP/handoff/pages.txt"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Hand over the flip (patch and page list)
+        if: steps.flip.outputs.changed == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: publish-flip
+          path: ${{ runner.temp }}/handoff
+          retention-days: 1
+          if-no-files-found: error
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        if: steps.flip.outputs.changed == 'true'
+
+      # a red build stops here: `ready` stays unset, so the push job does not start
+      - name: Build the site
+        if: steps.flip.outputs.changed == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @n-uf/phone-sim build
+          pnpm --filter @n-uf/phone-sim-web build
+
+      - name: Ready to push
+        id: ready
+        if: steps.flip.outputs.changed == 'true'
+        run: echo "ready=true" >> "$GITHUB_OUTPUT"
+
+  push:
+    needs: build
+    # no `always()`: the implicit success() keeps a cancelled run from pushing
+    if: github.repository == 'n-uf/phone-sim' && needs.build.outputs.ready == 'true' && !inputs.verify-key
+    environment: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check the deploy key secret
+        env:
+          KEY: ${{ secrets.PUBLISH_DEPLOY_KEY }}
+        run: '[ -n "$KEY" ] || { echo "::error::secret PUBLISH_DEPLOY_KEY is not set: the job pushes to main with the write deploy key"; exit 1; }'
+
+      # the commit the run started on, never one the build names; full history for a rebase; no token left on disk
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Keep a copy of the patch checker
+        run: cp apps/web/scripts/check-publish-patch.py "$RUNNER_TEMP/check-publish-patch.py"
+
+      - name: Download the flip
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: publish-flip
+          path: ${{ runner.temp }}/handoff
+
+      # The patch comes from a job that ran third-party code: it is applied only if the checker says it is exactly a
+      # flip of due pages. The commit message is the checker's one line.
+      - name: Check, apply and commit the patch
+        run: |
+          git -c core.hooksPath=/dev/null switch -q -c publish-flip
+          message=$(python3 -I "$RUNNER_TEMP/check-publish-patch.py" --root "$GITHUB_WORKSPACE" "$RUNNER_TEMP/handoff/publish.patch" "$RUNNER_TEMP/handoff/pages.txt")
+          if [[ "$message" != "publish: "* || "$message" == *$'\n'* ]]; then
+            echo "::error::the patch check printed an unexpected commit message"
+            exit 1
+          fi
+          git apply --check "$RUNNER_TEMP/handoff/publish.patch" >&2
+          git apply --index "$RUNNER_TEMP/handoff/publish.patch" >&2
+          # check what git actually staged, in case git reads the patch differently from the checker
+          staged=$(git diff --cached --name-only | LC_ALL=C sort)
+          expected=$(sed -E 's#^([a-z-]+)/(.+)$#apps/web/src/content/\1/\2.md#' "$RUNNER_TEMP/handoff/pages.txt" | LC_ALL=C sort)
+          if [ -z "$staged" ] || [ "$staged" != "$expected" ]; then
+            echo "::error::the files git staged are not the files of the page list; nothing is committed"
+            echo "staged:" >&2; printf '%s\n' "$staged" >&2
+            echo "page list:" >&2; printf '%s\n' "$expected" >&2
+            exit 1
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -c core.hooksPath=/dev/null commit -q -m "$message"
+          git -c core.hooksPath=/dev/null log --stat -1
+
+      # The only step with the key. After a rebase the flip sits on a newer main than the one that was checked, so the
+      # flip commit is checked again, by the saved checker, against a worktree at its new parent.
+      - name: Push to main
+        env:
+          KEY: ${{ secrets.PUBLISH_DEPLOY_KEY }}
+        run: |
+          key="$RUNNER_TEMP/publish-key"
+          known_hosts="$RUNNER_TEMP/known_hosts"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$KEY" > "$key")
+          unset KEY
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$known_hosts"
+          export GIT_SSH_COMMAND="/usr/bin/ssh -F /dev/null -i '$key' -o IdentitiesOnly=yes -o IdentityAgent=none -o ProxyCommand=none -o BatchMode=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile='$known_hosts'"
+
+          recheck() {
+            local wt="$RUNNER_TEMP/recheck-worktree" rc=0
+            # the flip must be exactly one commit on top of the fetched main
+            [ "$(git rev-parse HEAD~1)" = "$(git rev-parse FETCH_HEAD)" ] || { echo "::error::after the rebase the flip is not one commit on top of main"; return 1; }
+            git -c core.hooksPath=/dev/null diff --no-color --no-ext-diff --no-renames --src-prefix=a/ --dst-prefix=b/ HEAD~1 HEAD > "$RUNNER_TEMP/recheck.patch" || return 1
+            # no checkout: the checker reads pages through git, so no file of the new main is written to disk
+            git -c core.hooksPath=/dev/null worktree add -q --no-checkout --detach "$wt" HEAD~1 || return 1
+            python3 -I "$RUNNER_TEMP/check-publish-patch.py" --root "$wt" "$RUNNER_TEMP/recheck.patch" "$RUNNER_TEMP/handoff/pages.txt" > /dev/null || rc=$?
+            git -c core.hooksPath=/dev/null worktree remove --force "$wt" || true
+            return "$rc"
+          }
+          for attempt in 1 2 3; do
+            if git -c core.hooksPath=/dev/null push git@github.com:n-uf/phone-sim.git HEAD:refs/heads/main 2> "$RUNNER_TEMP/push.err"; then cat "$RUNNER_TEMP/push.err"; exit 0; fi
+            cat "$RUNNER_TEMP/push.err" >&2
+            # only "main moved" is worth a rebase and another try; a refusal by a ruleset or a bad key is not
+            if ! grep -q -E 'non-fast-forward|fetch first' "$RUNNER_TEMP/push.err"; then
+              echo "::error::push to main was refused (not because main moved): see the git error above"
+              exit 1
+            fi
+            [ "$attempt" -lt 3 ] || break
+            echo "Push rejected (attempt ${attempt} of 3): main moved. Rebasing and trying again."
+            if ! git -c core.hooksPath=/dev/null pull --rebase git@github.com:n-uf/phone-sim.git refs/heads/main; then
+              git -c core.hooksPath=/dev/null rebase --abort || true
+              echo "::error::rebase onto the new main conflicted; nothing was pushed"
+              exit 1
+            fi
+            if ! recheck; then
+              echo "::error::the flip no longer passes the patch check on the new main (see above); nothing was pushed"
+              exit 1
+            fi
+          done
+          echo "::error::push to main was rejected 3 times"
+          exit 1
+
+  # Run by hand (verify-key ticked) before the first real flip: with nothing due the push job never runs. The key check,
+  # checkout and ssh lines are the push job's own (apps/web/scripts/publish-workflow.test.mjs keeps them the same).
+  verify-key:
+    if: github.repository == 'n-uf/phone-sim' && inputs.verify-key
+    environment: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check the deploy key secret
+        env:
+          KEY: ${{ secrets.PUBLISH_DEPLOY_KEY }}
+        run: '[ -n "$KEY" ] || { echo "::error::secret PUBLISH_DEPLOY_KEY is not set: the job pushes to main with the write deploy key"; exit 1; }'
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: List main over ssh
+        env:
+          KEY: ${{ secrets.PUBLISH_DEPLOY_KEY }}
+        run: |
+          key="$RUNNER_TEMP/publish-key"
+          known_hosts="$RUNNER_TEMP/known_hosts"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$KEY" > "$key")
+          unset KEY
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$known_hosts"
+          export GIT_SSH_COMMAND="/usr/bin/ssh -F /dev/null -i '$key' -o IdentitiesOnly=yes -o IdentityAgent=none -o ProxyCommand=none -o BatchMode=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile='$known_hosts'"
+
+          sha=$(git -c core.hooksPath=/dev/null ls-remote git@github.com:n-uf/phone-sim.git refs/heads/main | cut -f1)
+          if [ -z "$sha" ]; then
+            echo "::error::git ls-remote returned no refs/heads/main"
+            exit 1
+          fi
+          echo "::notice::The deploy key reached the repository over ssh; main is at ${sha} (this run's commit is $(git rev-parse HEAD))."
+
+  # the run is red when build or push failed, and when some page's front matter couldn't be read (exit 3)
+  report:
+    needs: [build, push]
+    if: ${{ github.repository == 'n-uf/phone-sim' && !cancelled() && needs.build.result != 'skipped' && !inputs.verify-key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Decide the result of the run
+        env:
+          BUILD: ${{ needs.build.result }}
+          PUSH: ${{ needs.push.result }}
+          CHANGED: ${{ needs.build.outputs.changed }}
+          CODE: ${{ needs.build.outputs.code }}
+        run: |
+          fail=0
+          if [ "$BUILD" != "success" ]; then
+            echo "::error::the build job did not succeed (${BUILD}): nothing was pushed; see its log"
+            fail=1
+          elif [ "$CHANGED" = "true" ] && [ "$PUSH" != "success" ]; then
+            echo "::error::the push job did not succeed (${PUSH}): the due pages were not published; see its log"
+            fail=1
+          fi
+          if [ "$CODE" = "3" ]; then
+            echo "::error::some page's front matter can't be read, so it was not published; see the Flip due drafts step of the build job"
+            fail=1
+          fi
+          [ "$fail" -eq 0 ] && echo "Nothing to report: the run is green (build ${BUILD}, push ${PUSH})."
+          exit "$fail"

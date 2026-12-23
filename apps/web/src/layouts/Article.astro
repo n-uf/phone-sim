@@ -1,0 +1,54 @@
+---
+// TEMPORARY unstyled scaffold of one article (blog post or use case). The FAQ on the page and in the JSON-LD come from
+// the same front-matter array.
+import { render } from "astro:content";
+import { day, drafts, loadSite, pathOf, type Article, type Section } from "../lib/content";
+import { article, breadcrumbs, faqPage, inlineHtml, organization, webPage, website } from "../lib/jsonld.mjs";
+import { isLive } from "../lib/live.mjs";
+import Base from "./Base.astro";
+
+interface Props {
+  section: Section;
+  entry: Article;
+}
+const { section, entry } = Astro.props;
+const { data } = entry;
+const path = pathOf(section, entry);
+const site = await loadSite();
+const { Content } = await render(entry);
+const html = site.liveHtml(entry);
+const related = data.related.flatMap((target) => {
+  const info = site.info(target);
+  return info ? [{ path: target, ...info }] : [];
+});
+const jsonLd = [
+  organization,
+  website,
+  webPage({ path, name: data.title, description: data.description }),
+  article({ path, headline: data.h1, description: data.description, published: data.published, updated: data.updated }),
+  breadcrumbs([{ name: "Home", path: "/" }, { name: section.title, path: section.path }, { name: data.h1, path }]),
+  faqPage(data.faq),
+];
+---
+
+<Base title={data.title} description={data.description} jsonLd={jsonLd} noindex={!isLive(entry)}>
+  <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href={section.path}>{section.title}</a></nav>
+  <main>
+    <article>
+      {drafts && !isLive(entry) && <p data-scheduled>Scheduled for <time datetime={day(data.published)}>{day(data.published)}</time></p>}
+      <h1>{data.h1}</h1>
+      <p>Updated <time datetime={day(data.updated)}>{day(data.updated)}</time></p>
+      <h2>Key takeaways</h2>
+      <ul>{data.takeaways.map((item) => <li set:html={inlineHtml(item)} />)}</ul>
+      {html === null ? <Content /> : <Fragment set:html={html} />}
+      <h2>FAQ</h2>
+      {data.faq.map(({ q, a }) => (<><h3 set:html={inlineHtml(q)} /><p set:html={inlineHtml(a)} /></>))}
+      {data.sources.length > 0 && (
+        <><h2>Sources</h2><ul>{data.sources.map((s) => <li><a href={s.url}>{s.title}</a> (checked {day(s.checked)})</li>)}</ul></>
+      )}
+      {related.length > 0 && (
+        <><h2>Related</h2><ul>{related.map((r) => <li><a href={r.path}>{r.title}</a></li>)}</ul></>
+      )}
+    </article>
+  </main>
+</Base>

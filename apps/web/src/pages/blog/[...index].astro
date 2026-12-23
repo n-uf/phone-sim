@@ -1,0 +1,15 @@
+---
+// /blog/ exists only while the section has a page in this build: no empty list, no link to one.
+import SectionIndex from "../../layouts/SectionIndex.astro";
+import { loadSite } from "../../lib/content";
+
+export async function getStaticPaths() {
+  const { sections } = await loadSite();
+  return sections
+    .filter((section) => section.dir === "blog" && section.entries.length > 0)
+    .map((section) => ({ params: { index: undefined }, props: { section } }));
+}
+const { section } = Astro.props;
+---
+
+<SectionIndex section={section} />
