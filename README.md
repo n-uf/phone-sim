@@ -13,7 +13,7 @@ motion bridge.
 
 | Import | What | Needs |
 |---|---|---|
-| `@n-uf/phone-sim` | Presets, geometry, CSS custom properties, icons, press rules. No DOM. | — |
+| `@n-uf/phone-sim` | Presets, finishes, geometry, CSS custom properties, icons, press rules. No DOM. | — |
 | `@n-uf/phone-sim/dom` | `attachMouseSwipe`, `lockOverscroll`, `composeSinks` | a DOM |
 | `@n-uf/phone-sim/motion` | `motionSwipeSink`, `connectPhoneSimMotion` | `@n-uf/motion` |
 | `@n-uf/phone-sim/element` | `<phone-sim>` (`PhoneSimElement`, `definePhoneSimElement`) | a DOM |
@@ -111,10 +111,10 @@ script defines `<phone-sim>`, which keeps the server's markup in place. `exclusi
 ```
 
 `<phone-sim>` renders in the light DOM (no shadow root), so your CSS, `querySelector`, `contains` and
-`parentElement` reach its children as on any element. It never moves your nodes: the status bar and home indicator
-are added around them and ordered with CSS. Boolean attributes take `"true"` / `"false"`; `thresholds` and
-`exclusions` take JSON (`exclude-selector` adds a selector); `sink`, `exclusions`, `thresholds` and custom presets are
-also properties. A property overrides its attribute until the attribute is set again.
+`parentElement` reach its children as on any element. It never moves your nodes: the status bar, home indicator and
+cutout are added around them and ordered with CSS. Boolean attributes take `"true"` / `"false"`; `thresholds` and
+`exclusions` take JSON (`exclude-selector` adds a selector), and so may `preset` and `finish`; `sink`, `exclusions`,
+`thresholds`, custom presets and custom finishes are also properties. A property overrides its attribute until the attribute is set again.
 
 ### Vanilla DOM
 
@@ -135,12 +135,15 @@ The same props, with the same defaults, on every renderer (`<phone-sim>` takes k
 | Prop | Default | |
 |---|---|---|
 | `active` | `true` | Draw the frame. Toggling it never remounts the children. |
-| `preset` | `"iphone"` | `"iphone"` (390 × 844), `"iphone-max"` (430 × 932), `"iphone-notch"` (390 × 844), `"iphone-se"` (375 × 667), `"android"` (412 × 915), or a preset from `defineDevicePreset`. |
-| `orientation` | `"portrait"` | `"landscape"` swaps the sides and moves the cutout to the left edge. |
+| `preset` | `"iphone"` | One of the [phones](#phones), or a preset from `defineDevicePreset`. |
+| `orientation` | `"portrait"` | `"landscape"` holds the phone with its cutout at the left, `"landscape-secondary"` with it at the right. Takes what `screen.orientation.type` gives. |
+| `fold` | `180` | A foldable's angle, 0 (closed) to 180 (flat). Every other phone ignores it. |
+| `finish` | — | Draws the phone's body: a metal band, a black rim and the side buttons. An id from `PHONE_FINISHES` or `{ id, label, metal, back }`. Without it: a thin outline. |
+| `surface` | `"auto"` | The tone of what lies under the status bar: `"light"`, `"dark"`, or the frame's `color-scheme`. See [Body and screen](#body-and-screen). |
+| `viewportFit` | `"contain"` | `"contain"` keeps the page inside the safe area; `"cover"` lets it fill the glass. |
 | `fit` | `"contain"` | `"contain"` clamps with CSS; `"scale"` scales down to the parent after mount; `"none"` keeps the full size. |
-| `surface` | `"auto"` | `"dark"` gives the cutout a faint ring against a dark page. |
 | `time` | `"9:41"` | The status bar's clock. Fixed, so server and client match. |
-| `statusBar` | `true` | |
+| `statusBar` | `"auto"` | The time and the icons. `"auto"`: as the phone does, so not on an iPhone on its side. `true` and `"auto"` never take the cutout away; `false` does, unless there is a finish. |
 | `homeIndicator` | the preset's | |
 | `interactive` | `true` | Allow the mouse swipe at all. |
 | `sink` | — | Where mouse swipes go. The swipe attaches only when `active && interactive && sink`. |
@@ -148,7 +151,66 @@ The same props, with the same defaults, on every renderer (`<phone-sim>` takes k
 | `thresholds` | `{ decidePx: 8, holdToSelectMs: 500, minCommitPx: 24, axisRatio: 2 }` | |
 | `exclusions` | semantic defaults | `{ selector, includeDefaults, shouldExclude, keepAttributes, excludeAxisScrollers, excludeScrollbarGutters }` |
 | `overscroll` | `"x"` | Locks the page's overscroll while active, independent of `sink` (trackpad swipes inside the frame never go back a page). The default is `"x"` whatever the `axis`; `true` locks the swipe's axis, `"y"` or `"both"` lock those, and `"none"` or `false` turns it off. |
-| `header` | — | Drawn under the status bar while active. |
+| `header` | — | Drawn under the status bar while active; with `viewportFit="cover"` from the top of the glass. |
+
+## Phones
+
+| `preset` | Page | |
+|---|---|---|
+| `iphone` | 390 × 844 | island |
+| `iphone-max` | 430 × 932 | island |
+| `iphone-notch` | 390 × 844 | notch |
+| `iphone-se` | 375 × 667 | no cutout |
+| `android` | 412 × 915 | punch hole |
+| `iphone-18-pro` | 402 × 874 | small island |
+| `iphone-18-pro-max` | 440 × 956 | small island |
+| `iphone-air` | 420 × 912 | island |
+| `iphone-duo` | 890 × 626 open, 445 × 626 folded, 466 × 678 closed | foldable |
+
+Names of products only name sizes. `defineDevicePreset({ id, width, height, … })` checks a phone of your own: its cutout,
+status bar and home bar, its `body` (`{ width, height, cornerRadius, buttons }`, and `cover` for a foldable's outer
+display) and what it does on its side (`landscape: { statusBar, insets: "both" | "cutout-side" }`).
+
+Turning, folding or changing the phone never remounts, moves or blurs the page. The page can follow it:
+
+- `@container phone-sim (min-width: 600px)`: the frame is a container of that name, so styles follow the phone and not the
+  window.
+- `data-phone-sim-preset`, `-orientation`, `-posture` (`continuous` or `folded`) and `-hinge` (`vertical` or `horizontal`)
+  on the root, and `--phone-sim-fold`, the angle.
+- The root fires `phone-sim-change`, which bubbles, with `{ preset, orientation, fold, pose, weight }`.
+- While the root has `data-phone-sim-wait`, the page is hidden and the phone is not.
+
+## Body and screen
+
+`finish` colours the body only, `surface` the screen only, and any two go together:
+
+```tsx
+<PhoneSim preset="iphone-18-pro" finish="black" surface="dark" viewportFit="cover">
+  <App />
+</PhoneSim>
+```
+
+With a finish the glass is opaque: white or black by `surface`, with ink that reads on it for the time, the icons, the home
+bar and the page's text. Without one it is see-through, and the ink is the page's `currentColor`, unless the page covers
+the glass. `--phone-sim-bg` and `--phone-sim-ink` always win. The frame's box is then the body's, 16 px more on each side
+on most phones; the side buttons lie 3 px outside it.
+
+`viewportFit="cover"` runs the page under the status bar, the cutout and the home bar, as `viewport-fit=cover` does on a
+phone, so an app with a background of its own shows no band above it. The frame then gives the page what the hardware
+takes. These lines are right in the frame and on a phone:
+
+```css
+.app {
+  padding-top: max(env(safe-area-inset-top, 0px), var(--phone-sim-safe-top, 0px));
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--phone-sim-safe-bottom, 0px));
+}
+```
+
+`--phone-sim-safe-left` and `-right` do the same on its side. With `"contain"` the frame pads the page itself and all four
+are `0px`.
+
+A colour picker needs nothing but the catalogue: `PHONE_FINISHES` from `@n-uf/phone-sim` is a list of
+`{ id, label, metal, back }`.
 
 ## The mouse swipe
 
@@ -202,7 +264,9 @@ Desktop browsers have no finger. `attachMouseSwipe` turns a mouse drag into a sw
   swipe runs and `data-phone-sim-overscroll` while a lock holds, counted per document so frames never clear each
   other's marks.
 - Under `transform: scale(s)`, pass `getScale` (the frame does with `fit="scale"`): thresholds stay in screen px and
-  the sink gets unscaled coordinates.
+  the sink gets unscaled coordinates. On a surface that is turned or seen at an angle, pass
+  `toLocal(clientX, clientY)` instead, which returns `{ x, y, pane }` in the surface's own px, or `null` off it: the
+  sink gets those, the direction of a press is read on the surface, and its length still on the screen.
 
 ## With @n-uf/motion
 
@@ -226,12 +290,17 @@ ancestor:
 
 | Property | Default |
 |---|---|
-| `--phone-sim-bg` | `transparent` |
-| `--phone-sim-ink` | `currentColor` |
+| `--phone-sim-bg` | `transparent`; with a finish `#fff` or `#000`, by `surface` (there it takes a colour only) |
+| `--phone-sim-ink` | `currentColor`; with a finish or `viewportFit="cover"` `#000` or `#fff`, by `surface` |
 | `--phone-sim-border-color` | `currentColor` at 20 % |
 | `--phone-sim-cutout-bg` | `#050506` |
 | `--phone-sim-cutout-ring` | `transparent` (`rgba(255, 255, 255, 0.2)` with `surface="dark"`) |
 | `--phone-sim-gap` | `2px` |
+| `--phone-sim-duration` | `450ms`: how long a change of phone, orientation, fold or finish takes |
+| `--phone-sim-easing` | `cubic-bezier(0.32, 0.72, 0, 1)` |
+
+Changes move with CSS transitions, and not at all under `prefers-reduced-motion: reduce`. A `transition` of your own on
+the frame replaces the library's.
 
 The frame is `box-sizing: border-box` (exactly 390 × 844 without any reset). Centring it is yours: nothing sets
 `margin: auto` or `align-self`. While inactive the root has no box rules at all.
