@@ -54,6 +54,10 @@
       "types": "./dist/motion.d.ts",
       "default": "./dist/motion.js"
     },
+    "./3d": {
+      "types": "./dist/3d.d.ts",
+      "default": "./dist/3d.js"
+    },
     "./element": {
       "types": "./dist/element.d.ts",
       "default": "./dist/element.js"
@@ -84,6 +88,7 @@
       "default": "./dist/astro/MotionPhoneSim.astro"
     },
     "./styles.css": "./dist/styles.css",
+    "./3d.css": "./dist/3d.css",
     "./package.json": "./package.json"
   },
   "publishConfig": {

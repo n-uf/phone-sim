@@ -1,0 +1,97 @@
+// Turning the phone by hand: a drag on the body or just beside it, a flick that runs on, and the arrow keys while the
+// body has the focus. The listeners sit on the grip, an element of our own that lies under the page.
+import { LEVEL } from "./poses.js";
+import { FRICTION, type Spring } from "./springs.js";
+
+export type PhoneAxis = "yaw" | "pitch";
+
+/** A hand on the phone: the grip's own, or a control's beside it. */
+export interface Hand {
+  /** Stops angles and keeps them. */
+  hold(...axes: PhoneAxis[]): void;
+  /** Moves an angle that is held, by degrees. */
+  turn(axis: PhoneAxis, by: number): void;
+  /**
+   * Lets it go at a speed in degrees per second, to come to rest at `to`. Without one a yaw spins on until friction
+   * stops it, clicking into front, side or back if it would end close by, and a pitch comes to rest a little further on.
+   */
+  letGo(axis: PhoneAxis, speed?: number, to?: number): void;
+}
+
+/** Degrees per px dragged. */
+const TURN = 0.36;
+/** The most it tips by hand, and where it comes to rest. */
+const MOST = 80;
+const REST = 45;
+const FAST = 900;
+const KEYS: Readonly<Record<string, readonly [axis: PhoneAxis, by: number] | undefined>> = { ArrowLeft: ["yaw", -15], ArrowRight: ["yaw", 15], ArrowUp: ["pitch", 10], ArrowDown: ["pitch", -10] };
+
+const clamp = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
+
+/**
+ * `fixed` says whether nothing may turn the phone, `still` whether to do without gliding; `moved` runs after every
+ * change.
+ */
+export function createHand(springs: Readonly<Record<PhoneAxis, Spring>>, fixed: () => boolean, still: () => boolean, moved: () => void): Hand {
+  return {
+    hold(...axes) {
+      for (const axis of axes) {
+        springs[axis].held = !fixed();
+        springs[axis].v = 0;
+      }
+    },
+    turn(axis, by) {
+      if (fixed()) return;
+      const s = springs[axis];
+      // Heavier the further it tips.
+      s.x += axis === "yaw" ? by : by * Math.max(0, 1 - Math.abs(s.x + by) / MOST);
+      moved();
+    },
+    letGo(axis, speed = 0, to) {
+      if (fixed()) return;
+      const s = springs[axis];
+      s.held = false;
+      s.v = still() ? 0 : clamp(speed, FAST);
+      s.to = to ?? (axis === "yaw" ? null : clamp(s.x + s.v / FRICTION, REST));
+      if (still()) s.x = s.to ??= s.x;
+      moved();
+    },
+  };
+}
+
+export function attachTurning(grip: HTMLElement, springs: Readonly<Record<PhoneAxis, Spring>>, hand: Hand): void {
+  let drag: { x: number; y: number; t: number; vx: number; vy: number } | null = null;
+
+  grip.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || drag !== null) return;
+    drag = { x: event.clientX, y: event.clientY, t: event.timeStamp, vx: 0, vy: 0 };
+    grip.setPointerCapture(event.pointerId);
+    hand.hold("yaw", "pitch");
+  });
+  // While it is captured every move is ours; a second finger has no capture and is not heard.
+  grip.addEventListener("pointermove", (event) => {
+    if (drag === null || !grip.hasPointerCapture(event.pointerId)) return;
+    const { clientX: x, clientY: y, timeStamp: t } = event;
+    const dx = (x - drag.x) * TURN;
+    const dy = (drag.y - y) * TURN;
+    const dt = Math.max((t - drag.t) / 1000, 0.001);
+    hand.turn("yaw", dx);
+    hand.turn("pitch", dy);
+    drag = { x, y, t, vx: drag.vx * 0.7 + (dx / dt) * 0.3, vy: drag.vy * 0.7 + (dy / dt) * 0.3 };
+  });
+  grip.addEventListener("lostpointercapture", (event) => {
+    if (drag === null) return;
+    const flick = event.timeStamp - drag.t < 80 ? 1 : 0;
+    hand.letGo("pitch", drag.vy * flick, LEVEL);
+    hand.letGo("yaw", drag.vx * flick);
+    drag = null;
+  });
+  grip.addEventListener("keydown", (event) => {
+    const key = KEYS[event.key];
+    if (key === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    const s = springs[key[0]];
+    const to = (s.to ?? s.x) + key[1];
+    hand.letGo(key[0], 0, key[0] === "yaw" ? to : clamp(to, REST));
+  });
+}
