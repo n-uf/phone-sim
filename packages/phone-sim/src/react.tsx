@@ -6,9 +6,9 @@ import * as React from "react";
 import type { ChromeNode } from "./core/chrome.js";
 import { createFrameController, type FrameController } from "./internal/frame.js";
 import { createSwipeBinding, type MouseSwipeBinding } from "./internal/live.js";
-import { HEADER_ATTRS, HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, resolvePhoneView, type PhoneSimOptions } from "./internal/view.js";
+import { HEADER_ATTRS, HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTRS, resolvePhoneView, type PhoneSimOptions } from "./internal/view.js";
 
-export type { PhoneSimOptions, PhoneSimOverscroll } from "./internal/view.js";
+export type { PhoneSimChangeDetail, PhoneSimOptions, PhoneSimOverscroll } from "./internal/view.js";
 export type { MouseSwipeSink } from "./dom/attach.js";
 
 /** Props of {@link PhoneSim}: the shared options, a header, children, and any `<div>` attribute for the root. */
@@ -38,8 +38,11 @@ const OPTION_KEYS = [
   "active",
   "preset",
   "orientation",
+  "fold",
   "fit",
   "surface",
+  "finish",
+  "viewportFit",
   "time",
   "statusBar",
   "homeIndicator",
@@ -104,14 +107,17 @@ export const PhoneSim = React.forwardRef<HTMLDivElement, PhoneSimProps>(function
     controller.current?.update(opts);
   });
 
-  const showHeader = view.active && header != null && header !== false;
-  // Four fixed slots: the children stay in the third whatever `active` is.
+  const drawn = view.cutout !== null;
+  const showHeader = drawn && header != null && header !== false;
+  // Six fixed slots: the children stay in the third whatever `active` is.
   return (
     <div ref={setRoot} {...(attrs as React.HTMLAttributes<HTMLDivElement>)} {...view.rootAttrs} style={{ ...(view.styleVars as React.CSSProperties), ...style }}>
-      {view.statusBar === null ? null : <div {...STATUS_BAR_ATTRS}>{view.statusBar.map((node, index) => toReact(node, index))}</div>}
+      {drawn ? <div {...STATUS_BAR_ATTRS}>{view.statusBar.map((node, index) => toReact(node, index))}</div> : null}
       {showHeader ? <div {...HEADER_ATTRS}>{header}</div> : null}
       {children}
-      {view.homeIndicator ? <div {...HOME_INDICATOR_ATTRS} /> : null}
+      {drawn ? <div {...HOME_INDICATOR_ATTRS} /> : null}
+      {drawn ? <div {...SYSTEM_LAYER_ATTRS} /> : null}
+      {drawn ? <div {...view.cutout} /> : null}
     </div>
   );
 });

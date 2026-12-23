@@ -1,5 +1,6 @@
-import { DEFAULT_HOME_INDICATOR, DEVICE_PRESETS, isDevicePresetId } from "./presets.js";
-import type { DevicePreset, DevicePresetId, PhoneCutout, PhoneHomeIndicator, PhoneOrientation } from "./types.js";
+import { resolvePhoneFinish } from "./finishes.js";
+import { DEFAULT_HOME_INDICATOR, DEVICE_PRESETS, defaultTrackWidth, isDevicePresetId, resolvePhoneBody } from "./presets.js";
+import type { DevicePreset, DevicePresetId, PhoneButton, PhoneCutout, PhoneEdge, PhoneFinish, PhoneFinishId, PhoneHomeIndicator, PhoneOrientation, PhoneViewportFit } from "./types.js";
 
 /** Height of the compact status bar along the top edge in landscape. */
 export const LANDSCAPE_STATUS_BAR_HEIGHT = 32;
@@ -8,17 +9,29 @@ export const LANDSCAPE_STATUS_BAR_HEIGHT = 32;
 export interface PhoneGeometryOptions {
   /** Default `"portrait"`. */
   readonly orientation?: PhoneOrientation;
-  /** Draw the status bar (and the cutout, which is part of it). Default `true`. */
-  readonly statusBar?: boolean;
+  /**
+   * Draw the time and the icons. Default `"auto"`: the preset's, for the orientation. `false` without a finish takes the
+   * cutout away too; everything else leaves it, since it is part of the hardware.
+   */
+  readonly statusBar?: boolean | "auto";
   /** Draw the home indicator: `true` uses the preset's (or a default one), `false` none. Default: the preset's. */
   readonly homeIndicator?: boolean;
+  /** Draw the body around the screen in a finish. Default: the thin outline. */
+  readonly finish?: PhoneFinishId | PhoneFinish;
+  /** Default `"contain"`. */
+  readonly viewportFit?: PhoneViewportFit;
+  /**
+   * A foldable's angle, 0 (closed) to 180 (flat, the default). Under 90 its cover is drawn, from 90 to under 180 the page
+   * has the half left of the hinge, at 180 the whole inner screen. Every other phone ignores it.
+   */
+  readonly fold?: number;
 }
 
 /** The cutout where it is drawn: a box in the frame's padding box, CSS px. */
 export interface PhoneCutoutBox {
   readonly kind: Exclude<PhoneCutout["kind"], "none">;
-  /** On the top edge in portrait, the left edge in landscape. */
-  readonly edge: "top" | "left";
+  /** Where the phone's top edge is: the top in portrait, the left in landscape, the right in the second landscape. */
+  readonly edge: "top" | "left" | "right";
   readonly width: number;
   readonly height: number;
   readonly top: number;
@@ -26,7 +39,7 @@ export interface PhoneCutoutBox {
   readonly radius: number;
 }
 
-/** The space content must keep clear of on each side, CSS px from the frame's outer edge minus the border. */
+/** A space on each side of the screen, CSS px. */
 export interface PhoneSafeArea {
   readonly top: number;
   readonly right: number;
@@ -34,23 +47,63 @@ export interface PhoneSafeArea {
   readonly left: number;
 }
 
+/** The status bar where it is drawn, CSS px. */
+export interface PhoneStatusBarBox {
+  readonly height: number;
+  readonly trackWidth: number;
+  readonly paddingBottom: number;
+  /** Only when the cutout's middle line lies below the bar's. */
+  readonly paddingTop?: number;
+  /** What the time and the icons keep clear of at the left and at the right: the cutout and the corners. */
+  readonly start?: number;
+  readonly end?: number;
+  /** How far the corners reach in beside the time and the icons: with less room than that, a clamped frame hides them. */
+  readonly corner?: number;
+}
+
+/** The body around the screen, as the light frame draws it: an even band, metal outside and a black rim inside. */
+export interface PhoneBand {
+  readonly finish: PhoneFinish;
+  readonly metal: number;
+  readonly rim: number;
+  /** The side buttons where they are drawn: start and end as fractions of that edge, from its top or left. */
+  readonly buttons: ReadonlyArray<{ readonly id: string; readonly edge: PhoneEdge; readonly start: number; readonly end: number }>;
+}
+
 /** Everything a renderer needs to draw a frame. */
 export interface PhoneGeometry {
   readonly presetId: string;
-  readonly orientation: PhoneOrientation;
-  /** Frame width, border included. */
+  /** Without the aliases: `"portrait"`, `"landscape"` or `"landscape-secondary"`. */
+  readonly orientation: "portrait" | "landscape" | "landscape-secondary";
+  readonly viewportFit: PhoneViewportFit;
+  /** A foldable's angle in degrees, or `null` on a phone that doesn't fold. */
+  readonly fold: number | null;
+  /** Frame width, border included. With a finish: the body's. */
   readonly width: number;
-  /** Frame height, border included. */
+  /** Frame height, border included. With a finish: the body's. */
   readonly height: number;
+  /** The glass inside the border, which the page is clipped to. */
+  readonly screen: { readonly width: number; readonly height: number };
+  /** The frame's outer corner radius: the largest of `corners`. */
   readonly cornerRadius: number;
+  /** The frame's outer corner radii: top left, top right, bottom right, bottom left. */
+  readonly corners: readonly [number, number, number, number];
+  /** The frame's border width. With a finish: the body's band. */
   readonly bezelWidth: number;
   readonly insetPadding: number;
   /** The status bar, or `null` when it is off. */
-  readonly statusBar: { readonly height: number; readonly trackWidth: number; readonly paddingBottom: number } | null;
-  /** The cutout, or `null` when the preset has none or the status bar is off. */
+  readonly statusBar: PhoneStatusBarBox | null;
+  /** The cutout, or `null` when it is not drawn. It doesn't need the status bar. */
   readonly cutout: PhoneCutoutBox | null;
   readonly homeIndicator: PhoneHomeIndicator | null;
+  /** What a contained page keeps clear of: status bar, cutout, home bar and the inset padding. */
   readonly safeArea: PhoneSafeArea;
+  /** What the hardware alone takes: cutout, corners and home bar. A page that covers the glass gets these. */
+  readonly insets: PhoneSafeArea;
+  /** The part of the glass beside the page on a folded phone; 0 on every side otherwise. */
+  readonly beside: PhoneSafeArea;
+  /** The body, or `null` without a finish. */
+  readonly band: PhoneBand | null;
 }
 
 /** The preset `preset` names, or `preset` itself. Unknown ids fall back to `"iphone"`. */
@@ -59,124 +112,151 @@ export function resolveDevicePreset(preset: DevicePresetId | DevicePreset | stri
   return isDevicePresetId(preset) ? DEVICE_PRESETS[preset] : DEVICE_PRESETS.iphone;
 }
 
+/** Where each edge of the upright phone lies after a quarter turn to the left, and after one to the right. */
+const TURNED = {
+  landscape: { left: "bottom", top: "left", right: "top", bottom: "right" },
+  "landscape-secondary": { left: "top", top: "right", right: "bottom", bottom: "left" },
+} as const;
+
+/** The buttons where they are drawn. A turn to the left runs the top and bottom edges backwards, one to the right the other two. */
+const placeButtons = (buttons: readonly PhoneButton[], width: number, height: number, orientation: PhoneGeometry["orientation"]): PhoneBand["buttons"] =>
+  buttons.map(({ id, edge, offset, length }) => {
+    const upright = edge === "left" || edge === "right";
+    const along = upright ? height : width;
+    const [start, end] = [offset / along, (offset + length) / along];
+    if (orientation === "portrait") return { id, edge, start, end };
+    const back = upright === (orientation === "landscape-secondary");
+    return { id, edge: TURNED[orientation][edge], start: back ? 1 - end : start, end: back ? 1 - start : end };
+  });
+
+/** A closed foldable's buttons, seen from its cover: both free edges are at the right, and only the right half's top shows. */
+const closedButtons = (buttons: readonly PhoneButton[], width: number, scale: number): PhoneButton[] =>
+  buttons
+    .map((b): PhoneButton => (b.edge === "left" || b.edge === "right" ? { ...b, edge: "right", offset: b.offset * scale, length: b.length * scale } : { ...b, offset: (b.offset - width / 2) * scale, length: b.length * scale }))
+    .filter((b) => b.offset >= 0);
+
+/** How far a rounded corner reaches in from the side, `y` px below the top. */
+const cornerAt = (radius: number, y: number): number => (radius <= y ? 0 : radius - Math.sqrt(radius ** 2 - (radius - y) ** 2));
+
+const NO_SPACE: PhoneSafeArea = Object.freeze({ top: 0, right: 0, bottom: 0, left: 0 });
+
 /**
- * A preset's frame in an orientation. Landscape swaps width and height, moves the cutout onto the left edge (rotated,
- * vertically centred) and grows the left safe area past it, and uses a compact 32 px status bar. The swipe axis is
- * not part of the geometry and never flips.
+ * A preset's frame in an orientation. Landscape swaps width and height and puts the cutout on the left edge (the right one
+ * in the second landscape), rotated and centred there; the preset says whether it shows a (compact, 32 px) status bar and
+ * which sides keep clear of the cutout. The swipe axis is not part of the geometry and never flips.
  */
 export function resolvePhoneGeometry(preset: DevicePresetId | DevicePreset, options: PhoneGeometryOptions = {}): PhoneGeometry {
   const p = resolveDevicePreset(preset);
-  const orientation: PhoneOrientation = options.orientation === "landscape" ? "landscape" : "portrait";
-  const landscape = orientation === "landscape";
-  const showStatus = options.statusBar !== false;
-  const homeIndicator: PhoneHomeIndicator | null =
-    options.homeIndicator === false ? null : options.homeIndicator === true ? (p.homeIndicator ?? DEFAULT_HOME_INDICATOR) : p.homeIndicator;
-  const width = landscape ? p.height : p.width;
-  const height = landscape ? p.width : p.height;
+  const asked = options.orientation;
+  const orientation = asked === "landscape-secondary" ? asked : asked === "landscape" || asked === "landscape-primary" ? "landscape" : "portrait";
+  const turned = orientation !== "portrait";
   const inset = p.insetPadding;
-  const innerWidth = width - 2 * p.bezelWidth;
-  const innerHeight = height - 2 * p.bezelWidth;
-  const c = p.cutout;
 
+  // The display that shows: a slab's and an open foldable's is the preset's, a closed foldable's its cover.
+  const outer = p.body?.cover;
+  const angle = options.fold;
+  const fold = outer === undefined ? null : typeof angle === "number" && Number.isFinite(angle) ? Math.min(180, Math.max(0, angle)) : 180;
+  const cover = fold !== null && fold < 90 ? outer : undefined;
+  const face = cover ?? p;
+  const c = face.cutout;
+  const radius = cover?.cornerRadius ?? p.cornerRadius;
+  const hinge = cover?.hingeRadius ?? radius;
+
+  // Without a finish the border lies inside the preset's size; the body's band lies outside it, in whole px as borders are.
+  const finish = resolvePhoneFinish(options.finish);
+  const body = finish === null ? null : resolvePhoneBody(p);
+  const edge = body === null ? 0 : Math.max(3, Math.round((body.width - p.width + body.height - p.height) / 4));
+  const metal = Math.round(edge * 0.32);
+  const border = body === null ? p.bezelWidth : edge;
+  const across = face.width + 2 * edge;
+  const along = face.height + 2 * edge;
+  const [width, height] = turned ? [along, across] : [across, along];
+  const screen = { width: width - 2 * border, height: height - 2 * border };
+
+  const landscape = p.landscape ?? { statusBar: true, insets: "cutout-side" };
+  const bothSides = landscape.insets === "both";
   let cutout: PhoneCutoutBox | null = null;
-  if (showStatus && c.kind !== "none") {
-    cutout = landscape
-      ? { kind: c.kind, edge: "left", width: c.height, height: c.width, top: (innerHeight - c.width) / 2, left: c.offset, radius: c.radius }
-      : { kind: c.kind, edge: "top", width: c.width, height: c.height, top: c.offset, left: (innerWidth - c.width) / 2, radius: c.radius };
+  /** What the cutout takes from its edge. */
+  let clear = 0;
+  if (c.kind !== "none" && (finish !== null || options.statusBar !== false)) {
+    const { kind, radius: round } = c;
+    const span = turned ? screen.height : screen.width;
+    const place = c.right === undefined ? (span - c.width) / 2 : orientation === "landscape" ? c.right : span - c.right - c.width;
+    clear = c.offset + c.height + (turned && !bothSides ? inset : Math.max(inset, Math.min(c.offset, 12)));
+    cutout = turned
+      ? { kind, edge: TURNED[orientation].top, width: c.height, height: c.width, top: place, left: orientation === "landscape" ? c.offset : screen.width - c.offset - c.height, radius: round }
+      : { kind, edge: "top", width: c.width, height: c.height, top: c.offset, left: place, radius: round };
   }
 
-  let statusBar: PhoneGeometry["statusBar"] = null;
-  if (showStatus) {
-    if (landscape) statusBar = { height: LANDSCAPE_STATUS_BAR_HEIGHT, trackWidth: p.trackWidth, paddingBottom: 0 };
-    else {
+  const homeIndicator: PhoneHomeIndicator | null =
+    options.homeIndicator === false ? null : options.homeIndicator === true ? (p.homeIndicator ?? DEFAULT_HOME_INDICATOR) : p.homeIndicator;
+  const home = homeIndicator === null ? 0 : ((turned ? undefined : homeIndicator.space) ?? 2 * homeIndicator.offset + homeIndicator.height);
+
+  /** The two sides in landscape, `least` px where the cutout takes nothing. */
+  const sides = (least: number): readonly [number, number] => {
+    const near = Math.max(least, clear);
+    const far = bothSides ? near : least;
+    return orientation === "landscape-secondary" ? [far, near] : [near, far];
+  };
+
+  const showBar = typeof options.statusBar === "boolean" ? options.statusBar : !turned || landscape.statusBar;
+  const barHeight = turned ? LANDSCAPE_STATUS_BAR_HEIGHT : (cover?.statusBarHeight ?? (c.kind === "none" || cover === undefined ? p.statusBarHeight : 2 * c.offset + c.height));
+  const [left, right] = turned ? sides(inset) : [inset, inset];
+  const safeArea: PhoneSafeArea = { top: showBar ? barHeight + inset : turned ? inset : Math.max(inset, clear), right, bottom: Math.max(inset, home), left };
+
+  let statusBar: PhoneStatusBarBox | null = null;
+  if (showBar) {
+    const trackWidth = cover === undefined ? p.trackWidth : defaultTrackWidth(c, cover.width - 2 * (p.bezelWidth + inset));
+    if (turned) {
+      const corner = cornerAt(Math.max(radius, hinge), 8) + 4;
+      statusBar = { height: barHeight, trackWidth, paddingBottom: 0, start: Math.max(left, corner), end: Math.max(right, corner) };
+    } else {
       // Centre the time and the indicators on the cutout's middle line.
-      const middle = c.kind === "none" ? p.statusBarHeight / 2 : c.offset + c.height / 2;
-      statusBar = { height: p.statusBarHeight, trackWidth: p.trackWidth, paddingBottom: Math.max(0, p.statusBarHeight - 2 * middle) };
+      const below = c.kind === "none" ? 0 : 2 * c.offset + c.height - barHeight;
+      statusBar = {
+        height: barHeight,
+        trackWidth,
+        paddingBottom: Math.max(0, -below),
+        ...(below > 0 ? { paddingTop: below } : {}),
+        ...(c.kind === "none" || c.right === undefined ? {} : { end: c.right + c.width }),
+        // A contained page without a finish keeps the narrow bar of 26.12.1.
+        ...(finish !== null || options.viewportFit === "cover" ? { corner: cornerAt(Math.max(radius, hinge), (barHeight + below) / 2 - 6) } : {}),
+      };
     }
   }
 
-  const bottom = homeIndicator === null ? inset : Math.max(inset, 2 * homeIndicator.offset + homeIndicator.height);
-  const top = (statusBar?.height ?? 0) + inset;
-  const left = landscape && cutout !== null && c.kind !== "none" ? c.offset + c.height + inset : inset;
+  // A corner of radius r is clear of a page's edge 0.293 r in, at both ends of the phone.
+  const corner = Math.ceil(0.293 * radius);
+  const [insetLeft, insetRight] = turned ? sides(corner) : [0, 0];
+  const folded = fold !== null && fold >= 90 && fold < 180;
+  const [far, near] = [radius + edge, hinge + edge];
   return {
     presetId: p.id,
     orientation,
+    viewportFit: options.viewportFit === "cover" ? "cover" : "contain",
+    fold,
     width,
     height,
-    cornerRadius: p.cornerRadius,
-    bezelWidth: p.bezelWidth,
+    screen,
+    cornerRadius: Math.max(far, near),
+    corners: orientation === "portrait" ? [near, far, far, near] : orientation === "landscape" ? [far, far, near, near] : [near, near, far, far],
+    bezelWidth: border,
     insetPadding: inset,
     statusBar,
     cutout,
     homeIndicator,
-    safeArea: { top, right: inset, bottom, left },
+    safeArea,
+    insets: { top: turned ? 0 : Math.max(corner, clear), right: insetRight, bottom: turned ? home : Math.max(corner, home), left: insetLeft },
+    // The page has the half left of the hinge, which a turn to the left puts at the bottom.
+    beside: !folded ? NO_SPACE : orientation === "portrait" ? { ...NO_SPACE, right: screen.width / 2 } : { ...NO_SPACE, [orientation === "landscape" ? "top" : "bottom"]: screen.height / 2 },
+    band:
+      finish === null || body === null
+        ? null
+        : {
+            finish,
+            metal,
+            rim: edge - metal,
+            buttons: placeButtons(cover === undefined ? (body.buttons ?? []) : closedButtons(body.buttons ?? [], body.width, along / body.height), across, along, orientation),
+          },
   };
 }
-
-/** A CSS custom property name of this package. */
-export type PhoneStyleVar = `--phone-sim-${string}`;
-
-const px = (value: number): string => {
-  if (!Number.isFinite(value)) throw new RangeError(`Not a finite length: ${value}`);
-  return `${Math.round(value * 1000) / 1000}px`;
-};
-
-/**
- * The frame's CSS custom properties (`--phone-sim-*`), every value a finite px length. Properties of parts that are
- * not drawn (no status bar, no cutout, no home indicator) are left out rather than given empty or invalid values.
- */
-export function toPhoneStyleVars(geometry: PhoneGeometry): Record<PhoneStyleVar, string> {
-  const vars: Record<PhoneStyleVar, string> = {
-    "--phone-sim-width": px(geometry.width),
-    "--phone-sim-height": px(geometry.height),
-    "--phone-sim-radius": px(geometry.cornerRadius),
-    "--phone-sim-bezel": px(geometry.bezelWidth),
-    "--phone-sim-inset": px(geometry.insetPadding),
-    "--phone-sim-safe-top": px(geometry.safeArea.top),
-    "--phone-sim-safe-right": px(geometry.safeArea.right),
-    "--phone-sim-safe-bottom": px(geometry.safeArea.bottom),
-    "--phone-sim-safe-left": px(geometry.safeArea.left),
-  };
-  if (geometry.statusBar !== null) {
-    vars["--phone-sim-status-height"] = px(geometry.statusBar.height);
-    vars["--phone-sim-status-track"] = px(geometry.statusBar.trackWidth);
-    vars["--phone-sim-status-padding-bottom"] = px(geometry.statusBar.paddingBottom);
-  }
-  if (geometry.cutout !== null) {
-    vars["--phone-sim-cutout-width"] = px(geometry.cutout.width);
-    vars["--phone-sim-cutout-height"] = px(geometry.cutout.height);
-    vars["--phone-sim-cutout-top"] = px(geometry.cutout.top);
-    vars["--phone-sim-cutout-left"] = px(geometry.cutout.left);
-    vars["--phone-sim-cutout-radius"] = px(geometry.cutout.radius);
-  }
-  if (geometry.homeIndicator !== null) {
-    vars["--phone-sim-home-width"] = px(geometry.homeIndicator.width);
-    vars["--phone-sim-home-height"] = px(geometry.homeIndicator.height);
-    vars["--phone-sim-home-offset"] = px(geometry.homeIndicator.offset);
-  }
-  return vars;
-}
-
-/** Every custom property {@link toPhoneStyleVars} can emit, so a renderer can clear the ones a new geometry drops. */
-export const PHONE_STYLE_VAR_NAMES: readonly PhoneStyleVar[] = Object.freeze([
-  "--phone-sim-width",
-  "--phone-sim-height",
-  "--phone-sim-radius",
-  "--phone-sim-bezel",
-  "--phone-sim-inset",
-  "--phone-sim-safe-top",
-  "--phone-sim-safe-right",
-  "--phone-sim-safe-bottom",
-  "--phone-sim-safe-left",
-  "--phone-sim-status-height",
-  "--phone-sim-status-track",
-  "--phone-sim-status-padding-bottom",
-  "--phone-sim-cutout-width",
-  "--phone-sim-cutout-height",
-  "--phone-sim-cutout-top",
-  "--phone-sim-cutout-left",
-  "--phone-sim-cutout-radius",
-  "--phone-sim-home-width",
-  "--phone-sim-home-height",
-  "--phone-sim-home-offset",
-]);

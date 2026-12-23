@@ -22,14 +22,25 @@ import {
 } from "vue";
 import type { ChromeNode } from "./core/chrome.js";
 import { DEFAULT_PHONE_TIME } from "./core/icons.js";
-import type { DevicePreset, DevicePresetId, MouseSwipeThresholds, PhoneFit, PhoneOrientation, PhoneSurface, SwipeAxis } from "./core/types.js";
+import type {
+  DevicePreset,
+  DevicePresetId,
+  MouseSwipeThresholds,
+  PhoneFinish,
+  PhoneFinishId,
+  PhoneFit,
+  PhoneOrientation,
+  PhoneSurface,
+  PhoneViewportFit,
+  SwipeAxis,
+} from "./core/types.js";
 import type { MouseSwipeSink } from "./dom/attach.js";
 import type { MouseSwipeExclusions } from "./dom/exclusions.js";
 import { createFrameController, type FrameController } from "./internal/frame.js";
 import { bindingWants, createSwipeBinding, type MouseSwipeBinding } from "./internal/live.js";
-import { HEADER_ATTRS, HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, resolvePhoneView, type PhoneSimOptions, type PhoneSimOverscroll } from "./internal/view.js";
+import { HEADER_ATTRS, HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTRS, resolvePhoneView, type PhoneSimOptions, type PhoneSimOverscroll } from "./internal/view.js";
 
-export type { PhoneSimOptions, PhoneSimOverscroll } from "./internal/view.js";
+export type { PhoneSimChangeDetail, PhoneSimOptions, PhoneSimOverscroll } from "./internal/view.js";
 export type { MouseSwipeSink } from "./dom/attach.js";
 
 function toVue(node: ChromeNode | string): VNodeChild {
@@ -42,8 +53,8 @@ function toVue(node: ChromeNode | string): VNodeChild {
 export interface PhoneSimVueProps extends PhoneSimOptions {}
 
 /**
- * The phone frame. One root `<div>` in every state, with four fixed child slots (status bar, header, a keyed fragment
- * holding the default slot, home indicator), so toggling `active` never remounts the default slot's content. Server
+ * The phone frame. One root `<div>` in every state, with six fixed child slots (status bar, header, a keyed fragment
+ * holding the default slot, home indicator, system layer, cutout), so toggling `active` never remounts the default slot's content. Server
  * rendering reads no browser globals and shows the time `"9:41"` unless `time` is set. Attributes and `class` / `style`
  * go on the root.
  *
@@ -59,8 +70,11 @@ export const PhoneSim: DefineComponent<PhoneSimVueProps> = defineComponent({
     orientation: { type: String as PropType<PhoneOrientation>, default: "portrait" },
     fit: { type: String as PropType<PhoneFit>, default: "contain" },
     surface: { type: String as PropType<PhoneSurface>, default: "auto" },
+    finish: { type: [String, Object] as PropType<PhoneFinishId | PhoneFinish>, default: undefined },
+    viewportFit: { type: String as PropType<PhoneViewportFit>, default: "contain" },
+    fold: { type: Number, default: 180 },
     time: { type: String, default: DEFAULT_PHONE_TIME },
-    statusBar: { type: Boolean, default: true },
+    statusBar: { type: [Boolean, String] as PropType<boolean | "auto">, default: "auto" },
     homeIndicator: { type: Boolean as PropType<boolean | undefined>, default: undefined },
     interactive: { type: Boolean, default: true },
     sink: { type: Object as PropType<MouseSwipeSink | null>, default: undefined },
@@ -94,13 +108,16 @@ export const PhoneSim: DefineComponent<PhoneSimVueProps> = defineComponent({
 
     return () => {
       const view = resolvePhoneView(options());
-      const header = view.active ? slots.header?.() : undefined;
+      const drawn = view.cutout !== null;
+      const header = drawn ? slots.header?.() : undefined;
       return h("div", mergeProps(attrs, view.rootAttrs, { ref: root, style: view.styleVars }), [
-        view.statusBar === null ? null : h("div", { ...STATUS_BAR_ATTRS }, view.statusBar.map(toVue)),
+        drawn ? h("div", { ...STATUS_BAR_ATTRS }, view.statusBar.map(toVue)) : null,
         header !== undefined && header.length > 0 ? h("div", { ...HEADER_ATTRS }, header) : null,
         // Always an array: a fragment with no children breaks server rendering.
         h(Fragment, { key: "phone-sim-content" }, slots.default?.() ?? []),
-        view.homeIndicator ? h("div", { ...HOME_INDICATOR_ATTRS }) : null,
+        drawn ? h("div", { ...HOME_INDICATOR_ATTRS }) : null,
+        drawn ? h("div", { ...SYSTEM_LAYER_ATTRS }) : null,
+        drawn ? h("div", { ...view.cutout }) : null,
       ]);
     };
   },

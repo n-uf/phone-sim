@@ -1,0 +1,164 @@
+// The body, the glass and the fold: finishes, the frame's box and corners with one, the insets a covering page gets, a
+// foldable's three states, and the checks of a preset's new parts.
+import { describe, expect, it } from "vitest";
+import {
+  DEVICE_PRESET_IDS,
+  DEVICE_PRESETS,
+  PHONE_FINISHES,
+  PHONE_STYLE_VAR_NAMES,
+  defineDevicePreset,
+  resolvePhoneBody,
+  resolvePhoneFinish,
+  resolvePhoneGeometry,
+  toPhoneStyleVars,
+  type DevicePresetInput,
+  type PhoneBody,
+  type PhoneGeometryOptions,
+} from "../src/index.js";
+
+const ORIENTATIONS = ["portrait", "landscape", "landscape-secondary"] as const;
+const STATES: PhoneGeometryOptions[] = ORIENTATIONS.flatMap((orientation) =>
+  (["contain", "cover"] as const).flatMap((viewportFit) =>
+    ([undefined, "black"] as const).flatMap((finish) => ([true, false, "auto"] as const).flatMap((statusBar) => [0, 90, 180].map((fold) => ({ orientation, viewportFit, finish, statusBar, fold })))),
+  ),
+);
+
+describe("finishes", () => {
+  it("the catalogue, in order, with all a colour picker needs", () => {
+    expect(PHONE_FINISHES.map((f) => f.id)).toEqual(["burgundy", "glacier", "silver", "black", "orange", "navy", "sage", "lavender"]);
+    for (const f of PHONE_FINISHES) {
+      expect(f.label).toMatch(/^[A-Z][a-z]+$/);
+      expect([f.metal, f.back].every((colour) => /^#[\da-f]{6}$/.test(colour))).toBe(true);
+    }
+  });
+
+  it("an id, a finish of your own, or none", () => {
+    expect(resolvePhoneFinish("navy")).toBe(PHONE_FINISHES[5]);
+    const own = { id: "mint", label: "Mint", metal: "#abc", back: "#AABBCC" };
+    expect(resolvePhoneFinish(own)).toBe(own);
+    for (const none of [undefined, null, "", "gold"]) expect(resolvePhoneFinish(none)).toBeNull();
+    // Nothing but a colour gets into the page's style.
+    expect(resolvePhoneFinish({ ...own, metal: "red;background:url(x)" })).toBeNull();
+  });
+});
+
+describe("the body", () => {
+  it("lies outside the screen, whose corners are concentric to its own", () => {
+    for (const id of DEVICE_PRESET_IDS) {
+      const preset = DEVICE_PRESETS[id];
+      const body = resolvePhoneBody(preset);
+      const g = resolvePhoneGeometry(id, { finish: "silver" });
+      expect([id, g.screen]).toEqual([id, { width: preset.width, height: preset.height }]);
+      expect([id, g.width, g.height]).toEqual([id, body.width, body.height]);
+      expect(g.cornerRadius - g.bezelWidth, id).toBeCloseTo(preset.cornerRadius, 5);
+      expect((g.band?.metal ?? 0) + (g.band?.rim ?? 0)).toBe(g.bezelWidth);
+    }
+  });
+
+  it("without a finish every preset keeps its size and thin border", () => {
+    for (const id of DEVICE_PRESET_IDS) {
+      const g = resolvePhoneGeometry(id);
+      expect([g.width, g.height, g.bezelWidth, g.band]).toEqual([DEVICE_PRESETS[id].width, DEVICE_PRESETS[id].height, 1, null]);
+    }
+  });
+
+  it("turns the buttons with the phone", () => {
+    const places = (orientation: (typeof ORIENTATIONS)[number], fold = 180, id: "iphone-18-pro" | "iphone-duo" = "iphone-18-pro") =>
+      resolvePhoneGeometry(id, { orientation, finish: "black", fold }).band?.buttons.map((b) => `${b.id} ${b.edge} ${Math.round(b.start * 100)}-${Math.round(b.end * 100)}`);
+    expect(places("portrait")).toEqual(["action left 20-25", "volume-up left 28-36", "volume-down left 38-45", "side right 31-43"]);
+    // Turned to the left, the left edge is at the bottom, its upper end at the left.
+    expect(places("landscape")).toEqual(["action bottom 20-25", "volume-up bottom 28-36", "volume-down bottom 38-45", "side top 31-43"]);
+    expect(places("landscape-secondary")).toEqual(["action top 75-80", "volume-up top 64-72", "volume-down top 55-62", "side bottom 57-69"]);
+    expect(places("portrait", 180, "iphone-duo")).toEqual(["volume-up top 73-80", "volume-down top 81-88", "side right 28-44"]);
+    // Closed, the right half's top edge is the whole width.
+    expect(places("portrait", 0, "iphone-duo")).toEqual(["volume-up top 45-59", "volume-down top 61-75", "side right 28-44"]);
+  });
+});
+
+describe("contain and cover", () => {
+  it("contained, the frame pads the page and gives it no insets", () => {
+    const v = toPhoneStyleVars(resolvePhoneGeometry("iphone-18-pro")) as Record<string, string>;
+    expect(["top", "right", "bottom", "left"].map((side) => v[`--phone-sim-pad-${side}`])).toEqual(["62px", "0px", "34px", "0px"]);
+    expect(["top", "right", "bottom", "left"].map((side) => v[`--phone-sim-safe-${side}`])).toEqual(["0px", "0px", "0px", "0px"]);
+  });
+
+  it("covering, the page gets the hardware's insets and no padding, with or without a status bar", () => {
+    for (const statusBar of [true, false, "auto"] as const) {
+      const v = (orientation: (typeof ORIENTATIONS)[number]) => toPhoneStyleVars(resolvePhoneGeometry("iphone-18-pro", { orientation, statusBar, viewportFit: "cover", finish: "black" })) as Record<string, string>;
+      expect(["top", "right", "bottom", "left"].map((side) => v("portrait")[`--phone-sim-safe-${side}`])).toEqual(["62px", "0px", "34px", "0px"]);
+      expect(["top", "right", "bottom", "left"].map((side) => v("landscape")[`--phone-sim-safe-${side}`])).toEqual(["0px", "62px", "21px", "62px"]);
+      expect(["top", "right", "bottom", "left"].map((side) => v("portrait")[`--phone-sim-pad-${side}`])).toEqual(["0px", "0px", "0px", "0px"]);
+    }
+    // No cutout, no home bar: the corners alone.
+    expect(resolvePhoneGeometry("iphone-se").insets).toEqual({ top: 9, right: 0, bottom: 9, left: 0 });
+  });
+});
+
+describe("the fold", () => {
+  const at = (fold: number, options: PhoneGeometryOptions = {}) => resolvePhoneGeometry("iphone-duo", { fold, finish: "black", ...options });
+  /** The page's own size: the glass less what lies beside it. */
+  const page = (g: ReturnType<typeof at>) => [g.screen.width - g.beside.left - g.beside.right, g.screen.height - g.beside.top - g.beside.bottom];
+
+  it("the page's size depends on the angle alone", () => {
+    expect([0, 45, 89.9].map((fold) => page(at(fold)))).toEqual([[466, 678], [466, 678], [466, 678]]);
+    expect([90, 135, 179].map((fold) => page(at(fold)))).toEqual([[445, 626], [445, 626], [445, 626]]);
+    expect(page(at(180))).toEqual([890, 626]);
+    expect(page(at(120, { orientation: "landscape" }))).toEqual([626, 445]);
+    for (const [fold, seen] of [[-5, 0], [400, 180], [Number.NaN, 180]] as const) expect(at(fold).fold).toBe(seen);
+  });
+
+  it("the cover has its camera at the top right and small corners at the hinge", () => {
+    expect(at(0).cutout).toEqual({ kind: "punch-hole", edge: "top", width: 36, height: 36, top: 27, left: 398, radius: 18 });
+    const inner = (g: ReturnType<typeof at>) => g.corners.map((corner) => corner - g.bezelWidth);
+    expect(inner(at(0))).toEqual([9, 56, 56, 9]);
+    // Turned to the left, the hinge is at the bottom; the other way, at the top.
+    expect(inner(at(0, { orientation: "landscape" }))).toEqual([56, 56, 9, 9]);
+    expect(inner(at(0, { orientation: "landscape-secondary" }))).toEqual([9, 9, 56, 56]);
+  });
+
+  it("a phone that doesn't fold ignores it", () => {
+    expect(resolvePhoneGeometry("iphone", { fold: 0 })).toEqual(resolvePhoneGeometry("iphone"));
+    expect(resolvePhoneGeometry("iphone").fold).toBeNull();
+  });
+});
+
+describe("custom properties", () => {
+  it("every one that can be emitted is in the list a renderer clears by", () => {
+    const seen = new Set<string>();
+    for (const id of DEVICE_PRESET_IDS) for (const state of STATES) for (const name of Object.keys(toPhoneStyleVars(resolvePhoneGeometry(id, state)))) seen.add(name);
+    expect([...seen].sort()).toEqual([...PHONE_STYLE_VAR_NAMES].sort());
+  });
+});
+
+describe("defineDevicePreset: the new parts", () => {
+  it("gives every built-in preset back unchanged, and each has a body", () => {
+    for (const id of DEVICE_PRESET_IDS) {
+      expect(DEVICE_PRESETS[id].body).toBeDefined();
+      expect(defineDevicePreset(DEVICE_PRESETS[id])).toEqual(DEVICE_PRESETS[id]);
+      expect(Object.isFrozen(DEVICE_PRESETS[id].cutout) && Object.isFrozen(DEVICE_PRESETS[id].body?.buttons?.[0])).toBe(true);
+    }
+  });
+
+  it("passes body3d on as it is", () => {
+    const body3d = { depth: 50, ports: [1, 2] };
+    expect(defineDevicePreset({ id: "x", width: 300, height: 600, body3d }).body3d).toBe(body3d);
+  });
+
+  it("rejects what cannot be drawn", () => {
+    const base = { id: "x", width: 300, height: 600 };
+    const body: PhoneBody = { width: 330, height: 630, cornerRadius: 40 };
+    const bad: Array<Partial<DevicePresetInput>> = [
+      { body: { ...body, width: 300 } },
+      { body: { ...body, height: Number.NaN } },
+      { body: { ...body, buttons: [{ id: "a", edge: "left", offset: 600, length: 40 }] } },
+      { body: { ...body, buttons: [{ id: "a", edge: "left", offset: 10, length: 40 }, { id: "b", edge: "top", offset: 10, length: 40 }] } },
+      { body: { ...body, cover: { width: 200, height: 0, cutout: { kind: "none" } } } },
+      { body: { ...body, cover: { width: 200, height: 300, cutout: { kind: "punch-hole", width: 30, height: 30, offset: 5, radius: 15, right: 190 } } } },
+      { body3d: { depth: -1 } },
+      { landscape: { statusBar: true, insets: "none" as "both" } },
+      { homeIndicator: { width: 100, height: 5, offset: 8, space: -1 } },
+    ];
+    for (const part of bad) expect(() => defineDevicePreset({ ...base, ...part }), JSON.stringify(part)).toThrow(RangeError);
+    expect(() => defineDevicePreset({ ...base, body })).not.toThrow();
+  });
+});

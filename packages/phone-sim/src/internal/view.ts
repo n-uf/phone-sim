@@ -1,9 +1,13 @@
 // What every renderer draws for a set of props: the root's attributes and custom properties, and the chrome. Pure; no
 // DOM. Internal: renderers import it by relative path.
-import { HOME_INDICATOR_ATTRS, HEADER_ATTRS, STATUS_BAR_ATTRS, renderChromeHtml, statusBarChildren, type ChromeNode } from "../core/chrome.js";
-import { resolveDevicePreset, resolvePhoneGeometry, toPhoneStyleVars, type PhoneGeometry, type PhoneStyleVar } from "../core/geometry.js";
+//
+// One tree while active, whatever the preset, orientation, fold, finish and weight: status bar, header (when there is
+// one), the page's own children, home bar, system layer, cutout. Only attributes and custom properties change.
+import { HOME_INDICATOR_ATTRS, HEADER_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTRS, cutoutAttrs, renderChromeHtml, statusBarChildren, type ChromeNode } from "../core/chrome.js";
+import { resolvePhoneGeometry, type PhoneGeometry } from "../core/geometry.js";
 import { DEFAULT_PHONE_TIME } from "../core/icons.js";
-import type { DevicePreset, DevicePresetId, MouseSwipeThresholds, PhoneFit, PhoneOrientation, PhoneSurface, SwipeAxis } from "../core/types.js";
+import { toPhoneStyleVars, type PhoneStyleVar } from "../core/style-vars.js";
+import type { DevicePreset, DevicePresetId, MouseSwipeThresholds, PhoneFinish, PhoneFinishId, PhoneFit, PhoneOrientation, PhoneSurface, PhoneViewportFit, SwipeAxis } from "../core/types.js";
 import type { MouseSwipeSink } from "../dom/attach.js";
 import type { MouseSwipeExclusions } from "../dom/exclusions.js";
 
@@ -16,16 +20,22 @@ export interface PhoneSimOptions {
   readonly active?: boolean;
   /** A built-in preset id or a custom preset. Default `"iphone"`. */
   readonly preset?: DevicePresetId | DevicePreset;
-  /** Default `"portrait"`. */
+  /** Default `"portrait"`. Takes what `screen.orientation.type` gives. */
   readonly orientation?: PhoneOrientation;
+  /** A foldable's angle, 0 (closed: its cover) to 180 (flat). Default `180`; other phones ignore it. */
+  readonly fold?: number;
   /** Default `"contain"`. */
   readonly fit?: PhoneFit;
-  /** Default `"auto"`. */
+  /** The tone of what lies under the status bar. Default `"auto"`. */
   readonly surface?: PhoneSurface;
+  /** Draws the body (metal band, black rim, side buttons) in a built-in finish or your own. Default: a thin outline. */
+  readonly finish?: PhoneFinishId | PhoneFinish;
+  /** Default `"contain"`: the page keeps inside the safe area. `"cover"` lets it fill the glass. */
+  readonly viewportFit?: PhoneViewportFit;
   /** The status bar's clock. Default `"9:41"`. */
   readonly time?: string;
-  /** Default `true`. */
-  readonly statusBar?: boolean;
+  /** The time and the icons. Default `"auto"`: the preset's, for the orientation. */
+  readonly statusBar?: boolean | "auto";
   /** Default: the preset's (none on `"iphone"`). */
   readonly homeIndicator?: boolean;
   /** Let the mouse swipe at all. Default `true`. */
@@ -43,22 +53,37 @@ export interface PhoneSimOptions {
   readonly overscroll?: PhoneSimOverscroll;
 }
 
+/**
+ * The `detail` of `phone-sim-change`, which the root fires (it bubbles) when the preset, orientation, fold, finish,
+ * viewport fit, weight or pose drawn is a new one, or the frame is turned on or off. Not on the first drawing.
+ */
+export interface PhoneSimChangeDetail {
+  /** The preset's id. */
+  readonly preset: string;
+  readonly orientation: "portrait" | "landscape" | "landscape-secondary";
+  /** `180` on a phone that doesn't fold. */
+  readonly fold: number;
+  /** As the 3D entry gives it; `null` in the light frame. */
+  readonly pose: unknown;
+  readonly weight: "light" | "3d";
+}
+
 /** Resolved view of {@link PhoneSimOptions}. */
 export interface PhoneView {
-  readonly active: boolean;
+  /** `null` when inactive. */
   readonly geometry: PhoneGeometry | null;
   /** The root's `data-phone-sim*` attributes. */
   readonly rootAttrs: Readonly<Record<string, string>>;
   /** The root's custom properties; empty when inactive. */
   readonly styleVars: Readonly<Record<PhoneStyleVar, string>>;
-  /** The status bar's children, or `null` when it is not drawn. */
-  readonly statusBar: readonly ChromeNode[] | null;
-  /** The same as HTML. */
+  /** The status bar's children, and the same as HTML. */
+  readonly statusBar: readonly ChromeNode[];
   readonly statusBarHtml: string;
-  readonly homeIndicator: boolean;
+  /** The cutout's attributes, or `null` when inactive: then no chrome is drawn at all. */
+  readonly cutout: Readonly<Record<string, string>> | null;
 }
 
-export { HEADER_ATTRS, HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS };
+export { HEADER_ATTRS, HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTRS };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
   typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
@@ -77,30 +102,29 @@ export function overscrollLock(options: PhoneSimOptions): SwipeAxis | "both" | n
   return "x";
 }
 
+const INACTIVE: PhoneView = { geometry: null, rootAttrs: { "data-phone-sim": "inactive" }, styleVars: {}, statusBar: [], statusBarHtml: "", cutout: null };
+
 export function resolvePhoneView(options: PhoneSimOptions): PhoneView {
-  const active = options.active !== false;
-  if (!active) {
-    return { active, geometry: null, rootAttrs: { "data-phone-sim": "inactive" }, styleVars: {}, statusBar: null, statusBarHtml: "", homeIndicator: false };
-  }
-  const preset = resolveDevicePreset(options.preset);
-  const orientation = pick<PhoneOrientation>(options.orientation, ["portrait", "landscape"], "portrait");
-  const geometry = resolvePhoneGeometry(preset, { orientation, statusBar: options.statusBar !== false, homeIndicator: options.homeIndicator });
-  const statusBar = geometry.statusBar === null ? null : statusBarChildren(geometry, typeof options.time === "string" ? options.time : DEFAULT_PHONE_TIME);
-  return {
-    active,
-    geometry,
-    rootAttrs: {
-      "data-phone-sim": "active",
-      "data-phone-sim-preset": preset.id,
-      "data-phone-sim-orientation": orientation,
-      "data-phone-sim-surface": pick<PhoneSurface>(options.surface, ["auto", "light", "dark"], "auto"),
-      "data-phone-sim-fit": pick<PhoneFit>(options.fit, ["contain", "scale", "none"], "contain"),
-    },
-    styleVars: toPhoneStyleVars(geometry),
-    statusBar,
-    statusBarHtml: statusBar === null ? "" : renderChromeHtml(statusBar),
-    homeIndicator: geometry.homeIndicator !== null,
+  if (options.active === false) return INACTIVE;
+  const geometry = resolvePhoneGeometry(options.preset ?? "iphone", options);
+  const { fold, orientation, band } = geometry;
+  const statusBar = statusBarChildren(typeof options.time === "string" ? options.time : DEFAULT_PHONE_TIME);
+  const rootAttrs: Record<string, string> = {
+    "data-phone-sim": "active",
+    "data-phone-sim-preset": geometry.presetId,
+    "data-phone-sim-orientation": orientation,
+    "data-phone-sim-surface": pick<PhoneSurface>(options.surface, ["auto", "light", "dark"], "auto"),
+    "data-phone-sim-fit": pick<PhoneFit>(options.fit, ["contain", "scale", "none"], "contain"),
+    "data-phone-sim-viewport-fit": geometry.viewportFit,
+    "data-phone-sim-weight": "light",
+    // The web's own words: a page on one flat screen, the cover too, is "continuous".
+    "data-phone-sim-posture": fold !== null && fold >= 90 && fold < 180 ? "folded" : "continuous",
+    "data-phone-sim-status": geometry.statusBar === null ? "hidden" : "shown",
+    "data-phone-sim-home": geometry.homeIndicator === null ? "hidden" : "shown",
   };
+  if (fold !== null) rootAttrs["data-phone-sim-hinge"] = orientation === "portrait" ? "vertical" : "horizontal";
+  if (band !== null) rootAttrs["data-phone-sim-finish"] = band.finish.id;
+  return { geometry, rootAttrs, styleVars: toPhoneStyleVars(geometry), statusBar, statusBarHtml: renderChromeHtml(statusBar), cutout: cutoutAttrs(geometry) };
 }
 
 /** Custom properties as a `style` attribute string. */

@@ -1,8 +1,13 @@
 /** The axis a swipe runs along. */
 export type SwipeAxis = "x" | "y";
 
-/** How the phone is held. Landscape swaps width and height and moves the cutout to the left edge. */
-export type PhoneOrientation = "portrait" | "landscape";
+/**
+ * How the phone is held, in the words of `screen.orientation.type`. `"portrait"` is the way its preset is drawn.
+ * `"landscape"` turns it a quarter so its top edge, with the cutout, is at the left; `"landscape-secondary"` turns it the
+ * other way, with the cutout at the right. The page stays upright in all of them. `"portrait-primary"` and
+ * `"landscape-primary"` are aliases, and `"portrait-secondary"` draws as `"portrait"`.
+ */
+export type PhoneOrientation = "portrait" | "landscape" | "landscape-secondary" | "portrait-primary" | "portrait-secondary" | "landscape-primary";
 
 /**
  * How the frame fits its container: `"contain"` clamps it with CSS (`max-width: 100%`, `max-height: 100%`),
@@ -10,8 +15,29 @@ export type PhoneOrientation = "portrait" | "landscape";
  */
 export type PhoneFit = "contain" | "scale" | "none";
 
-/** The page behind the frame. `"dark"` gives the cutout a faint inner ring so it parts from a dark page. */
+/**
+ * The tone of what lies under the status bar. `"dark"` gives the cutout a faint inner ring so it parts from a dark page.
+ * With a finish or `viewportFit="cover"` it also sets the ink of the time, icons and home bar (light on `"dark"`, dark on
+ * `"light"`, and by the frame's `color-scheme` on `"auto"`), and with a finish the default background (black or white).
+ */
 export type PhoneSurface = "auto" | "light" | "dark";
+
+/**
+ * The words of the viewport meta tag. `"contain"` keeps the page inside the safe area; `"cover"` lets it fill the glass,
+ * under the status bar, the cutout and the home bar, and gives it the insets as `--phone-sim-safe-*`.
+ */
+export type PhoneViewportFit = "contain" | "cover";
+
+/** The ids of the built-in finishes. */
+export type PhoneFinishId = "burgundy" | "glacier" | "silver" | "black" | "orange" | "navy" | "sage" | "lavender";
+
+/** The colours of a phone's body, as sRGB hex: its metal and its back. */
+export interface PhoneFinish {
+  readonly id: string;
+  readonly label: string;
+  readonly metal: string;
+  readonly back: string;
+}
 
 /** The screen's cutout, in portrait CSS px. `offset` is the distance from the top edge. */
 export type PhoneCutout =
@@ -22,6 +48,8 @@ export type PhoneCutout =
       readonly height: number;
       readonly offset: number;
       readonly radius: number;
+      /** Distance from the right edge. Omitted: centred. */
+      readonly right?: number;
     };
 
 /** The bar at the bottom of the screen, in CSS px. `offset` is its distance from the bottom edge. */
@@ -29,15 +57,68 @@ export interface PhoneHomeIndicator {
   readonly width: number;
   readonly height: number;
   readonly offset: number;
+  /** What the page keeps clear for it in portrait. Default: the bar and its offset on both sides, as in landscape. */
+  readonly space?: number;
+}
+
+/** A side of the upright phone. */
+export type PhoneEdge = "left" | "right" | "top" | "bottom";
+
+/** A side button. Lengths are the body's portrait CSS px. */
+export interface PhoneButton {
+  /** What it is: `"action"`, `"volume-up"`, `"volume-down"`, `"side"`, or a name of your own. */
+  readonly id: string;
+  readonly edge: PhoneEdge;
+  /** From the body's top (on the left and right) or left (on the top and bottom) to the button's start. */
+  readonly offset: number;
+  readonly length: number;
+}
+
+/** A foldable's outer display, in its own CSS px, with the hinge on its left. */
+export interface PhoneCover {
+  readonly width: number;
+  readonly height: number;
+  readonly cutout: PhoneCutout;
+  /** The two corners away from the hinge. Default: the preset's. */
+  readonly cornerRadius?: number;
+  /** The two corners at the hinge. Default: `cornerRadius`. */
+  readonly hingeRadius?: number;
+  /** Default: the preset's, or enough for the cutout. */
+  readonly statusBarHeight?: number;
+}
+
+/** The body around a screen, in the screen's CSS px. */
+export interface PhoneBody {
+  readonly width: number;
+  readonly height: number;
+  readonly cornerRadius: number;
+  /** At most two sides have buttons: the left or the top, and the right or the bottom. Default: none. */
+  readonly buttons?: readonly PhoneButton[];
+  /** Makes the phone a foldable: the preset's screen is the open, inner one, and this is the one it shows when closed. */
+  readonly cover?: PhoneCover;
+}
+
+/** What only `./3d` needs of a body: its depth and profile, its cameras and ports. The light frame passes it on. */
+export interface PhoneBody3D {
+  readonly depth?: number;
+  readonly [part: string]: unknown;
+}
+
+/** What a phone does on its side. */
+export interface PhoneLandscape {
+  /** Whether it shows the time and the icons there. */
+  readonly statusBar: boolean;
+  /** `"both"` keeps the same margin on both sides, `"cutout-side"` only the one with the cutout. */
+  readonly insets: "both" | "cutout-side";
 }
 
 /** A device the frame can draw. Lengths are portrait CSS px. */
 export interface DevicePreset {
   readonly id: string;
   readonly label: string;
-  /** Portrait frame width, border included. */
+  /** Portrait frame width, border included. With a finish: the screen's. */
   readonly width: number;
-  /** Portrait frame height, border included. */
+  /** Portrait frame height, border included. With a finish: the screen's. */
   readonly height: number;
   readonly cornerRadius: number;
   /** The frame's border width. */
@@ -51,10 +132,24 @@ export interface DevicePreset {
   readonly cutout: PhoneCutout;
   /** The preset's home indicator, or `null` for none by default. */
   readonly homeIndicator: PhoneHomeIndicator | null;
+  /** The body a finish draws. Omitted: an even band around the screen (`resolvePhoneBody`). */
+  readonly body?: PhoneBody;
+  readonly body3d?: PhoneBody3D;
+  /** Omitted: a status bar, and a margin on the cutout's side. */
+  readonly landscape?: PhoneLandscape;
 }
 
 /** The ids of the built-in presets. */
-export type DevicePresetId = "iphone" | "iphone-max" | "iphone-notch" | "iphone-se" | "android";
+export type DevicePresetId =
+  | "iphone"
+  | "iphone-max"
+  | "iphone-notch"
+  | "iphone-se"
+  | "android"
+  | "iphone-18-pro"
+  | "iphone-18-pro-max"
+  | "iphone-air"
+  | "iphone-duo";
 
 /** Thresholds of the mouse swipe. Lengths are screen px. */
 export interface MouseSwipeThresholds {

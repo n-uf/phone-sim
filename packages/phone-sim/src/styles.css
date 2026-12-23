@@ -7,15 +7,32 @@
  * `--phone-sim-*` custom properties below.
  *
  * Theme (set on the frame or any ancestor):
- *   --phone-sim-bg            frame background            default transparent
- *   --phone-sim-ink           time and icons              default currentColor
- *   --phone-sim-border-color  frame border                default currentColor at 20 %
+ *   --phone-sim-bg            the screen's background     default transparent; with a finish white or black, by `surface`
+ *   --phone-sim-ink           time, icons and home bar    default currentColor; on the screen black or white, by `surface`
+ *   --phone-sim-border-color  the thin outline            default currentColor at 20 %
  *   --phone-sim-cutout-bg     island, notch, camera       default #050506
  *   --phone-sim-cutout-ring   inner ring of the cutout    default transparent (rgba(255,255,255,0.2) on surface="dark")
  *   --phone-sim-gap           gap between header and content   default 2px
+ *   --phone-sim-duration      time a change of phone, orientation, fold or finish takes   default 450ms
+ *   --phone-sim-easing        its easing                  default cubic-bezier(0.32, 0.72, 0, 1)
+ *
+ * The frame is a size container named `phone-sim`: `@container phone-sim (min-width: 600px)`.
  *
  * Centring the frame is the page's job: nothing here sets `margin: auto` or `align-self`.
  */
+
+/* Registered so they can move: the metal of the body, and the screen's background in it. */
+@property --phone-sim-metal {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --phone-sim-screen {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
 
 [data-phone-sim="active"] {
   box-sizing: border-box;
@@ -30,13 +47,17 @@
   max-width: 100%;
   max-height: 100%;
   overflow: hidden;
+  /* The system layer and the cutout stay on top of the page, and of nothing outside the frame. */
+  isolation: isolate;
+  container: phone-sim / inline-size;
   border-style: solid;
   border-width: var(--phone-sim-bezel, 1px);
   border-color: var(--phone-sim-border-color, rgba(128, 128, 128, 0.25));
   border-radius: var(--phone-sim-radius, 40px);
-  padding: var(--phone-sim-safe-top, 2px) var(--phone-sim-safe-right, 2px) var(--phone-sim-safe-bottom, 2px) var(--phone-sim-safe-left, 2px);
+  padding: var(--phone-sim-pad-top, 2px) var(--phone-sim-pad-right, 2px) var(--phone-sim-pad-bottom, 2px) var(--phone-sim-pad-left, 2px);
   background: var(--phone-sim-bg, transparent);
   color: var(--phone-sim-ink, currentColor);
+  --_pen: currentColor;
 }
 
 /* Browsers with color-mix(): the border follows the text colour. */
@@ -44,6 +65,55 @@
   [data-phone-sim="active"] {
     border-color: var(--phone-sim-border-color, color-mix(in srgb, currentColor 20%, transparent));
   }
+}
+
+/* What lies on the screen: ink, and with a finish paper, by the surface's tone. */
+:is([data-phone-sim-finish], [data-phone-sim-viewport-fit="cover"]) {
+  --_paper: Canvas;
+  --_pen: CanvasText;
+}
+
+@supports (color: light-dark(#fff, #000)) {
+  :is([data-phone-sim-finish], [data-phone-sim-viewport-fit="cover"]) {
+    --_paper: light-dark(#fff, #000);
+    --_pen: light-dark(#000, #fff);
+  }
+}
+
+:is([data-phone-sim-finish], [data-phone-sim-viewport-fit="cover"])[data-phone-sim-surface="light"] {
+  --_paper: #fff;
+  --_pen: #000;
+}
+
+:is([data-phone-sim-finish], [data-phone-sim-viewport-fit="cover"])[data-phone-sim-surface="dark"] {
+  --_paper: #000;
+  --_pen: #fff;
+}
+
+/*
+ * The body, in CSS alone. The border is its band: metal behind it as a background, the black rim over its inner part as
+ * an outline, and the side buttons as a border image 3px outside. The screen is the padding box, so its corners are
+ * concentric to the body's and the page is clipped to them.
+ */
+[data-phone-sim-finish] {
+  --phone-sim-screen: var(--phone-sim-bg, var(--_paper));
+  border-color: transparent;
+  border-image: var(--phone-sim-buttons, none) 1 /var(--phone-sim-button-widths, 0) / 3px;
+  /* 1px over the glass: no metal shines through where the two meet. */
+  outline: calc(var(--phone-sim-rim) + 1px) solid #020203;
+  outline-offset: calc(-1px - var(--phone-sim-rim) - var(--phone-sim-metal-width));
+  background:
+    linear-gradient(var(--phone-sim-screen), var(--phone-sim-screen)) padding-box,
+    linear-gradient(var(--_paper), var(--_paper)) padding-box,
+    conic-gradient(from 200deg, #ffffff8c, #fff0 9%, #00000061 24%, #0000 38%, #fff0 38%, #ffffff99 50%, #fff0 60%, #0000 60%, #0000006b 76%, #0000 90%, #fff0 90%, #ffffff8c) border-box,
+    linear-gradient(var(--phone-sim-metal), var(--phone-sim-metal)) border-box;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.45);
+  color: var(--phone-sim-ink, var(--_pen));
+}
+
+/* The outline is the rim here, so focus shows around the body. */
+[data-phone-sim-finish]:focus-visible {
+  box-shadow: 0 0 0 4px Highlight;
 }
 
 [data-phone-sim="active"][data-phone-sim-fit="none"] {
@@ -63,38 +133,52 @@
   display: none;
 }
 
-/* Chrome. */
+/* The page while something is still being made ready for it. */
+[data-phone-sim-wait] > :not([data-phone-sim-status-bar], [data-phone-sim-home-indicator], [data-phone-sim-layer], [data-phone-sim-cutout]) {
+  visibility: hidden;
+}
+
+/*
+ * Chrome. From the bottom up: the page, the status bar and the home bar, the system layer, the cutout. In a contained
+ * page without a finish the bars are above it by their place alone, as they always were.
+ */
 
 [data-phone-sim="active"] > [data-phone-sim-status-bar] {
   box-sizing: border-box;
   position: absolute;
-  top: 0;
+  top: var(--phone-sim-beside-top, 0px);
   left: 0;
-  right: 0;
-  height: var(--phone-sim-status-height);
+  width: calc(100% - var(--phone-sim-beside-right, 0px));
+  height: var(--phone-sim-status-height, 0px);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  padding: 0 0 var(--phone-sim-status-padding-bottom, 0px);
+  padding: 0 var(--phone-sim-status-end, 0px) 0 var(--phone-sim-status-start, 0px);
   margin: 0;
   order: -2;
-  color: var(--phone-sim-ink, currentColor);
+  color: var(--phone-sim-ink, var(--_pen));
   cursor: default;
   user-select: none;
   -webkit-user-select: none;
+  /* The middle line of the time and the icons: the cutout's, or the bar's. */
+  --_middle: calc((var(--phone-sim-status-height, 44px) + var(--phone-sim-status-padding-top, 0px) - var(--phone-sim-status-padding-bottom, 0px)) / 2);
+  /* What one side may take: half the bar less half of what lies in the middle. */
+  --_side: calc(50% - var(--phone-sim-status-gap, 0px) / 2);
 }
 
 /*
  * The two sides never reach the cutout, however narrow the frame: each is at most half the bar less half the cutout,
- * and its outer padding shrinks from 8px towards 2px once the side runs short of room.
+ * and its outer padding shrinks from 8px towards 2px once the side runs short of room. With no room at all, a side leaves
+ * over the top edge.
  */
 [data-phone-sim-status-bar] > [data-phone-sim-time] {
   box-sizing: border-box;
   flex: none;
-  width: min(var(--phone-sim-status-track), calc(50% - var(--phone-sim-cutout-width, 0px) / 2));
+  width: min(var(--phone-sim-status-track, 120px), var(--_side));
   min-width: 0;
   overflow: hidden;
-  padding-left: min(8px, max(2px, calc(50% - var(--phone-sim-cutout-width, 0px) / 2 - 70px)));
+  margin-top: calc(var(--_middle) - 7.5px - clamp(0px, (37px + 2 * var(--phone-sim-status-corner, 1px) - var(--_side)) * 999, 99px));
+  padding-left: min(8px, max(2px, var(--_side) - 70px));
   text-align: center;
   font-size: 15px;
   font-weight: 600;
@@ -109,10 +193,24 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  width: min(var(--phone-sim-status-track), calc(50% - var(--phone-sim-cutout-width, 0px) / 2));
+  width: min(var(--phone-sim-status-track, 120px), var(--_side));
+  height: 12px;
   min-width: 0;
   overflow: hidden;
-  padding-right: min(8px, max(2px, calc(50% - var(--phone-sim-cutout-width, 0px) / 2 - 70px)));
+  margin-top: calc(var(--_middle) - 6px - clamp(0px, (69px + 2 * var(--phone-sim-status-corner, 1px) - var(--_side)) * 999, 99px));
+  padding-right: min(8px, max(2px, var(--_side) - 70px));
+}
+
+/* On its side: each part at its end of the bar, as wide as it is. */
+[data-phone-sim-orientation^="landscape"][data-phone-sim-status="shown"] > [data-phone-sim-status-bar] > * {
+  width: 69px;
+  padding: 0;
+  overflow: visible;
+}
+
+[data-phone-sim-orientation^="landscape"][data-phone-sim-status="shown"] > [data-phone-sim-status-bar] > [data-phone-sim-time] {
+  width: 36px;
+  white-space: nowrap;
 }
 
 [data-phone-sim-indicators] > svg {
@@ -120,51 +218,66 @@
   flex: none;
 }
 
-[data-phone-sim-status-bar] > [data-phone-sim-cutout] {
+[data-phone-sim="active"] > [data-phone-sim-home-indicator] {
   box-sizing: border-box;
   position: absolute;
-  top: var(--phone-sim-cutout-top);
-  left: calc(50% - var(--phone-sim-cutout-width) / 2);
-  width: var(--phone-sim-cutout-width);
-  height: var(--phone-sim-cutout-height);
-  border-radius: var(--phone-sim-cutout-radius);
-  background: var(--phone-sim-cutout-bg, #050506);
-  box-shadow: inset 0 0 0 1px var(--phone-sim-cutout-ring, transparent);
-}
-
-[data-phone-sim-surface="dark"] > [data-phone-sim-status-bar] > [data-phone-sim-cutout] {
-  box-shadow: inset 0 0 0 1px var(--phone-sim-cutout-ring, rgba(255, 255, 255, 0.2));
-}
-
-/*
- * Landscape: a compact bar along the top, the cutout on the left edge, centred. The bar spans the screen's height, so
- * it lets presses through to the content; its visible chrome still takes them (and keeps them from swiping).
- */
-[data-phone-sim-orientation="landscape"] > [data-phone-sim-status-bar] {
-  bottom: 0;
-  height: auto;
-  align-items: flex-start;
-  padding: 0 calc(var(--phone-sim-inset, 2px) + 8px) 0 var(--phone-sim-safe-left, 2px);
-  pointer-events: none;
-}
-
-[data-phone-sim-orientation="landscape"] > [data-phone-sim-status-bar] > :is([data-phone-sim-time], [data-phone-sim-indicators], [data-phone-sim-cutout]) {
-  pointer-events: auto;
+  bottom: calc(var(--phone-sim-home-offset, 8px) + var(--phone-sim-beside-bottom, 0px));
+  left: calc(50% - (var(--phone-sim-home-width, 0px) + var(--phone-sim-beside-right, 0px)) / 2);
+  width: var(--phone-sim-home-width, 0px);
+  height: var(--phone-sim-home-height, 0px);
+  border-radius: 999px;
+  background: var(--phone-sim-ink, var(--_pen));
+  order: 999;
   cursor: default;
 }
 
-[data-phone-sim-orientation="landscape"] > [data-phone-sim-status-bar] > [data-phone-sim-time],
-[data-phone-sim-orientation="landscape"] > [data-phone-sim-status-bar] > [data-phone-sim-indicators] {
-  display: flex;
-  align-items: center;
-  width: auto;
-  height: var(--phone-sim-status-height);
-  padding: 0;
+/* On hardware, and over a page that fills the glass, the bars are above whatever the page raises. */
+:is([data-phone-sim-finish], [data-phone-sim-viewport-fit="cover"]) > :is([data-phone-sim-status-bar], [data-phone-sim-home-indicator]) {
+  z-index: 2147483645;
 }
 
-[data-phone-sim-orientation="landscape"] > [data-phone-sim-status-bar] > [data-phone-sim-cutout] {
-  top: calc(50% - var(--phone-sim-cutout-height) / 2);
-  left: var(--phone-sim-cutout-left);
+/* Over a page that fills the glass the bar lets presses through; its own parts still take them (and never swipe). */
+[data-phone-sim-viewport-fit="cover"] > [data-phone-sim-status-bar] {
+  pointer-events: none;
+}
+
+[data-phone-sim-status-bar] > * {
+  pointer-events: auto;
+}
+
+/* Empty here: other entries draw in it. */
+[data-phone-sim="active"] > [data-phone-sim-layer] {
+  position: absolute;
+  inset: 0;
+  z-index: 2147483646;
+  pointer-events: none;
+}
+
+/* One element whichever phone and orientation is drawn, held at the edge it is nearest to. */
+[data-phone-sim="active"] > [data-phone-sim-cutout] {
+  box-sizing: border-box;
+  position: absolute;
+  top: var(--phone-sim-cutout-top, 0px);
+  left: var(--phone-sim-cutout-left, 50%);
+  width: var(--phone-sim-cutout-width, 0px);
+  height: var(--phone-sim-cutout-height, 0px);
+  z-index: 2147483647;
+  border-radius: var(--phone-sim-cutout-radius, 0px);
+  background: var(--phone-sim-cutout-bg, #050506);
+  box-shadow: inset 0 0 0 1px var(--phone-sim-cutout-ring, transparent);
+  cursor: default;
+}
+
+[data-phone-sim-surface="dark"] > [data-phone-sim-cutout] {
+  box-shadow: inset 0 0 0 1px var(--phone-sim-cutout-ring, rgba(255, 255, 255, 0.2));
+}
+
+/* Always in the tree, so they fade and grow from one phone to the next instead of coming and going. */
+[data-phone-sim-status="hidden"] > [data-phone-sim-status-bar] > *,
+[data-phone-sim-home="hidden"] > [data-phone-sim-home-indicator],
+[data-phone-sim="active"] > [data-phone-sim-cutout="none"] {
+  opacity: 0;
+  visibility: hidden;
 }
 
 [data-phone-sim="active"] > [data-phone-sim-header] {
@@ -179,23 +292,47 @@
   cursor: default;
 }
 
-[data-phone-sim="active"] > [data-phone-sim-home-indicator] {
-  box-sizing: border-box;
+/* A folded phone: the page has one half, the other is plain glass. */
+[data-phone-sim-posture="folded"]::after {
+  content: "";
   position: absolute;
-  bottom: var(--phone-sim-home-offset);
-  left: calc(50% - var(--phone-sim-home-width) / 2);
-  width: var(--phone-sim-home-width);
-  height: var(--phone-sim-home-height);
-  border-radius: 999px;
-  background: var(--phone-sim-ink, currentColor);
-  order: 999;
-  cursor: default;
+  inset: var(--phone-sim-glass);
+  z-index: 2147483644;
+  background: var(--phone-sim-cutout-bg, #050506);
 }
 
-/* Chrome fades in when the frame turns on (opacity only: no layout change), unless motion is reduced. */
+/*
+ * Motion, unless it is reduced. Chrome fades in when the frame turns on. After that (`data-phone-sim-drawn`, set by the
+ * client) every change of phone, orientation, fold and finish moves; `:where()` leaves a page's own `transition` on the
+ * frame the stronger one.
+ */
 @media (prefers-reduced-motion: no-preference) {
-  [data-phone-sim="active"] > :is([data-phone-sim-status-bar], [data-phone-sim-header], [data-phone-sim-home-indicator]) {
+  [data-phone-sim="active"] > :is([data-phone-sim-status-bar], [data-phone-sim-header], [data-phone-sim-home-indicator], [data-phone-sim-cutout]) {
     animation: phone-sim-chrome-in 160ms ease-out;
+  }
+
+  [data-phone-sim-drawn] {
+    --_move: var(--phone-sim-duration, 450ms) var(--phone-sim-easing, cubic-bezier(0.32, 0.72, 0, 1));
+    --_hold: var(--phone-sim-duration, 450ms) step-end;
+    --_frame:
+      width var(--_move), height var(--_move), margin var(--_move), padding var(--_move), transform var(--_move), border-width var(--_move), border-radius var(--_move),
+      border-color var(--_move), border-image-width var(--_move), outline-width var(--_move), outline-offset var(--_move), box-shadow var(--_move);
+    /* A finish taken away keeps its metal, rim and buttons until its band has closed. */
+    transition:
+      var(--_frame), background-image var(--_hold), background-origin var(--_hold), background-clip var(--_hold), outline-style var(--_hold),
+      outline-color var(--_hold), border-image-source var(--_hold), border-image-slice var(--_hold), border-image-outset var(--_hold);
+    transition-behavior: allow-discrete;
+  }
+
+  [data-phone-sim-drawn]:where([data-phone-sim-finish]) {
+    transition: var(--_frame), color var(--_move), --phone-sim-metal var(--_move), --phone-sim-screen var(--_move);
+  }
+
+  [data-phone-sim-drawn] > :is([data-phone-sim-status-bar], [data-phone-sim-home-indicator], [data-phone-sim-cutout]),
+  [data-phone-sim-drawn] > [data-phone-sim-status-bar] > * {
+    transition:
+      top var(--_move), left var(--_move), bottom var(--_move), width var(--_move), height var(--_move), padding var(--_move), margin var(--_move),
+      border-radius var(--_move), opacity var(--_move), visibility var(--_move);
   }
 }
 
@@ -215,7 +352,7 @@
   cursor: text;
 }
 
-[data-phone-sim-swipe] > :is([data-phone-sim-status-bar], [data-phone-sim-header], [data-phone-sim-home-indicator]) {
+[data-phone-sim-swipe] > :is([data-phone-sim-status-bar], [data-phone-sim-header], [data-phone-sim-home-indicator], [data-phone-sim-cutout]) {
   cursor: default;
 }
 

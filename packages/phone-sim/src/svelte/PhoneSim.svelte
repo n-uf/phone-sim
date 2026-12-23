@@ -1,6 +1,6 @@
 <!--
   The phone frame for Svelte 5. One root <div> in every state, with independent blocks for the status bar, the header
-  and the home indicator around `children`, so toggling `active` never remounts the children. Server rendering reads
+  and the chrome on top (home indicator, system layer, cutout) around `children`, so toggling `active` never remounts the children. Server rendering reads
   no browser globals and shows the time "9:41" unless `time` is set. Other attributes go on the root; bind `element`
   for the root element.
 -->
@@ -12,6 +12,7 @@
     HEADER_ATTRS,
     HOME_INDICATOR_ATTRS,
     STATUS_BAR_ATTRS,
+    SYSTEM_LAYER_ATTRS,
     resolvePhoneView,
     styleVarsToString,
     type PhoneSimOptions,
@@ -32,8 +33,11 @@
     orientation = "portrait",
     fit = "contain",
     surface = "auto",
+    finish = undefined,
+    viewportFit = "contain",
+    fold = 180,
     time = "9:41",
-    statusBar = true,
+    statusBar = "auto",
     homeIndicator = undefined,
     interactive = true,
     sink = undefined,
@@ -54,6 +58,9 @@
     orientation,
     fit,
     surface,
+    finish,
+    viewportFit,
+    fold,
     time,
     statusBar,
     homeIndicator,
@@ -65,6 +72,7 @@
     overscroll,
   });
   const view = $derived(resolvePhoneView(options));
+  const drawn = $derived(view.cutout !== null);
   const rootStyle = $derived([styleVarsToString(view.styleVars), style].filter((part) => typeof part === "string" && part !== "").join(";") || undefined);
 
   let controller: FrameController | null = null;
@@ -81,8 +89,8 @@
 </script>
 
 <div bind:this={element} {...rest} {...view.rootAttrs} style={rootStyle}>
-  {#if view.statusBar !== null}<div {...STATUS_BAR_ATTRS}>{@html view.statusBarHtml}</div>{/if}
-  {#if view.active && header}<div {...HEADER_ATTRS}>{@render header()}</div>{/if}
+  {#if drawn}<div {...STATUS_BAR_ATTRS}>{@html view.statusBarHtml}</div>{/if}
+  {#if drawn && header}<div {...HEADER_ATTRS}>{@render header()}</div>{/if}
   {@render children?.()}
-  {#if view.homeIndicator}<div {...HOME_INDICATOR_ATTRS}></div>{/if}
+  {#if drawn}<div {...HOME_INDICATOR_ATTRS}></div><div {...SYSTEM_LAYER_ATTRS}></div><div {...view.cutout}></div>{/if}
 </div>
