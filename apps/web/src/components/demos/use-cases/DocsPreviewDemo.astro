@@ -22,6 +22,7 @@ import MediaCard from "./MediaCard.astro";
     </div>
   </figure>
   <div class="same">Both phones show <a href="/examples/media-demo/">the same small page</a>.</div>
+  <p class="narrow-note">Your window is narrow too, so both look the same here. Open this page on a wide screen to see the difference.</p>
 </div>
 
 <style>
@@ -68,6 +69,21 @@ import MediaCard from "./MediaCard.astro";
     grid-column: 1 / -1;
     text-align: center;
     font-size: 14.5px;
+  }
+
+  .narrow-note {
+    display: none;
+    grid-column: 1 / -1;
+    margin: -14px 0 0;
+    text-align: center;
+    font-size: 14px;
+    color: var(--site-muted);
+  }
+
+  @media (max-width: 500px) {
+    .narrow-note {
+      display: block;
+    }
   }
 
   @media (max-width: 640px) {

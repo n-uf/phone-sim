@@ -65,12 +65,13 @@ const share = `<!doctype html><meta charset="utf-8"><style>
   .name svg { width: 46px; height: 46px; margin-left: -8px; }
   h1 { margin-top: auto; font-size: 64px; line-height: 1.08; letter-spacing: -0.032em; font-weight: 700; }
   p { margin-top: 24px; font-size: 25px; line-height: 1.42; color: #474c56; }
+  .host { display: block; margin-top: 6px; color: #636b77; font-size: 22px; }
   .phone { position: absolute; left: 812px; top: 44px; }
 </style>
 <div class="card">
   <div class="name">${mark()}phone-sim</div>
   <h1>CSS phone frame for web pages, with mouse swipe</h1>
-  <p>One package for HTML, React, Vue, Svelte and Astro · phone-sim.n-uf.com</p>
+  <p>One package for HTML, React, Vue, Svelte and Astro<span class="host">phone-sim.n-uf.com</span></p>
 </div>
 <svg class="phone" width="332" height="560" viewBox="0 0 332 560" fill="none" stroke="${ACCENT}" stroke-width="3">
   <rect x="32" y="8" width="268" height="544" rx="44" fill="#ffffff" stroke-width="4"/>

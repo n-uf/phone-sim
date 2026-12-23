@@ -27,7 +27,7 @@ Pass a `sink`, an object with any of these four functions. Without a sink, a mou
 
 The swipe runs sideways by default. `axis="y"` makes it run up and down.
 
-phone-sim doesn't move or scroll anything by itself. `attachMouseSwipe` drives the `sink` callbacks you wire up: it doesn't add drag-to-scroll on a desktop, and it can't reach into an `<iframe>` from outside.
+phone-sim doesn't move or scroll anything by itself. It calls your functions, and they move the content. It also can't follow a drag inside an `<iframe>` from outside: see [Swipe inside your own iframe](#swipe-inside-your-own-iframe).
 
 ## What counts as a swipe
 

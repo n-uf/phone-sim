@@ -442,6 +442,18 @@ a {
   border-bottom: 0;
 }
 
+@media (max-width: 640px) {
+  .prose table {
+    font-size: 13.5px;
+    line-height: 1.42;
+  }
+
+  .prose :is(th, td) {
+    min-width: 0;
+    padding: 8px 8px;
+  }
+}
+
 /* Highlighted code: both themes are in the markup, the page's theme picks one. */
 .astro-code {
   margin: 0 0 20px;

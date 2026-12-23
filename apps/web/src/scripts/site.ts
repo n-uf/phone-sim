@@ -9,7 +9,11 @@ const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 const isDark = (): boolean => (root.dataset.theme === undefined ? systemDark.matches : root.dataset.theme === "dark");
 
 const toggle = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
-const report = (): void => toggle?.setAttribute("aria-pressed", String(isDark()));
+const report = (): void => {
+  const dark = isDark();
+  toggle?.setAttribute("aria-pressed", String(dark));
+  toggle?.setAttribute("aria-label", dark ? "Dark theme" : "Light theme");
+};
 report();
 systemDark.addEventListener("change", report);
 // another tab changed it; ThemeBoot applies it, this keeps the button true
@@ -45,6 +49,7 @@ for (const pre of document.querySelectorAll<HTMLElement>("pre.astro-code")) {
 document.addEventListener("click", (event) => {
   const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-copy]") : null;
   if (button === null) return;
+  if (navigator.clipboard?.writeText === undefined) return;
   void navigator.clipboard.writeText(button.dataset.copy ?? "").then(
     () => {
       button.textContent = "Copied";

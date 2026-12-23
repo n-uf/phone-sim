@@ -147,7 +147,7 @@ The frame is rendered on the server as `<phone-sim>`. It works with Astro 5, 6 a
 
 **With `interactive={false}`** the page gets no script. Two things need that script, so they don't work without it: `fit="scale"`, and the lock that stops a sideways trackpad swipe from going back a page.
 
-**Without it**, a small module script defines `<phone-sim>`, which keeps the server's markup in place.
+If you leave `interactive` on, a small module script defines `<phone-sim>` and keeps the server's markup in place.
 
 **Swipes.** The component has no `sink` prop, because a server can't send functions. Set `sink` on the element from your own script:
 
