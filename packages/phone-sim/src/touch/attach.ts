@@ -1,0 +1,545 @@
+import { cross, hasSwipe, isElement, relabel, sendMouse, sendPointer, sendTouch } from "./events.js";
+import { chainOf, startPan, type Pan } from "./pan.js";
+import { isDrag, isSlanted, mayPan, slopOf, speedOf, takerOf, type Axis, type Sample, type Step, type Vec } from "./rules.js";
+import { FIELDS, makeSpot, NO_SPOT } from "./spot.js";
+
+/** A point on the surface, in the CSS px of the pane it lies on. */
+export interface FingerPoint {
+  readonly x: number;
+  readonly y: number;
+  /** Which pane, where the surface has several. A press stays with the pane it began on. */
+  readonly pane?: unknown;
+}
+
+/** Options of {@link attachFinger}. */
+export interface AttachFingerOptions {
+  /** Draw a soft round fingertip instead of the arrow, and a text caret over fields. Default `true`. */
+  readonly spot?: boolean;
+  /**
+   * Where a point of the window lies on the surface, for a surface that is tilted or turned; `null` off it, where the
+   * mouse is left alone (a press under way goes on with its last point). Default: the target's own CSS scale.
+   */
+  readonly toLocal?: (clientX: number, clientY: number) => FingerPoint | null;
+}
+
+/** What {@link attachFinger} returns. */
+export interface Finger {
+  /** Ends a press, a drag or a flick at once and takes the fingertip away. The next move brings it back. */
+  stop(): void;
+  /** Lets go of the target for good. May be called twice. */
+  destroy(): void;
+}
+
+type Realm = Window & typeof globalThis;
+
+/** One press of the mouse, as the finger. */
+interface Press {
+  readonly id: number;
+  /** The pressed element: touch events stay with it. */
+  readonly on: Element;
+  /** From the pressed element out to the window. An event forgets its path once it is over. */
+  readonly path: readonly EventTarget[];
+  /** The browser's `pointerdown`, and the last event that told where the pointer is. */
+  readonly down: PointerEvent;
+  last: PointerEvent;
+  readonly from: FingerPoint;
+  point: FingerPoint;
+  readonly samples: Sample[];
+  /** It caught a flick, so it is no tap. */
+  readonly caught: boolean;
+  /**
+   * "tap": within the slop. "page": a drag that is the page's (or the mouse swipe's) to follow. "pan": it scrolls.
+   * "spent": it was ended while the button is still down. "up": it was a tap, and the page hears the rest of it.
+   */
+  phase: "tap" | "page" | "pan" | "spent" | "up";
+  /** `touchstart` was sent; the page kept the browser from scrolling and clicking there. */
+  begun: boolean;
+  refused: boolean;
+  /** The page let a drag's `touchmove` be: whether it scrolls is settled, and no later one can be prevented. */
+  settled: boolean;
+  /** How many presses in a row this is, as the browser counts them. */
+  count: number;
+  /** The mouse swipe claimed it. */
+  claimed: boolean;
+  /** The element that holds the pointer by capture, as the page knows it. */
+  holder: Element | null;
+  /** The element the page believes the pointer is over. */
+  over: Element;
+  pan: Pan | null;
+  /** The drag's origin on the surface, and its axes. */
+  origin: Vec;
+}
+
+const HOVER = ["pointermove", "pointerrawupdate", "pointerover", "pointerout", "pointerenter", "pointerleave", "mousemove", "mouseover", "mouseout", "mouseenter", "mouseleave"];
+const PRESSING = ["pointerup", "pointercancel", "gotpointercapture", "lostpointercapture", "mousedown", "mouseup", "click", "dblclick", "contextmenu", "dragstart", "selectstart"];
+const INERT: Finger = { stop() {}, destroy() {} };
+
+/** `read()`, or `undefined` where the browser refuses it (a window that has gone to another origin). */
+function safely<T>(read: () => T): T | undefined {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
+}
+
+/** The windows around `view` that this one may listen to, the outermost last. */
+function windowsAround(view: Window): Window[] {
+  const list: Window[] = [];
+  for (let w = view; w.parent !== w; w = w.parent) {
+    if (safely(() => w.parent.document) === undefined) break;
+    list.push(w.parent);
+  }
+  return list;
+}
+
+/** Whether a press at `event` is on `el`'s scrollbar, in `el`'s own px at any angle. */
+function onScrollbar(el: Element, event: MouseEvent, view: Realm): boolean {
+  if (el === el.ownerDocument.documentElement) return event.clientX >= el.clientWidth || event.clientY >= el.clientHeight;
+  if (el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight) return false;
+  const style = view.getComputedStyle(el);
+  const x = event.offsetX - el.clientLeft + Number.parseFloat(style.borderLeftWidth);
+  const y = event.offsetY - el.clientTop + Number.parseFloat(style.borderTopWidth);
+  return x < 0 || y < 0 || x >= el.clientWidth || y >= el.clientHeight;
+}
+
+/**
+ * Turns the mouse into one finger on `target`, an element or a same-origin window, until `destroy()`.
+ *
+ * What is inside hears a finger: pointer events with `pointerType: "touch"`, touch events, no hover, and after a tap
+ * the mouse events a browser makes up, with the browser's own trusted click. A drag scrolls what `touch-action` and
+ * `overscroll-behavior` let it, a flick runs on, a snapping scroller comes to rest where the browser says, and an end
+ * gives and springs back. Fields, scrollbars, the wheel, other buttons, pens and real fingers are left as they are.
+ *
+ * A press that a mouse swipe claims scrolls nothing. Idle, it listens on `target` alone; a press adds listeners on the
+ * windows around it until the button is up. A window is let go when its page is left: attach again to the next page, or
+ * to the same one when it comes back from the browser's cache. A window of another origin gives a handle that does
+ * nothing.
+ */
+export function attachFinger(target: Element | Window, options: AttachFingerOptions = {}): Finger {
+  const whole = safely(() => isElement(target)) !== true;
+  const doc = safely(() => (whole ? (target as Window).document : (target as Element).ownerDocument));
+  const win = doc?.defaultView;
+  if (doc == null || win == null || doc.documentElement === null) return INERT;
+  const view = win as Realm;
+  const edge = whole ? doc.documentElement : (target as Element);
+  const home: EventTarget = whole ? view : edge;
+
+  const life = new AbortController();
+  let press: Press | null = null;
+  /** The listeners of a press, on until the turn of its release is over. */
+  let watch: AbortController | null = null;
+  /** After a release: what its click is. */
+  let click: "tap" | "drag" | null = null;
+  /** What moves by itself, or is held still by the finger that caught it. */
+  const pans = new Set<Pan>();
+  let held: Pan | null = null;
+  /** The last pointer was a mouse, so the mouse events are its own and not made of a finger or a pen. */
+  let mouse = true;
+  /** A press is under way that stays the mouse's own: in a field, on a scrollbar, with another button. */
+  let native = false;
+  /** The window hears the press for the finger, not the target. */
+  let outer = false;
+  /** The element the page believes the mouse is over, after a tap. */
+  let hovered: Element | null = null;
+
+  const spot = options.spot === false ? NO_SPOT : makeSpot(edge, view);
+
+  const local = (event: PointerEvent): FingerPoint | null => {
+    if (options.toLocal !== undefined) return options.toLocal(event.clientX, event.clientY);
+    const width = whole ? 0 : (edge as HTMLElement).offsetWidth;
+    const scale = width > 0 ? edge.getBoundingClientRect().width / width : 1;
+    return { x: event.clientX / (scale || 1), y: event.clientY / (scale || 1) };
+  };
+  const inner = (event: Event): Element => {
+    const el = event.composedPath()[0];
+    return isElement(el) ? el : edge;
+  };
+  const hush = (event: Event): void => event.stopImmediatePropagation();
+  const atRest = (pan: Pan): void => {
+    pans.delete(pan);
+    if (held === pan) held = null;
+  };
+
+  /** `touchstart`, once the page has heard the browser's `pointerdown`. */
+  const begin = (p: Press): void => {
+    if (p.begun) return;
+    p.begun = true;
+    p.refused = !sendTouch(p.on, "touchstart", p.down, view, !p.caught);
+  };
+
+  /** The pointer leaves the page, as a finger's does when it is lifted or taken over. */
+  const leave = (p: Press, type: "pointerup" | "pointercancel", at: Element): void => {
+    sendPointer(at, type, p.last, view);
+    if (p.holder !== null) sendPointer(p.holder, "lostpointercapture", p.last, view);
+    p.holder = null;
+    cross("pointer", p.over, null, edge, p.last, view);
+  };
+  /** The pointer goes on to another element: one that took it by capture, or where the page let go of it. */
+  const onto = (p: Press, at: Element): void => {
+    const was = p.over;
+    p.over = at;
+    if (was !== at) cross("pointer", was, at, edge, p.last, view);
+  };
+
+  /** Holds the pointer on the target, so a drag that leaves the frame is still followed. */
+  const grab = (p: Press): void => {
+    safely(() => edge.setPointerCapture(p.id));
+  };
+
+  const letGo = (p: Press, speed: Vec): void => {
+    p.pan?.release(speed);
+    p.pan = null;
+    if (held !== null) held.release({ x: 0, y: 0 });
+    held = null;
+  };
+
+  /** The page hears that the press was taken away; the button may still be down. */
+  const cancel = (p: Press): void => {
+    if (p.phase === "spent" || p.phase === "up") return;
+    begin(p);
+    const panned = p.phase === "pan";
+    p.phase = "spent";
+    if (!panned) {
+      leave(p, "pointercancel", p.holder ?? p.on);
+      grab(p);
+    }
+    sendTouch(p.on, "touchcancel", p.last, view, false);
+    letGo(p, { x: 0, y: 0 });
+  };
+
+  /** Takes a press's listeners off. */
+  const unwatch = (): void => {
+    watch?.abort();
+    watch = null;
+    outer = false;
+    click = null;
+  };
+  /** The button is up, or was lost. Its click comes in this same turn. */
+  const end = (p: Press, tap: boolean): void => {
+    press = null;
+    click = tap ? "tap" : "drag";
+    safely(() => {
+      if (edge.hasPointerCapture(p.id)) edge.releasePointerCapture(p.id);
+    });
+    const mine = watch;
+    view.setTimeout(() => {
+      if (watch === mine) unwatch();
+    }, 0);
+  };
+  const lose = (): void => {
+    if (press === null) return;
+    const p = press;
+    cancel(p);
+    end(p, false);
+  };
+
+  const pull = (p: Press): void => p.pan?.move({ x: p.point.x - p.origin.x, y: p.point.y - p.origin.y });
+
+  /** The drag is the browser's to scroll with, if `touch-action` lets it go this way. */
+  const scroll = (p: Press, at: Element): void => {
+    const travel = { x: p.point.x - p.from.x, y: p.point.y - p.from.y };
+    const main: Axis = Math.abs(travel.x) > Math.abs(travel.y) ? "x" : "y";
+    const { boxes, steps }: { boxes: { el: Element; root: boolean }[]; steps: Step[] } = chainOf(p.on, edge, whole, view);
+    const sign = -Math.sign(travel[main]);
+    if (!mayPan(steps, main, sign)) return;
+    leave(p, "pointercancel", at);
+    p.phase = "pan";
+    grab(p);
+    const index = takerOf(steps, main, sign);
+    if (index < 0) return;
+    const box = boxes[index]!;
+    const along = (axis: Axis): boolean => steps[index]!.room[axis] !== null && (mayPan(steps, axis, -1) || mayPan(steps, axis, 1));
+    const both = isSlanted(travel);
+    const axes = { x: main === "x" || (both && along("x")), y: main === "y" || (both && along("y")) };
+    if (held?.el === box.el) held.stop();
+    p.pan = startPan(box, axes, view, atRest);
+    pans.add(p.pan);
+    pull(p);
+  };
+
+  const onDown = (event: PointerEvent): void => {
+    if (!event.isTrusted) return;
+    mouse = event.pointerType === "mouse";
+    let caught = false;
+    // Any finger, pen or button stops what still runs.
+    for (const pan of pans) {
+      if (press?.pan === pan) continue;
+      caught = true;
+      if (mouse && event.button === 0) {
+        pan.hold();
+        held = pan;
+      } else pan.stop();
+    }
+    if (!mouse) return spot.hide();
+    native = true;
+    if (event.button !== 0) return;
+    lose();
+    unwatch();
+    const path = event.composedPath();
+    const within = path.slice(0, whole ? path.length : path.indexOf(edge) + 1);
+    const on = inner(event);
+    const from = local(event);
+    if (from === null || within.some((node) => isElement(node) && node.matches(FIELDS)) || onScrollbar(on, event, view)) {
+      held?.release({ x: 0, y: 0 });
+      return;
+    }
+    native = false;
+    relabel(event);
+    const p: Press = {
+      id: event.pointerId,
+      on,
+      path,
+      down: event,
+      last: event,
+      from,
+      point: from,
+      samples: [{ x: from.x, y: from.y, t: event.timeStamp }],
+      caught,
+      phase: "tap",
+      begun: false,
+      refused: false,
+      settled: false,
+      count: 1,
+      claimed: false,
+      holder: null,
+      over: on,
+      pan: null,
+      origin: from,
+    };
+    press = p;
+    spot.at(event.clientX, event.clientY, true, on);
+    cross("pointer", null, on, edge, event, view);
+    safely(() => on.setPointerCapture(event.pointerId));
+    // The mouse swipe listens on the window from its own `pointerdown` on: the finger's listeners go after those.
+    if (hasSwipe(within)) on.addEventListener("pointerdown", watchPress, { capture: true, once: true, signal: life.signal });
+    else watchPress();
+    // The browser sends no `mousedown` after a `pointerdown` the page prevented.
+    view.setTimeout(() => {
+      if (press === p) begin(p);
+    }, 0);
+  };
+
+  const onMove = (event: PointerEvent): void => {
+    const p = press;
+    if (p === null || event.pointerId !== p.id) return;
+    // The release never reached the page.
+    if ((event.buttons & 1) === 0) return lose();
+    begin(p);
+    if (press !== p) return;
+    p.last = event;
+    const at = inner(event);
+    const point = local(event);
+    if (point !== null && point.pane === p.from.pane) p.point = point;
+    spot.at(event.clientX, event.clientY, true, p.on);
+    p.samples.push({ x: p.point.x, y: p.point.y, t: event.timeStamp });
+    if (p.samples.length > 32) p.samples.shift();
+    if (p.phase === "spent") return;
+    if (!p.claimed && doc.documentElement.hasAttribute("data-phone-sim-swiping")) {
+      p.claimed = true;
+      letGo(p, { x: 0, y: 0 });
+    }
+    if (p.phase === "pan") {
+      sendTouch(p.on, "touchmove", event, view, false);
+      if (press === p) pull(p);
+      return;
+    }
+    onto(p, at);
+    sendPointer(at, "pointermove", event, view);
+    if (press !== p) return;
+    if (p.phase === "tap") {
+      const screen = { x: event.clientX - p.down.clientX, y: event.clientY - p.down.clientY };
+      const travel = { x: p.point.x - p.from.x, y: p.point.y - p.from.y };
+      if (!p.claimed && !isDrag(travel, screen)) return;
+      p.phase = "page";
+      const slop = slopOf(travel);
+      p.origin = { x: p.from.x + slop.x, y: p.from.y + slop.y };
+    }
+    const free = sendTouch(p.on, "touchmove", event, view, !p.settled);
+    if (press !== p || p.phase !== "page" || p.settled) return;
+    // The page may hold the scrolling back for a while; it then begins from the last point it was held at.
+    if (!free || p.refused) p.origin = p.point;
+    else {
+      p.settled = true;
+      if (!p.claimed) scroll(p, at);
+    }
+  };
+
+  /** What a browser does by itself on a tap: the mouse events, and the focus. */
+  const tapped = (p: Press): void => {
+    const from = p.last;
+    const at = p.on;
+    const was = hovered?.isConnected === true ? hovered : null;
+    if (was !== at) cross("mouse", was, at, edge, from, view);
+    hovered = at;
+    // A page that prevented `pointerdown` hears no more of the mouse than that it is there.
+    if (p.down.defaultPrevented) return;
+    sendMouse(at, "mousemove", from, view);
+    if (sendMouse(at, "mousedown", from, view, null, p.count)) focus(p.path);
+    sendMouse(at, "mouseup", from, view, null, p.count);
+  };
+  const focus = (path: readonly EventTarget[]): void => {
+    if (!doc.hasFocus()) view.focus();
+    for (const el of path) {
+      // A scroller takes the focus from a script and from the keyboard, but not from a finger.
+      if (!isElement(el) || ((el as HTMLElement).tabIndex < 0 && !el.hasAttribute("tabindex") && el.shadowRoot?.delegatesFocus !== true)) continue;
+      const root = el.getRootNode() as Document | ShadowRoot;
+      if (root.activeElement !== el) (el as HTMLElement).focus?.({ preventScroll: true });
+      if (el !== doc.body && root.activeElement === el) return;
+    }
+    (doc.activeElement as HTMLElement | null)?.blur?.();
+  };
+
+  const onUp = (event: PointerEvent): void => {
+    const p = press;
+    if (p === null || event.pointerId !== p.id || event.button !== 0) return;
+    begin(p);
+    if (press !== p) return;
+    p.last = event;
+    let tap = false;
+    if (p.phase === "pan") {
+      sendTouch(p.on, "touchend", event, view, false);
+      letGo(p, speedOf(p.samples, event.timeStamp));
+    } else if (p.phase !== "spent") {
+      const still = p.phase === "tap";
+      p.phase = "up";
+      leave(p, "pointerup", inner(event));
+      const free = sendTouch(p.on, "touchend", event, view, !p.settled);
+      tap = still && free && press === p && !p.refused && !p.caught && !p.claimed;
+      letGo(p, { x: 0, y: 0 });
+      if (tap) tapped(p);
+    }
+    if (press !== p) return;
+    spot.at(event.clientX, event.clientY, false, p.on);
+    end(p, tap);
+  };
+
+  /** Everything but `pointerdown`, idle and during a press. */
+  const onEvent = (event: Event): void => {
+    if (!event.isTrusted) return;
+    const e = event as PointerEvent;
+    const { type } = event;
+    const pointing = type.startsWith("pointer") || type.endsWith("capture");
+    if (pointing) mouse = e.pointerType === "mouse";
+    if (!mouse) return type === "pointermove" ? spot.hide() : undefined;
+    const p = press;
+    if (HOVER.includes(type)) {
+      if (p === null && click === null) {
+        if (e.buttons === 0) native = false;
+        if (native) return;
+        if (type === "pointermove") {
+          if (local(e) === null) return spot.hide();
+          spot.at(e.clientX, e.clientY, false, inner(event));
+        } else if ((type === "pointerout" && e.relatedTarget === null) || (type === "pointerleave" && event.target === edge)) spot.hide();
+      } else if (type === "pointermove") onMove(e);
+      return hush(event);
+    }
+    if (type.endsWith("capture")) {
+      if (e.pointerId !== p?.id) return click === null ? undefined : hush(event);
+      if (p.phase === "pan" || p.phase === "spent") return hush(event);
+      relabel(event);
+      p.holder = type === "gotpointercapture" ? inner(event) : null;
+      if (p.holder !== null) onto(p, p.holder);
+      return;
+    }
+    if (p !== null) {
+      if (type === "pointerup") {
+        if (e.pointerId !== p.id) return;
+        onUp(e);
+        return hush(event);
+      }
+      if (type === "pointercancel" || type === "contextmenu") {
+        lose();
+        return type === "pointercancel" ? hush(event) : undefined;
+      }
+      if (type === "dragstart" || type === "selectstart") return event.preventDefault();
+      if (type === "mousedown" && e.button === 0) {
+        begin(p);
+        p.count = e.detail || 1;
+        // No focus, selection or drag of the mouse's own.
+        event.preventDefault();
+        return hush(event);
+      }
+      return;
+    }
+    if (click === null) return;
+    if (type === "mouseup" && e.button === 0) return hush(event);
+    // A click from the keyboard, an assistive tool or `element.click()` has no count.
+    if ((type !== "click" && type !== "dblclick") || e.detail === 0) return;
+    if (click === "drag") {
+      event.preventDefault();
+      return hush(event);
+    }
+    if (type === "click") relabel(event);
+  };
+
+  /** Listens on the window, and on those around it, for as long as the press lasts. */
+  const watchPress = (): void => {
+    const p = press;
+    if (p === null || watch !== null) return;
+    watch = new AbortController();
+    const once = { capture: true, signal: watch.signal };
+    // A window's own listeners are the first there, before the page's; they stay unless the swipe has to come first.
+    outer = !whole || hasSwipe(p.path);
+    if (outer) for (const type of [...HOVER, ...PRESSING]) view.addEventListener(type, onEvent, once);
+    const around = windowsAround(view);
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape" || press !== p || p.phase === "tap" || p.phase === "spent") return;
+      // The swipe keeps the key's press to itself, so its release tells here.
+      if (event.type === "keyup" && !p.claimed) return;
+      event.preventDefault();
+      cancel(p);
+    };
+    for (const w of [view, ...around]) {
+      w.addEventListener("keydown", onKey, once);
+      w.addEventListener("keyup", onKey, once);
+    }
+    for (const w of around) {
+      // Where the browser gives the release to the page around the frame.
+      const out = (event: PointerEvent): void => {
+        if (event.isTrusted && event.pointerType === "mouse" && (event.buttons & 1) === 0 && press === p) lose();
+      };
+      w.addEventListener("pointerup", out, once);
+      w.addEventListener("pointermove", out, once);
+    }
+    const top = around[around.length - 1] ?? view;
+    // A tap may move the focus from one window to another; that is no reason to lose it.
+    top.addEventListener("blur", (event) => void (event.target === top && press?.phase !== "up" && lose()), once);
+    view.addEventListener("pagehide", stop, once);
+    // A press elsewhere: this one's release was lost.
+    if (!whole) view.addEventListener("pointerdown", (event) => void (event.isTrusted && event.pointerType === "mouse" && event.button === 0 && lose()), once);
+  };
+
+  /** The same events on the target: hover while no button is down, and a press whose window listeners are not on yet. */
+  const onHome = (event: Event): void => {
+    // The finger's own events pass here too, while the mouse swipe has not heard of the press yet.
+    if (outer || !event.isTrusted) return;
+    if (press !== null) watchPress();
+    onEvent(event);
+  };
+
+  const stop = (): void => {
+    if (press !== null) cancel(press);
+    for (const pan of pans) pan.stop();
+    held = null;
+    spot.hide();
+  };
+  const finger: Finger = {
+    stop: () => void safely(stop),
+    destroy() {
+      if (life.signal.aborted) return;
+      safely(stop);
+      life.abort();
+      safely(unwatch);
+      press = null;
+      hovered = null;
+      safely(spot.destroy);
+    },
+  };
+
+  const opts = { capture: true, signal: life.signal };
+  home.addEventListener("pointerdown", onDown as EventListener, opts);
+  for (const type of [...HOVER, ...PRESSING]) home.addEventListener(type, onHome, opts);
+  if (whole) view.addEventListener("pagehide", finger.destroy, opts);
+  return finger;
+}
