@@ -341,7 +341,8 @@ and is repainted. `PHONE_POSTURES` lists ways to hold a foldable, each a `fold` 
   has its new size a moment after you asked for it: watch it with a `ResizeObserver`. The wallpaper is the background of
   the frame and of the elements that fill it.
 - Without WebGL2, and while the browser has taken the context away, the light frame is there: `state.weight` and
-  `data-phone-sim-weight` say which. All phones of a page share one context. At rest and out of view nothing runs.
+  `data-phone-sim-weight` say which. An inactive frame, and one without a size, has no body until it is on and has one. All
+  phones of a page share one context. At rest and out of view nothing runs.
 - Under `prefers-reduced-motion: reduce` the phone goes to each new state at once.
 - The body is drawn beside the frame, up to `--phone-sim-bleed` (on the frame) beyond its box. What the frame stands in may
   scroll, move and scale it, but not rotate it. A scroller around it that isn't positioned gets `position: relative`.
