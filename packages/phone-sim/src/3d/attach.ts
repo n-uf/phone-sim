@@ -122,6 +122,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   let given: Phone3DOptions = { pose: "angle", ...options };
   let weight: Phone3DState["weight"] = "light";
   let gone = false;
+  /** Its signal takes every listener that isn't on an element of ours away with `destroy()`. */
+  const life = new AbortController();
   let moving = false;
 
   /* ---------- what the frame says ---------- */
@@ -616,9 +618,19 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
 
   /* ---------- light and 3D ---------- */
   const markCanvas = document.createElement("canvas");
+  /** The picture that is waited for. */
+  let coming: Phone3DOptions["mark"] = null;
   const mark = (): void => {
     const { mark: of } = given;
-    if (of instanceof HTMLImageElement && !of.complete) of.addEventListener("load", () => given.mark === of && (mark(), wake()), { once: true });
+    if (of instanceof HTMLImageElement && !of.complete && of !== coming) {
+      coming = of;
+      of.addEventListener("load", () => {
+        if (coming === of) coming = null;
+        if (given.mark !== of) return;
+        mark();
+        wake();
+      }, { once: true, signal: life.signal });
+    }
     drawMark(markCanvas, of);
     if (!gl.lost) gl.paint(markCanvas);
   };
@@ -754,6 +766,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     destroy() {
       if (gone) return;
       gone = true;
+      life.abort();
       for (const observer of [watch, sizes, view]) observer.disconnect();
       settle();
       say();
