@@ -95,6 +95,53 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
     await d.up();
     await wait(200);
     check("stop() ends a drag at once, and its click with it", Math.abs((await top(d)) - held) <= 1 && types(await d.heard()).includes("touchcancel") && !types(await d.heard()).includes("click"), types(await d.heard()));
+
+    // The very next move after a tap takes the fingertip along, however soon it comes.
+    let along = 0;
+    for (let i = 0; i < 8; i += 1) {
+      await d.page.mouse.move(...p);
+      await d.page.mouse.down();
+      await d.page.mouse.up();
+      await d.page.mouse.move(p[0] + 30, p[1] + 10);
+      await wait(40);
+      const now = await tip(d);
+      if (now.shown && Math.hypot(now.x - p[0] - 30, now.y - p[1] - 10) < 1) along += 1;
+    }
+    check("the first move after a tap takes the fingertip along", along === 8, along);
+    // Let go beside the phone, it is gone.
+    const beside = await d.at("#phone", 1, 0.5);
+    await d.drag(p, [beside[0] + 60 - p[0], 0]);
+    await d.page.mouse.move(beside[0] + 70, p[1]);
+    await wait(250);
+    check("let go beside the target, the fingertip is gone", (await tip(d)).shown === false, await tip(d));
+    await d.page.mouse.move(...p);
+
+    // A window that loses the keyboard for good ends the drag; one whose focus only moves about does not.
+    for (const away of [false, true]) {
+      await d.clear();
+      await d.drag(p, [0, -60], { up: false });
+      await d.page.evaluate((gone) => {
+        document.hasFocus = () => !gone;
+        window.dispatchEvent(new Event("blur"));
+      }, away);
+      await wait(60);
+      const cancelled = types(await d.heard()).includes("touchcancel");
+      check(away ? "a drag ends when the window loses the keyboard" : "a drag goes on while the focus only moves", cancelled === away, types(await d.heard()));
+      await d.up();
+      await d.page.evaluate(() => delete document.hasFocus);
+      await wait(200);
+    }
+
+    // The dot is the page's to ask for.
+    const painted = () => d.page.evaluate(() => getComputedStyle(document.querySelector("phone-sim-finger")).backgroundImage);
+    const plain = await painted();
+    await d.page.evaluate(() => {
+      document.querySelector("#phone").style.setProperty("--phone-sim-finger-dot", "rgb(1, 2, 3)");
+      window.touchLab.finger().stop();
+    });
+    await d.page.mouse.move(p[0] + 8, p[1]);
+    check("the fingertip has a dot only when asked", !plain.includes("rgb(1, 2, 3)") && (await painted()).includes("rgb(1, 2, 3)"), [plain, await painted()]);
+
     await d.drag(p, [0, -60], { up: false });
     await d.page.evaluate(() => (window.touchLab.finger().destroy(), window.touchLab.finger().destroy()));
     await d.up();
@@ -297,13 +344,20 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
     await wait(250);
     check("frame: the page scrolls, also from outside the frame", (await y()) >= 70 && (await y()) <= 118 && types(await d.heard()).includes("touchend"), { y: await y(), heard: types(await d.heard()) });
     const at = await y();
+    // The focus is around the frame, where a listener of long ago waits for Escape.
+    await inner(() => {
+      window.outerKeys = [];
+      window.addEventListener("keydown", (event) => window.outerKeys.push(event.key), true);
+      document.querySelector("#scenes a").focus();
+    });
     await d.drag(p, [0, -60], { up: false });
     await d.page.keyboard.press("Escape");
     const escaped = await y();
     await d.move([p[0], p[1] - 160]);
     await d.up();
     await wait(200);
-    check("frame: Escape ends a drag, wherever the keyboard is", (await y()) === escaped && escaped > at && types(await d.heard()).includes("touchcancel"), [at, escaped, await y()]);
+    check("frame: Escape ends a drag, wherever the keyboard was", (await y()) === escaped && escaped > at && types(await d.heard()).includes("touchcancel"), [at, escaped, await y()]);
+    check("frame: and the page around it does not hear it", (await inner(() => window.outerKeys.length)) === 0, await inner(() => window.outerKeys));
 
     // The page is left: into the browser's cache, and back.
     await inner(() => {

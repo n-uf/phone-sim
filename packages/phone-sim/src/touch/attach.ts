@@ -354,6 +354,9 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       p.phase = "page";
       const slop = slopOf(travel);
       p.origin = { x: p.from.x + slop.x, y: p.from.y + slop.y };
+      // As under a pressed mouse: Escape is then this page's to hear, not first that of a page around it.
+      if (!doc.hasFocus()) view.focus();
+      if (press !== p) return;
     }
     const free = sendTouch(p.on, "touchmove", event, view, !p.settled);
     if (press !== p || p.phase !== "page" || p.settled) return;
@@ -424,10 +427,12 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     if (!mouse) return type === "pointermove" ? spot.hide() : undefined;
     const p = press;
     if (HOVER.includes(type)) {
-      if (p === null && click === null) {
+      if (p === null) {
         if (e.buttons === 0) native = false;
         if (native) return;
         if (type === "pointermove") {
+          // Just after a release the window still listens: a move beside the target is none of the finger's.
+          if (!event.composedPath().includes(edge)) return;
           if (local(e) === null) return spot.hide();
           spot.at(e.clientX, e.clientY, false, inner(event));
         } else if ((type === "pointerout" && e.relatedTarget === null) || (type === "pointerleave" && event.target === edge)) spot.hide();
@@ -503,8 +508,16 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       w.addEventListener("pointermove", out, once);
     }
     const top = around[around.length - 1] ?? view;
-    // A tap may move the focus from one window to another; that is no reason to lose it.
-    top.addEventListener("blur", (event) => void (event.target === top && press?.phase !== "up" && lose()), once);
+    for (const w of [view, ...around]) {
+      const onBlur = (event: Event): void => {
+        if (event.target !== w) return;
+        // The focus may only have gone from one of these windows to another; a moment later it is there.
+        view.setTimeout(() => {
+          if (press === p && safely(() => top.document.hasFocus()) !== true) lose();
+        }, 0);
+      };
+      w.addEventListener("blur", onBlur, once);
+    }
     view.addEventListener("pagehide", stop, once);
     // A press elsewhere: this one's release was lost.
     if (!whole) view.addEventListener("pointerdown", (event) => void (event.isTrusted && event.pointerType === "mouse" && event.button === 0 && lose()), once);
