@@ -21,8 +21,13 @@ export const articleSchema = z
     sources: z.array(z.object({ title: z.string().min(1), url: z.url(), checked: z.coerce.date() })).default([]),
     related: z.array(sitePath).default([]),
   })
-  // a draft dated ahead has `updated` equal to `published`, so the publish step's flip changes only the `draft` line
   .refine((d) => d.updated >= d.published, { message: "updated is earlier than published", path: ["updated"] })
+  // the publish step's flip changes only the `draft` line, so a later `updated` day would be in the future on go-live
+  // day and fail that day's build
+  .refine((d) => !d.draft || day(d.updated) === day(d.published), {
+    message: "a draft's updated date must equal published",
+    path: ["updated"],
+  })
   // UTC days: only a draft may wait for its date
   .refine((d) => d.draft || day(d.published) <= day(new Date()), {
     message: "published is a future date but the page is not a draft: set draft: true (it goes live on that date)",
@@ -34,6 +39,6 @@ export const articleSchema = z
   })
   // {{live:/path/}}…{{/live}} works only in the markdown body: in front matter it would show as is in titles, meta
   // tags, FAQ and JSON-LD
-  .refine((d) => !/\{\{\s*\/?\s*live/i.test(JSON.stringify(d)), {
+  .refine((d) => !/\{\{\s*\/?\s*live(?![a-z0-9_])/i.test(JSON.stringify(d)), {
     message: "{{live:…}} blocks work only in the markdown body, not in front matter",
   });

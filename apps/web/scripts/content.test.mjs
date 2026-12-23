@@ -148,8 +148,21 @@ test("only a draft may have a future `updated` day", () => {
   const result = articleSchema.safeParse({ ...valid(), ...ahead });
   assert.equal(result.success, false);
   assert.deepEqual(result.error.issues.map((issue) => issue.path), [["updated"]]);
-  assert.equal(parses({ ...ahead, draft: true }), true);
-  assert.equal(parses({ published: "2999-01-01", updated: "2999-02-01", draft: true }), true);
+  assert.equal(parses({ published: "2999-01-01", updated: "2999-01-01", draft: true }), true);
+});
+
+test("a draft's `updated` day equals its `published` day", () => {
+  const later = articleSchema.safeParse({ ...valid(), updated: "2026-11-02", draft: true });
+  assert.equal(later.success, false);
+  assert.deepEqual(later.error.issues.map((issue) => [issue.path, issue.message]), [[["updated"], "a draft's updated date must equal published"]]);
+  assert.equal(parses({ published: "2999-01-01", updated: "2999-02-01", draft: true }), false);
+  assert.equal(parses({ updated: "2026-11-01", draft: true }), true);
+  assert.equal(parses({ updated: "2026-11-02" }), true); // a live page may be updated later
+});
+
+test("front matter may say `{{ liveCount }}`, not hold a live marker", () => {
+  for (const text of ["{{ liveCount }}", "{{livePreview}}"]) assert.equal(parses({ h1: `A heading with ${text}` }), true, text);
+  for (const text of ["{{live", "{{live:/x/", "{{/live}}", "{{ /live }}"]) assert.equal(parses({ h1: `A heading with ${text}` }), false, text);
 });
 
 test("a section index counts as a draft only while the section has drafts and no live page", () => {

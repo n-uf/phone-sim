@@ -39,6 +39,13 @@ test("nested, stray and unclosed blocks are refused", () => {
   refused("<p>{{ live:/blog/b/ }} x</p>", /stray \{\{live/);
 });
 
+test("`{{ liveCount }}` is ordinary text; a broken marker is not", () => {
+  for (const text of ["{{ liveCount }}", "{{ livePreview }}", "{{live_total}}", "{{ Lively }}"]) {
+    assert.equal(applyLiveBlocks(`<p>${text}</p>`, built, "a.md"), `<p>${text}</p>`);
+  }
+  for (const text of ["{{live", "{{live:/x/", "{{/live}}", "{{ /live }}", "{{ live }}"]) refused(`<p>${text}</p>`, /stray/);
+});
+
 test("a block across paragraphs or across formatting is refused", () => {
   refused("<p>{{live:/blog/b/}}One.</p>\n<p>Two.{{/live}}</p>", /spans more than one paragraph/);
   refused("<p><strong>a {{live:/blog/b/}}b</strong> c{{/live}}</p>", /cuts through formatting/);

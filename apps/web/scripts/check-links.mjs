@@ -84,7 +84,7 @@ for (const file of files(dist)) {
   const ext = extname(file);
   if (![".html", ".txt", ".xml", ".json"].includes(ext)) continue;
   const text = readFileSync(file, "utf8");
-  if (/\{\{\s*\/?\s*live/i.test(text)) problems.push(`${sitePath(file)}: a {{live marker is left in the output`);
+  if (/\{\{\s*\/?\s*live(?![a-z0-9_])/i.test(text)) problems.push(`${sitePath(file)}: a {{live marker is left in the output`);
   if (ext !== ".html") continue;
   pages++;
   const page = sitePath(file);

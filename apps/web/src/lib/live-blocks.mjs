@@ -94,7 +94,8 @@ export function parseLiveBlocks(html, where) {
     pos = block.end;
   }
   rest += html.slice(pos);
-  if (/\{\{\s*\/?\s*live/i.test(rest)) fail(where, "stray {{live: or {{/live}} (not a complete {{live:/path/}}…{{/live}} pair)");
+  // the whole word only: `{{ liveCount }}` is ordinary Vue text
+  if (/\{\{\s*\/?\s*live(?![a-z0-9_])/i.test(rest)) fail(where, "stray {{live: or {{/live}} (not a complete {{live:/path/}}…{{/live}} pair)");
   return blocks;
 }
 

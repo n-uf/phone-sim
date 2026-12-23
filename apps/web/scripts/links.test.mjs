@@ -64,6 +64,13 @@ test("a {{live marker left in a page or in llms.txt fails", () => {
   bad(run(site({ "dist/llms.txt": "x {{/live}}" })), /marker is left/);
 });
 
+test("`{{ liveCount }}` in a page is ordinary text; a broken marker is not", () => {
+  ok(run(site({ "dist/index.html": page("<p>{{ liveCount }} {{ livePreview }}</p>") })));
+  for (const text of ["{{live", "{{live:/x/", "{{/live}}", "{{ /live }}"]) {
+    bad(run(site({ "dist/index.html": page(`<p>${text}</p>`) })), /marker is left/);
+  }
+});
+
 const DRAFT = "---\ntitle: x\nupdated: 2026-11-01\ndraft: True # later\n---\nBody\n";
 const draftSite = (files) => site({ "src/content/blog/soon.md": DRAFT, ...files });
 
