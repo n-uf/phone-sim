@@ -15,4 +15,12 @@ import Docs from "../../layouts/Docs.astro";
     border-radius: 16px;
     overflow: hidden;
   }
+
+  /* On phones the frame gets the width, so its status icons stay clear of the cutout. */
+  @media (max-width: 480px) {
+    .playground {
+      --demo-padding: 8px;
+      --demo-stage-padding: 4px;
+    }
+  }
 </style>

@@ -110,13 +110,16 @@
   }
 }
 
-/* The narrowest phones: give the frame the width, so its status icons clear the island and the tabs keep one row. */
-@media (max-width: 360px) {
-  .ff-switcher {
+/* On phones the tabs keep one row. */
+@media (max-width: 420px) {
+  .ff-tab {
     padding-inline: 8px;
   }
+}
 
-  .ff-tab {
+/* The narrowest phones: give the frame the width, so its status icons clear the island. */
+@media (max-width: 360px) {
+  .ff-switcher {
     padding-inline: 8px;
   }
 }
@@ -262,7 +265,7 @@
   height: var(--demo-stage-height, 640px);
   --phone-sim-bg: var(--ff-bg);
   --phone-sim-ink: var(--ff-ink);
-  --phone-sim-border-color: var(--ff-border);
+  --phone-sim-border-color: var(--demo-frame-color, var(--ff-border));
   --phone-sim-bezel: 2px;
 }
 

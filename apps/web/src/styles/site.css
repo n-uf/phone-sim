@@ -16,7 +16,11 @@ html {
   scroll-padding-top: 24px;
 }
 
+/* A column, so a short page keeps its footer at the bottom of the window. */
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
   margin: 0;
   background: var(--site-bg);
   color: var(--site-ink);
@@ -210,7 +214,7 @@ a {
 }
 
 .site-foot {
-  margin-top: 72px;
+  margin-top: auto;
   border-top: 1px solid var(--site-border);
   background: var(--site-stage);
   color: var(--site-copy);
@@ -251,7 +255,7 @@ a {
 }
 
 .page {
-  padding-block: 32px 0;
+  padding-block: 32px 72px;
 }
 
 .title {
@@ -401,6 +405,10 @@ a {
   font: 0.87em/1.4 var(--site-mono);
 }
 
+.prose td:first-child > code {
+  white-space: nowrap;
+}
+
 .table-wrap {
   margin: 0 0 20px;
   overflow-x: auto;
@@ -444,6 +452,10 @@ a {
   background: var(--site-code-bg);
   font: 13.5px/1.6 var(--site-mono);
   tab-size: 2;
+}
+
+.astro-code code {
+  font: inherit;
 }
 
 .astro-code,

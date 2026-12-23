@@ -95,12 +95,22 @@ const install = `npm install ${PACKAGE}`;
 </Base>
 
 <style>
+  main {
+    --demo-stage-height: 560px;
+
+    padding-bottom: 72px;
+  }
+
   .hero {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
     gap: 32px 64px;
-    align-items: center;
-    padding-block: 36px 56px;
+    align-items: start;
+    padding-block: 36px 28px;
+  }
+
+  .intro {
+    padding-top: 64px;
   }
 
   h1 {
@@ -188,7 +198,7 @@ const install = `npm install ${PACKAGE}`;
   .hero-stage {
     --demo-bg: transparent;
     --demo-padding: 20px 16px 12px;
-    --demo-frame-height: clamp(540px, 74vh, 700px);
+    --demo-frame-height: clamp(520px, 68vh, 700px);
 
     min-width: 0;
   }
@@ -259,6 +269,10 @@ const install = `npm install ${PACKAGE}`;
   @media (max-width: 1000px) {
     .hero {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    .intro {
+      padding-top: 0;
     }
   }
 
