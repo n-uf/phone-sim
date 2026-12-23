@@ -265,6 +265,11 @@
   pointer-events: auto;
 }
 
+/* Such a page may be as light or as dark as the home bar itself: a soft edge of the other tone keeps it in sight. */
+[data-phone-sim-viewport-fit="cover"] > [data-phone-sim-home-indicator] {
+  box-shadow: 0 0 3px var(--_paper);
+}
+
 /* Empty here: other entries draw in it. */
 [data-phone-sim="active"] > [data-phone-sim-layer] {
   position: absolute;

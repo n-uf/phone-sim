@@ -142,7 +142,7 @@ The same props, with the same defaults, on every renderer (`<phone-sim>` takes k
 | `finish` | — | Draws the phone's body: a metal band, a black rim and the side buttons. An id from `PHONE_FINISHES` or `{ id, label, metal, back }`. Without it: a thin outline. |
 | `surface` | `"auto"` | The tone of what lies under the status bar: `"light"`, `"dark"`, or the frame's `color-scheme`. See [Body and screen](#body-and-screen). |
 | `viewportFit` | `"contain"` | `"contain"` keeps the page inside the safe area; `"cover"` lets it fill the glass. |
-| `fit` | `"contain"` | `"contain"` clamps with CSS; `"scale"` scales down to the parent after mount; `"none"` keeps the full size. |
+| `fit` | `"contain"` | In a parent that is too small: `"contain"` gives up width or height, in CSS alone, so the phone loses its proportions; `"scale"` shrinks the whole phone after mount, the better choice with a `finish`; `"none"` keeps the full size. |
 | `time` | `"9:41"` | The status bar's clock. Fixed, so server and client match. |
 | `statusBar` | `"auto"` | The time and the icons. `"auto"`: as the phone does, so not on an iPhone on its side. `true` and `"auto"` never take the cutout away; `false` does, unless there is a finish. |
 | `homeIndicator` | the preset's | |
