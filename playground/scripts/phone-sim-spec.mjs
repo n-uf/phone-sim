@@ -388,6 +388,7 @@ await scene("finish and surface", "/frame.html?bare&preset=iphone-18-pro&page=ow
                 fills: [app.left - glass.left, app.top - glass.top, glass.right - app.right, glass.bottom - app.bottom],
                 pageUnderBar: under?.closest("#page") != null,
                 pageInCorner: corner?.closest("#page") != null,
+                titleBelowTime: document.querySelector("#page h1").getBoundingClientRect().top - bar.bottom,
               };
             },
             [finish, surface, orientation, viewportFit],
@@ -395,6 +396,7 @@ await scene("finish and surface", "/frame.html?bare&preset=iphone-18-pro&page=ow
           check(`${name}: ink at least 4.5 to 1 on the screen`, seen.contrast >= 4.5, true);
           check(`${name}: the screen's corner is concentric to the body's`, seen.screenRadius, 64);
           check(`${name}: the page is clipped to the corner`, seen.pageInCorner, false);
+          check(`${name}: the page's title clears the time by the insets alone`, seen.titleBelowTime >= 14, true);
           const margins = viewportFit === "cover" ? [0, 0, 0, 0] : orientation === "portrait" ? [0, 62, 0, 34] : [62, 32, 62, 21];
           check(`${name}: the page's place on the glass`, seen.fills, margins);
           check(`${name}: presses beside the bar's parts reach a covering page`, seen.pageUnderBar, viewportFit === "cover");
@@ -459,7 +461,83 @@ await scene("turning", "/frame.html?bare&preset=iphone-duo&finish=black&fit=none
   check("ready: the page shows", await seen(), ["visible", "visible", "visible"]);
 });
 
-// 6d. An island that asks for room: the time and the icons keep clear of it, and leave when there is none.
+// 6d. Every frame of a change, held still and looked at: the cutout, the time and the icons are never seen over a contained
+// page, and a finish that comes or goes takes the glass from see-through to its colour and back, with no metal under it
+// while it is not opaque.
+await scene("nothing crosses the page", "/frame.html?bare&preset=iphone-18-pro&fit=none", async (page) => {
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+  /** Makes `next` and samples 30 moments of it. */
+  const samples = (next) =>
+    page.evaluate((change) => {
+      const phone = document.getElementById("phone");
+      Object.assign(phone, change);
+      const moving = document.getAnimations();
+      for (const one of moving) one.pause();
+      const parts = ["cutout", "time", "indicators"].map((name) => phone.querySelector(`[data-phone-sim-${name}]`));
+      const content = document.getElementById("page");
+      /** What is seen of a part: its opacity, and the filter that takes it away while it changes place. */
+      const shownOf = (cs) => (cs.visibility === "visible" ? Number(cs.opacity) * Number(cs.filter.match(/opacity\(([\d.e-]+)\)/)?.[1] ?? 1) : 0);
+      const alpha = (colour) => (colour.startsWith("rgba") ? Number(colour.match(/[\d.]+(?=\)$)/)[0]) : 1);
+      const seen = [];
+      for (let t = 0; t <= 450; t += 15) {
+        for (const one of moving) one.currentTime = t;
+        const p = content.getBoundingClientRect();
+        const over = parts.map((part) => {
+          const r = part.getBoundingClientRect();
+          const cs = getComputedStyle(part);
+          const across = Math.min(r.right, p.right) - Math.max(r.left, p.left);
+          const down = Math.min(r.bottom, p.bottom) - Math.max(r.top, p.top);
+          return shownOf(cs) > 0.02 && r.width > 0 ? Math.max(0, Math.min(across, down)) : 0;
+        });
+        const cs = getComputedStyle(phone);
+        const image = cs.backgroundImage;
+        seen.push({
+          over: Math.max(...over),
+          shown: shownOf(getComputedStyle(parts[0])),
+          glass: image === "none" ? alpha(cs.backgroundColor) : alpha(image.match(/rgba?\([^)]*\)/)[0]),
+          metal: Number(cs.getPropertyValue("--phone-sim-presence")),
+          layered: image !== "none",
+        });
+      }
+      for (const one of moving) one.finish();
+      return seen;
+    }, next);
+
+  for (const change of [
+    { finish: "black" },
+    { orientation: "landscape" },
+    { orientation: "landscape-secondary" },
+    { orientation: "portrait" },
+    { orientation: "landscape", statusBar: true },
+    { orientation: "portrait" },
+    { preset: "iphone-max" },
+    { preset: "iphone-se" },
+    { preset: "iphone-duo" },
+    { fold: 0 },
+    { fold: 180 },
+    { preset: "android", finish: undefined },
+    { orientation: "landscape" },
+  ]) {
+    const seen = await samples(change);
+    check(`${JSON.stringify(change)}: nothing crosses the page (px of overlap)`, Math.round(Math.max(...seen.map((s) => s.over))), 0);
+  }
+  await samples({ preset: "iphone", orientation: "portrait", statusBar: "auto" });
+  const turn = await samples({ orientation: "landscape" });
+  check("turning: the cutout is there, gone in the middle third, there again", [turn[0].shown, ...turn.slice(10, 21).map((s) => Math.round(s.shown)), turn.at(-1).shown], [1, ...Array(11).fill(0), 1]);
+
+  const on = await samples({ finish: "silver", surface: "dark" });
+  const steps = (list) => Math.max(...list.slice(1).map((s, i) => Math.abs(s.glass - list[i].glass)));
+  check("finish on: from see-through to opaque", [on[0].glass, on.at(-1).glass], [0, 1]);
+  check("finish on: in steps", steps(on) < 0.2, true);
+  check("finish on: no metal before the glass is opaque", on.every((s) => s.metal === 0 || s.glass === 1), true);
+  check("finish on: the cutout stays", Math.min(...on.map((s) => s.shown)), 1);
+  const off = await samples({ finish: undefined });
+  check("finish off: from opaque to see-through", [off[0].glass, off.at(-1).glass], [1, 0]);
+  check("finish off: in steps", steps(off) < 0.2, true);
+  check("finish off: the metal is gone before the glass clears", off.every((s) => !s.layered || s.glass === 1), true);
+});
+
+// 6e. An island that asks for room: the time and the icons keep clear of it, and leave when there is none.
 await scene("room for the island", "/frame.html?bare&preset=iphone&finish=black&fit=none", async (page) => {
   await page.addStyleTag({ content: "#phone { --phone-sim-duration: 0s }" });
   for (const [width, shown] of [[122, true], [200, true], [330, false]]) {
