@@ -59,6 +59,24 @@ export interface AttachMouseSwipeOptions extends MouseSwipeThresholds {
   readonly sink: MouseSwipeSink;
   /** The surface's CSS scale when it sits under `transform: scale(s)`. Default `() => 1`. */
   readonly getScale?: () => number;
+  /**
+   * Maps a window point onto a surface that is turned or seen at an angle, for the whole of a press. It supersedes
+   * `getScale`: the sink's coordinates are the ones it returns. Which way a press goes is read on the surface, how far it
+   * went still in screen px. A press where it returns `null` stays native.
+   */
+  readonly toLocal?: ToLocal;
+}
+
+/**
+ * Maps a window point to CSS px of the surface: of its pane `pane`, where it has several. `null` off the surface; a swipe
+ * that leaves it, or crosses to another pane, stays at its last point there.
+ */
+export type ToLocal = (clientX: number, clientY: number) => LocalPoint | null;
+
+export interface LocalPoint {
+  readonly x: number;
+  readonly y: number;
+  readonly pane?: unknown;
 }
 
 interface Press {
@@ -80,11 +98,34 @@ interface Press {
   readonly axis: SwipeAxis;
   readonly thresholds: Readonly<Required<MouseSwipeThresholds>>;
   readonly scale: number;
+  readonly toLocal: ToLocal | undefined;
+  /** Where the press went down, and where it was last, in the surface's px. */
+  readonly from: LocalPoint;
+  last: LocalPoint;
   /** "spent": its swipe was cancelled while the button is still down; it selects and clicks nothing more. */
   phase: "undecided" | "swiping" | "spent";
 }
 
 const noop = (): void => {};
+
+/** A window point in the surface's px; with `toLocal`, the last one on the pressed pane once the mouse is off it. */
+function locate(p: Press, x: number, y: number): LocalPoint {
+  if (p.toLocal === undefined) return { x: x / p.scale, y: y / p.scale };
+  const point = p.toLocal(x, y);
+  if (point !== null && point.pane === p.from.pane && Number.isFinite(point.x) && Number.isFinite(point.y)) p.last = point;
+  return p.last;
+}
+
+/** The travel the thresholds judge: as long as it is on the screen, in the direction it has on the surface. */
+function travelOf(p: Press, x: number, y: number): { readonly dx: number; readonly dy: number } {
+  const [sx, sy] = [x - p.x, y - p.y];
+  if (p.toLocal === undefined) return { dx: sx, dy: sy };
+  const at = locate(p, x, y);
+  const [dx, dy] = [at.x - p.from.x, at.y - p.from.y];
+  const length = Math.hypot(dx, dy);
+  const k = length === 0 ? 0 : Math.hypot(sx, sy) / length;
+  return { dx: dx * k, dy: dy * k };
+}
 
 /** Hidden on every event a binding sends: the press it belongs to, so a composed sink keeps two presses on one surface apart. */
 const PRESS_TOKEN = Symbol("phone-sim.press");
@@ -140,7 +181,8 @@ function snapshotAll(view: Window, up: PointerEvent): void {
  * that call even if it throws (the error goes on), and a new press made by script inside it never bypasses a real
  * release's guard. Tearing down there lets go of this binding's claim: with no other binding holding one, no listener
  * or timer is left, and the release's click goes through.
- * Thresholds use screen px; the sink's coordinates are divided by `getScale()`. Without a sink it attaches nothing.
+ * Thresholds use screen px; the sink's coordinates are divided by `getScale()`, or are what `toLocal` returns. Without a
+ * sink it attaches nothing.
  */
 export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipeOptions): () => void {
   const doc = ownerDocumentOf(surface);
@@ -223,8 +265,10 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
   const cancelEvent = (p: Press, reason: MouseSwipeCancelReason): MouseSwipeCancelEvent => withPress({ target: targetOf(p), surface, axis: p.axis, reason }, p);
 
   const moveEvent = (p: Press, x: number, y: number, elapsed: number): MouseSwipeMoveEvent => {
+    const at = locate(p, x, y);
     const s = p.scale;
-    return withPress({ target: targetOf(p), surface, axis: p.axis, x: x / s, y: y / s, dx: (x - p.x) / s, dy: (y - p.y) / s, elapsed }, p);
+    const [dx, dy] = p.toLocal === undefined ? [(x - p.x) / s, (y - p.y) / s] : [at.x - p.from.x, at.y - p.from.y];
+    return withPress({ target: targetOf(p), surface, axis: p.axis, x: at.x, y: at.y, dx, dy, elapsed }, p);
   };
 
   /** The swipe goes back and the press is spent (the button is still down); an undecided press is simply dropped. */
@@ -255,8 +299,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     let last: (() => void) | null = null;
     if (wasSwiping) {
       p.phase = "spent";
-      const dx = at === null ? 0 : at.x - p.x;
-      const dy = at === null ? 0 : at.y - p.y;
+      const { dx, dy } = at === null ? { dx: 0, dy: 0 } : travelOf(p, at.x, at.y);
       if (at === null) {
         const event = cancelEvent(p, lost);
         last = () => p.sink.onCancel?.(event);
@@ -298,10 +341,9 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
       cancel("leave-viewport");
       if (press === null) return;
     }
-    const s = p.scale;
     const elapsed = event.timeStamp - p.at;
     if (p.phase === "undecided") {
-      const decision = decidePress({ dx: x - p.x, dy: y - p.y, heldMs: elapsed, axis: p.axis }, p.thresholds);
+      const decision = decidePress({ ...travelOf(p, x, y), heldMs: elapsed, axis: p.axis }, p.thresholds);
       if (decision === "wait") return;
       if (decision === "browser") {
         endPress();
@@ -310,7 +352,7 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
       p.phase = "swiping";
       releaseSwiping = holdSwiping(doc);
       view.getSelection?.()?.removeAllRanges();
-      p.sink.onStart?.(withPress({ target: targetOf(p), surface, axis: p.axis, x: p.x / s, y: p.y / s, elapsed }, p));
+      p.sink.onStart?.(withPress({ target: targetOf(p), surface, axis: p.axis, x: p.from.x, y: p.from.y, elapsed }, p));
       // The sink may have torn the swipe down.
       if (press !== p || p.phase !== "swiping") return;
       p.sink.onMove?.(moveEvent(p, x, y, elapsed));
@@ -416,7 +458,11 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     const path = full.slice(0, index + 1);
     const axis: SwipeAxis = options.axis === "y" ? "y" : "x";
     if (isPressExcluded(path, surface, axis, options.exclusions, event, view)) return;
-    const scale = options.getScale?.() ?? 1;
+    const asked = options.getScale?.() ?? 1;
+    const scale = Number.isFinite(asked) && asked > 0 ? asked : 1;
+    const { toLocal } = options;
+    const from = toLocal === undefined ? { x: event.clientX / scale, y: event.clientY / scale } : toLocal(event.clientX, event.clientY);
+    if (from === null) return;
     press = {
       sink: pressSink,
       pointerId: event.pointerId,
@@ -428,7 +474,10 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
       slots: path.filter(isSlot),
       axis,
       thresholds: resolveSwipeThresholds(options),
-      scale: Number.isFinite(scale) && scale > 0 ? scale : 1,
+      scale,
+      toLocal,
+      from,
+      last: from,
       phase: "undecided",
     };
     listen();
