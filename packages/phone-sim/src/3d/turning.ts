@@ -70,7 +70,7 @@ export function attachTurning(grip: HTMLElement, springs: Readonly<Record<PhoneA
   });
   // While it is captured every move is ours; a second finger has no capture and is not heard.
   grip.addEventListener("pointermove", (event) => {
-    if (drag === null || !grip.hasPointerCapture(event.pointerId)) return;
+    if (drag === null || grip.tabIndex < 0 || !grip.hasPointerCapture(event.pointerId)) return;
     const { clientX: x, clientY: y, timeStamp: t } = event;
     const dx = (x - drag.x) * TURN;
     const dy = (drag.y - y) * TURN;
@@ -88,7 +88,8 @@ export function attachTurning(grip: HTMLElement, springs: Readonly<Record<PhoneA
   });
   grip.addEventListener("keydown", (event) => {
     const key = KEYS[event.key];
-    if (key === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+    // Not turnable any more, it may still have the focus.
+    if (key === undefined || grip.tabIndex < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     const s = springs[key[0]];
     const to = (s.to ?? s.x) + key[1];
