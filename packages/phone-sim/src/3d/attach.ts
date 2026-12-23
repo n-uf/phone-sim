@@ -235,6 +235,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   const shade = make("canvas", "shadow");
   const grip = make("div", "grip");
   const canvas = make("canvas", "body");
+  under.hidden = over.hidden = true; // until there is a body to draw
   over.ariaHidden = shade.ariaHidden = "true";
   grip.role = "group";
   grip.ariaLabel = "3D phone, turned by the arrow keys";
@@ -711,7 +712,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   takeSecond(given.second ?? null);
   view.observe(grip);
   settle();
-  if (!still()) {
+  if (!under.hidden && !still()) {
     // It starts as the light frame it was, and turns from there.
     jump(s.yaw, 0);
     jump(s.pitch, 0);
