@@ -62,9 +62,9 @@ const current = (href: string) => (path === href ? "page" : path.startsWith(href
           <a class="brand-org" href={ORG_URL} target="_blank" rel="noopener">n-uf</a>
         </div>
         <nav class="site-nav" aria-label="Site">
-          {nav.map(({ href, label }) => <a href={href} aria-current={current(href)}>{label}</a>)}
-          <a href={REPO} target="_blank" rel="noopener">GitHub</a>
-          <a href={NPM} target="_blank" rel="noopener">npm</a>
+          {nav.map(({ href, label }) => <a class="line-link" href={href} aria-current={current(href)}>{label}</a>)}
+          <a class="line-link" href={REPO} target="_blank" rel="noopener">GitHub</a>
+          <a class="line-link" href={NPM} target="_blank" rel="noopener">npm</a>
         </nav>
         <button class="theme" type="button" data-theme-toggle aria-label="Light theme" aria-pressed="false">
           <span class="theme-dot" aria-hidden="true"></span>

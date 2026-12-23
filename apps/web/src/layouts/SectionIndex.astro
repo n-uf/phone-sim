@@ -24,10 +24,10 @@ const jsonLd = [
   <main id="content" class="wrap page">
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <span aria-current="page">{section.title}</span></nav>
     <h1 class="title">{section.title}</h1>
-    <ul class="cards">
+    <ul class="rows">
       {section.entries.map((entry) => (
         <li>
-          <a class="card-link" href={pathOf(section, entry)}>
+          <a class="row-link"href={pathOf(section, entry)}>
             {drafts && !isLive(entry) && <small data-scheduled>Scheduled for {day(entry.data.published)}</small>}
             <strong>{entry.data.h1}</strong>
             <span>{entry.data.description}</span>
@@ -39,23 +39,41 @@ const jsonLd = [
 </Base>
 
 <style>
-  .cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-    gap: 16px;
-    margin: 28px 0 0;
+  .rows {
+    margin: 40px 0 0;
     padding: 0;
+    border-bottom: 1px solid var(--site-border);
     list-style: none;
   }
 
-  .card-link {
-    height: 100%;
-    padding: 24px 26px;
+  .row-link {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 4px 56px;
+    padding-block: 28px 32px;
+    font-size: 17px;
   }
 
-  .card-link strong {
-    margin-bottom: 8px;
-    font-size: 21px;
-    letter-spacing: -0.01em;
+  .row-link small {
+    grid-column: 1 / -1;
+  }
+
+  .row-link strong {
+    font-size: 24px;
+    line-height: 1.25;
+    letter-spacing: -0.018em;
+    text-wrap: balance;
+  }
+
+  @media (max-width: 760px) {
+    .row-link {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      padding-block: 22px 26px;
+    }
+
+    .row-link strong {
+      font-size: 21px;
+    }
   }
 </style>
