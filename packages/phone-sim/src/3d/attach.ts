@@ -653,6 +653,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     if (hidden) {
       panes = {};
       ring = null;
+      second?.removeAttribute(SHOWN);
     }
     return !hidden;
   };
@@ -677,7 +678,6 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       last = 0;
       moving = false;
       takeApart(false);
-      second?.removeAttribute(SHOWN);
       frame.removeAttribute(ACROSS);
       clean(frame);
     }
