@@ -20,6 +20,7 @@ export default defineConfig({
         layered: resolve(import.meta.dirname, "layered.html"),
         edges: resolve(import.meta.dirname, "edges.html"),
         frame: resolve(import.meta.dirname, "frame.html"),
+        touch: resolve(import.meta.dirname, "touch.html"),
       },
     },
   },
