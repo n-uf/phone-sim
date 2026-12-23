@@ -178,6 +178,7 @@ const lab = {
   finger: () => finger,
   attach,
   attachFinger,
+  attachMouseSwipe,
   ready: true,
 };
 export type TouchLab = typeof lab;

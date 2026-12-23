@@ -233,6 +233,50 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
     check("the wheel scrolls", (await top(d)) - place > 60, { place, now: await top(d), size: await d.page.evaluate(() => document.querySelector("#list").scrollHeight) });
   });
 
+  await scene("list", "&at=told", async (d) => {
+    const p = await d.at("#list");
+    await d.page.evaluate(() => document.querySelector("#list").addEventListener("pointermove", () => window.touchLab.finger().stop(), { once: true }));
+    await d.down(p);
+    await d.move([p[0] + 2, p[1]]);
+    await d.up();
+    await wait(60);
+    const heard = types(await d.heard());
+    check("a press stopped from inside its own pointermove hears nothing after touchcancel", heard.includes("touchcancel") && !heard.slice(heard.indexOf("touchcancel") + 1).some((t) => t.startsWith("touch")), heard);
+  });
+
+  await scene("pager", "&at=two", async (d) => {
+    // Two scrollers still running when one press catches them both: each has to come to rest, and give its snapping back.
+    const flick = [await d.at("#pager"), await d.at("#outer", 0.5, 0.85)];
+    await d.drag(flick[0], [-160, 0], { steps: 5, ms: 8, hold: 0 });
+    await d.drag(flick[1], [0, -140], { steps: 4, ms: 8, hold: 0 });
+    await d.down(flick[1]);
+    await d.up();
+    await wait(1500);
+    const left = await d.page.evaluate(() => {
+      const pager = document.querySelector("#pager");
+      return { inline: pager.style.scrollSnapType, off: Math.round(pager.scrollLeft % pager.clientWidth) };
+    });
+    check("two scrollers caught by one press both come to rest", left.inline === "" && left.off === 0, left);
+    await d.clear();
+    await d.tap(await d.at("#outer", 0.5, 0.85));
+    check("and the next tap clicks", types(await d.heard()).some((t) => t.startsWith("click")), types(await d.heard()));
+  });
+
+  await scene("swipe", "&same&at=later", async (d) => {
+    // The press is on the target itself, so nothing of it may be left to hear the next one.
+    const p = await d.at("#swipe");
+    await d.tap(p);
+    await d.page.evaluate(() => {
+      window.later = [];
+      const sink = { onStart: () => window.later.push("start"), onMove() {}, onEnd: () => window.later.push("end"), onCancel: () => window.later.push("cancel") };
+      window.touchLab.attachMouseSwipe(document.querySelector("#swipe"), { sink });
+    });
+    await d.drag(p, [-120, -10], { steps: 6, hold: 0 });
+    await wait(300);
+    const later = await d.page.evaluate(() => window.later);
+    check("a mouse swipe attached after a press hears its swipe", JSON.stringify(later) === '["start","end"]', later);
+  });
+
   for (const query of ["", "&order=finger-first", "&same", "&same&order=finger-first"]) {
     await scene("swipe", query, async (d) => {
       const p = await d.at("#swipe");
