@@ -180,9 +180,10 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
     await d.page.keyboard.press("Enter");
     check("a click from the keyboard passes", (await d.heard()).filter((e) => e.type === "click").length === 1);
     const place = await top(d);
+    await d.page.mouse.move(...p);
     await d.page.mouse.wheel(0, 120);
-    await wait(400);
-    check("the wheel scrolls", (await top(d)) - place > 60, (await top(d)) - place);
+    await wait(700);
+    check("the wheel scrolls", (await top(d)) - place > 60, { place, now: await top(d), size: await d.page.evaluate(() => document.querySelector("#list").scrollHeight) });
   });
 
   for (const query of ["", "&order=finger-first", "&same", "&same&order=finger-first"]) {

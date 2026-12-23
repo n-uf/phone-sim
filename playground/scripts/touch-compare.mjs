@@ -35,7 +35,8 @@ const EXPECTED = {
   fields: "A press on a text field is left to the browser as a mouse press (caret, selection), as the contract says: the page hears the mouse there. Only the focus and the click are compared.",
 };
 
-const server = await createServer({ root, configFile: resolve(root, "vite.config.ts"), logLevel: "error", server: { port: 0, host: "127.0.0.1" } });
+// Without watching: a build just before this would reload the page in the middle of a case.
+const server = await createServer({ root, configFile: resolve(root, "vite.config.ts"), logLevel: "error", server: { port: 0, host: "127.0.0.1", hmr: false, watch: null } });
 await server.listen();
 const base = `http://127.0.0.1:${server.httpServer.address().port}`;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -332,7 +333,8 @@ const CASES = [
       for (const [x, options] of [[-100, { steps: 20 }], [-230, { steps: 20 }], [-90, FLICK], [-170, FLICK], [90, FLICK], [-110, { ...FLICK, steps: 14 }]]) {
         await d.page.evaluate(() => document.querySelector("#pager").scrollTo({ left: 720, behavior: "instant" }));
         await wait(200);
-        await d.drag(await d.at("#pager"), [x, 0], options);
+        // Inside the window all the way: Firefox's test input reports the button as up beyond it.
+        await d.drag(await d.at("#pager", x < 0 ? 0.85 : 0.3), [x, 0], options);
         await wait(1600);
         at.push(await d.scrolled());
       }

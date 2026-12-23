@@ -21,6 +21,14 @@
         background: #f1f2f6;
         color: #1b1c20;
       }
+      @media (max-width: 420px) {
+        body {
+          padding: 16px 12px;
+        }
+        #stage {
+          justify-content: center;
+        }
+      }
       h1 {
         margin: 0 0 4px;
         font-size: 20px;
@@ -195,7 +203,7 @@
   </head>
   <body>
     <h1>The mouse as a finger</h1>
-    <p id="intro">Press, drag and flick with the mouse. The list on the right is what the page inside the phone hears.</p>
+    <p id="intro">Press, drag and flick with the mouse. The list beside the phone is what the page inside it hears.</p>
     <nav id="scenes" aria-label="Scenes"></nav>
     <div id="stage">
       <div id="phone"><div id="page"></div></div>

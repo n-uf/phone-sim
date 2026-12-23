@@ -5,6 +5,8 @@
 //   ?finger=off     no finger: the page as real touch meets it
 //   ?spot=off       without the drawn fingertip
 //   ?scale=0.5      the phone under a CSS scale
+//   ?same           (scene "swipe") the finger on the swipe's own element instead of the phone
+//   ?order=finger-first   (scene "swipe") the finger attached before the swipe
 import { attachMouseSwipe } from "@n-uf/phone-sim/dom";
 import { attachFinger, type AttachFingerOptions, type Finger } from "@n-uf/phone-sim/touch";
 
@@ -123,7 +125,8 @@ for (const t of templates) {
 }
 page.append(template.content.cloneNode(true));
 fill(page, document);
-listen(page);
+// A framed page is listened to from inside its own window.
+if (page.querySelector("#frame") === null) listen(page);
 
 const scale = Number(params.get("scale") ?? 1);
 if (scale !== 1) phone.classList.add("scaled");
@@ -133,7 +136,6 @@ const swipes: string[] = [];
 const surface = page.querySelector<HTMLElement>("#swipe");
 const options: AttachFingerOptions = { spot: params.get("spot") !== "off" };
 const wantsFinger = params.get("finger") !== "off";
-// `?order=finger-first` attaches the finger before the swipe, on the element the swipe has too.
 const target = params.has("same") && surface !== null ? surface : phone;
 let finger: Finger | null = null;
 const attach = (): void => {
