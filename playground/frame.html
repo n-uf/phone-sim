@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>phone-sim: one frame, every phone</title>
+    <link rel="stylesheet" href="./src/frame.css" />
+  </head>
+  <body>
+    <!-- Every option can be given in the address, by its attribute's name: ?preset=iphone-air&finish=navy&page=own. -->
+    <form id="controls" class="controls" aria-label="The frame"></form>
+    <main id="stage" class="stage">
+      <phone-sim id="phone" overscroll="none" fit="scale">
+        <div id="page" class="page">
+          <div class="page-in">
+            <h1>Morning walk</h1>
+            <p id="lead">The page is live: scroll it, type in it, then turn the phone.</p>
+            <button id="count" type="button">Counted <span>0</span></button>
+            <label>Name <input id="name" value="Marta" /></label>
+            <ul id="rows"></ul>
+          </div>
+        </div>
+      </phone-sim>
+    </main>
+    <script type="module" src="./src/frame.ts"></script>
+  </body>
+</html>
