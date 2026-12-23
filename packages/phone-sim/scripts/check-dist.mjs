@@ -3,21 +3,22 @@
 //   1. every export resolves to a file, `"svelte"` only under ./svelte, no .vue files, zero dependencies, peers optional;
 //   2. the core entry (and everything it imports) has no DOM types and no host globals;
 //   3. no entry reaches another framework's (or motion's) types or code: each sees only its own optional peer;
-//   4. no touch events anywhere, "use client" on the React entry, no private names or work-item codes;
+//   4. no touch events outside ./touch, which no other entry imports, "use client" on the React entry, no private names or work-item codes;
 //   5. the entries Node can load import cleanly without a DOM;
-//   6. seven isolated `tsc --noEmit --skipLibCheck false` fixtures (core without the DOM library, vanilla, motion, React,
-//      Vue, Svelte, Astro), each installed with copies of only its own peer and that peer's own `dependencies` (no
+//   6. eight isolated `tsc --noEmit --skipLibCheck false` fixtures (core without the DOM library, vanilla, touch, motion,
+//      React, Vue, Svelte, Astro), each installed with copies of only its own peer and that peer's own `dependencies` (no
 //      links into the workspace, so nothing next to them in the store can be found), plus a red control: a React type
 //      leaked into vue.d.ts must fail the Vue fixture;
 //   7. vue.d.ts types the component as a one-argument `DefineComponent<…>`, which every Vue from 3.3 accepts (the
 //      expanded form a newer Vue's compiler writes has more type arguments than older Vues declare);
-//   8. the light frame, the React entry and the styles both minified and gzipped, is at most 15 KB (15 000 bytes).
+//   8. each part a page can take on its own stays within its weight, minified and gzipped (the table in section 8).
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { build } from "vite";
 import { scanText } from "../../../scripts/public-words.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -37,7 +38,7 @@ const stripComments = (text) => text.replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/g
 
 // 1. Manifest and exports.
 {
-  const expected = [".", "./dom", "./motion", "./element", "./element/register", "./react", "./vue", "./svelte", "./astro", "./astro/motion", "./styles.css", "./package.json"];
+  const expected = [".", "./dom", "./touch", "./motion", "./element", "./element/register", "./react", "./vue", "./svelte", "./astro", "./astro/motion", "./styles.css", "./package.json"];
   const keys = Object.keys(pkg.exports);
   if (JSON.stringify(keys) !== JSON.stringify(expected)) fail(`exports are ${keys.join(" ")}`);
   for (const [key, target] of Object.entries(pkg.exports)) {
@@ -109,6 +110,7 @@ function reach(entries) {
   const allowed = {
     "index.js": [],
     "dom.js": [],
+    "touch.js": [],
     "motion.js": ["@n-uf/motion/browser"],
     "element.js": [],
     "element/register.js": [],
@@ -133,9 +135,13 @@ function reach(entries) {
 
 // 4. Hygiene.
 {
+  // Only the finger makes touch events, and nothing but its own entry reaches it.
+  const isTouch = (file) => /^touch(\/|\.)/.test(relative(dist, file));
+  const others = files.filter((file) => /\.(js|d\.ts|astro|svelte)$/.test(file) && !isTouch(file));
+  for (const file of others) if (importsOf(file).some((spec) => /(^|\/)touch(\/|\.js$)/.test(spec))) fail(`${relative(dist, file)} imports ./touch`);
   for (const file of files) {
     const text = read(file);
-    if (/TouchEvent|touchstart|touchmove|touchend|touchcancel/.test(text)) fail(`${relative(dist, file)} mentions touch events`);
+    if (!isTouch(file) && /TouchEvent|touchstart|touchmove|touchend|touchcancel/.test(text)) fail(`${relative(dist, file)} mentions touch events`);
     for (const hit of scanText(text)) fail(`${relative(dist, file)} ${hit}`);
   }
   for (const file of ["README.md", "CHANGELOG.md", "package.json"]) for (const hit of scanText(read(join(root, file)))) fail(`${file} ${hit}`);
@@ -147,12 +153,12 @@ function reach(entries) {
     if (/from\s+["']astro/.test(stripComments(read(join(dist, file))))) fail(`${file} imports from astro`);
   }
   if (/@n-uf\/motion|\.\.\/motion\.js/.test(stripComments(read(join(dist, "astro/PhoneSim.astro"))))) fail("astro/PhoneSim.astro imports motion");
-  ok(`hygiene: ${files.length} files, no touch events, no private words, "use client", unlayered CSS, Astro types free of Astro internals`);
+  ok(`hygiene: ${files.length} files, no touch events outside ./touch, no private words, "use client", unlayered CSS, Astro types free of Astro internals`);
 }
 
 // 5. Node loads the entries it can (Svelte and Astro need their compilers) with no DOM.
 {
-  const specs = ["@n-uf/phone-sim", "@n-uf/phone-sim/dom", "@n-uf/phone-sim/motion", "@n-uf/phone-sim/element", "@n-uf/phone-sim/element/register", "@n-uf/phone-sim/react", "@n-uf/phone-sim/vue"];
+  const specs = ["@n-uf/phone-sim", "@n-uf/phone-sim/dom", "@n-uf/phone-sim/touch", "@n-uf/phone-sim/motion", "@n-uf/phone-sim/element", "@n-uf/phone-sim/element/register", "@n-uf/phone-sim/react", "@n-uf/phone-sim/vue"];
   const script = `for (const s of ${JSON.stringify(specs)}) { const m = await import(s); if (Object.keys(m).length === 0 && !s.endsWith("register")) throw new Error(s + " exports nothing"); } if (typeof document !== "undefined") throw new Error("document");`;
   const run = spawnSync(process.execPath, ["--input-type=module", "-e", script], { cwd: root, encoding: "utf8" });
   if (run.status !== 0) fail(`node import: ${run.stderr}`);
@@ -250,6 +256,7 @@ function fixture(name, peers, { lib = ["ES2022", "DOM", "DOM.Iterable"], mutate,
   const cases = [
     ["core", [], { lib: ["ES2022"] }],
     ["vanilla", []],
+    ["touch", []],
     ["motion", ["@n-uf/motion"]],
     ["react", ["react", "@types/react"], { absent: ["vue", "svelte", "astro"] }],
     ["vue", ["vue"], { absent: ["@types/react", "react", "svelte", "astro"] }],
@@ -312,25 +319,32 @@ function defineComponentUses(text) {
   else ok("vue: PhoneSim is DefineComponent<PhoneSimVueProps> (one type argument, Vue 3.3 and up)");
 }
 
-// 8. The size of the light frame, as a site delivers it: the React entry bundled and minified (React itself apart), and
-// styles.css, which the build has already squeezed, each gzipped.
+// 8. What a page pays for each part it can take on its own, as a site delivers it: the entry bundled and minified (React
+// itself apart), and the stylesheet it needs, which the build has already squeezed, each gzipped.
 {
-  const LIMIT = 15_000;
-  const { build } = await import("vite");
-  const result = await build({
-    root,
-    configFile: false,
-    logLevel: "silent",
-    build: { write: false, minify: true, rollupOptions: { input: join(dist, "react.js"), external: /^react(\/|$)/, preserveEntrySignatures: "strict" } },
-  });
-  const chunks = [result].flat().flatMap((one) => one.output);
-  const js = chunks.reduce((sum, chunk) => sum + gzipSync(chunk.code ?? chunk.source, { level: 9 }).length, 0);
-  const css = gzipSync(read(join(dist, "styles.css")), { level: 9 }).length;
-  const sizes = `React entry ${js} B + styles ${css} B = ${js + css} B gzipped, limit ${LIMIT} B`;
-  if (/\/\*/.test(read(join(dist, "styles.css")))) fail("size: dist/styles.css still has comments");
-  if (chunks.length !== 1 || !chunks[0].code.includes("useMouseSwipe")) fail("size: the React entry was not bundled whole");
-  if (js + css > LIMIT) fail(`size: ${sizes}`);
-  else ok(`size: ${sizes}`);
+  /** [part, entry, an export that proves it was bundled whole, stylesheet or null, limit in bytes] */
+  const parts = [
+    ["the light frame", "react.js", "useMouseSwipe", "styles.css", 15_000],
+    ["./touch", "touch.js", "attachFinger", null, 8 * 1024],
+  ];
+  const zipped = (text) => gzipSync(text, { level: 9 }).length;
+  for (const [part, entry, proof, sheet, limit] of parts) {
+    // As an app's build does it: the library mode of the bundler would leave the white space in.
+    const { output } = await build({
+      root,
+      configFile: false,
+      logLevel: "error",
+      build: { write: false, minify: true, target: "es2022", rolldownOptions: { input: join(dist, entry), external: /^react(\/|$)/, preserveEntrySignatures: "strict" } },
+    });
+    if (output.length !== 1 || !output[0].exports.includes(proof)) fail(`weight: ${entry} was not bundled whole`);
+    const css = sheet === null ? "" : read(join(dist, sheet));
+    if (css.includes("/*")) fail(`weight: dist/${sheet} still has comments`);
+    const js = zipped(output[0].code);
+    const size = js + (css === "" ? 0 : zipped(css));
+    const says = `${part} is ${size} bytes gzipped${css === "" ? "" : ` (${js} of script, ${size - js} of styles)`}, limit ${limit}`;
+    if (size > limit) fail(`weight: ${says}`);
+    else ok(`weight: ${says}`);
+  }
 }
 
 if (failures > 0) {
