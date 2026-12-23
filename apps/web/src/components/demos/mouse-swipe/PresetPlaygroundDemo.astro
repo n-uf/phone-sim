@@ -38,7 +38,7 @@ const rows = ["Harbour walk", "Ferry tickets", "Lighthouse tour", "Night market"
         CONTROLS.map(({ name, legend, choices }) => (
           <fieldset data-control={name}>
             <legend>{legend}</legend>
-            <div class="choices" style={`--columns:${choices.length === 5 ? 3 : choices.length}`}>
+            <div class="choices" style={`--columns:${choices.length > 4 ? 2 : choices.length}`}>
               {choices.map(([value, label]) => (
                 <label>
                   <input type="radio" name={name} value={value} checked={value === defaultChoice(name)} />

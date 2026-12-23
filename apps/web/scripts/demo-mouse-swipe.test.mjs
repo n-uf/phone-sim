@@ -85,7 +85,7 @@ test("the readout says what happened", () => {
 });
 
 test("the playground's defaults, fallbacks and snippet", () => {
-  assert.deepEqual([...PRESET_IDS], ["iphone", "iphone-max", "iphone-notch", "iphone-se", "android"]);
+  assert.deepEqual([...PRESET_IDS], ["iphone", "iphone-max", "iphone-notch", "iphone-se", "android", "iphone-18-pro", "iphone-18-pro-max", "iphone-air", "iphone-duo"]);
   assert.deepEqual(readPlaygroundState(() => null), DEFAULT_PLAYGROUND_STATE);
   assert.deepEqual(readPlaygroundState(() => "nonsense"), DEFAULT_PLAYGROUND_STATE);
   for (const { name, choices } of CONTROLS) assert.ok(choices.some(([value]) => value === defaultChoice(name)), name);

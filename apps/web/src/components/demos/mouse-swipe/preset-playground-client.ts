@@ -32,7 +32,7 @@ function initPlayground(root: HTMLElement): void {
     phone.orientation = next.orientation;
     phone.surface = next.surface;
     phone.fit = next.fit;
-    phone.statusBar = next.statusBar;
+    phone.statusBar = next.statusBar ? "auto" : false;
     phone.homeIndicator = homeIndicatorValue(next.homeIndicator);
     phone.active = next.active;
 

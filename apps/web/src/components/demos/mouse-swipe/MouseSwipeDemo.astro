@@ -6,10 +6,10 @@
 import MotionPhoneSim from "@n-uf/phone-sim/astro/motion";
 import "@n-uf/phone-sim/styles.css";
 import "./demo.css";
-import { MIN_COMMIT_PX, PAGE_TITLES, PRESET_IDS, pageLabel } from "./logic.mjs";
+import { MIN_COMMIT_PX, PAGE_TITLES, UPRIGHT_PRESET_IDS, pageLabel } from "./logic.mjs";
 
 interface Props {
-  /** Show the five phones as buttons that change the frame live. */
+  /** Show the phones that fit as buttons that change the frame live. */
   showPresetPicker?: boolean;
 }
 const { showPresetPicker = false } = Astro.props;
@@ -27,7 +27,7 @@ const messages = [
   {
     showPresetPicker && (
       <div class="presets" role="group" aria-label="Phone">
-        {PRESET_IDS.map((id, i) => (
+        {UPRIGHT_PRESET_IDS.map((id, i) => (
           <button type="button" class="preset" data-demo-preset={id} aria-pressed={i === 0 ? "true" : "false"}>
             {id}
           </button>

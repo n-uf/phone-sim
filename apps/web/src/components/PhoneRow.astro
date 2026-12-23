@@ -1,8 +1,8 @@
 ---
-// The five phones side by side, drawn from the package's own presets.
-import { DEVICE_PRESETS, DEVICE_PRESET_IDS } from "@n-uf/phone-sim";
+// Five of the phones side by side, one of each kind of cutout and size, drawn from the package's own presets.
+import { DEVICE_PRESETS } from "@n-uf/phone-sim";
 
-const phones = DEVICE_PRESET_IDS.map((id) => DEVICE_PRESETS[id]);
+const phones = (["iphone", "iphone-max", "iphone-notch", "iphone-se", "android"] as const).map((id) => DEVICE_PRESETS[id]);
 ---
 
 <ul class="phones">

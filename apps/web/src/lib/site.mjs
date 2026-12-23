@@ -64,7 +64,7 @@ export const DOCS = [
     path: "/docs/phones/",
     label: "Phones and colors",
     title: "Phone sizes, camera cutouts and colors",
-    description: "The five phones phone-sim can draw, with their sizes in CSS pixels and camera cutouts. Turn them sideways, change the colors or define your own.",
+    description: "The nine phones phone-sim can draw, with their sizes in CSS pixels and camera cutouts. Turn them sideways, change the colors or define your own.",
     h1: "Phones, sizes and colors",
     useCase: "/use-cases/react-device-mockup/",
   },
