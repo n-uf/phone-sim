@@ -1,6 +1,6 @@
 // The client side every renderer shares: the mouse swipe, the overscroll lock and `fit="scale"` on the root element,
 // kept in step with the props, and the `phone-sim-change` event. Internal: renderers import it by relative path.
-import { resolvePhoneGeometry } from "../core/geometry.js";
+import { resolveDevicePreset, resolvePhoneGeometry } from "../core/geometry.js";
 import { attachMouseSwipe } from "../dom/attach.js";
 import { lockOverscroll } from "../dom/markers.js";
 import { liveSwipeOptions } from "./live.js";
@@ -10,6 +10,10 @@ import { normalizeAxis, overscrollLock, type PhoneSimChangeDetail, type PhoneSim
 /** On a root whose frame has been drawn: styles.css moves only those. */
 const DRAWN = "data-phone-sim-drawn";
 const WEIGHT = "data-phone-sim-weight";
+/** `a` and `b` in turn: the cutout, or the time and icons, have another place now (see the end of styles.css). */
+const MOVED = "data-phone-sim-moved";
+/** A finish has just been taken away. */
+const UNDRESSED = "data-phone-sim-undressed";
 
 export interface FrameController {
   /** Brings the root in step with `options`. Cheap when nothing changed. */
@@ -63,11 +67,27 @@ export function createFrameController(root: HTMLElement): FrameController {
    */
   const markDrawn = (active: boolean): void => {
     if (root.hasAttribute(DRAWN) === active) return;
-    if (!active) root.removeAttribute(DRAWN);
-    else {
+    if (!active) {
+      for (const mark of [DRAWN, MOVED, UNDRESSED]) root.removeAttribute(mark);
+    } else {
       void root.ownerDocument.defaultView?.getComputedStyle(root).opacity;
       root.setAttribute(DRAWN, "");
     }
+  };
+
+  /** Where the cutout was, and where the time and the icons were, as styles.css places them; "" for what is not drawn. */
+  let places: readonly string[] = [];
+  let dressed = false;
+
+  /** Marks a part that is there before and after, but not in the same place. What only comes or goes fades by itself. */
+  const markMoved = (): void => {
+    const read = (part: string, names: string): string => names.split(" ").map((name) => root.style.getPropertyValue(`--phone-sim-${part}-${name}`)).join("");
+    const before = places;
+    places = [read("cutout", "left top width height"), read("status", "height track start end")];
+    if (root.hasAttribute(DRAWN) && places.some((place, i) => place && before[i] && place !== before[i])) root.setAttribute(MOVED, root.getAttribute(MOVED) === "a" ? "b" : "a");
+    const was = dressed;
+    dressed = root.hasAttribute("data-phone-sim-finish");
+    if (was !== dressed) root.toggleAttribute(UNDRESSED, was && root.hasAttribute(DRAWN));
   };
 
   /** The container changed size: the frame follows it at once, without the transition a new geometry gets. */
@@ -94,7 +114,8 @@ export function createFrameController(root: HTMLElement): FrameController {
     const { link } = entry;
     const active = options.active !== false;
     const drawn = resolvePhoneGeometry(options.preset ?? "iphone", options);
-    entry.state = { options, geometry: active ? drawn : null };
+    markMoved();
+    entry.state = { options, preset: resolveDevicePreset(options.preset), geometry: active ? drawn : null };
     const weight = link?.weight ?? "light";
     if (active && root.getAttribute(WEIGHT) !== weight) root.setAttribute(WEIGHT, weight);
     const detail: PhoneSimChangeDetail = { preset: drawn.presetId, orientation: drawn.orientation, fold: drawn.fold ?? 180, pose: link?.pose ?? null, weight };

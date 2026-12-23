@@ -66,7 +66,7 @@ export interface PhoneBand {
   readonly finish: PhoneFinish;
   readonly metal: number;
   readonly rim: number;
-  /** The side buttons where they are drawn: start and end as fractions of that edge, from its top or left. */
+  /** The side buttons in the phone's own axes, however it is held: start and end as fractions of their edge, from its top or left. */
   readonly buttons: ReadonlyArray<{ readonly id: string; readonly edge: PhoneEdge; readonly start: number; readonly end: number }>;
 }
 
@@ -98,7 +98,7 @@ export interface PhoneGeometry {
   readonly homeIndicator: PhoneHomeIndicator | null;
   /** What a contained page keeps clear of: status bar, cutout, home bar and the inset padding. */
   readonly safeArea: PhoneSafeArea;
-  /** What the hardware alone takes: cutout, corners and home bar. A page that covers the glass gets these. */
+  /** What a page that covers the glass is told: cutout, corners, home bar, and the status bar while it is shown. */
   readonly insets: PhoneSafeArea;
   /** The part of the glass beside the page on a folded phone; 0 on every side otherwise. */
   readonly beside: PhoneSafeArea;
@@ -112,21 +112,10 @@ export function resolveDevicePreset(preset: DevicePresetId | DevicePreset | stri
   return isDevicePresetId(preset) ? DEVICE_PRESETS[preset] : DEVICE_PRESETS.iphone;
 }
 
-/** Where each edge of the upright phone lies after a quarter turn to the left, and after one to the right. */
-const TURNED = {
-  landscape: { left: "bottom", top: "left", right: "top", bottom: "right" },
-  "landscape-secondary": { left: "top", top: "right", right: "bottom", bottom: "left" },
-} as const;
-
-/** The buttons where they are drawn. A turn to the left runs the top and bottom edges backwards, one to the right the other two. */
-const placeButtons = (buttons: readonly PhoneButton[], width: number, height: number, orientation: PhoneGeometry["orientation"]): PhoneBand["buttons"] =>
+const placeButtons = (buttons: readonly PhoneButton[], width: number, height: number): PhoneBand["buttons"] =>
   buttons.map(({ id, edge, offset, length }) => {
-    const upright = edge === "left" || edge === "right";
-    const along = upright ? height : width;
-    const [start, end] = [offset / along, (offset + length) / along];
-    if (orientation === "portrait") return { id, edge, start, end };
-    const back = upright === (orientation === "landscape-secondary");
-    return { id, edge: TURNED[orientation][edge], start: back ? 1 - end : start, end: back ? 1 - start : end };
+    const along = edge === "left" || edge === "right" ? height : width;
+    return { id, edge, start: offset / along, end: (offset + length) / along };
   });
 
 /** A closed foldable's buttons, seen from its cover: both free edges are at the right, and only the right half's top shows. */
@@ -184,7 +173,7 @@ export function resolvePhoneGeometry(preset: DevicePresetId | DevicePreset, opti
     const place = c.right === undefined ? (span - c.width) / 2 : orientation === "landscape" ? c.right : span - c.right - c.width;
     clear = c.offset + c.height + (turned && !bothSides ? inset : Math.max(inset, Math.min(c.offset, 12)));
     cutout = turned
-      ? { kind, edge: TURNED[orientation].top, width: c.height, height: c.width, top: place, left: orientation === "landscape" ? c.offset : screen.width - c.offset - c.height, radius: round }
+      ? { kind, edge: orientation === "landscape" ? "left" : "right", width: c.height, height: c.width, top: place, left: orientation === "landscape" ? c.offset : screen.width - c.offset - c.height, radius: round }
       : { kind, edge: "top", width: c.width, height: c.height, top: c.offset, left: place, radius: round };
   }
 
@@ -246,7 +235,7 @@ export function resolvePhoneGeometry(preset: DevicePresetId | DevicePreset, opti
     cutout,
     homeIndicator,
     safeArea,
-    insets: { top: turned ? 0 : Math.max(corner, clear), right: insetRight, bottom: turned ? home : Math.max(corner, home), left: insetLeft },
+    insets: { top: Math.max(turned ? 0 : Math.max(corner, clear), showBar ? barHeight : 0), right: insetRight, bottom: turned ? home : Math.max(corner, home), left: insetLeft },
     // The page has the half left of the hinge, which a turn to the left puts at the bottom.
     beside: !folded ? NO_SPACE : orientation === "portrait" ? { ...NO_SPACE, right: screen.width / 2 } : { ...NO_SPACE, [orientation === "landscape" ? "top" : "bottom"]: screen.height / 2 },
     band:
@@ -256,7 +245,7 @@ export function resolvePhoneGeometry(preset: DevicePresetId | DevicePreset, opti
             finish,
             metal,
             rim: edge - metal,
-            buttons: placeButtons(cover === undefined ? (body.buttons ?? []) : closedButtons(body.buttons ?? [], body.width, along / body.height), across, along, orientation),
+            buttons: placeButtons(cover === undefined ? (body.buttons ?? []) : closedButtons(body.buttons ?? [], body.width, along / body.height), across, along),
           },
   };
 }

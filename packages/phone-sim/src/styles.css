@@ -21,7 +21,10 @@
  * Centring the frame is the page's job: nothing here sets `margin: auto` or `align-self`.
  */
 
-/* Registered so they can move: the metal of the body, and the screen's background in it. */
+/*
+ * Registered so they can move: the metal of the body, the screen's background in it, and how far the body is there (0
+ * without a finish, 1 with one).
+ */
 @property --phone-sim-metal {
   syntax: "<color>";
   inherits: true;
@@ -32,6 +35,12 @@
   syntax: "<color>";
   inherits: false;
   initial-value: transparent;
+}
+
+@property --phone-sim-presence {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
 }
 
 [data-phone-sim="active"] {
@@ -54,10 +63,12 @@
   border-width: var(--phone-sim-bezel, 1px);
   border-color: var(--phone-sim-border-color, rgba(128, 128, 128, 0.25));
   border-radius: var(--phone-sim-radius, 40px);
-  padding: var(--phone-sim-pad-top, 2px) var(--phone-sim-pad-right, 2px) var(--phone-sim-pad-bottom, 2px) var(--phone-sim-pad-left, 2px);
-  background: var(--phone-sim-bg, transparent);
+  padding: var(--phone-sim-pad-top) var(--phone-sim-pad-right) var(--phone-sim-pad-bottom) var(--phone-sim-pad-left);
+  /* `--phone-sim-screen` shows here only while a finish taken away lets go of the glass. */
+  --phone-sim-screen: var(--phone-sim-bg, transparent);
+  background: var(--phone-sim-bg, var(--phone-sim-screen));
   color: var(--phone-sim-ink, currentColor);
-  --_pen: currentColor;
+  --_bars: currentColor;
 }
 
 /* Browsers with color-mix(): the border follows the text colour. */
@@ -67,36 +78,46 @@
   }
 }
 
-/* What lies on the screen: ink, and with a finish paper, by the surface's tone. */
-:is([data-phone-sim-finish], [data-phone-sim-viewport-fit="cover"]) {
+/* The surface's tone: the ink and the paper of what lies on the screen. Used with a finish, and the ink by a covering page. */
+[data-phone-sim-surface] {
   --_paper: Canvas;
   --_pen: CanvasText;
 }
 
 @supports (color: light-dark(#fff, #000)) {
-  :is([data-phone-sim-finish], [data-phone-sim-viewport-fit="cover"]) {
+  [data-phone-sim-surface] {
     --_paper: light-dark(#fff, #000);
     --_pen: light-dark(#000, #fff);
   }
 }
 
-:is([data-phone-sim-finish], [data-phone-sim-viewport-fit="cover"])[data-phone-sim-surface="light"] {
+[data-phone-sim-surface="light"] {
   --_paper: #fff;
   --_pen: #000;
 }
 
-:is([data-phone-sim-finish], [data-phone-sim-viewport-fit="cover"])[data-phone-sim-surface="dark"] {
+[data-phone-sim-surface="dark"] {
   --_paper: #000;
   --_pen: #fff;
+}
+
+[data-phone-sim-viewport-fit="cover"] {
+  --_bars: var(--_pen);
 }
 
 /*
  * The body, in CSS alone. The border is its band: metal behind it as a background, the black rim over its inner part as
  * an outline, and the side buttons as a border image 3px outside. The screen is the padding box, so its corners are
- * concentric to the body's and the page is clipped to them.
+ * concentric to the body's and the page is clipped to them. Everything under the screen's own colour has the body's
+ * presence, so a new finish shows no metal through glass that is not yet opaque.
  */
 [data-phone-sim-finish] {
   --phone-sim-screen: var(--phone-sim-bg, var(--_paper));
+  color: var(--phone-sim-ink, var(--_pen));
+  --phone-sim-presence: 1;
+  --_there: calc(var(--phone-sim-presence) * 100%);
+  --_light: rgb(255 255 255 / calc(0.55 * var(--phone-sim-presence)));
+  --_shade: rgb(0 0 0 / calc(0.4 * var(--phone-sim-presence)));
   border-color: transparent;
   border-image: var(--phone-sim-buttons, none) 1 /var(--phone-sim-button-widths, 0) / 3px;
   /* 1px over the glass: no metal shines through where the two meet. */
@@ -104,11 +125,10 @@
   outline-offset: calc(-1px - var(--phone-sim-rim) - var(--phone-sim-metal-width));
   background:
     linear-gradient(var(--phone-sim-screen), var(--phone-sim-screen)) padding-box,
-    linear-gradient(var(--_paper), var(--_paper)) padding-box,
-    conic-gradient(from 200deg, #ffffff8c, #fff0 9%, #00000061 24%, #0000 38%, #fff0 38%, #ffffff99 50%, #fff0 60%, #0000 60%, #0000006b 76%, #0000 90%, #fff0 90%, #ffffff8c) border-box,
-    linear-gradient(var(--phone-sim-metal), var(--phone-sim-metal)) border-box;
+    linear-gradient(color-mix(in srgb, var(--_paper) var(--_there), transparent) 0 100%) padding-box,
+    conic-gradient(from 200deg, var(--_light), #fff0 9%, var(--_shade) 24%, #0000 38%, #fff0 38%, var(--_light) 50%, #fff0 60%, #0000 60%, var(--_shade) 76%, #0000 90%, #fff0 90%, var(--_light)) border-box,
+    linear-gradient(color-mix(in srgb, var(--phone-sim-metal) var(--_there), transparent) 0 100%) border-box;
   box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.45);
-  color: var(--phone-sim-ink, var(--_pen));
 }
 
 /* The outline is the rim here, so focus shows around the body. */
@@ -156,7 +176,7 @@
   padding: 0 var(--phone-sim-status-end, 0px) 0 var(--phone-sim-status-start, 0px);
   margin: 0;
   order: -2;
-  color: var(--phone-sim-ink, var(--_pen));
+  color: var(--phone-sim-ink, var(--_bars));
   cursor: default;
   user-select: none;
   -webkit-user-select: none;
@@ -226,7 +246,7 @@
   width: var(--phone-sim-home-width, 0px);
   height: var(--phone-sim-home-height, 0px);
   border-radius: 999px;
-  background: var(--phone-sim-ink, var(--_pen));
+  background: var(--phone-sim-ink, var(--_bars));
   order: 999;
   cursor: default;
 }
@@ -278,6 +298,8 @@
 [data-phone-sim="active"] > [data-phone-sim-cutout="none"] {
   opacity: 0;
   visibility: hidden;
+  /* Gone in the first third of a change; what comes appears in the last. */
+  --_show: calc(var(--phone-sim-duration, 450ms) / 3) linear;
 }
 
 [data-phone-sim="active"] > [data-phone-sim-header] {
@@ -293,18 +315,29 @@
 }
 
 /* A folded phone: the page has one half, the other is plain glass. */
-[data-phone-sim-posture="folded"]::after {
+[data-phone-sim-hinge]::after {
   content: "";
   position: absolute;
   inset: var(--phone-sim-glass);
   z-index: 2147483644;
   background: var(--phone-sim-cutout-bg, #050506);
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-phone-sim-posture="folded"]::after {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /*
  * Motion, unless it is reduced. Chrome fades in when the frame turns on. After that (`data-phone-sim-drawn`, set by the
  * client) every change of phone, orientation, fold and finish moves; `:where()` leaves a page's own `transition` on the
  * frame the stronger one.
+ *
+ * The cutout, the time and the icons never cross the page. They leave in the first third where they are, change place and
+ * size unseen half-way, and come back in the last third; the page's padding waits until they have left. The client marks
+ * each such change with `data-phone-sim-moved`, `a` and `b` in turn, which starts the animation again.
  */
 @media (prefers-reduced-motion: no-preference) {
   [data-phone-sim="active"] > :is([data-phone-sim-status-bar], [data-phone-sim-header], [data-phone-sim-home-indicator], [data-phone-sim-cutout]) {
@@ -312,33 +345,97 @@
   }
 
   [data-phone-sim-drawn] {
-    --_move: var(--phone-sim-duration, 450ms) var(--phone-sim-easing, cubic-bezier(0.32, 0.72, 0, 1));
-    --_hold: var(--phone-sim-duration, 450ms) step-end;
+    --_time: var(--phone-sim-duration, 450ms);
+    --_ease: var(--phone-sim-easing, cubic-bezier(0.32, 0.72, 0, 1));
+    --_move: var(--_time) var(--_ease);
+    --_swap: 0s linear calc(var(--_time) / 2);
+    --_show: calc(var(--_time) / 3) linear calc(var(--_time) * 2 / 3);
+    --_hold: calc(var(--_time) * 0.6) step-end;
+    --_fade: calc(var(--_time) * 0.4) linear calc(var(--_time) * 0.6);
     --_frame:
-      width var(--_move), height var(--_move), margin var(--_move), padding var(--_move), transform var(--_move), border-width var(--_move), border-radius var(--_move),
-      border-color var(--_move), border-image-width var(--_move), outline-width var(--_move), outline-offset var(--_move), box-shadow var(--_move);
-    /* A finish taken away keeps its metal, rim and buttons until its band has closed. */
+      width var(--_move), height var(--_move), margin var(--_move), padding calc(var(--_time) * 2 / 3) var(--_ease) calc(var(--_time) / 3), transform var(--_move),
+      border-width var(--_move), border-radius var(--_move), border-color var(--_move), border-image-width var(--_move), outline-width var(--_move),
+      outline-offset var(--_move), box-shadow var(--_move);
+    /* A finish taken away keeps its metal, rim, buttons and opaque glass until its band has closed; then the glass clears. */
     transition:
-      var(--_frame), background-image var(--_hold), background-origin var(--_hold), background-clip var(--_hold), outline-style var(--_hold),
-      outline-color var(--_hold), border-image-source var(--_hold), border-image-slice var(--_hold), border-image-outset var(--_hold);
+      var(--_frame), background-image var(--_hold), background-origin var(--_hold), background-clip var(--_hold), outline-style var(--_move),
+      outline-color var(--_hold), border-image-source var(--_hold), border-image-slice var(--_hold), border-image-outset var(--_hold),
+      --phone-sim-screen var(--_fade);
     transition-behavior: allow-discrete;
   }
 
-  [data-phone-sim-drawn]:where([data-phone-sim-finish]) {
-    transition: var(--_frame), color var(--_move), --phone-sim-metal var(--_move), --phone-sim-screen var(--_move);
+  /* The text keeps the glass's ink as long as the glass is there. Not a transition: the page's own ink changes at once. */
+  :where([data-phone-sim-undressed]) {
+    animation: phone-sim-undress var(--_time) linear;
   }
 
-  [data-phone-sim-drawn] > :is([data-phone-sim-status-bar], [data-phone-sim-home-indicator], [data-phone-sim-cutout]),
-  [data-phone-sim-drawn] > [data-phone-sim-status-bar] > * {
+  /* A new one makes the glass opaque first, and only then is its metal there. */
+  [data-phone-sim-drawn]:where([data-phone-sim-finish]) {
     transition:
-      top var(--_move), left var(--_move), bottom var(--_move), width var(--_move), height var(--_move), padding var(--_move), margin var(--_move),
-      border-radius var(--_move), opacity var(--_move), visibility var(--_move);
+      var(--_frame), color var(--_move), --phone-sim-metal var(--_move), --phone-sim-screen calc(var(--_time) / 4) linear,
+      --phone-sim-presence calc(var(--_time) / 2) linear calc(var(--_time) / 4);
+  }
+
+  [data-phone-sim-drawn] > :is([data-phone-sim-status-bar], [data-phone-sim-cutout]),
+  [data-phone-sim-drawn] > [data-phone-sim-status-bar] > * {
+    transition: all var(--_swap), color 0s, background-color 0s, box-shadow 0s, opacity var(--_show), visibility var(--_show);
+  }
+
+  [data-phone-sim-drawn] > [data-phone-sim-home-indicator] {
+    transition: bottom var(--_move), left var(--_move), width var(--_move), height var(--_move), opacity var(--_show), visibility var(--_show);
+  }
+
+  [data-phone-sim-drawn]::after {
+    transition: opacity var(--_move);
+  }
+
+  [data-phone-sim-moved] {
+    --_moved: phone-sim-moved-a;
+  }
+
+  [data-phone-sim-moved="b"] {
+    --_moved: phone-sim-moved-b;
+  }
+
+  [data-phone-sim-moved] > [data-phone-sim-cutout],
+  [data-phone-sim-moved] > [data-phone-sim-status-bar] > * {
+    animation: var(--_moved) var(--_time) linear;
   }
 }
 
 @keyframes phone-sim-chrome-in {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes phone-sim-undress {
+  0%,
+  60% {
+    color: var(--phone-sim-ink, var(--_pen));
+  }
+}
+
+/* A filter, not `opacity`, which moves by a transition at the same time: in Firefox the two together leave it half-way. */
+@keyframes phone-sim-moved-a {
+  from,
+  to {
+    filter: opacity(1);
+  }
+  33%,
+  67% {
+    filter: opacity(0);
+  }
+}
+
+@keyframes phone-sim-moved-b {
+  from,
+  to {
+    filter: opacity(1);
+  }
+  33%,
+  67% {
+    filter: opacity(0);
   }
 }
 

@@ -6,7 +6,7 @@ import { HEADER_ATTRS, HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTR
 
 const CHROME = ["data-phone-sim-status-bar", "data-phone-sim-header", "data-phone-sim-home-indicator", "data-phone-sim-layer", "data-phone-sim-cutout"];
 /** Marks the client side puts on the root, which no renderer draws. */
-const CLIENT_MARKS = ["data-phone-sim-swipe", "data-phone-sim-motion", "data-phone-sim-drawn"];
+const CLIENT_MARKS = ["data-phone-sim-swipe", "data-phone-sim-motion", "data-phone-sim-drawn", "data-phone-sim-moved", "data-phone-sim-undressed"];
 
 const sortedAttrs = (el: Element, keep: (name: string) => boolean): string =>
   Array.from(el.attributes)

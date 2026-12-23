@@ -63,15 +63,26 @@ describe("the body", () => {
   });
 
   it("turns the buttons with the phone", () => {
-    const places = (orientation: (typeof ORIENTATIONS)[number], fold = 180, id: "iphone-18-pro" | "iphone-duo" = "iphone-18-pro") =>
-      resolvePhoneGeometry(id, { orientation, finish: "black", fold }).band?.buttons.map((b) => `${b.id} ${b.edge} ${Math.round(b.start * 100)}-${Math.round(b.end * 100)}`);
-    expect(places("portrait")).toEqual(["action left 20-25", "volume-up left 28-36", "volume-down left 38-45", "side right 31-43"]);
-    // Turned to the left, the left edge is at the bottom, its upper end at the left.
-    expect(places("landscape")).toEqual(["action bottom 20-25", "volume-up bottom 28-36", "volume-down bottom 38-45", "side top 31-43"]);
-    expect(places("landscape-secondary")).toEqual(["action top 75-80", "volume-up top 64-72", "volume-down top 55-62", "side bottom 57-69"]);
-    expect(places("portrait", 180, "iphone-duo")).toEqual(["volume-up top 73-80", "volume-down top 81-88", "side right 28-44"]);
+    const places = (fold = 180, id: "iphone-18-pro" | "iphone-duo" = "iphone-18-pro") =>
+      resolvePhoneGeometry(id, { finish: "black", fold }).band?.buttons.map((b) => `${b.id} ${b.edge} ${Math.round(b.start * 100)}-${Math.round(b.end * 100)}`);
+    expect(places()).toEqual(["action left 20-25", "volume-up left 28-36", "volume-down left 38-45", "side right 31-43"]);
+    expect(places(180, "iphone-duo")).toEqual(["volume-up top 73-80", "volume-down top 81-88", "side right 28-44"]);
     // Closed, the right half's top edge is the whole width.
-    expect(places("portrait", 0, "iphone-duo")).toEqual(["volume-up top 45-59", "volume-down top 61-75", "side right 28-44"]);
+    expect(places(0, "iphone-duo")).toEqual(["volume-up top 45-59", "volume-down top 61-75", "side right 28-44"]);
+
+    // Drawn: which sides are there (top, right, bottom, left), and one gradient, turned with the phone.
+    const drawn = (orientation: (typeof ORIENTATIONS)[number], id: "iphone-18-pro" | "iphone-duo") => {
+      const v = toPhoneStyleVars(resolvePhoneGeometry(id, { orientation, finish: "black" })) as Record<string, string>;
+      return [v["--phone-sim-button-widths"], v["--phone-sim-buttons"]?.split(", ")[0], v["--phone-sim-buttons"]?.split(", ").slice(1).join(", ")];
+    };
+    const [upright, left, right] = ORIENTATIONS.map((orientation) => drawn(orientation, "iphone-18-pro"));
+    expect(upright?.slice(0, 2)).toEqual(["0px 3px 0px 3px", "linear-gradient(to bottom right"]);
+    // Turned to the left, the phone's top left corner is at the bottom left; the other way, at the top right.
+    expect(left?.slice(0, 2)).toEqual(["3px 0px 3px 0px", "linear-gradient(to top right"]);
+    expect(right?.slice(0, 2)).toEqual(["3px 0px 3px 0px", "linear-gradient(to bottom left"]);
+    expect([left?.[2], right?.[2]]).toEqual([upright?.[2], upright?.[2]]);
+    // Volume on the top edge, the side button on the right.
+    expect(ORIENTATIONS.map((orientation) => drawn(orientation, "iphone-duo")[0])).toEqual(["3px 3px 0px 0px", "3px 0px 0px 3px", "0px 3px 3px 0px"]);
   });
 });
 
@@ -82,15 +93,24 @@ describe("contain and cover", () => {
     expect(["top", "right", "bottom", "left"].map((side) => v[`--phone-sim-safe-${side}`])).toEqual(["0px", "0px", "0px", "0px"]);
   });
 
-  it("covering, the page gets the hardware's insets and no padding, with or without a status bar", () => {
-    for (const statusBar of [true, false, "auto"] as const) {
+  it("a shown status bar counts in what a covering page keeps clear of, in every orientation", () => {
+    const top = (id: "iphone" | "iphone-se" | "android" | "iphone-18-pro", options: PhoneGeometryOptions) => resolvePhoneGeometry(id, { viewportFit: "cover", ...options }).insets.top;
+    expect([top("iphone-se", {}), top("iphone-se", { statusBar: false })]).toEqual([28, 9]);
+    expect([top("iphone", {}), top("iphone", { statusBar: false, finish: "black" })]).toEqual([60, 58]);
+    for (const orientation of ["landscape", "landscape-secondary"] as const) {
+      expect([top("iphone-18-pro", { orientation }), top("iphone-18-pro", { orientation, statusBar: true }), top("android", { orientation })]).toEqual([0, 32, 32]);
+    }
+  });
+
+  it("covering, the page gets the insets and no padding", () => {
+    for (const statusBar of [false, "auto"] as const) {
       const v = (orientation: (typeof ORIENTATIONS)[number]) => toPhoneStyleVars(resolvePhoneGeometry("iphone-18-pro", { orientation, statusBar, viewportFit: "cover", finish: "black" })) as Record<string, string>;
       expect(["top", "right", "bottom", "left"].map((side) => v("portrait")[`--phone-sim-safe-${side}`])).toEqual(["62px", "0px", "34px", "0px"]);
       expect(["top", "right", "bottom", "left"].map((side) => v("landscape")[`--phone-sim-safe-${side}`])).toEqual(["0px", "62px", "21px", "62px"]);
       expect(["top", "right", "bottom", "left"].map((side) => v("portrait")[`--phone-sim-pad-${side}`])).toEqual(["0px", "0px", "0px", "0px"]);
     }
-    // No cutout, no home bar: the corners alone.
-    expect(resolvePhoneGeometry("iphone-se").insets).toEqual({ top: 9, right: 0, bottom: 9, left: 0 });
+    // No cutout, no bars: the corners alone.
+    expect(resolvePhoneGeometry("iphone-se", { statusBar: false }).insets).toEqual({ top: 9, right: 0, bottom: 9, left: 0 });
   });
 });
 
