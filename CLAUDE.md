@@ -8,7 +8,9 @@ real-browser spec. See README.md.
 - Every renderer draws the same chrome from `src/internal/view.ts` and runs the same client side from
   `src/internal/frame.ts`. Keep the fixed child slots: toggling `active` must never remount children.
 - `styles.css` stays unlayered and Tailwind-free, and never centres the frame.
-- No synthetic touch events anywhere; the mouse swipe uses pointer, mouse, keyboard and focus events only.
+- No synthetic touch events outside `./touch`, which no other entry imports; the mouse swipe uses pointer, mouse, keyboard
+  and focus events only. `playground/scripts/touch-compare.mjs` holds the finger against real touch: run it on any
+  change to `./touch`, in Chromium, Firefox and WebKit.
 - Inside the library, import siblings by relative path (`.js` suffix), never by the package name.
 - Versions are calendar versions `YY.M.R`: a release PR runs `pnpm version:bump` and adds a CHANGELOG entry; merging
   to `main` publishes through `.github/workflows/release.yml` (see its header). Never hand-type a version or publish

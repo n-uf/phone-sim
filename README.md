@@ -15,6 +15,7 @@ motion bridge.
 |---|---|---|
 | `@n-uf/phone-sim` | Presets, finishes, geometry, CSS custom properties, icons, press rules. No DOM. | — |
 | `@n-uf/phone-sim/dom` | `attachMouseSwipe`, `lockOverscroll`, `composeSinks` | a DOM |
+| `@n-uf/phone-sim/touch` | `attachFinger`: [the mouse as a finger](#the-mouse-as-a-finger) | a DOM |
 | `@n-uf/phone-sim/motion` | `motionSwipeSink`, `connectPhoneSimMotion` | `@n-uf/motion` |
 | `@n-uf/phone-sim/element` | `<phone-sim>` (`PhoneSimElement`, `definePhoneSimElement`) | a DOM |
 | `@n-uf/phone-sim/element/register` | defines `<phone-sim>` | a DOM |
@@ -267,6 +268,37 @@ Desktop browsers have no finger. `attachMouseSwipe` turns a mouse drag into a sw
   the sink gets unscaled coordinates. On a surface that is turned or seen at an angle, pass
   `toLocal(clientX, clientY)` instead, which returns `{ x, y, pane }` in the surface's own px, or `null` off it: the
   sink gets those, the direction of a press is read on the surface, and its length still on the screen.
+
+## The mouse as a finger
+
+The mouse swipe hands a drag to your code. `attachFinger` makes the mouse a finger for everything in an element or in a
+framed page of the same origin, so a page that knows nothing of the frame behaves as on a phone:
+
+```js
+import { attachFinger } from "@n-uf/phone-sim/touch";
+
+const finger = attachFinger(phone); // an element, or iframe.contentWindow
+finger.stop(); // ends a press, a drag or a flick now; the next move brings the finger back
+finger.destroy(); // for good
+```
+
+- The page hears pointer events with `pointerType: "touch"`, touch events, and no hover. A tap ends with the browser's own
+  trusted click.
+- A drag scrolls what `touch-action` and `overscroll-behavior` let it. A flick runs on, scroll snapping holds, and an end
+  gives and springs back. A press that stops a flick is no click.
+- Fields keep the mouse, for the caret and the selection. So do scrollbars, the wheel, other buttons, pens and real fingers.
+- With the mouse swipe on the same press, the swipe decides first. What it claims, the finger does not scroll; the page
+  still hears the touch.
+- Escape ends a drag. Under `prefers-reduced-motion: reduce` a flick is where it would come to rest at once.
+- A framed page is let go when it is left. Attach again on the frame's `load`, and on its window's `pageshow` when
+  `event.persisted` is true. A window of another origin is left alone.
+
+`{ spot: false }` keeps the arrow. The round fingertip takes `--phone-sim-finger-size`, `-fill`, `-edge` and `-press` (its
+scale while pressed) from the target. On a surface that is turned or seen at an angle, pass `toLocal`, as for the mouse
+swipe.
+
+Most of these events are made by script, so their `isTrusted` is false, and `:hover` styles still apply. Test on a phone
+before you ship.
 
 ## With @n-uf/motion
 
