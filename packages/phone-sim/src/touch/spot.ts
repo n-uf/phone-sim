@@ -2,7 +2,8 @@
 // the target, and the cursor rules sit in a constructed style sheet, so the page's markup and styles stay as they are.
 //
 // Themed by custom properties on the target: `--phone-sim-finger-size` (28px), `--phone-sim-finger-fill`,
-// `--phone-sim-finger-edge` and `--phone-sim-finger-press` (the scale while pressed, 0.82).
+// `--phone-sim-finger-edge`, `--phone-sim-finger-press` (the scale while pressed, 0.82) and `--phone-sim-finger-dot`, the
+// colour of a dot at the very point that touches (none).
 
 type Realm = Window & typeof globalThis;
 
@@ -23,13 +24,13 @@ const LOOK: Readonly<Record<string, string>> = {
   "box-sizing": "border-box",
   width: "var(--phone-sim-finger-size, 28px)",
   height: "var(--phone-sim-finger-size, 28px)",
-  background: "var(--phone-sim-finger-fill, rgb(70 74 88 / 38%))",
+  background: "radial-gradient(circle, var(--phone-sim-finger-dot, transparent) 2px, transparent 2.5px), var(--phone-sim-finger-fill, rgb(70 74 88 / 38%))",
   "box-shadow": "0 1px 6px rgb(0 0 0 / 28%)",
   "pointer-events": "none",
   "z-index": "2147483647",
   opacity: "0",
 };
-const THEME = ["size", "fill", "edge", "press"].map((name) => `--phone-sim-finger-${name}`);
+const THEME = ["size", "fill", "edge", "press", "dot"].map((name) => `--phone-sim-finger-${name}`);
 const MODAL = ":modal,:popover-open";
 
 export interface Spot {
