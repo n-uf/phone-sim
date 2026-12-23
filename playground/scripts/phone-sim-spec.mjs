@@ -13,7 +13,9 @@
 // landscape; mouse swipes turning @n-uf/motion pages with the page under the pointer within 1 px; a short drag, Escape,
 // a kept element, a scrollbar, text in code going back or staying native; the click at a swipe's end swallowed and a
 // plain click not; the cursors; the overscroll and swiping marks; `fit="scale"` coordinates; toggling the frame
-// off and on without remounting, scrolling or blurring the content; and, on edges.html, the landscape chrome taking
+// off and on without remounting, scrolling or blurring the content; on frame.html, the ink's contrast, the page's place
+// and the corners with dark and light finishes and screens, and turning, folding and dressing the phone in steps with
+// the page's nodes and focus kept; and, on edges.html, the landscape chrome taking
 // its presses, every preset's status bar at 320 px without overlaps, the click guard (element.click() during the
 // release, expiry with no click, sibling surfaces, a release outside the surface), the lifecycle of a press (bindings
 // sharing a composed sink, nested and closed shadow roots, slotted buttons, frames and hosts removed or put back
@@ -160,7 +162,9 @@ await scene("plain page", "/plain.html", async (page) => {
   const landIsland = await rectOf(page, "#landscape [data-phone-sim-cutout]");
   check("landscape island on the left edge", [landIsland.x - land.x, landIsland.width, landIsland.height], [12, 36, 122]);
   near("landscape island centred", landIsland.y + landIsland.height / 2 - land.y, 195, 1);
-  check("landscape safe-left", (await styleOf(page, "#landscape", ["padding-left"]))["padding-left"], "49px");
+  // 26.12.1 padded the island's side only (49px, and 2px opposite) and drew a status bar here.
+  check("landscape margins", await styleOf(page, "#landscape", ["padding-left", "padding-right", "padding-top"]), { "padding-left": "58px", "padding-right": "58px", "padding-top": "2px" });
+  check("no landscape status bar unasked", await styleOf(page, "#landscape [data-phone-sim-time]", ["visibility"]), { visibility: "hidden" });
   check("no overscroll lock with overscroll=none", await page.evaluate(() => document.documentElement.getAttribute("data-phone-sim-overscroll")), null);
 });
 
@@ -325,8 +329,8 @@ await scene("toggle without remount", "/", async (page) => {
 const scrollTo = (page, selector) => page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "start" }), selector);
 const edges = (page, key) => page.evaluate((k) => window.phoneSimEdges[k].slice(), key);
 
-// 6. Landscape chrome: the bar lets presses through to the content, but its island, time and icons take them, with
-// the default cursor and no swipe.
+// 6. Landscape chrome, with the status bar asked for: the island, the time and the icons take presses, with the default
+// cursor and no swipe; the content still swipes.
 await scene("landscape chrome", "/edges.html", async (page) => {
   await scrollTo(page, "#landscape");
   for (const part of ["[data-phone-sim-cutout]", "[data-phone-sim-time]", "[data-phone-sim-indicators]"]) {
@@ -335,15 +339,141 @@ await scene("landscape chrome", "/edges.html", async (page) => {
     const point = center(r);
     const hit = await page.evaluate(({ x, y }) => {
       const el = document.elementFromPoint(x, y);
-      return { inBar: el?.closest("[data-phone-sim-status-bar]") != null, cursor: el ? getComputedStyle(el).cursor : null };
+      return { chrome: el?.closest("[data-phone-sim-keep]") != null, cursor: el ? getComputedStyle(el).cursor : null };
     }, point);
-    check(`landscape ${part}: takes the press, default cursor`, hit, { inBar: true, cursor: "default" });
+    check(`landscape ${part}: takes the press, default cursor`, hit, { chrome: true, cursor: "default" });
     const before = (await edges(page, "landscapeCalls")).length;
     await drag(page, point, 150, 0);
     check(`landscape ${part}: a drag on it never swipes`, (await edges(page, "landscapeCalls")).length, before);
   }
   await drag(page, center(await rectOf(page, "#landscape-content")), -150, 0);
   check("landscape content still swipes", (await edges(page, "landscapeCalls")).at(-1), "end");
+});
+
+// 6b. Hardware and screen, on frame.html: every finish tone with every screen tone, in both orientations, contained and
+// covering, with a page of its own background.
+await scene("finish and surface", "/frame.html?bare&preset=iphone-18-pro&page=own&fit=none&status-bar=true", async (page) => {
+  await page.addStyleTag({ content: "#phone { --phone-sim-duration: 0s }" });
+  for (const finish of ["black", "silver"]) {
+    for (const surface of ["light", "dark"]) {
+      for (const orientation of ["portrait", "landscape"]) {
+        for (const viewportFit of ["contain", "cover"]) {
+          const name = `${finish}, ${surface}, ${orientation}, ${viewportFit}`;
+          const seen = await page.evaluate(
+            async ([finish, surface, orientation, viewportFit]) => {
+              const phone = document.getElementById("phone");
+              Object.assign(phone, { finish, surface, orientation, viewportFit });
+              await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+              const rgb = (colour) => (colour.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+              const light = (colour) => {
+                const [r, g, b] = rgb(colour).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+              };
+              const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+              const cs = getComputedStyle(phone);
+              const paper = cs.getPropertyValue("--phone-sim-screen");
+              const ink = ["[data-phone-sim-time]", "[data-phone-sim-indicators]"].map((s) => getComputedStyle(phone.querySelector(s)).color);
+              const home = getComputedStyle(phone.querySelector("[data-phone-sim-home-indicator]")).backgroundColor;
+              const [frame, app] = [phone.getBoundingClientRect(), document.getElementById("page").getBoundingClientRect()];
+              const band = Number.parseFloat(cs.borderTopWidth);
+              const glass = { left: frame.left + band, top: frame.top + band, right: frame.right - band, bottom: frame.bottom - band };
+              const bar = phone.querySelector("[data-phone-sim-time]").getBoundingClientRect();
+              const under = document.elementFromPoint(bar.right + (orientation === "portrait" ? 4 : 60), glass.top + 6);
+              const corner = document.elementFromPoint(glass.left + 5, glass.top + 5);
+              return {
+                contrast: Math.min(...[...ink, home, cs.color].map((colour) => contrast(colour, paper))),
+                screenRadius: Number.parseFloat(cs.borderTopLeftRadius) - band,
+                fills: [app.left - glass.left, app.top - glass.top, glass.right - app.right, glass.bottom - app.bottom],
+                pageUnderBar: under?.closest("#page") != null,
+                pageInCorner: corner?.closest("#page") != null,
+              };
+            },
+            [finish, surface, orientation, viewportFit],
+          );
+          check(`${name}: ink at least 4.5 to 1 on the screen`, seen.contrast >= 4.5, true);
+          check(`${name}: the screen's corner is concentric to the body's`, seen.screenRadius, 64);
+          check(`${name}: the page is clipped to the corner`, seen.pageInCorner, false);
+          const margins = viewportFit === "cover" ? [0, 0, 0, 0] : orientation === "portrait" ? [0, 62, 0, 34] : [62, 32, 62, 21];
+          check(`${name}: the page's place on the glass`, seen.fills, margins);
+          check(`${name}: presses beside the bar's parts reach a covering page`, seen.pageUnderBar, viewportFit === "cover");
+        }
+      }
+    }
+  }
+});
+
+// 6c. Turning, folding and dressing the phone: nothing of the page is lost, nothing jumps, reduced motion is at the end
+// at once, and a waiting page is hidden under its chrome.
+await scene("turning", "/frame.html?bare&preset=iphone-duo&finish=black&fit=none", async (page) => {
+  await page.evaluate(() => {
+    const phone = document.getElementById("phone");
+    phone.preset = "iphone-18-pro";
+    window.kept = ["#page", "#name", "[data-phone-sim-cutout]", "[data-phone-sim-layer]"].map((s) => [s, phone.querySelector(s)]);
+    document.getElementById("page").scrollTop = 120;
+    document.getElementById("name").focus();
+  });
+  await page.waitForTimeout(600);
+  for (const change of [{ orientation: "landscape" }, { orientation: "landscape-secondary" }, { orientation: "portrait", finish: "sage" }, { preset: "iphone-duo", fold: 0 }, { fold: 180 }, { preset: "iphone", finish: undefined }]) {
+    const run = await page.evaluate(async (next) => {
+      const phone = document.getElementById("phone");
+      const sizes = [phone.offsetWidth];
+      Object.assign(phone, next);
+      const start = performance.now();
+      while (performance.now() - start < 650) {
+        await new Promise((r) => requestAnimationFrame(r));
+        sizes.push(phone.offsetWidth);
+      }
+      const [first, last] = [sizes[0], sizes.at(-1)];
+      const running = document.getAnimations().filter((a) => phone.contains(a.effect?.target ?? null)).length;
+      return {
+        changed: first !== last,
+        between: sizes.some((w) => w !== first && w !== last),
+        overshoots: sizes.some((w) => w < Math.min(first, last) || w > Math.max(first, last)),
+        running,
+        kept: window.kept.every(([s, node]) => phone.querySelector(s) === node && node.isConnected),
+        focused: document.activeElement === document.getElementById("name"),
+      };
+    }, change);
+    const name = JSON.stringify(change);
+    check(`${name}: moves there in steps`, [run.changed ? run.between : true, run.overshoots], [true, false]);
+    check(`${name}: at rest afterwards`, run.running, 0);
+    check(`${name}: the same nodes, the same focus`, [run.kept, run.focused], [true, true]);
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const atOnce = await page.evaluate(() => {
+    const phone = document.getElementById("phone");
+    phone.orientation = "landscape";
+    return [phone.offsetWidth, phone.offsetHeight];
+  });
+  check("reduced motion: at the end at once", atOnce, [844, 390]);
+  const columns = () => page.evaluate(() => getComputedStyle(document.getElementById("rows")).columnCount);
+  check("container query: two columns on its side", await columns(), "2");
+  await page.evaluate(() => (document.getElementById("phone").orientation = "portrait"));
+  check("container query: one upright", await columns(), "auto");
+  const seen = () => page.evaluate(() => ["#page", "[data-phone-sim-time]", "[data-phone-sim-cutout]"].map((s) => getComputedStyle(document.querySelector(`#phone ${s}`)).visibility));
+  await page.evaluate(() => document.getElementById("phone").setAttribute("data-phone-sim-wait", ""));
+  check("waiting: the page is hidden, the chrome is not", await seen(), ["hidden", "visible", "visible"]);
+  await page.evaluate(() => document.getElementById("phone").removeAttribute("data-phone-sim-wait"));
+  check("ready: the page shows", await seen(), ["visible", "visible", "visible"]);
+});
+
+// 6d. An island that asks for room: the time and the icons keep clear of it, and leave when there is none.
+await scene("room for the island", "/frame.html?bare&preset=iphone&finish=black&fit=none", async (page) => {
+  await page.addStyleTag({ content: "#phone { --phone-sim-duration: 0s }" });
+  for (const [width, shown] of [[122, true], [200, true], [330, false]]) {
+    const parts = await page.evaluate((w) => {
+      const phone = document.getElementById("phone");
+      phone.style.setProperty("--phone-sim-island-width", `${w}px`);
+      const middle = phone.getBoundingClientRect().left + phone.offsetWidth / 2;
+      const top = phone.getBoundingClientRect().top;
+      return ["time", "indicators"].map((name) => {
+        const r = phone.querySelector(`[data-phone-sim-${name}]`).getBoundingClientRect();
+        return { gap: Math.min(Math.abs(r.left - middle), Math.abs(r.right - middle)) - w / 2, shown: r.top > top };
+      });
+    }, width);
+    check(`island of ${width} px: ${shown ? "both sides show" : "no room for the sides"}`, parts.map((part) => part.shown), [shown, shown]);
+    check(`island of ${width} px: the sides keep clear of it`, parts.every((part) => part.gap >= -0.5), true);
+  }
 });
 
 // 7. At 320 px every preset's time, cutout and icons stay apart, and the icons stay inside their side.

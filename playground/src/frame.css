@@ -1,0 +1,128 @@
+/* The page around one frame, and the app in it. The frame's look comes from @n-uf/phone-sim/styles.css. */
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: light;
+  --back: #eceef2;
+  --text: #1a1c22;
+  --soft: #5a6070;
+  --line: #c9cdd8;
+  --field: #fff;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --back: #17191f;
+  --text: #eceef3;
+  --soft: #a4abba;
+  --line: #3a3e4a;
+  --field: #22252d;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  font: 15px/1.45 system-ui, sans-serif;
+  background: var(--back);
+  color: var(--text);
+  transition: background-color 200ms ease;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.controls[hidden] {
+  display: none;
+}
+@media (max-width: 700px) {
+  .controls {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+}
+.controls label {
+  flex: none;
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--soft);
+}
+.controls :is(select, input) {
+  height: 30px;
+  width: 132px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.stage {
+  flex: 1;
+  min-height: 0;
+  margin: 24px;
+}
+/* The scale runs from the top left, so centring counts the scaled width. */
+#phone {
+  margin-left: max(0px, calc((100% - var(--phone-sim-width) * var(--phone-sim-scale, 1)) / 2));
+}
+
+/* The app: it fills the frame, and in a covering frame keeps its text clear of the hardware itself. */
+.page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+}
+[data-page="own"] .page {
+  background: linear-gradient(#ffd9b8, #f7a9a0 60%, #c98bb9);
+  color: #2b1420;
+}
+.page-in {
+  padding: calc(max(env(safe-area-inset-top, 0px), var(--phone-sim-safe-top, 0px)) + 14px) calc(var(--phone-sim-safe-right, 0px) + 20px) calc(var(--phone-sim-safe-bottom, 0px) + 14px)
+    calc(var(--phone-sim-safe-left, 0px) + 20px);
+}
+.page h1 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.1;
+}
+.page p {
+  margin: 8px 0 14px;
+}
+.page :is(button, input) {
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid currentcolor;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.page label {
+  display: block;
+  margin: 12px 0;
+}
+.page ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.page li {
+  padding: 13px 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+/* A page that follows the phone, not the window. */
+@container phone-sim (min-width: 600px) {
+  .page ul {
+    columns: 2;
+    column-gap: 28px;
+  }
+}

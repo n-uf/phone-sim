@@ -19,6 +19,7 @@ export default defineConfig({
         tailwind: resolve(import.meta.dirname, "tailwind.html"),
         layered: resolve(import.meta.dirname, "layered.html"),
         edges: resolve(import.meta.dirname, "edges.html"),
+        frame: resolve(import.meta.dirname, "frame.html"),
       },
     },
   },
