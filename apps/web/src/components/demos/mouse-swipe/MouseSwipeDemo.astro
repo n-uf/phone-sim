@@ -1,0 +1,436 @@
+---
+// The mouse swipe demo: a three-page mobile app in the frame, paged by @n-uf/motion under a mouse used as a finger,
+// with the controls a real app has so you can see which presses stay the browser's. No site copy or styling of its
+// own beyond the demo: colours and motion come from the `--demo-*` properties (demo.css).
+import MotionPhoneSim from "@n-uf/phone-sim/astro/motion";
+import "@n-uf/phone-sim/styles.css";
+import "./demo.css";
+import { MIN_COMMIT_PX, PAGE_TITLES, pageLabel } from "./logic.mjs";
+
+const chips = ["All", "Unread", "Flagged", "Today", "This week", "Shared", "Drafts", "Archive", "Photos", "Links"];
+const messages = [
+  ["Ferry tickets", "Two seats, the 08:10 boat"],
+  ["Lighthouse tour", "Meet at the north gate"],
+  ["Night market", "Bring small change"],
+  ["Sunrise swim", "Low tide at 05:52"],
+];
+---
+
+<section class="ps-demo demo-swipe" data-demo="mouse-swipe" data-page="0" aria-label="Mouse swipe demo">
+  <p class="cue">Drag horizontally with your mouse as a finger; hold 500 ms to select text.</p>
+  <div class="layout">
+    <div class="frame-slot">
+      <MotionPhoneSim preset="iphone">
+        <div slot="header" class="appbar">
+          <span class="titles">
+            {PAGE_TITLES.map((title, i) => <span data-title={i} aria-hidden="true">{title}</span>)}
+          </span>
+          <span class="dots" aria-hidden="true">{PAGE_TITLES.map((_, i) => <i data-dot={i}></i>)}</span>
+        </div>
+        <div class="pager" data-demo-pager tabindex="0" role="group" aria-label="Demo app screen. Left and right arrows change the page.">
+          <div class="track" data-demo-track>
+            <section class="page" data-demo-page="0" aria-label={`Page ${pageLabel(0)}: ${PAGE_TITLES[0]}`}>
+              <p class="card" data-demo-paragraph>
+                This paragraph is real text. Drag across it quickly and the page turns. Rest the button for half a second,
+                then drag, and you select the words instead.
+              </p>
+              <div class="chips" data-demo-chips tabindex="0" role="group" aria-label="Filters, scrolls sideways">
+                {chips.map((chip) => <span class="chip">{chip}</span>)}
+              </div>
+              <button type="button" class="tap" data-demo-tap>Tap me: <span class="count" data-demo-count>0</span></button>
+              <p class="hint">A tap counts. A drag that starts on the button turns the page and does not count.</p>
+              <ul class="messages">
+                {messages.map(([title, line]) => (
+                  <li>
+                    <strong>{title}</strong>
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section class="page" data-demo-page="1" aria-label={`Page ${pageLabel(1)}: ${PAGE_TITLES[1]}`} inert>
+              <label class="field">
+                <span>Subject</span>
+                <input type="text" data-demo-input placeholder="Type, or drag to select" autocomplete="off" />
+              </label>
+              <div class="card keep" data-demo-keep data-swipe-keep tabindex="0" role="group" aria-label="Pin position. Drag, or use left and right arrows.">
+                <p><code>data-swipe-keep</code>: drags here move the pin, never the page.</p>
+                <div class="rail" data-demo-pin-area><span class="pin"></span></div>
+                <p class="pin-value">Pin at <span data-demo-pin-value aria-live="polite">30%</span></p>
+              </div>
+              <p class="hint">Drag anywhere else on this page to turn it. The field and the card keep their own drags.</p>
+            </section>
+            <section class="page" data-demo-page="2" aria-label={`Page ${pageLabel(2)}: ${PAGE_TITLES[2]}`} inert>
+              <p class="card">
+                Inline code such as <code data-demo-code>motionSwipeSink()</code> swipes like any text until you add it to
+                the exclusions.
+              </p>
+              <pre data-demo-pre>{`import { motionSwipeSink }
+  from "@n-uf/phone-sim/motion";
+
+phone.sink = motionSwipeSink();`}</pre>
+              <p class="hint">A <code>pre</code> block keeps its own drags by default.</p>
+            </section>
+          </div>
+        </div>
+      </MotionPhoneSim>
+    </div>
+
+    <div class="panel">
+      <div class="nav" role="group" aria-label="Page navigation">
+        <button type="button" data-demo-prev aria-disabled="true">Previous</button>
+        <button type="button" data-demo-next aria-disabled="false">Next</button>
+      </div>
+      <dl class="readout">
+        <dt>Page</dt>
+        <dd data-demo-page-readout>{pageLabel(0)}</dd>
+        <dt>Last gesture</dt>
+        <dd data-demo-gesture aria-live="polite">Waiting for a press</dd>
+        <dt>Button taps</dt>
+        <dd data-demo-taps>0</dd>
+      </dl>
+      <p class="rule">Swipes under {MIN_COMMIT_PX} px go back.</p>
+      <label class="switch">
+        <input type="checkbox" data-demo-code-toggle autocomplete="off" />
+        <span>Keep inline <code>code</code> native</span>
+      </label>
+      <pre class="tip">{`phone.exclusions = {
+  selector: "code",
+};
+
+[data-phone-sim-swipe] code {
+  cursor: text;
+}`}</pre>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { initMouseSwipeDemos } from "./mouse-swipe-client";
+
+  initMouseSwipeDemos();
+</script>
+
+<style>
+  .cue {
+    margin: 0 0 12px;
+    text-align: center;
+    color: var(--_demo-muted);
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    justify-items: center;
+  }
+
+  @container (min-width: 700px) {
+    .layout {
+      grid-template-columns: minmax(0, 390px) minmax(240px, 320px);
+      justify-content: center;
+      /* Top aligned: a readout that grows never moves the buttons above it. */
+      align-items: start;
+      gap: 32px;
+    }
+
+    .panel {
+      padding-top: 48px;
+    }
+  }
+
+  .frame-slot {
+    --phone-sim-bg: var(--demo-screen-bg, var(--_demo-panel));
+    --phone-sim-ink: var(--_demo-ink);
+    --phone-sim-border-color: var(--demo-frame-color, color-mix(in srgb, var(--_demo-ink) 30%, transparent));
+
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    height: var(--demo-frame-height, clamp(500px, 82vh, 760px));
+  }
+
+  .appbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 18px 10px;
+    border-bottom: 1px solid var(--_demo-line);
+  }
+
+  /* The titles share one cell, so changing page never moves anything. */
+  .titles {
+    display: grid;
+    font-size: 19px;
+    font-weight: 700;
+  }
+
+  .titles span {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transition: opacity var(--_demo-ms) ease;
+  }
+
+  .dots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .dots i {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--_demo-ink);
+    opacity: 0.22;
+    transition: opacity var(--_demo-ms) ease;
+  }
+
+  .demo-swipe[data-page="0"] [data-title="0"],
+  .demo-swipe[data-page="1"] [data-title="1"],
+  .demo-swipe[data-page="2"] [data-title="2"],
+  .demo-swipe[data-page="0"] [data-dot="0"],
+  .demo-swipe[data-page="1"] [data-dot="1"],
+  .demo-swipe[data-page="2"] [data-dot="2"] {
+    opacity: 1;
+  }
+
+  .pager {
+    flex: 1;
+    min-height: 0;
+    overflow: clip;
+  }
+
+  .pager:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .track {
+    display: flex;
+    height: 100%;
+  }
+
+  .track[data-animate] {
+    transition: transform var(--_demo-ms) var(--_demo-ease);
+  }
+
+  .page {
+    flex: 0 0 100%;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .page > * {
+    flex: none;
+    margin: 0;
+  }
+
+  .card {
+    padding: 14px;
+    border: 1px solid var(--_demo-line);
+    border-radius: 14px;
+  }
+
+  .chips {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    scrollbar-width: thin;
+    /* Controls, not text: a drag over them selects nothing. */
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .messages {
+    padding: 0;
+    list-style: none;
+  }
+
+  .messages li {
+    display: grid;
+    padding: 10px 2px;
+    border-top: 1px solid var(--_demo-line);
+  }
+
+  .messages span {
+    color: var(--_demo-muted);
+    font-size: 14px;
+  }
+
+  .chip {
+    flex: none;
+    padding: 6px 13px;
+    border: 1px solid var(--_demo-line);
+    border-radius: 999px;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+
+  .demo-swipe .tap {
+    min-height: 48px;
+    background: var(--_demo-accent);
+    border-color: transparent;
+    color: var(--_demo-accent-ink);
+    font-weight: 600;
+  }
+
+  .demo-swipe .tap:hover {
+    background: color-mix(in srgb, var(--_demo-accent) 86%, var(--_demo-ink));
+  }
+
+  .count {
+    display: inline-block;
+    min-width: 3ch;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hint {
+    color: var(--_demo-muted);
+    font-size: 14px;
+  }
+
+  .field {
+    display: grid;
+    gap: 6px;
+    font-weight: 600;
+  }
+
+  .field input {
+    font-weight: 400;
+  }
+
+  .keep {
+    display: grid;
+    gap: 12px;
+    cursor: ew-resize;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .keep p {
+    margin: 0;
+  }
+
+  .rail {
+    position: relative;
+    height: 36px;
+    margin: 0 12px;
+  }
+
+  .rail::before {
+    content: "";
+    position: absolute;
+    inset: 16px 0;
+    border-radius: 999px;
+    background: var(--_demo-line);
+  }
+
+  .pin {
+    position: absolute;
+    top: 6px;
+    left: calc(var(--pin, 30) * 1% - 12px);
+    width: 24px;
+    height: 24px;
+    border: 3px solid var(--_demo-panel);
+    border-radius: 999px;
+    background: var(--_demo-accent);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+  }
+
+  .pin-value {
+    font-variant-numeric: tabular-nums;
+  }
+
+  pre {
+    margin: 0;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--_demo-code-bg);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  code {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--_demo-code-bg);
+    overflow-wrap: anywhere;
+  }
+
+  /* The production tip: code that keeps its drags also shows the text cursor. */
+  .demo-swipe[data-code-native] :global([data-phone-sim-swipe] code) {
+    cursor: text;
+  }
+
+  .panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    width: 100%;
+    max-width: 390px;
+  }
+
+  .nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .readout {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-content: start;
+    gap: 6px 14px;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--_demo-line);
+    border-radius: 12px;
+    background: var(--_demo-panel);
+  }
+
+  .readout dt {
+    color: var(--_demo-muted);
+  }
+
+  .readout dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Room for two lines, so a longer message moves nothing below it. */
+  .readout [data-demo-gesture] {
+    min-height: 2.9em;
+  }
+
+  .rule {
+    margin: 0;
+    color: var(--_demo-muted);
+    font-size: 14px;
+  }
+
+  .switch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+
+  .switch input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--_demo-accent);
+  }
+
+  .tip {
+    color: var(--_demo-muted);
+    border: 1px solid var(--_demo-line);
+  }
+</style>
