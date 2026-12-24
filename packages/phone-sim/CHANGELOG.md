@@ -11,6 +11,11 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
 - Types only, no script has changed: `./keyboard` declares the event `phone-sim-keyboard`, so a listener knows its `detail`;
   `onPick` of `modelSwitch` and `posturePicker` gets the type of the ids that were given instead of any `string`; and
   `./element/register` alone makes `<phone-sim>` known to `querySelector` and `createElement`, as `./element` does.
+- Fixed: `./touch` taps what is under the finger when it lifts, as real touch does. Where a page replaced, removed or covered
+  the pressed element during the tap, the old element still got the mouse events, the focus was lost and often no click came.
+  So the `123` key of `./keyboard` closed the keyboard. Now the element that is there gets them, with a click made by script;
+  a tap on an element that stays keeps the browser's own trusted click. A finger that moves a few px onto the next element
+  before it lifts taps that one.
 
 ## 26.12.3 — 2026-12-24
 

@@ -68,10 +68,11 @@ function mouseInit(type: string, from: Source, view: Realm, related: Element | n
   };
 }
 
-/** Sends the finger's pointer event `type` to `target`. */
-export function sendPointer(target: EventTarget, type: string, from: Source, view: Realm, related: Element | null = null): void {
+/** Sends the finger's pointer event `type` to `target`; of a `click`, the `detail`th in a row. */
+export function sendPointer(target: EventTarget, type: string, from: Source, view: Realm, related: Element | null = null, detail = 0): void {
   const init: PointerEventInit = {
     ...mouseInit(type, from, view, related),
+    detail,
     pointerId: from.pointerId,
     pointerType: "touch",
     isPrimary: true,
@@ -131,17 +132,16 @@ export function outward(el: Element | null, edge: Element): Element[] {
   return list;
 }
 
-/** The boundary events of a finger (or the mouse a browser makes of it) going from one element to another. */
-export function cross(kind: "pointer" | "mouse", from: Element | null, to: Element | null, edge: Element, source: Source, view: Realm): void {
+/**
+ * The boundary events of a finger (or the mouse a browser makes of it) going from one element to another, each given with
+ * what holds it, as {@link outward} lists it. An element that has left the page since hears nothing; what held it does.
+ */
+export function cross(kind: "pointer" | "mouse", left: readonly Element[], entered: readonly Element[], source: Source, view: Realm): void {
   const send = kind === "pointer" ? sendPointer : sendMouse;
-  const left = outward(from, edge);
-  const entered = outward(to, edge);
-  if (from !== null) {
-    send(from, `${kind}out`, source, view, to);
-    for (const el of left) if (!entered.includes(el)) send(el, `${kind}leave`, source, view, to);
-  }
-  if (to !== null) {
-    send(to, `${kind}over`, source, view, from);
-    for (const el of entered.reverse()) if (!left.includes(el)) send(el, `${kind}enter`, source, view, from);
-  }
+  const [from = null] = left;
+  const [to = null] = entered;
+  if (from?.isConnected) send(from, `${kind}out`, source, view, to);
+  for (const el of left) if (el.isConnected && !entered.includes(el)) send(el, `${kind}leave`, source, view, to);
+  if (to !== null) send(to, `${kind}over`, source, view, from);
+  for (const el of [...entered].reverse()) if (!left.includes(el)) send(el, `${kind}enter`, source, view, from);
 }
