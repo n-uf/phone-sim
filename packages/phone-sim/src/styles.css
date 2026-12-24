@@ -111,6 +111,8 @@
   --phone-sim-screen: var(--phone-sim-bg, var(--_paper));
   color: var(--phone-sim-ink, var(--_pen));
   --phone-sim-presence: 1;
+  /* On paper too: the metal and the glass are backgrounds, which a printer leaves out, and light ink would be left on white. */
+  print-color-adjust: exact;
   --_there: calc(var(--phone-sim-presence) * 100%);
   /*
    * Black under the straight sides' rim, from beside the metal on and past where the picture's slices meet: Safari leaves
@@ -147,6 +149,24 @@
 /* The outline is taken, so focus shows around the body. */
 [data-phone-sim-finish]:focus-visible {
   box-shadow: 0 0 0 4px Highlight;
+}
+
+/*
+ * High contrast. The browser paints the band plain, in the colour of the text, by the outline over it. The glass and its ink
+ * take the reader's colours too, and focus is a ring of its own around the band: shadows are left out there.
+ */
+@media (forced-colors: active) {
+  [data-phone-sim-finish] {
+    --_paper: Canvas;
+    --_pen: CanvasText;
+    border-image: none;
+  }
+
+  [data-phone-sim-finish]:focus-visible {
+    outline: 4px solid Highlight;
+    outline-offset: 2px;
+    transition: none;
+  }
 }
 
 /* The body's own curve, where the browser knows it. */

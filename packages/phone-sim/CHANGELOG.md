@@ -36,6 +36,8 @@ The phones:
 - A phone of your own whose `cornerRadius` is more than half its shorter side gets half of it, as CSS draws it. The margins
   and the status bar go by that too, and a pill has a whole rim.
 - Fixed: a finish of your own whose `metal` or `back` is a list, as `["#fff"]` in a page's JSON, counts as no finish. It threw.
+- With a `finish`, in a high-contrast theme: a plain band in the theme's text colour, glass and icons in the theme's colours,
+  and the focus as a ring of its own around the band. In print the phone keeps its colours.
 
 The 3D body:
 
