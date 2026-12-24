@@ -842,7 +842,9 @@ for (const engine of list("ENGINES", "chromium")) {
       const look = async (src) => {
         await page.goto(`${STRANGER}/?src=${encodeURIComponent(src)}`);
         await pause(1200);
-        return page.frames()[1]?.evaluate(() => (document.querySelector("#site") === null ? "nothing" : document.documentElement.dataset.framed === undefined ? "whole" : "stripped")).catch(() => "nothing");
+        const said = page.frames()[1]?.evaluate(() => (document.querySelector("#site") === null ? "nothing" : document.documentElement.dataset.framed === undefined ? "whole" : "stripped")).catch(() => "nothing");
+        // Firefox may leave the question to a frame that it refused without an answer.
+        return Promise.race([said, pause(5000).then(() => "nothing", () => "nothing")]);
       };
       say("and the browser holds to them", (await look(`${SITE}/`)) === "nothing", await look(`${SITE}/`));
       say("a name given by another site strips nothing", (await look(`${BARE}/`)) === "whole", await look(`${BARE}/`));
@@ -1275,11 +1277,14 @@ for (const engine of list("ENGINES", "chromium")) {
         // Whatever one chooses, what one chooses with stays where it is.
         const around = () => page.evaluate(() => [...document.querySelectorAll(".dp-side :is(button, label), .prose:not(.lead)")].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height]; }));
         const before = await around();
+        const down = await page.evaluate(() => scrollY);
         let most = 0;
         const press = page.locator(".dp-side :is(button, label)");
         for (let i = (await press.count()) - 1; i >= 0; i -= 1) {
           await press.nth(i).click();
           await pause(700);
+          // A click may scroll to what it is on, and the phone's column stays in the window then: that is no move.
+          await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), down);
           (await around()).forEach((box, n) => box.forEach((v, k) => (most = Math.max(most, Math.abs(v - before[n][k])))));
         }
         say(`${name}: no control and no text moves for a choice`, most <= 0.5, most);
@@ -1625,7 +1630,7 @@ for (const engine of list("ENGINES", "chromium")) {
 
     // What one chooses is what the element is told, and what the line of markup says.
     {
-      const { context, page, pause } = await visit();
+      const { context, page, pause, quiet } = await visit();
       await page.goto(SITE + PHONES);
       await there(page, true);
       await page.locator(".dp-app input").fill("Two pairs of socks");
@@ -1639,6 +1644,7 @@ for (const engine of list("ENGINES", "chromium")) {
       for (const value of ["upright", "half", "closed", "open"]) {
         await page.locator(`[name="folded"][value="${value}"]`).evaluate((e) => e.click());
         await pause(1700);
+        await quiet(); // a slow computer still folds it
         ways.push(await page.evaluate(() => { const e = document.querySelector(".dp [data-phone-sim]"); return [e.getAttribute("orientation"), e.getAttribute("fold"), document.querySelector("[data-snippet]").textContent.match(/ (?:orientation|fold)="[^"]+"/)?.[0] ?? "", e.dataset.phoneSimWeight, document.querySelector(".dp-app input").value].join(); }));
         halves.push(await page.evaluate(() => getComputedStyle(document.querySelector(".dp-second")).visibility));
         if (value !== "half") continue;
@@ -1651,6 +1657,7 @@ for (const engine of list("ENGINES", "chromium")) {
       const duo = await seen();
       await page.locator('.dp-words input[value="iphone-air"]').evaluate((e) => e.click());
       await pause(700);
+      await quiet();
       say("the Duo opens, stands, folds and closes, says so in the markup, and other phones keep their two ways", ways.join("|") === 'landscape,180, orientation="landscape",3d,Two pairs of socks|portrait,122, fold="122",3d,Two pairs of socks|portrait,0, fold="0",3d,Two pairs of socks|portrait,180,,3d,Two pairs of socks' && duo === "hidden,visible" && (await seen()) === "visible,hidden", [ways, duo, await seen()]);
       await context.close();
     }
