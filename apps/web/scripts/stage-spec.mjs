@@ -7,7 +7,7 @@
 //
 //   PW       a Playwright package (default: the playground's playwright-core, which finds its own Chromium)
 //   ENGINES  chromium, firefox, webkit; a list (default: chromium)
-//   PARTS    which parts to run, a list (default: all): home, phones, torch, routes, plain, sizes, load
+//   PARTS    which parts to run, a list (default: all): home, phones, torch, routes, plain, room, sizes, load
 //   SHOTS    a folder for pictures (default: none are taken)
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -20,7 +20,7 @@ const app = fileURLToPath(new URL("..", import.meta.url));
 const dist = join(app, "dist");
 const pw = process.env.PW ? createRequire(import.meta.url)(process.env.PW) : createRequire(resolve(app, "../../playground/package.json"))("playwright-core");
 const list = (name, all) => (process.env[name] ?? all).split(",").filter(Boolean);
-const PARTS = list("PARTS", "home,phones,torch,routes,plain,sizes,load");
+const PARTS = list("PARTS", "home,phones,torch,routes,plain,room,sizes,load");
 const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
@@ -667,6 +667,56 @@ for (const engine of list("ENGINES", "chromium")) {
     }
     say("no errors on a phone", phone.errors.length === 0, phone.errors.slice(0, 5));
     await phone.context.close();
+  }
+
+  /* ---------- room for everything: every phone, however held, in many windows and both views ---------- */
+  if (PARTS.includes("room")) {
+    for (const [width, height] of [[860, 600], [900, 800], [1024, 760], [1100, 760], [1180, 800], [1280, 720], [1366, 768], [1440, 900], [1512, 860], [1728, 1050], [1920, 1080], [2560, 1300]]) {
+      // Less motion is asked for, so every change is there at once.
+      const { context, page, errors, pause, shot, ready } = await visit({ width, height, reducedMotion: "reduce" });
+      await page.goto(SITE);
+      await ready();
+      for (const [i, view] of ["desktop", "mobile"].entries()) {
+        await page.locator('#view [role="radio"]').nth(i).click();
+        await pause(500);
+        const faults = [];
+        const places = new Set();
+        let least = Infinity;
+        for (const model of ["iphone-18-pro", "iphone-18-pro-max", "iphone-air", "android", "iphone-duo"]) {
+          await page.click(`[data-model="${model}"]`);
+          await pause(420);
+          const postures = page.locator('#postures [role="radio"]');
+          for (let n = 0; n < (await postures.count()); n += 1) {
+            await postures.nth(n).click();
+            await pause(320);
+            const got = await page.evaluate((v) => {
+              const q = (s) => document.querySelector(s);
+              const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+              const parts = { phone: q("#phone"), postures: q("#postures"), tilt: q("#tilt [role=slider]"), colours: q("#dots"), name: q("#dot-name"), switches: q("#switches"), phones: q("#models"), menu: v === "desktop" ? q(".site-nav") : null, fold: q(".fold-bay").inert ? null : q("#fold [role=slider]"), words: v === "desktop" ? q('[data-spot="hero"] .col') : null };
+              const there = Object.entries(parts).filter(([, e]) => e && getComputedStyle(e).visibility !== "hidden").map(([name, e]) => [name, box(e)]);
+              const hits = [];
+              for (const [n, [a, p]] of there.entries()) for (const [b, o] of there.slice(n + 1)) { const x = Math.min(p.r, o.r) - Math.max(p.l, o.l), y = Math.min(p.b, o.b) - Math.max(p.t, o.t); if (x > 0.5 && y > 0.5) hits.push(`${a} on ${b} by ${Math.round(x)}×${Math.round(y)}`); }
+              for (const [name, p] of there) if (p.l < 0 || p.r > document.documentElement.clientWidth || p.t < 0 || p.b > innerHeight) hits.push(`${name} out of the window`);
+              const at = Object.fromEntries(there);
+              const [left, right] = [at.fold ?? at.postures, at.tilt ?? at.colours];
+              return { hits, gap: Math.min(at.phone.l - left.r, right.l - at.phone.r), size: Math.round(at.phone.r - at.phone.l), still: ["postures", "tilt", "colours", "switches"].filter((name) => at[name]).map((name) => `${name} ${Math.round(at[name].l)} ${Math.round(at[name].r)}`).join() };
+            }, view);
+            const word = await postures.nth(n).textContent();
+            if (got.hits.length) faults.push(`${model}, ${word}: ${got.hits.join(", ")}`);
+            least = Math.min(least, got.gap);
+            places.add(got.still);
+            if ((model === "iphone-duo" && word === "Open") || (model === "iphone-18-pro" && word === "Upright")) {
+              await shot(`m-${width}x${height}-${view}-${model === "iphone-duo" ? "duo" : "pro"}`);
+              console.log(`     ${width}×${height} ${view}: the ${model === "iphone-duo" ? "open foldable" : "phone"} is ${got.size} px wide`);
+            }
+          }
+        }
+        say(`${width}×${height} ${view}: nothing lies on anything else (nearest ${Math.round(least)} px)`, faults.length === 0, faults.slice(0, 6));
+        say(`${width}×${height} ${view}: no control moves for another phone`, places.size === 1, [...places].slice(0, 4));
+      }
+      say(`${width}×${height}: no errors`, errors.length === 0, errors.slice(0, 5));
+      await context.close();
+    }
   }
 
   /* ---------- sizes of windows, both views, and the contrast of what is written ---------- */
