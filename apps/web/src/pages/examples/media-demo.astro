@@ -1,8 +1,11 @@
 ---
 // The page inside the iframe of the docs preview demo. It has no header or footer, and stays out of search results, the
-// sitemap and llms.txt.
+// sitemap and llms.txt. It is in the colour of the finish picked last, like the rest of the site.
+import "../../components/demos/phone/demo-phone.css";
 import MediaCard from "../../components/demos/use-cases/MediaCard.astro";
+import StageBoot from "../../components/StageBoot.astro";
 import ThemeBoot from "../../components/ThemeBoot.astro";
+import { roomsCss } from "../../lib/rooms.mjs";
 import { ASSET_VERSION, OG_IMAGE } from "../../lib/site.mjs";
 import "../../styles/tokens.css";
 ---
@@ -11,14 +14,16 @@ import "../../styles/tokens.css";
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <ThemeBoot />
+    <StageBoot />
     <title>Responsive demo page</title>
     <meta name="description" content="A small page whose layout depends on a media query, shown inside a phone frame on phone-sim.n-uf.com." />
     <meta name="robots" content="noindex" />
     <link rel="icon" href={`/favicon.svg${ASSET_VERSION}`} type="image/svg+xml" />
     <meta property="og:image" content={OG_IMAGE} />
     <meta name="twitter:image" content={OG_IMAGE} />
+    <style is:inline set:html={roomsCss()} />
   </head>
   <body>
     <main><MediaCard heading="h1" /></main>
@@ -32,14 +37,33 @@ import "../../styles/tokens.css";
     box-sizing: border-box;
   }
 
+  html {
+    background: var(--deep);
+    scrollbar-width: none;
+  }
+
   body {
     margin: 0;
-    background: var(--site-elev);
   }
 
   main {
-    max-width: 900px;
-    margin-inline: auto;
+    display: flex;
+    min-height: 100vh;
+    min-height: 100svh;
+  }
+
+  /* It fills the window, down to the home bar of a phone. */
+  body .dp-app {
+    --low: max(34px, env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Opened by itself in a large window it has room, and larger words. */
+  @media (min-width: 900px) {
+    body .media-card.dp-app {
+      gap: 28px 36px;
+      padding: 32px 44px;
+      font-size: 20px;
+    }
   }
 
   /* The way from page to page is the same as on the rest of the site (src/styles/site.css). */

@@ -1,6 +1,7 @@
 ---
 // One article (a blog post or a use case). The FAQ on the page and in the JSON-LD come from the same front-matter
-// array. A use case with a live demo shows it after the first paragraph.
+// array. A use case with a live demo has it after the first paragraph, or beside the text where there is room
+// (../components/demos/phone).
 import { render } from "astro:content";
 import DocsPreviewDemo from "../components/demos/use-cases/DocsPreviewDemo.astro";
 import ReactMockupDemo from "../components/demos/use-cases/ReactMockupDemo";
@@ -41,7 +42,7 @@ const jsonLd = [
 
 <Base title={data.title} description={data.description} jsonLd={jsonLd} noindex={!isLive(entry)}>
   <main id="content" class="wrap page">
-    <article>
+    <article class:list={{ "with-phone": demo === "react-device-mockup" || demo === "phone-preview-in-docs" }}>
       <nav class="crumbs" aria-label="Breadcrumb">
         <a href="/">Home</a> / <a href={section.path}>{section.title}</a> / <span aria-current="page">{data.h1}</span>
       </nav>
@@ -49,8 +50,8 @@ const jsonLd = [
       <h1 class="title">{data.h1}</h1>
       <p class="date">Updated <time datetime={day(data.updated)}>{day(data.updated)}</time></p>
       {lead !== "" && <div class="prose lead" set:html={lead} />}
-      {demo === "react-device-mockup" && <div class="demo"><ReactMockupDemo client:visible /></div>}
-      {demo === "phone-preview-in-docs" && <div class="demo"><DocsPreviewDemo /></div>}
+      {demo === "react-device-mockup" && <div class="beside"><ReactMockupDemo client:visible /></div>}
+      {demo === "phone-preview-in-docs" && <div class="beside"><DocsPreviewDemo /></div>}
       <aside class="takeaways prose" aria-labelledby="takeaways">
         <h2 id="takeaways">Key takeaways</h2>
         <ul>{data.takeaways.map((item) => <li set:html={inlineHtml(item)} />)}</ul>
@@ -89,10 +90,6 @@ const jsonLd = [
     margin: 0 0 12px;
     color: var(--site-accent-ink);
     font: 500 14px/1.6 var(--site-mono);
-  }
-
-  .demo {
-    margin: 36px 0 44px;
   }
 
   .takeaways {

@@ -1,94 +1,182 @@
 ---
-// The same small page twice: directly in the frame, where its media query sees the browser window, and in an iframe in
-// the frame, where it sees the phone's screen. No script: neither frame is swiped.
+// The same small page in one phone, two ways: directly in the frame, where its media query sees the browser window, and in an
+// iframe in the frame, where it sees the phone's screen. Which one is there is a pair of radio buttons and CSS, so it works
+// without a script; the phone around it is the site's (../phone).
 import PhoneSim from "@n-uf/phone-sim/astro";
 import "@n-uf/phone-sim/styles.css";
+import "../phone/demo-phone.css";
+import { DEFAULT_FINISH } from "../../../lib/rooms.mjs";
 import MediaCard from "./MediaCard.astro";
 ---
 
-<div class="preview-demo stage" data-demo="docs-preview">
-  <figure data-preview="direct">
-    <figcaption><strong>Directly in the frame</strong><span>The media query sees your browser window.</span></figcaption>
-    <div class="slot">
-      <PhoneSim preset="iphone" interactive={false} overscroll="none"><MediaCard /></PhoneSim>
-    </div>
-  </figure>
-  <figure data-preview="iframe">
-    <figcaption><strong>In an iframe in the frame</strong><span>The media query sees the phone's screen.</span></figcaption>
-    <div class="slot">
-      <PhoneSim preset="iphone" interactive={false} overscroll="none">
-        <iframe src="/examples/media-demo/" title="Responsive demo page inside a phone frame" loading="lazy" style="flex: 1; width: 100%; border: 0"></iframe>
+<div class="dp" data-demo="docs-preview">
+  <div class="dp-view">
+    <div class="dp-place">
+      <PhoneSim preset="iphone-18-pro" finish={DEFAULT_FINISH} surface="dark" viewportFit="cover" fit="none" interactive={false} overscroll="none">
+        <div class="ways">
+          <div class="direct"><MediaCard /></div>
+          <iframe class="framed" src="/examples/media-demo/" title="Responsive demo page inside a phone frame" loading="lazy"></iframe>
+        </div>
       </PhoneSim>
     </div>
-  </figure>
-  <div class="same">Both phones show <a href="/examples/media-demo/">the same small page</a>.</div>
-  <p class="narrow-note">Your window is narrow too, so both look the same here. Open this page on a wide screen to see the difference.</p>
+  </div>
+  <div class="dp-side">
+    <fieldset class="dp-ways" aria-label="How the page is in the phone">
+      <div>
+        <label><input type="radio" name="way" value="direct" />Directly</label>
+        <label><input type="radio" name="way" value="iframe" checked />In an iframe</label>
+      </div>
+      <p class="sees"><span class="of-direct">The media query sees your browser window.</span><span class="of-iframe">The media query sees the iframe's width.</span></p>
+    </fieldset>
+    <div class="dp-models"></div>
+  </div>
+  <p class="dp-note">Your screen is narrow already, so <a href="/examples/media-demo/">this small page</a> needs neither a frame nor an iframe here. On a wide screen you can compare the two.</p>
 </div>
 
+<script>
+  import { startDemo } from "../phone/boot";
+
+  for (const host of document.querySelectorAll<HTMLElement>('[data-demo="docs-preview"]')) {
+    const frame = host.querySelector("[data-phone-sim]") as HTMLElement;
+    // The element is defined with the phone's own script; on a small screen the styles do without it.
+    startDemo(host, (shown) => {
+      for (const [name, value] of Object.entries(shown)) frame.setAttribute(name, String(value));
+    });
+  }
+</script>
+
 <style>
-  .preview-demo {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
-    gap: 28px 20px;
-    padding: 24px;
-  }
-
-  figure {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-    justify-items: center;
-    min-width: 0;
-    margin: 0;
-  }
-
-  figcaption {
-    display: grid;
-    text-align: center;
-    font-size: 14.5px;
-    line-height: 1.5;
-  }
-
-  figcaption span,
-  .same {
-    color: var(--site-copy);
-  }
-
-  .slot {
-    --phone-sim-bg: var(--site-elev);
-    --phone-sim-ink: var(--site-ink);
-    --phone-sim-border-color: var(--site-phone-border);
-
+  .ways {
+    position: relative;
     display: flex;
-    justify-content: center;
+    flex: 1;
     width: 100%;
-    height: 620px;
+    min-height: 0;
   }
 
-  .same {
-    grid-column: 1 / -1;
-    text-align: center;
-    font-size: 14.5px;
+  .direct {
+    display: flex;
+    flex: 1;
+    min-width: 0;
   }
 
-  .narrow-note {
+  .framed {
     display: none;
-    grid-column: 1 / -1;
-    margin: -14px 0 0;
-    text-align: center;
-    font-size: 14px;
-    color: var(--site-muted);
   }
 
-  @media (max-width: 500px) {
-    .narrow-note {
-      display: block;
+  @media (max-width: 600px), (max-height: 480px) {
+    .dp {
+      --dp-card: auto;
     }
   }
 
-  @media (max-width: 640px) {
-    .preview-demo {
-      padding: 18px 10px;
+  :root[data-framed] .dp {
+    --dp-card: auto;
+  }
+
+  @media (min-width: 601px) and (min-height: 481px) {
+    :root:not([data-framed]) {
+      & :is(.direct, .framed) {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        transition:
+          opacity 0.35s ease,
+          visibility 0.35s;
+      }
+
+      & .framed {
+        /* As the page in it is, so nothing white is seen before it is there. */
+        background: linear-gradient(170deg, var(--wall), var(--deep));
+      }
+
+      & .dp:has([value="iframe"]:checked) .direct,
+      & .dp:has([value="direct"]:checked) .framed {
+        opacity: 0;
+        visibility: hidden;
+      }
+    }
+  }
+
+  .dp-ways {
+    display: grid;
+    justify-items: start;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 14.5px;
+    line-height: 1.3;
+  }
+
+  /* As wide as the longer word, so the line under either has one length. */
+  .dp-ways div {
+    display: grid;
+  }
+
+  .dp-ways label {
+    position: relative;
+    padding: 5px 0 7px;
+    color: var(--site-copy);
+    font-weight: 580;
+    cursor: pointer;
+    transition: color 0.2s ease;
+  }
+
+  .dp-ways label::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 2px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--site-ink);
+    scale: 0 1;
+    transition: scale 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .dp-ways label:is(:hover, :has(:checked)) {
+    color: var(--site-ink);
+  }
+
+  .dp-ways label:has(:checked)::after {
+    scale: 1 1;
+  }
+
+  .dp-ways input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Both sentences share one place, so nothing moves. */
+  .sees {
+    display: grid;
+    margin: 8px 0 0;
+    color: var(--site-copy);
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+
+  .sees span {
+    grid-area: 1 / 1;
+    transition: opacity 0.25s ease;
+  }
+
+  .dp:has([value="iframe"]:checked) .of-direct,
+  .dp:has([value="direct"]:checked) .of-iframe {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .direct,
+    .framed,
+    .dp-ways label,
+    .dp-ways label::after,
+    .sees span {
+      transition: none !important;
     }
   }
 </style>

@@ -6,144 +6,260 @@ interface Props {
   heading?: "h1" | "p";
 }
 const { heading: Heading = "p" } = Astro.props;
+const stops = [
+  ["North gate", "Start"],
+  ["Lighthouse", "2.1 km"],
+  ["Fish market", "3.8 km"],
+  ["Old pier", "5.2 km"],
+];
 ---
 
-<div class="media-card">
-  <div class="media-tag"><span class="wide">Wide layout</span><span class="narrow">Narrow layout</span></div>
-  <Heading class="media-title">Harbour walk</Heading>
-  <div class="media-grid">
-    <svg class="media-art" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <rect class="sky" width="160" height="100"></rect>
-      <circle class="sun" cx="118" cy="34" r="13"></circle>
-      <path class="hill" d="M0 66 L38 40 L72 64 L104 46 L160 70 V100 H0 Z"></path>
-      <path class="sea" d="M0 78 H160 V100 H0 Z"></path>
-    </svg>
-    <div class="media-text">
-      <strong>Two hours by the sea</strong>
-      <span>Start at the north gate, pass the lighthouse and end at the market.</span>
-    </div>
-    <div class="media-side">
-      <span>5.2 km</span>
-      <span>Easy</span>
-      <span>Free</span>
-    </div>
+<div class="media-card dp-app">
+  <svg class="media-art" viewBox="0 0 402 460" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="mc-sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" class="to-deep"></stop><stop offset="0.5" class="to-strong"></stop><stop offset="1" class="to-vivid"></stop>
+      </linearGradient>
+      <linearGradient id="mc-sea" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" class="to-strong"></stop><stop offset="0.45" class="to-wall"></stop><stop offset="1" class="to-deep"></stop>
+      </linearGradient>
+      <linearGradient id="mc-left" gradientUnits="userSpaceOnUse" x1="337" y1="0" x2="20" y2="0">
+        <stop offset="0" class="to-tint" stop-opacity="0.34"></stop><stop offset="1" class="to-tint" stop-opacity="0"></stop>
+      </linearGradient>
+      <linearGradient id="mc-right" gradientUnits="userSpaceOnUse" x1="353" y1="0" x2="410" y2="0">
+        <stop offset="0" class="to-tint" stop-opacity="0.4"></stop><stop offset="1" class="to-tint" stop-opacity="0"></stop>
+      </linearGradient>
+      <radialGradient id="mc-glow"><stop offset="0" class="to-tint" stop-opacity="0.75"></stop><stop offset="1" class="to-vivid" stop-opacity="0"></stop></radialGradient>
+    </defs>
+    <rect width="402" height="320" fill="url(#mc-sky)"></rect>
+    <g class="stars"><circle cx="46" cy="112" r="1.5"></circle><circle cx="104" cy="86" r="1.1"></circle><circle cx="158" cy="128" r="1.6"></circle><circle cx="226" cy="96" r="1.1"></circle><circle cx="342" cy="112" r="1.6"></circle><circle cx="376" cy="88" r="1.1"></circle><circle cx="268" cy="134" r="1.2"></circle></g>
+    <circle cx="150" cy="286" r="150" fill="url(#mc-glow)"></circle>
+    <circle class="sun" cx="150" cy="276" r="44"></circle>
+    <path class="far" d="M0 292c40-22 70-26 104-12 30 12 52 10 86-6 44-22 78-18 112 2 34 18 66 14 100 2v42H0z"></path>
+    <rect y="306" width="402" height="154" fill="url(#mc-sea)"></rect>
+    <g class="shine"><rect x="106" y="312" width="88" height="4" rx="2"></rect><rect x="122" y="324" width="60" height="4" rx="2"></rect><rect x="98" y="337" width="82" height="4" rx="2"></rect><rect x="128" y="352" width="54" height="4" rx="2"></rect><rect x="112" y="369" width="50" height="4" rx="2"></rect><rect x="138" y="388" width="30" height="4" rx="2"></rect></g>
+    {/* In three layers, so its edges are soft. */}
+    <g fill="url(#mc-left)"><path d="M335 174 0 136v134L335 180z"></path><path d="M335 175 0 156v94L335 179z"></path><path d="M335 176 0 176v54L335 178z"></path></g>
+    <g fill="url(#mc-right)"><path d="M355 174 410 153v30L355 180z"></path><path d="M355 176 410 160v16L355 178z"></path></g>
+    {/* At the right, where a tall and narrow box shows it whole. */}
+    <g class="tower" transform="translate(33 0)">
+      <path class="white" d="M297 192h30l7 88h-44z"></path>
+      <path class="band" d="M295.2 214h33.6l1.8 22h-37.2zM291.8 256h40.4l1.9 24h-44.2z"></path>
+      <rect class="dark" x="292" y="186" width="40" height="7" rx="2"></rect>
+      <rect class="lamp" x="301" y="168" width="22" height="18" rx="2"></rect>
+      <path class="dark" d="M297 168h30l-15-15z"></path>
+    </g>
+    <path class="near" d="M206 330c22-3 34-12 48-26 16-16 32-26 58-26s46 8 90 4v52c-60 8-140 4-196-4z"></path>
+    <g class="boats"><path d="M58 330h52l-9 13H69z"></path><path class="sail" d="M82 326v-52l25 52zM78 326v-40l-17 40z"></path><path d="M214 316h28l-5 7h-18z"></path><path class="sail" d="M227 314v-28l13 28zM225 314v-20l-9 20z"></path></g>
+  </svg>
+  <nav class="media-nav wide" aria-hidden="true"><b>Harbor walk</b><span>Route</span><span>Map</span><span>Tickets</span><span>About</span></nav>
+  <div class="media-head">
+    <Heading class="media-title">Harbor walk</Heading>
+    <span class="narrow">Two hours by the sea</span>
   </div>
+  <div class="media-text">
+    <p>From the north gate past the lighthouse to the old pier. Go in the evening, when the boats come in.</p>
+    <div class="media-facts"><span><b>5.2</b> km</span><span><b>2</b> hours</span><span><b>Free</b></span></div>
+  </div>
+  <ol class="media-stops">
+    {stops.map(([name, at]) => <li><b>{name}</b><span>{at}</span></li>)}
+  </ol>
   <div class="media-query">
     <code>max-width: 500px</code>
-    <span class="wide">doesn't match</span><span class="narrow">matches</span>
+    <b class="wide">doesn't match</b><b class="narrow">matches</b>
   </div>
 </div>
 
 <style>
   .media-card {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 14px;
-    min-height: 0;
-    padding: 16px;
-    overflow: hidden auto;
-    color: var(--site-ink);
-    font: 15px/1.45 var(--site-sans);
-    text-align: left;
-  }
+    --hair: color-mix(in oklab, var(--tint) 26%, transparent);
 
-  .media-card > * {
-    flex: none;
-  }
-
-  .media-tag {
-    width: fit-content;
-    padding: 2px 10px;
-    border-radius: 99px;
-    background: var(--site-accent-soft);
-    color: var(--site-accent-ink);
-    font: 500 12.5px/1.6 var(--site-mono);
-  }
-
-  .media-title {
-    margin: 0;
-    font-size: 25px;
-    font-weight: 700;
-    line-height: 1.2;
-    letter-spacing: -0.02em;
-  }
-
-  .media-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 12px;
+    grid-template: auto minmax(0, 1fr) auto / 1fr 1fr 1fr;
+    gap: 14px;
+    padding: calc(var(--top) + 6px) 16px calc(var(--low) + 4px);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .media-card p {
+    margin: 0;
+  }
+
+  /* The picture, in the colours of the finish. */
+  .to-deep {
+    stop-color: var(--deep);
+  }
+
+  .to-wall {
+    stop-color: var(--wall);
+  }
+
+  .to-strong {
+    stop-color: var(--strong);
+  }
+
+  .to-vivid {
+    stop-color: var(--vivid);
+  }
+
+  .to-tint {
+    stop-color: var(--tint);
+  }
+
+  .stars,
+  .shine {
+    fill: var(--tint);
+  }
+
+  .stars {
+    opacity: 0.7;
+  }
+
+  .shine {
+    opacity: 0.62;
+  }
+
+  .sun,
+  .lamp,
+  .white,
+  .sail {
+    fill: color-mix(in oklab, var(--tint) 62%, white);
+  }
+
+  .far {
+    fill: color-mix(in oklab, var(--strong) 58%, var(--wall));
+  }
+
+  .near,
+  .dark,
+  .boats {
+    fill: var(--deep);
+  }
+
+  .band {
+    fill: var(--strong);
+  }
+
+  /* ---------- wide: a bar on top, and three columns under it ---------- */
+  .media-nav {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    gap: 22px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--hair);
+    white-space: nowrap;
+  }
+
+  .media-nav b {
+    margin-right: auto;
+    font-size: 17px;
   }
 
   .media-art {
+    grid-area: 2 / 1;
     display: block;
     width: 100%;
     height: 100%;
-    min-height: 150px;
-    border-radius: 10px;
+    min-height: 0;
+    border-radius: 14px;
   }
 
-  .sky {
-    fill: var(--site-accent-soft);
-  }
-
-  .sun {
-    fill: var(--site-accent);
-    opacity: 0.55;
-  }
-
-  .hill {
-    fill: var(--site-muted);
-    opacity: 0.4;
-  }
-
-  .sea {
-    fill: var(--site-accent);
-    opacity: 0.75;
+  .media-head {
+    display: none;
   }
 
   .media-text {
+    grid-area: 2 / 2;
     display: grid;
-    align-content: start;
+    align-content: space-between;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .media-facts {
+    display: grid;
     gap: 6px;
   }
 
-  .media-text span {
-    color: var(--site-copy);
+  .media-facts span {
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgb(0 0 0 / 0.3);
   }
 
-  .media-side {
+  .media-stops {
+    grid-area: 2 / 3;
     display: grid;
-    align-content: start;
-    gap: 6px;
+    grid-auto-rows: 1fr;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
-  .media-side span {
-    padding: 7px 10px;
-    border: 1px solid var(--site-border);
-    border-radius: 8px;
-    font-size: 14px;
-    text-align: center;
+  .media-stops li {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    justify-content: space-between;
+    gap: 0 12px;
+    padding: 0 0 20px 24px;
+  }
+
+  /* The way, and where one stops on it. */
+  .media-stops li::before,
+  .media-stops li::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.32em;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--vivid);
+  }
+
+  .media-stops li::after {
+    left: 4.5px;
+    top: 0.72em;
+    width: 2px;
+    height: 100%;
+    border-radius: 0;
+    opacity: 0.55;
+  }
+
+  .media-stops li:last-child::after {
+    content: none;
+  }
+
+  .media-stops span {
+    color: var(--soft);
   }
 
   .media-query {
+    grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 8px;
-    padding-top: 12px;
-    border-top: 1px solid var(--site-border);
-    color: var(--site-copy);
-    font-size: 14px;
+    justify-content: space-between;
+    gap: 2px 14px;
+    padding: 11px 16px;
+    border-radius: 16px;
+    background: rgb(0 0 0 / 0.34);
+    font-size: 16px;
   }
 
   .media-query code {
-    font: 13px/1.6 var(--site-mono);
+    font: 500 15px/1.55 var(--site-mono);
   }
 
   .narrow {
     display: none;
   }
 
+  /* ---------- narrow: one column, the picture up to the edge of the glass ---------- */
   @media (max-width: 500px) {
     .wide {
       display: none;
@@ -153,21 +269,76 @@ const { heading: Heading = "p" } = Astro.props;
       display: inline;
     }
 
-    .media-grid {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 14px;
-    }
-
-    .media-art {
-      height: 180px;
-    }
-
-    .media-text strong {
+    .media-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      padding: 0 0 calc(var(--low) + 6px);
       font-size: 18px;
     }
 
-    .media-side {
+    .media-art {
+      flex: 1 1 380px;
+      width: 100%;
+      height: auto;
+      border-radius: 0;
+      mask-image: linear-gradient(#000 78%, transparent);
+    }
+
+    .media-card > :not(.media-art) {
+      flex: none;
+      margin-inline: 24px;
+    }
+
+    .media-head {
+      position: relative;
+      display: grid;
+      gap: 4px;
+      margin-top: -64px;
+      font-size: 20px;
+    }
+
+    .media-title {
+      margin: 0;
+      font-size: 42px;
+      font-weight: 720;
+      line-height: 1.02;
+      letter-spacing: -0.035em;
+    }
+
+    .media-text {
+      gap: 16px;
+      margin-top: 14px;
+      color: color-mix(in oklab, var(--tint) 82%, white);
+    }
+
+    .media-facts {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      color: #fff;
+      text-align: center;
+    }
+
+    .media-facts span {
+      padding: 10px 6px;
+      border-radius: 16px;
+    }
+
+    .media-facts b {
+      font-size: 21px;
+    }
+
+    .media-stops {
+      display: block;
+      margin-top: 20px;
+    }
+
+    .media-stops li {
+      padding-bottom: 11px;
+    }
+
+    .media-query {
+      margin-top: 6px;
     }
   }
 </style>
