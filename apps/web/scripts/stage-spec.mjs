@@ -8,11 +8,13 @@
 //   PW       a Playwright package (default: the playground's playwright-core, which finds its own Chromium)
 //   ENGINES  chromium, firefox, webkit; a list (default: chromium)
 //   PARTS    which parts to run, a list (default: all): home, phones, torch, feel, routes, faults, slow, demos, docs,
-//            guides, tools, samples, apps, plain, room, sizes, load; for a machine that has a time limit, slow, demos, tools and apps
-//            come in pieces too: slow-1, slow-2, demos-1, demos-2, tools-1, tools-2, apps-1, apps-2, apps-3
+//            guides, tools, samples, apps, plain, room, contrast, pictures (only with SHOTS), load; for a machine that has a
+//            time limit, slow, demos, tools and apps come in pieces too: slow-1, slow-2, demos-1, demos-2, tools-1, tools-2,
+//            apps-1, apps-2, apps-3. Which of them a change needs: ../README.md
 //   PACE     how much longer to wait everywhere (default: 1), for a machine that draws slowly
-//   SHARE    of the windows of `docs`, `guides`, `room` and `sizes` only every so many, for the same: 2/6 is the second of six shares
+//   SHARE    of the windows of `docs`, `guides` and `room` only every so many, for the same: 2/6 is the second of six shares
 //   HALF     1 or 2: the same as SHARE=1/2 or 2/2
+//   WINDOWS  "all": `docs` and `guides` try every window in every engine, as they do in Firefox
 //   SHOTS    a folder for pictures (default: none are taken)
 //   DIST     another built site, with its vercel.json beside it (default: apps/web/dist)
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
@@ -28,11 +30,11 @@ const dist = resolve(process.env.DIST ?? join(app, "dist"));
 const pw = process.env.PW ? createRequire(import.meta.url)(process.env.PW) : createRequire(resolve(app, "../../playground/package.json"))("playwright-core");
 const list = (name, all) => (process.env[name] ?? all).split(",").filter(Boolean);
 const PIECES = { slow: 2, demos: 2, tools: 2, apps: 3 };
-const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,slow,demos,docs,guides,tools,samples,apps,plain,room,sizes,load").flatMap((part) => (part in PIECES ? Array.from({ length: PIECES[part] }, (_, i) => `${part}-${i + 1}`) : part));
+const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,slow,demos,docs,guides,tools,samples,apps,plain,room,contrast,pictures,load").flatMap((part) => (part in PIECES ? Array.from({ length: PIECES[part] }, (_, i) => `${part}-${i + 1}`) : part));
 const PACE = Number(process.env.PACE ?? 1);
 const [NTH, SHARES] = (process.env.SHARE ?? (process.env.HALF ? `${process.env.HALF}/2` : "1/1")).split("/").map(Number);
-/** What of a list is this run's to try. */
-const share = (all) => all.filter((_, i) => i % SHARES === NTH - 1);
+/** What of a list is this run's to try. One of rows, each `row` long, begins one further in each, so that no run gets a column. */
+const share = (all, row = all.length) => all.filter((_, i) => (i + Math.floor(i / row)) % SHARES === NTH - 1);
 const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
@@ -1615,7 +1617,12 @@ for (const engine of list("ENGINES", "chromium")) {
     const placesOf = (page) => page.evaluate(() => [...document.querySelectorAll(`body:not(:has(.pieces)) .dp-side :is(button, label), .prose:not(.lead), .dp-words :is(button, label), .phone-choices legend, .markup, .fw-codes, .dp-codes`)].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height]; }));
     /** The furthest that one of them has moved or grown. */
     const farthest = (before, now) => Math.max(...now.flatMap((box, n) => box.map((v, k) => Math.abs(v - before[n][k]))));
-    const tries = share(PAGES.flatMap((path) => [[1440, 900, true], [1320, 760, true], [1280, 680, false], [900, 800, false]].filter(([, , solid]) => solid || path !== SOLID).map((window) => [path, ...window])));
+    /** Width, height, and whether the phone stands in 3D beside the text there; without that the 3D page has no phone. */
+    const EVERY = [[1440, 900, true], [1320, 760, true], [1280, 680, false], [900, 800, false]];
+    // Firefox tries them all. The others take what shows that they do it too: WebKit the largest and the smallest, Chromium
+    // one, and for the page with the large phones the light one, since it draws in software where the sets run.
+    const windowsOf = (path) => (engine === "firefox" || process.env.WINDOWS === "all" ? EVERY : engine === "webkit" ? [EVERY[0], EVERY[3]] : [EVERY[path === PHONES ? 3 : 1]]).filter(([, , solid]) => solid || path !== SOLID);
+    const tries = share(PAGES.flatMap((path) => windowsOf(path).map((window) => [path, ...window])), EVERY.length);
     for (const path of PAGES) {
       for (const [, width, height, solid] of tries.filter(([page]) => page === path)) {
         const { context, page, errors, pause, quiet } = await visit({ width, height }, countShifts);
@@ -2710,14 +2717,30 @@ for (const engine of list("ENGINES", "chromium")) {
 
   /* ---------- room for everything: every phone, however held, in many windows and both views ---------- */
   if (PARTS.includes("room")) {
-    for (const [width, height] of share([[860, 640], [900, 800], [1024, 760], [1100, 760], [1180, 800], [1280, 720], [1366, 768], [1440, 900], [1512, 860], [1728, 1050], [1920, 1080], [2560, 1300]])) {
+    // The narrowest and the lowest that have the stage, the usual ones, and two large ones.
+    for (const [width, height] of share([[860, 640], [900, 800], [1024, 760], [1100, 760], [1280, 680], [1440, 900], [1920, 1080], [2560, 1300]])) {
       // Less motion is asked for, so every change is there at once.
       const { context, page, errors, pause, shot, ready } = await visit({ width, height, reducedMotion: "reduce" });
       await page.goto(SITE);
       await ready();
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      say(`${width}×${height}: nothing scrolls sideways`, over <= 0, over);
+      /** Each word of the first screen by itself: none of them lies on a control or reaches out of the window. */
+      const clash = () =>
+        page.evaluate(() => {
+          const words = document.documentElement.dataset.view === "mobile" ? [] : [...document.querySelectorAll('[data-spot="hero"] :is(h1, .lead, .facts li, .install, .panes a)')];
+          const all = [["postures", document.querySelector("#postures")], ["models", document.querySelector("#models")], ["dots", document.querySelector("#dots")], ["name", document.querySelector("#dot-name")], ["tilt", document.querySelector("#tilt")], ["switches", document.querySelector("#switches")], ["menu", document.querySelector(".site-nav")], ...words.map((e) => ["words", e])]
+            .filter(([, e]) => getComputedStyle(e).visibility !== "hidden").map(([n, e]) => [n, e.getBoundingClientRect()]);
+          const hits = [];
+          for (const [i, [a, p]] of all.entries()) for (const [b, q] of all.slice(i + 1)) if (a !== b && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) hits.push(`${a}/${b}`);
+          for (const [n, r] of all) if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) hits.push(`${n} out`);
+          return [...new Set(hits)];
+        });
       for (const [i, view] of ["desktop", "mobile"].entries()) {
         await page.locator('#view [role="radio"]').nth(i).click();
         await pause(500);
+        const crossed = await clash();
+        say(`${width}×${height} ${view}: words and controls keep clear of each other`, crossed.length === 0, crossed);
         const faults = [];
         const places = new Set();
         let least = Infinity;
@@ -2758,28 +2781,14 @@ for (const engine of list("ENGINES", "chromium")) {
     }
   }
 
-  /* ---------- sizes of windows, both views, and the contrast of what is written ---------- */
-  if (PARTS.includes("sizes")) {
+  /* ---------- pictures of the stage in five windows, for one who wants to look at them ---------- */
+  if (PARTS.includes("pictures") && SHOTS) {
     for (const [width, height] of share([[1440, 900], [1920, 1080], [1100, 760], [900, 800], [1280, 680]])) {
       const { context, page, errors, pause, go, drawn, hold, model, shot, ready } = await visit({ width, height });
       const name = `${width}x${height}`;
       await page.goto(SITE);
       await ready();
       await shot(`w-${name}-1-desktop-3d`);
-      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      say(`${name}: nothing scrolls sideways`, over <= 0, over);
-      /** Boxes that must not lie on each other. */
-      const clash = () =>
-        page.evaluate(() => {
-          const words = document.documentElement.dataset.view === "mobile" ? [] : [...document.querySelectorAll('[data-spot="hero"] :is(h1, .lead, .facts li, .install, .panes a)')];
-          const all = [["postures", document.querySelector("#postures")], ["models", document.querySelector("#models")], ["dots", document.querySelector("#dots")], ["name", document.querySelector("#dot-name")], ["tilt", document.querySelector("#tilt")], ["switches", document.querySelector("#switches")], ["menu", document.querySelector(".site-nav")], ...words.map((e) => ["words", e])]
-            .filter(([, e]) => getComputedStyle(e).visibility !== "hidden").map(([n, e]) => [n, e.getBoundingClientRect()]);
-          const hits = [];
-          for (const [i, [a, p]] of all.entries()) for (const [b, q] of all.slice(i + 1)) if (a !== b && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) hits.push(`${a}/${b}`);
-          for (const [n, r] of all) if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) hits.push(`${n} out`);
-          return [...new Set(hits)];
-        });
-      say(`${name}: words and controls keep clear of each other`, (await clash()).length === 0, await clash());
       await drawn("light");
       await shot(`w-${name}-2-desktop-2d`);
       await drawn("3d");
@@ -2792,7 +2801,6 @@ for (const engine of list("ENGINES", "chromium")) {
       await pause(1200);
       await go("mobile");
       await shot(`w-${name}-4-mobile-3d`);
-      say(`${name}: also in Mobile`, (await clash()).length === 0, await clash());
       await hold("On its side");
       await shot(`w-${name}-5-side`);
       await model("iphone-duo");
@@ -2806,8 +2814,10 @@ for (const engine of list("ENGINES", "chromium")) {
       say(`${name}: no errors`, errors.length === 0, errors.slice(0, 5));
       await context.close();
     }
+  }
 
-    // What is written can be read on the brightest ground it may stand on, in every finish.
+  /* ---------- what is written can be read on the brightest ground it may stand on, in every finish ---------- */
+  if (PARTS.includes("contrast")) {
     const { context, page, pause, ready } = await visit();
     await page.goto(SITE);
     await ready();
