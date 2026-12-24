@@ -93,9 +93,12 @@
  * On the root only custom properties wait, never `width` or `padding` themselves: WebKit forgets a transition of those
  * when a registered property they are made of has one too. So every custom property that the size, the border or the
  * padding of the root is made of has to be registered above and listed here.
+ *
+ * What the light frame plays on its own root, a black band while its corners change, gets no time here.
  */
 [data-phone-sim="active"][data-phone-sim-weight="3d"][data-phone-sim-weight="3d"],
 :is([data-phone-sim-3d="second"], [data-phone-sim-3d="paper"]) {
+  --_time: 0s;
   z-index: 1;
   transform: var(--phone-sim-3d-transform, none);
   transform-origin: 0 0;
