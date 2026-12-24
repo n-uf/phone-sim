@@ -9,10 +9,7 @@ const root = document.documentElement;
 const toggles = [...document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]")];
 const report = (): void => {
   const dark = isDark();
-  for (const toggle of toggles) {
-    toggle.setAttribute("aria-pressed", String(dark));
-    toggle.setAttribute("aria-label", dark ? "Dark theme" : "Light theme");
-  }
+  for (const toggle of toggles) toggle.setAttribute("aria-label", dark ? "Theme: dark" : "Theme: light");
   here.told.theme?.();
 };
 report();
