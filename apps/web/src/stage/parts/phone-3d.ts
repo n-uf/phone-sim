@@ -19,9 +19,12 @@ export interface WeightedPhone extends Omit<Phone3D, "set"> {
 }
 
 const FACING = { pose: "front", turnable: false, exploded: false } as const;
-/** The longest a phone takes to face the viewer, on a slow computer too, and how long to wait for one that isn't drawn (ms). */
-const TURNS = 6000;
+/**
+ * How long to wait for the next picture of the turn to the front, for a phone that isn't drawn at all; and for the turn as a
+ * whole, which takes a computer that draws two pictures a second some ten seconds (ms).
+ */
 const UNSEEN = 1500;
+const TURNS = 15_000;
 /** So near to the front that nobody sees a difference (degrees). */
 const NEARLY = 0.1;
 
@@ -64,14 +67,16 @@ export function attachPhone3D(frame: HTMLElement, options: WeightedPhoneOptions 
       return;
     }
     body?.set(FACING);
-    const from = pictures;
-    for (const start = performance.now(); body !== null; ) {
+    const start = performance.now();
+    for (let [drawn, last] = [pictures, start]; body !== null; ) {
       await new Promise((next) => setTimeout(next, 30));
       if (mine !== asked) return;
+      const time = performance.now();
+      if (pictures !== drawn) [drawn, last] = [pictures, time];
       // "Not moving" isn't enough: until the first picture of the turn, on a slow computer a while, it doesn't say so yet.
       const { moving, yaw, pitch } = now();
       const faces = Math.abs(yaw - 360 * Math.round(yaw / 360)) < NEARLY && Math.abs(pitch) < NEARLY;
-      if ((faces && !moving) || performance.now() - start > (pictures > from ? TURNS : UNSEEN)) break;
+      if ((faces && !moving) || time - last > UNSEEN || time - start > TURNS) break;
     }
     // The change may come a moment later: is it still wanted?
     if (mine === asked && body !== null) await fade(() => mine === asked && drop());
