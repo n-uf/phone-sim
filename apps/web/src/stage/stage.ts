@@ -191,11 +191,17 @@ export function createStage(switches: Switches): Stage {
     close();
     refused = true;
     if (want === 0) return; // the still picture is there, and nobody asked for more
+    clearTimeout(noticed);
     notice.textContent = STAGE.lost;
     notice.dataset.on = "";
-    setTimeout(() => notice.removeAttribute("data-on"), 7000);
+    noticed = window.setTimeout(() => {
+      notice.removeAttribute("data-on");
+      noticed = window.setTimeout(() => (notice.textContent = ""), 400); // once it has faded
+    }, 7000);
     out();
   };
+  /** The clock of the word that is shown. */
+  let noticed = 0;
   const close = (): void => {
     bridge?.destroy();
     clearTimeout(patience);
@@ -289,21 +295,26 @@ export function createStage(switches: Switches): Stage {
   const firstPage = new Promise<void>((done) => (pageIsHere = done));
 
   /** The address and the title are those of the page one reads, whichever view it is read in. */
-  const addressInside = (): string | null => (inside === null ? null : inside.win.location.pathname + inside.win.location.search + inside.win.location.hash);
+  /** The window in the phone, also while it shows a page of this address that isn't one of the site's own, as an example. */
+  const live = (): Window | null => bridge?.page ?? null;
+  const addressInside = (): string | null => {
+    const at = live()?.location;
+    return at === undefined ? null : at.pathname + at.search + at.hash;
+  };
   const remember = (): void => {
     if (want === 1) history.replaceState({ view: "mobile", weight, preset, held: picked } satisfies Saved, "", addressInside() ?? location.href);
     else history.replaceState(null, "", home.address);
   };
   const follow = (): void => {
     remember();
-    document.title = (want === 1 && inside?.win.document.title) || home.title;
-    const path = inside?.win.location.pathname;
+    document.title = (want === 1 && live()?.document.title) || home.title;
+    const path = live()?.location.pathname;
     for (const link of pages.querySelectorAll("a")) {
       if (link.pathname === path) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
   };
-  const elsewhere = (): boolean => inside !== null && inside.win.location.pathname !== home.path;
+  const elsewhere = (): boolean => (live()?.location.pathname ?? home.path) !== home.path;
   const keep = (): void => {
     if (inside === null) return;
     try {
@@ -384,9 +395,10 @@ export function createStage(switches: Switches): Stage {
     link.href = path;
     link.textContent = label;
     link.addEventListener("click", (event) => {
-      if (want === 0 || inside === null || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      const win = live();
+      if (want === 0 || win === null || event.metaKey || event.ctrlKey || event.shiftKey) return;
       event.preventDefault();
-      if (inside.win.location.pathname !== path) inside.win.location.assign(path);
+      if (win.location.pathname !== path) win.location.assign(path);
     });
     pages.append(link);
   }
@@ -492,7 +504,7 @@ export function createStage(switches: Switches): Stage {
   const arrive = (): void => {
     raf = last = 0;
     root.removeAttribute("data-moving");
-    if (at === 0) straight = false;
+    straight = false; // on the way back it fades into the page to play with like any other
     swap(); // while it is known which words flew: without motion this is the only picture
     land();
     picture();
@@ -515,7 +527,7 @@ export function createStage(switches: Switches): Stage {
   const leave = (): void => {
     const address = addressInside() as string;
     keep();
-    root.style.background = inside?.win.getComputedStyle(inside.win.document.documentElement).backgroundColor ?? "";
+    root.style.background = inside?.win.getComputedStyle(inside.win.document.documentElement).backgroundColor ?? ""; // an example has none
     root.dataset.leaving = "";
     // A step of its own in the history: Back leads to the page one had come from.
     leaving = window.setTimeout(() => {
@@ -582,15 +594,15 @@ export function createStage(switches: Switches): Stage {
   };
 
   /* ---------- the story: beside each part of the page the phone is held as it says ---------- */
-  let live = "";
+  let told = "";
   const sceneNow = (): string | undefined => $(`[data-spot="${CSS.escape(here.spot().id)}"]`).dataset.scene;
   const scene = (again = false): void => {
     if (want !== 0 || at !== 0) return;
     const id = sceneNow();
     if (id === undefined) return;
     if (page === null && !refused) openWhenReady();
-    if (id === live && !again) return;
-    live = id;
+    if (id === told && !again) return;
+    told = id;
     pose(id as Held);
   };
   let looking = 0;
@@ -647,6 +659,9 @@ export function createStage(switches: Switches): Stage {
     if (wide.matches || (want === 0 && at === 0)) return;
     if (leaving !== 0) return;
     if (want === 1 && elsewhere()) return leave();
+    desktopAtOnce();
+  });
+  const desktopAtOnce = (): void => {
     cancelAnimationFrame(raf);
     want = 0;
     at = 0;
@@ -655,18 +670,13 @@ export function createStage(switches: Switches): Stage {
     site.inert = false;
     follow();
     arrive();
-  });
+  };
   addEventListener("pagehide", () => want === 1 && leaving === 0 && keep());
   addEventListener("pageshow", (event) => {
     if (!event.persisted || leaving === 0) return;
     // Brought back by the browser as it was left: on its way out of the phone.
     stay();
-    want = 0;
-    at = 0;
-    root.dataset.view = "desktop";
-    site.inert = false;
-    follow();
-    arrive();
+    desktopAtOnce();
   });
   if (want === 1) {
     site.inert = true;

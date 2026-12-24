@@ -121,8 +121,12 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, { onP
     win.addEventListener("pageshow", (event) => event.persisted && enter(), here);
     win.addEventListener("keydown", onKey, { capture: true, ...here });
     win.addEventListener("click", onClick, here);
-    if (next.readyState === "loading") next.addEventListener("DOMContentLoaded", enter, here);
-    else enter();
+    // A document is "interactive" once it is parsed, but its module scripts run only after that, before DOMContentLoaded: a
+    // page found in between isn't ready yet.
+    const [entry] = win.performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    if (next.readyState === "complete" || (next.readyState === "interactive" && entry?.domContentLoadedEventEnd > 0)) return enter();
+    next.addEventListener("DOMContentLoaded", enter, here);
+    win.addEventListener("load", enter, here);
   };
   /** An iframe is empty at first, and tells of a new document only by `load`, when all of it is there. */
   const look = (): boolean => {

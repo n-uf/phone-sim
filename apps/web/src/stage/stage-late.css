@@ -1,8 +1,14 @@
 /*
  * The stage's styles that only its script needs: the switches, the controls, the page in the phone. They load with the
- * script (./styles.ts), after every other style of the page, so no page pays for them that has no stage. The first picture's
+ * script (./style.ts), after every other style of the page, so no page pays for them that has no stage. The first picture's
  * are in src/components/stage/stage.css, which also says what the custom properties are.
  */
+
+/* It speaks of the phone, which a small window doesn't have. */
+.notice {
+  display: none;
+}
+
 @media (min-width: 860px) and (min-height: 640px) {
   :root:not([data-framed]) {
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -57,6 +63,7 @@
     top: 98px;
     right: 24px;
     z-index: 9;
+    display: block;
     max-width: 330px;
     margin: 0;
     color: var(--tint);
