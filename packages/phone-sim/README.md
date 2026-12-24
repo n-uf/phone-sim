@@ -19,6 +19,8 @@ motion bridge.
 | `@n-uf/phone-sim/dom` | `attachMouseSwipe`, `lockOverscroll`, `composeSinks` | a DOM |
 | `@n-uf/phone-sim/touch` | `attachFinger`: [the mouse as a finger](#the-mouse-as-a-finger) | a DOM |
 | `@n-uf/phone-sim/3d` | `attachPhone3D`, `PHONE_POSTURES`: [a body in 3D](#in-3d) | a DOM, WebGL2 |
+| `@n-uf/phone-sim/bridge` | `connectPage`: [a page in an iframe](#a-page-in-an-iframe) | a DOM |
+| `@n-uf/phone-sim/keyboard` | `attachKeyboard`: [the phone's keyboard](#the-keyboard) | a DOM |
 | `@n-uf/phone-sim/motion` | `motionSwipeSink`, `connectPhoneSimMotion` | `@n-uf/motion` |
 | `@n-uf/phone-sim/element` | `<phone-sim>` (`PhoneSimElement`, `definePhoneSimElement`) | a DOM |
 | `@n-uf/phone-sim/element/register` | defines `<phone-sim>` | a DOM |
@@ -29,6 +31,7 @@ motion bridge.
 | `@n-uf/phone-sim/astro/motion` | `<MotionPhoneSim>` | `astro`, `@n-uf/motion` |
 | `@n-uf/phone-sim/styles.css` | the frame's CSS | — |
 | `@n-uf/phone-sim/3d.css` | what `./3d` adds to it | — |
+| `@n-uf/phone-sim/keyboard.css` | the look of the keys | — |
 
 Import the CSS once, wherever your app loads global styles:
 
@@ -185,8 +188,12 @@ Turning, folding or changing the phone never remounts, moves or blurs the page. 
   window.
 - `data-phone-sim-preset`, `-orientation`, `-posture` (`continuous` or `folded`) and `-hinge` (`vertical` or `horizontal`)
   on the root, and `--phone-sim-fold`, the angle.
-- The root fires `phone-sim-change`, which bubbles, with `{ preset, orientation, fold, pose, weight }`.
-- While the root has `data-phone-sim-wait`, the page is hidden and the phone is not.
+- The root fires `phone-sim-change`, which bubbles, with `{ preset, orientation, fold, pose, weight, width, height, safe }`.
+  `width` and `height` are the frame's box, border included, and `safe` is what the page keeps clear of. The insets are new at
+  once; the box glides there.
+- While the root has `data-phone-sim-wait`, the page is hidden and the phone is not. It holds a list of words: add one of your
+  own, and take only that one away.
+- `--phone-sim-pan` on the root's own `style` shifts the page up under the glass by that length, and nothing else.
 
 ## Body and screen
 
@@ -309,6 +316,81 @@ small dot of that colour at it. On a surface that is turned or seen at an angle,
 
 Most of these events are made by script, so their `isTrusted` is false, and `:hover` styles still apply. Test on a phone
 before you ship.
+
+## A page in an iframe
+
+A framed page can't hear the phone around it, and gets `0` for `env(safe-area-inset-*)`. `connectPage` tells a page of the
+same origin what the phone's root says, and takes care of what would otherwise end inside the frame:
+
+```js
+import { connectPage } from "@n-uf/phone-sim/bridge";
+
+const bridge = connectPage(iframe, phone, {
+  onPage(page) {
+    const finger = attachFinger(page); // whatever works on a window
+    const end = keyboard.watch(page);
+    return () => (finger.destroy(), end()); // called when this page goes
+  },
+  onEscape: () => leavePhoneMode(),
+  onLeave: (url) => open(url, "_blank", "noopener"),
+});
+```
+
+- `onPage` is called once for each document, when its DOM is ready and not only at `load`, and again for one the browser
+  brings back. A page that is there already is given at once, before `connectPage` returns.
+- The framed `<html>` gets `--phone-sim-safe-*`, `--phone-sim-fold`, `data-phone-sim-orientation`, `-posture` and `-hinge`,
+  and hears `phone-sim-change`, `phone-sim-shape` and `phone-sim-keyboard`. The lines for the safe area
+  [above](#body-and-screen) are all a page needs.
+- Escape goes to the page first, then to an open keyboard, then to `onEscape`. A page keeps it by `preventDefault()`.
+- A link to another origin is not loaded in the frame, where most sites refuse to show: `onLeave` gets its address, and
+  without one it opens in a new tab. Links with a `target` of their own do what they always do.
+- `wait: true` hides each page until its `<html>` has `data-phone-sim-ready`, for 2500 ms after its `load` at most; a number
+  is another time.
+- `bridge.state` is `"loading"`, `"ready"` or `"foreign"`, and `bridge.page` the window. A page of another origin is left alone.
+- While the frame is not `active`, Escape and links are the page's own, and nothing is hidden.
+
+## The keyboard
+
+`attachKeyboard` draws the phone's keyboard over the page when one of its fields takes the focus, and moves the page up with it:
+
+```js
+import "@n-uf/phone-sim/styles.css";
+import "@n-uf/phone-sim/keyboard.css"; // after styles.css
+import { attachKeyboard } from "@n-uf/phone-sim/keyboard";
+
+const keyboard = attachKeyboard(phone); // the frame's root element
+const end = keyboard.watch(iframe.contentWindow); // or an element inside the frame
+keyboard.hide(); // down, with the focus still in the field; the next press in it brings the keys back
+keyboard.destroy();
+```
+
+- **The push.** What scrolls around the field does so, as little as needed. What is left, for a fixed bar or a page that
+  doesn't scroll, the phone shifts under its glass (`--phone-sim-pan` on the root), as a phone does. When the keys go, what was
+  pushed comes back; a page somebody has scrolled since stays. `{ push: "none" }` leaves the page alone.
+- **The keys fit the field:** `inputmode`, else its type; the last key's word from `enterkeyhint`; the first capital from
+  `autocapitalize`. `words` replaces the words on the keys. There is one alphabet, the Latin one.
+- **Typing** goes through the browser's own editing, so the page hears `keydown`, `beforeinput`, `input` and `keyup`, and
+  `maxlength` and undo hold. Enter sends a form as the browser does, and leaves the field when the key says "done" or there is
+  nothing to send. The real keyboard goes on working and lights the keys, though not in a password field.
+- It opens for the mouse, the keyboard and `attachFinger`. Not for a real finger or pen, nor on a device without a mouse,
+  which has a keyboard of its own; not for `inputmode="none"`, `readonly` or `disabled`.
+- One page at a time: watching another one ends the last. A window is let go when its page is left; with
+  [`connectPage`](#a-page-in-an-iframe) the next one is watched by itself.
+- The frame fires `phone-sim-keyboard` with `{ open, height }`. `--phone-sim-keyboard-height` on the page's `<html>` (on the frame
+  for a page that is its children) is what is covered, from the bottom of the glass. The home bar's band is in it, so a page
+  that uses it takes `max()` with the safe area, not the sum. No page has to.
+- It is hidden from assistive technology and out of the tab order: it doubles the keyboard one has. Under
+  `prefers-reduced-motion: reduce` it is there and gone at once.
+
+| Property | |
+|---|---|
+| `--phone-sim-key` | a key; default by `surface` |
+| `--phone-sim-key-ink` | its letters |
+| `--phone-sim-key-back` | what the keys lie on |
+| `--phone-sim-key-go` | the last key |
+
+It makes no composition events, gives signs other than letters and digits no `code`, and knows no autocorrection. Test on a
+phone before you ship.
 
 ## In 3D
 
