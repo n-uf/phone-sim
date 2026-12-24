@@ -25,5 +25,6 @@ frame.addEventListener("phone-sim-tap", ({ detail }) => {
   const part: PhoneTapPart = detail.part;
   if (part === "torch") phone.set({ torch: phone.state.torch === 0 });
 });
+frame.addEventListener("phone-sim-shape", ({ detail: { width, height, safe } }) => console.log(width, height, safe.top, safe.right, safe.bottom, safe.left));
 phone.destroy();
 export { fold, local, orientation, there, webgl };
