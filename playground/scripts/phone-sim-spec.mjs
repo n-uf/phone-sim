@@ -399,7 +399,7 @@ await scene("finish and surface", "/frame.html?bare&preset=iphone-18-pro&page=ow
               return {
                 contrast: Math.min(...[...ink, home, cs.color].map((colour) => contrast(colour, paper))),
                 // Where the body's own curve is not known, a circle stands in for it, a little less round.
-                screenRadius: (Number.parseFloat(cs.borderTopLeftRadius) - band) / (CSS.supports("corner-shape", "superellipse(1.293)") ? 1 : 0.88),
+                screenRadius: (Number.parseFloat(cs.borderTopLeftRadius) - band) / (CSS.supports("corner-shape", "superellipse(1.293)") ? 1 : 0.84),
                 fills: [app.left - glass.left, app.top - glass.top, glass.right - app.right, glass.bottom - app.bottom],
                 pageUnderBar: under?.closest("#page") != null,
                 pageInCorner: corner?.closest("#page") != null,
@@ -547,12 +547,14 @@ await scene("nothing crosses the page", "/frame.html?bare&preset=iphone-18-pro&f
   check("finish on: from see-through to opaque", [on[0].glass, on.at(-1).glass], [0, 1]);
   check("finish on: in steps", steps(on) < 0.2, true);
   check("finish on: no metal before the glass is opaque", on.every((s) => s.metal === 0 || s.glass === 1), true);
-  check("finish on: the band gets its picture while the metal is still black", on.some((s) => !s.picture) && Math.abs(on.find((s) => s.picture).metal - 1 / 3) < 0.05, true);
+  check("finish on: the picture is not there at first, and is at the end", [on[0].picture, on.at(-1).picture], [false, true]);
+  check("finish on: the metal is black when the picture comes, and shows at the end", [on.find((s) => s.picture)?.covered, on.at(-1).covered], [true, false]);
   check("finish on: the cutout stays", Math.min(...on.map((s) => s.shown)), 1);
   const off = await samples({ finish: undefined });
   check("finish off: from opaque to see-through", [off[0].glass, off.at(-1).glass], [1, 0]);
   check("finish off: in steps", steps(off) < 0.2, true);
-  check("finish off: the picture goes once the metal is black", off[0].picture && !off.at(-1).picture && off.findLast((s) => s.picture).covered, true);
+  check("finish off: the picture is there at first and gone at the end", [off[0].picture, off.at(-1).picture], [true, false]);
+  check("finish off: the metal is black before the picture goes", off.findLast((s) => s.picture)?.covered, true);
   check("finish off: the metal is gone before the glass clears", off.every((s) => !s.layered || s.glass === 1), true);
 });
 

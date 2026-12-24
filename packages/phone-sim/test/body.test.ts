@@ -151,7 +151,7 @@ describe("the body's picture", () => {
     const { g, v } = picture("iphone-duo", { fold: 0 });
     const radii = (v["--phone-sim-curve"] ?? "").split(" ").map(Number.parseFloat);
     expect(radii).toHaveLength(4);
-    radii.forEach((r, i) => expect(r - g.bezelWidth).toBeCloseTo(0.88 * ((g.corners[i] ?? 0) - g.bezelWidth), 2));
+    radii.forEach((r, i) => expect(r - g.bezelWidth).toBeCloseTo(0.84 * ((g.corners[i] ?? 0) - g.bezelWidth), 2));
   });
 });
 
