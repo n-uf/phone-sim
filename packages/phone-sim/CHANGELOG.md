@@ -35,6 +35,7 @@ The phones:
   upright. A contained page stays where it was. A home indicator of your own can say the same with `coverSpace`.
 - A phone of your own whose `cornerRadius` is more than half its shorter side gets half of it, as CSS draws it. The margins
   and the status bar go by that too, and a pill has a whole rim.
+- Fixed: a finish of your own whose `metal` or `back` is a list, as `["#fff"]` in a page's JSON, counts as no finish. It threw.
 
 The 3D body:
 

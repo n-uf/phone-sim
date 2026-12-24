@@ -39,6 +39,10 @@ describe("finishes", () => {
     for (const none of [undefined, null, "", "gold"]) expect(resolvePhoneFinish(none)).toBeNull();
     // Nothing but a colour gets into the page's style.
     expect(resolvePhoneFinish({ ...own, metal: "red;background:url(x)" })).toBeNull();
+    // Nor what only reads like one, as a list from a page's JSON does.
+    for (const part of ["metal", "back"] as const) {
+      for (const odd of [["#fff"], { toString: () => "#fff" }, 123, null]) expect(resolvePhoneFinish({ ...own, [part]: odd as unknown as string })).toBeNull();
+    }
   });
 });
 
