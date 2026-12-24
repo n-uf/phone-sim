@@ -2044,6 +2044,23 @@ for (const engine of list("ENGINES", "chromium")) {
       say("one key leads past the site in the phone, to the choices", /skip/i.test(first) && then === "place", [first, then]);
       say("what was said while the page loaded isn't read out", live === "" || live === "off", live);
       say("the choice of a page is the page that is there", chosen === "none" && back === "onPage   /docs/", [chosen, back]);
+      // Out of reach, back to the docs, and then the browser's Back: the page out of reach again. WebKit doesn't keep that one
+      // in its history, so there it is the docs still.
+      const kept = engine !== "webkit";
+      const gone = wide.page.locator("[data-lost]");
+      const isLost = () => gone.waitFor({ state: "visible", timeout: 15000 * PACE }).then(() => true, () => false);
+      const isDocs = () => wide.page.waitForFunction(() => document.querySelector("[data-lost]").hidden && document.querySelector("[data-heard]").textContent.endsWith("/docs/"), undefined, { timeout: 15000 * PACE }).then(() => true, () => false);
+      await words(wide.page, "One out of reach").click();
+      const went = [await isLost()];
+      await gone.locator("button").click();
+      went.push(await isDocs());
+      await wide.page.evaluate(() => history.back());
+      if (!kept) await wide.pause(2500);
+      went.push(await (kept ? isLost() : isDocs()));
+      const taken = await wide.page.evaluate(() => document.querySelector('[name="place"]:checked')?.value ?? "none");
+      await words(wide.page, "Docs").click();
+      went.push(await isDocs());
+      say("back at the page out of reach no page looks chosen, and each can be", taken === (kept ? "none" : "docs") && went.every(Boolean), [taken, went]);
       await wide.context.close();
     }
 

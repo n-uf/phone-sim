@@ -61,6 +61,8 @@ export function startWholeSite(host: HTMLElement, form: HTMLFormElement): void {
         delete iframe.dataset.here;
         frame.setAttribute("surface", "dark");
         lost.hidden = false;
+        // The browser's Back leads here too: then no page is chosen, and each can be picked.
+        for (const place of places) if (place.value !== "lost") place.checked = false;
         html.textContent = "bridge.page is null: there is no page to tell anything";
         say("onLost");
       },
