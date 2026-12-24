@@ -22,7 +22,7 @@ const root = document.documentElement;
 const pause = (ms: number): Promise<void> => new Promise((next) => setTimeout(next, ms));
 const idle = (): Promise<void> => new Promise((next) => ("requestIdleCallback" in window ? requestIdleCallback(() => next(), { timeout: 2000 }) : setTimeout(next, 200)));
 
-export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void, { frameSwitch = false, own = false, look = () => ({ pose: "angle" }), ownGrip = false, onPhone }: DemoOptions): Demo {
+export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void, { frameSwitch = false, own = false, look = () => ({ pose: "angle" }), ownGrip = false, onPhone, onFlat }: DemoOptions): Demo {
   const life = new AbortController();
   const { signal } = life;
   const $ = (selector: string): HTMLElement => host.querySelector(selector) as HTMLElement;
@@ -165,6 +165,7 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
       flat = part === null;
       attach();
       if (phone !== null) turns = turning(phone, true);
+      if (flat) onFlat?.();
     }
     phone?.set({ weight: "3d", ...(!stays && look()) });
     ring?.set({ disabled: false });

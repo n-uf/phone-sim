@@ -24,6 +24,8 @@ export interface DemoOptions {
   readonly ownGrip?: boolean;
   /** Called with the 3D body when it is there, and with `null` when it goes. */
   readonly onPhone?: (phone: Phone3D | null) => void;
+  /** Called when no body will come: without WebGL2, or when its file didn't load. The light frame stays. */
+  readonly onFlat?: () => void;
 }
 export interface Demo {
   /** What the page's own choices ask for. */
