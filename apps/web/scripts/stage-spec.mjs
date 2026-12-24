@@ -1725,6 +1725,24 @@ for (const engine of list("ENGINES", "chromium")) {
       await pause(2500);
       const end = await look(page);
       say("chosen quickly, the last one is there, with one body and never two", end.count === "3" && end.weight === "3d" && end.bodies === 1 && (await page.evaluate(() => window.most)) === 1 && errors.length === 0, [end, await page.evaluate(() => window.most), errors]);
+      // The new phone stands as the old one did, and one can go on turning it: by keys, by a word on the ring.
+      const slider = page.locator('.dp [data-phone-sim-control="ring"] [role="slider"]');
+      const turned = async () => { await pause(1500); await quiet(); return Number(await slider.getAttribute("aria-valuenow")); };
+      const change = async (id) => { await choose(id); await shown(id); await there(page, true); return turned(); };
+      const faces = [await turned()];
+      await slider.focus();
+      await page.keyboard.press("End");
+      faces.push(await turned(), await change("react"));
+      await slider.focus();
+      await page.keyboard.press("Home");
+      faces.push(await turned(), await change("svelte"));
+      await page.locator('.dp [data-phone-sim-control="ring"] button:visible').filter({ hasText: "Side" }).first().click();
+      faces.push(Math.abs(await turned()));
+      await slider.focus();
+      await page.keyboard.press("End");
+      await beat(120); // still on its way
+      faces.push(await change("html"));
+      say("after another framework the phone stands as before and turns on: by End, Home and the words, and never stops halfway", faces.join() === "-32,180,180,0,0,90,-32", faces);
       await page.locator('#view [role="radio"]').nth(1).click();
       await page.waitForFunction(() => document.documentElement.dataset.view === "mobile" && document.documentElement.dataset.moving === undefined, undefined, { timeout: 15000 });
       const inner = page.frameLocator("#phone iframe");

@@ -1,7 +1,10 @@
 // The phone beside an article, as far as node can tell: a wish that ends early leaves nobody listening
-// (src/components/demos/phone/until.ts). The rest is in ./stage-spec.mjs, part `demos`.
+// (src/components/demos/phone/until.ts), and a phone in another one's place stands as that did (stand.ts), with the library's
+// own hand on it. The rest is in ./stage-spec.mjs, parts `demos` and `apps`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createHand } from "../../../packages/phone-sim/dist/3d/turning.js";
+import { standAs } from "../src/components/demos/phone/stand.ts";
 import { untilLight } from "../src/components/demos/phone/until.ts";
 
 const phoneOf = (weight) => {
@@ -36,4 +39,16 @@ test("a wish that is taken back ends the waiting at once", async () => {
   gone.abort();
   await untilLight(phone, gone.signal);
   assert.equal(phone.hearers.size, 0);
+});
+
+test("a phone in another one's place stands as that did at once, and is let go", () => {
+  for (const [yaw, pitch] of [[-32, 6], [180, 0], [-395, -12], [90, 40], [0, 45], [12, -45]]) {
+    const springs = Object.fromEntries(["yaw", "pitch"].map((axis) => [axis, { x: 0, v: 3, to: 9, held: false }]));
+    const phone = { ...createHand(springs, () => false, () => false, () => {}), get state() { return { yaw: springs.yaw.x, pitch: springs.pitch.x }; } };
+    standAs(phone, { yaw, pitch });
+    for (const [axis, want] of Object.entries({ yaw, pitch })) {
+      assert.ok(Math.abs(springs[axis].x - want) < 0.05, `${axis} ${want}: ${springs[axis].x}`);
+      assert.deepEqual([springs[axis].held, springs[axis].v, springs[axis].to], [false, 0, want], axis);
+    }
+  }
 });

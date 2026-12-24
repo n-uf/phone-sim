@@ -10,6 +10,7 @@ import { fade } from "../../../stage/fade";
 import { model, PHONE_IDS, phoneTabs } from "../../../stage/models";
 import { loadPhone3D, modelSwitch, ringGrip, type WeightedPhone } from "../../../stage/parts";
 import { ROOM, type Demo, type DemoOptions, type Shown } from "./boot";
+import { standAs } from "./stand";
 import { untilLight } from "./until";
 
 /** The phones whose page is a phone's in any case: a foldable's is as wide as a small desktop's. */
@@ -113,6 +114,7 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
     const beside = isBeside();
     const solid = wanted && beside && !flat && (asked || (idles && inSight));
     host.dataset.frame = framed ? "on" : "off";
+    let stays = false;
     if (change !== null) {
       // Another frame takes this one's place, and the phone stays as it is held: only what is on its glass fades into the other.
       const held = phone?.state;
@@ -122,9 +124,10 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
         drop();
         if (old() || !solid || held?.weight !== "3d") return;
         attach();
-        // A body begins as the light frame it was, from the front: this one goes on from where the other was.
-        phone?.hold("yaw", "pitch");
-        for (const axis of ["yaw", "pitch"] as const) phone?.turn(axis, held[axis] - phone.state[axis]);
+        if (phone === null) return;
+        standAs(phone, held);
+        phone.set({ second: second() }); // which draws it at once: the fade takes the first picture
+        stays = !held.moving; // one that was on its way goes on to its pose
       });
       if (old()) return;
     }
@@ -156,16 +159,17 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
       flat = part === null;
       attach();
     }
-    phone?.set({ weight: "3d", pose: "angle" });
+    phone?.set({ weight: "3d", ...(!stays && { pose: "angle" }) });
     ring?.set({ disabled: false });
     const node = ringNode();
     if (node !== null) node.inert = false;
   };
+  /** What a page with a foldable may have for its other half. */
+  const second = (): HTMLElement | null => host.querySelector(".dp-second");
   const attach = (): void => {
     if (part === null) return;
     const el = frame();
-    // A page with a foldable may have something for its other half.
-    const made = part.attachPhone3D(el, { pose: "angle", ring: true, second: host.querySelector<HTMLElement>(".dp-second") });
+    const made = part.attachPhone3D(el, { pose: "angle", ring: true, second: second() });
     flat = made.state.webgl === "none";
     if (flat) return made.destroy();
     phone = made;
