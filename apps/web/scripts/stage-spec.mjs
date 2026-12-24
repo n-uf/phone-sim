@@ -398,6 +398,7 @@ for (const engine of list("ENGINES", "chromium")) {
       const list = await page.evaluate(() => { const e = document.querySelector(".other-half"); return [e.scrollHeight, e.clientHeight]; });
       if (/Half|Laptop/.test(word)) say(`the foldable, ${word.toLowerCase()}: so is the list of pages`, list[0] <= list[1], list);
     }
+    say("a page at its top stays there, however the phone is held", (await seen()).y === 0, await seen());
     await hold("Half open");
     await page.locator(".other-half").getByText("3D phone").click();
     await page.waitForFunction(() => location.pathname === "/docs/3d/");
