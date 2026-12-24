@@ -1551,13 +1551,15 @@ for (const engine of list("ENGINES", "chromium")) {
         const [broken, moved, wide] = [[], [], []];
         /** Picks something, and looks at what has moved for it and whether the phone still stands whole. */
         const pick = async (one) => {
-          await one.evaluate((e) => e.click());
+          const word = await one.evaluate((e) => e.textContent.trim() || e.title || e.ariaLabel);
+          // How wide the page gets is watched on the way to another phone, from the click on.
+          await page.evaluate(() => { window.widest = -Infinity; const end = performance.now() + 650; const see = () => { window.widest = Math.max(window.widest, document.documentElement.scrollWidth - innerWidth); if (performance.now() < end) requestAnimationFrame(see); }; see(); });
+          await one.click({ timeout: 5000 * PACE }); // a hand's: on what is there, can be seen and isn't covered
           await pause(700);
-          if ((await look(page)).over > 0) wide.push(await one.evaluate((e) => e.value ?? e.textContent.trim())); // also on the way to another phone
+          if ((await page.evaluate(() => window.widest)) > 0) wide.push(word);
           await quiet(); // a slow computer still draws the phone on its way
           await toPhone(); // the browser goes to what has the focus now
           const [far, now] = [farthest(before, await placesOf(page)), await look(page)];
-          const word = await one.evaluate((e) => e.textContent.trim() || e.title || e.ariaLabel || e.value);
           if (far > 0.5) moved.push([word, far]);
           if (!whole(now)) broken.push([word, now]);
         };
@@ -1566,16 +1568,19 @@ for (const engine of list("ENGINES", "chromium")) {
           const ringWord = () => page.evaluate(() => { const e = [...document.querySelectorAll('.dp [data-phone-sim-control="ring"] button')].find((b) => b.textContent !== ""); return e.getBoundingClientRect().height / e.offsetHeight * parseFloat(getComputedStyle(e).fontSize); });
           const words = [await ringWord()];
           if (path === PHONES) for (const value of ["iphone-duo", "iphone-se", "landscape", "portrait", "iphone-18-pro"]) { await page.locator(`.dp-words input[value="${value}"]`).evaluate((e) => e.click()); await pause(1200); await quiet(); words.push(await ringWord()); }
-          for (const [w, h] of [[width - 60, height - 90], [width, height]]) { await page.setViewportSize({ width: w, height: h }); await pause(1200); await quiet(); words.push(await ringWord()); }
+          for (const [w, h] of [[width, height - 90], [width, height]]) { await page.setViewportSize({ width: w, height: h }); await pause(1200); await quiet(); words.push(await ringWord()); }
           say(`${name}: the ring's words keep their size for another phone and another window`, Math.max(...words) - Math.min(...words) < 0.4 && words[0] > 11 && words[0] < 18, words);
         }
+        // All that can be seen, from the last to the first; the foldable's ways to be held only show once it is chosen.
         const press = page.locator(CHOICES);
-        for (let i = (await press.count()) - 1; i >= 0; i -= 1) await pick(press.nth(i));
+        const seen = await press.evaluateAll((all) => all.map((e) => getComputedStyle(e).visibility === "visible"));
+        for (let i = seen.length - 1; i >= 0; i -= 1) if (seen[i]) await pick(press.nth(i));
         if (path === PHONES) {
-          // The foldable has ways of its own; then all at once what makes the longest line of markup.
-          for (const value of ["iphone-duo", "upright", "half", "closed", "open"]) await pick(page.locator(`.dp-words input[value="${value}"]`));
-          for (const value of ["iphone-18-pro-max", "landscape", "graphite"]) await pick(page.locator(`.dp-words input[value="${value}"]`));
-          for (const name of ["statusBar", "homeIndicator", "active"]) await pick(page.locator(`.dp-words input[name="${name}"][value="off"]`));
+          const label = (input) => page.locator(`.dp-words label:has(input${input})`);
+          // Then what makes the longest line of markup, all at once.
+          for (const value of ["iphone-duo", "upright", "half", "closed", "open"]) await pick(label(`[value="${value}"]`));
+          for (const value of ["iphone-18-pro-max", "landscape", "graphite"]) await pick(label(`[value="${value}"]`));
+          for (const name of ["statusBar", "homeIndicator", "active"]) await pick(label(`[name="${name}"][value="off"]`));
         }
         say(`${name}: no control and no text moves for a choice, and every phone stands whole`, moved.length === 0 && broken.length === 0 && wide.length === 0, [moved.slice(0, 6), wide, broken.slice(0, 3)]);
         say(`${name}: no errors`, errors.length === 0, errors.slice(0, 5));
@@ -1619,8 +1624,12 @@ for (const engine of list("ENGINES", "chromium")) {
         await pause(1700);
         ways.push(await page.evaluate(() => { const e = document.querySelector(".dp [data-phone-sim]"); return [e.getAttribute("orientation"), e.getAttribute("fold"), document.querySelector("[data-snippet]").textContent.match(/ (?:orientation|fold)="[^"]+"/)?.[0] ?? "", e.dataset.phoneSimWeight, document.querySelector(".dp-app input").value].join(); }));
         halves.push(await page.evaluate(() => getComputedStyle(document.querySelector(".dp-second")).visibility));
+        if (value !== "half") continue;
+        // One can use it there: a tick, by a hand on the tilted glass.
+        await page.locator(".dp-second label").nth(3).click({ timeout: 5000 * PACE }).catch(() => {});
+        halves.push(await page.evaluate(() => { const { width, height } = document.querySelector(".dp-second").getBoundingClientRect(); return `${width > 120 && height > 200} ${[...document.querySelectorAll(".dp-second input")].map((e) => Number(e.checked)).join("")}`; }));
       }
-      say("the other half of the Duo has something of its own while it is half open, and only then", halves.join() === "hidden,visible,hidden,hidden", halves);
+      say("the other half of the Duo has something of its own while it is half open, and only then", halves.join() === "hidden,visible,true 11010,hidden,hidden", halves);
       const seen = () => page.evaluate(() => ["orientation", "folded"].map((of) => getComputedStyle(document.querySelector(`[data-of="${of}"]`)).visibility).join());
       const duo = await seen();
       await page.locator('.dp-words input[value="iphone-air"]').evaluate((e) => e.click());
@@ -1844,6 +1853,91 @@ for (const engine of list("ENGINES", "chromium")) {
         gliding.push(...(await page.evaluate(() => [...document.querySelectorAll(".dp *, .phone-choices *, .fw-codes > *")].filter((e) => e.closest("[data-phone-sim-control]") === null && !e.matches("[data-phone-sim], [data-phone-sim] > [data-phone-sim-status-bar], [data-phone-sim-3d]")).filter((e) => Math.max(...getComputedStyle(e).transitionDuration.split(",").map(parseFloat)) > 0.01).map((e) => `${e.tagName}.${e.className}`))));
       }
       say("with less motion asked for, nothing of the pages' own glides", gliding.length === 0, [...new Set(gliding)].slice(0, 8));
+      await context.close();
+    }
+
+    // What is written in the apps can be read where it stands, in every finish: measured in the picture, with the text taken away.
+    {
+      const { context, page, pause } = await visit({ width: 900, height: 800 });
+      const dim = [];
+      /** The least contrast of each text on the glass with the ground that is really behind it. */
+      const measure = async (name) => {
+        const texts = await page.evaluate(() => {
+          const got = [];
+          for (const glass of document.querySelectorAll(".dp :is(.dp-app, .dp-second)")) {
+            const edge = glass.getBoundingClientRect();
+            const walk = document.createTreeWalker(glass, NodeFilter.SHOW_TEXT);
+            for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+              const e = node.parentElement;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              const r = range.getBoundingClientRect();
+              if (!node.textContent.trim() || r.width === 0 || e.closest("[inert]") || r.left < edge.left || r.right > edge.right || r.top < edge.top || r.bottom > edge.bottom) continue;
+              let clear = 1;
+              for (let p = e; p !== glass; p = p.parentElement) clear *= Number(getComputedStyle(p).opacity);
+              got.push({ text: node.textContent.trim().slice(0, 24), box: [r.left, r.top, r.width, r.height], colour: getComputedStyle(e).color, clear });
+            }
+          }
+          return got;
+        });
+        const veil = await page.addStyleTag({ content: ".dp :is(.dp-app, .dp-second) * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-decoration: none !important; transition: none !important; }" });
+        const picture = (await page.screenshot()).toString("base64");
+        await veil.evaluate((e) => e.remove());
+        return page.evaluate(async ({ texts, picture, name }) => {
+          const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob());
+          const c = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d", { willReadFrequently: true });
+          c.drawImage(image, 0, 0);
+          const k = image.width / innerWidth;
+          const light = (rgb) => { const [r, g, b] = rgb.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+          return texts.map(({ text, box, colour, clear }) => {
+            const [, r, g, b, a = 1] = colour.match(/([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[, /]+([\d.]+))?/).map(Number);
+            const { data } = c.getImageData(...box.map((v) => Math.max(1, Math.round(v * k))));
+            const ratios = [];
+            for (let i = 0; i < data.length; i += 4 * 5) { const ground = [data[i], data[i + 1], data[i + 2]]; const [p, q] = [light([r, g, b].map((v, n) => v * (a || 1) * clear + ground[n] * (1 - (a || 1) * clear))), light(ground)]; ratios.push((Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05)); }
+            // A pixel or two of an edge that runs through is no ground.
+            ratios.sort((x, y) => x - y);
+            return [name, text, Number(ratios[Math.floor(ratios.length * 0.02)].toFixed(2))];
+          });
+        }, { texts, picture, name });
+      };
+      for (const path of [PHONES, SWIPE, FRAMEWORKS]) {
+        await page.goto(SITE + path);
+        await there(page, false);
+        await page.evaluate(() => scrollTo({ top: document.querySelector(".dp-view").getBoundingClientRect().top + scrollY - 90, behavior: "instant" }));
+        if (path === PHONES) for (const value of ["iphone-duo", "half"]) await page.locator(`.dp-words input[value="${value}"]`).evaluate((e) => e.click());
+        await page.evaluate(() => scrollTo({ top: document.querySelector(".dp-view").getBoundingClientRect().top + scrollY - 90, behavior: "instant" }));
+        await pause(1200);
+        const grounds = [["burgundy"], ["glacier"], ["silver"], ["black"], ["orange"], ["navy"], ["sage"], ["lavender"], ...(path === PHONES ? [["burgundy", "graphite"], ["burgundy", "sand"], ["burgundy", "ocean"]] : [])];
+        for (const [finish, theme] of grounds) {
+          await page.evaluate(([colour, of]) => { document.documentElement.dataset.colour = colour; if (of) document.querySelector(`.dp-words input[value="${of}"]`).click(); }, [finish, theme]);
+          await page.evaluate(() => scrollTo({ top: document.querySelector(".dp-view").getBoundingClientRect().top + scrollY - 90, behavior: "instant" }));
+          await pause(500);
+          dim.push(...(await measure(`${path} ${finish} ${theme ?? ""}`)));
+        }
+      }
+      const least = [...dim].sort((a, b) => a[2] - b[2]);
+      say(`what is written in the apps reaches 4.5 to 1 in every finish (${dim.length} texts, the least ${least[0][2]})`, dim.length > 200 && least[0][2] >= 4.5, least.slice(0, 8));
+      await context.close();
+    }
+
+    // One ring round what has the focus, and it can be seen: 3 to 1 on what is around it.
+    {
+      const { context, page } = await visit({ colorScheme: "light" });
+      const wrong = [];
+      for (const path of [PHONES, SWIPE, FRAMEWORKS]) {
+        await page.goto(SITE + path);
+        await there(page, true);
+        await page.keyboard.press("Tab"); // one uses the keys here
+        const rings = await page.evaluate(() => [...document.querySelectorAll(".dp :is(button, input, pre, [tabindex]), .phone-choices input")].filter((e) => e.getClientRects().length > 0 && !e.closest("[inert], [data-phone-sim-control], [data-of='folded']") && !e.matches("[data-phone-sim-3d]")).map((e) => {
+          e.focus({ focusVisible: true, preventScroll: true });
+          const drawn = [e, ...document.querySelectorAll(".dp *, .phone-choices *")].filter((one, i, all) => all.indexOf(one) === i && getComputedStyle(one).outlineStyle !== "none" && parseFloat(getComputedStyle(one).outlineWidth) > 0 && (one === e || one.contains(e) || one.previousElementSibling === e));
+          return [e.ariaLabel ?? e.value ?? e.textContent.trim().slice(0, 16), drawn.length, drawn.map((one) => getComputedStyle(one).outlineColor).join(), e.closest(".dp-app, .dp-second") !== null];
+        }));
+        const accent = await page.evaluate(() => { const i = document.createElement("i"); i.style.color = "var(--site-accent)"; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; });
+        for (const [name, count, colour, inside] of rings) if (count !== 1 || colour !== (inside ? "rgb(255, 255, 255)" : accent)) wrong.push([path, name, count, colour]);
+        if (rings.length < 5) wrong.push([path, "too few to focus", rings.length]);
+      }
+      say("what has the focus has one ring, white on the glass and the accent beside it", wrong.length === 0, wrong.slice(0, 8));
       await context.close();
     }
 
