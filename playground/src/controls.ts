@@ -88,7 +88,7 @@ function fit(): void {
   const { width, height } = get("stage").getBoundingClientRect();
   const { offsetWidth, offsetHeight } = frame;
   const narrow = width <= 820;
-  get("place").style.scale = String(Math.min((width - (narrow ? 110 : 520)) / offsetWidth, (height * (narrow ? 0.8 : 0.9) - 110) / (offsetHeight + 230), 1));
+  get("place").style.scale = String(Math.min((narrow ? width - 110 : Math.min(width - 440, 740)) / offsetWidth, (height * (narrow ? 0.8 : 0.9) - 110) / (offsetHeight + 230), 1));
   ring.set({}); // the ring's words keep their size
 }
 function hold(id: PostureId): void {

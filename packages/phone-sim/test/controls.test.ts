@@ -187,6 +187,14 @@ describe("tiltArc", () => {
     expect(phone.state.pitch).toBe(-45);
     press(slider(), "End");
     expect(phone.state.pitch).toBe(45);
+    phone.put({ pitch: 0 });
+    phone.log.length = 0;
+    // Before its first picture the phone neither moves nor says that it will.
+    phone.slow = true;
+    for (let i = 0; i < 3; i += 1) press(slider(), "ArrowUp");
+    expect(phone.log.filter((line) => line.startsWith("letGo"))).toEqual([5, 10, 15].map((to) => `letGo pitch 0 ${to}`));
+    phone.slow = false;
+    press(slider(), "End");
     phone.put({ moving: true, pitch: 0 });
     phone.log.length = 0;
     for (let i = 0; i < 3; i += 1) press(slider(), "ArrowUp");
@@ -384,6 +392,19 @@ describe("ringGrip", () => {
     expect(phone.state.yaw).toBeCloseTo(30, 1);
     expect(phone.log[0]).toBe("hold yaw");
     expect(phone.log[1]).toMatch(/^letGo yaw \d{3,} free$/);
+  });
+
+  it("goes on under a finger that what it touched has to give up first", () => {
+    make();
+    const lost = (on: Element): boolean => on.dispatchEvent(Object.assign(new Event("lostpointercapture", { bubbles: true }), { pointerId: 1 }));
+    pointer(slider(), "pointerdown", { x: 200, y: 930, t: 0 });
+    pointer(slider(), "pointermove", { x: 220, y: 930, t: 16 });
+    lost(slider());
+    pointer(slider(), "pointermove", { x: 300, y: 930, t: 32 });
+    expect(phone.state.yaw).toBeCloseTo(30, 1);
+    lost(slider().parentElement!);
+    pointer(slider(), "pointermove", { x: 200, y: 930, t: 48 });
+    expect(phone.state.yaw).toBeCloseTo(30, 1);
   });
 
   it("brings a word to the front by a click, keeps the focus on the slider, and takes none after a drag", () => {

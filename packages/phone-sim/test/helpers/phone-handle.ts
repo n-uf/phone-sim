@@ -6,6 +6,8 @@ export interface Handle extends ControlledPhone {
   readonly listeners: Set<(state: ControlledPhoneState) => void>;
   /** Changes the state as something else would, and tells. */
   put(next: Partial<ControlledPhoneState>): void;
+  /** Goes nowhere by itself, and says so: the real one's state before its next picture. */
+  slow: boolean;
 }
 
 /** A ring 200 px to each side of the middle of a frame 400 px wide and 800 px tall. */
@@ -15,11 +17,14 @@ export function phoneHandle(first: Partial<ControlledPhoneState> = {}): Handle {
   let state: ControlledPhoneState = { weight: "3d", moving: false, yaw: 0, pitch: 0, ring: RING, ...first };
   const listeners: Handle["listeners"] = new Set();
   const log: string[] = [];
+  /** What a hand holds stays where it is, whatever pose is asked for, until it is let go. */
+  const held = new Set<string>();
   const put = (next: Partial<ControlledPhoneState>): void => {
     state = { ...state, ...next };
     for (const run of [...listeners]) run(state);
   };
-  return {
+  const handle: Handle = {
+    slow: false,
     log,
     listeners,
     put,
@@ -28,13 +33,18 @@ export function phoneHandle(first: Partial<ControlledPhoneState> = {}): Handle {
     },
     set(options) {
       log.push(`set ${JSON.stringify(options)}`);
-      if (options.pose !== undefined) put(options.pose);
+      if (options.pose !== undefined) put(Object.fromEntries(Object.entries(options.pose).filter(([axis]) => !held.has(axis))));
     },
-    hold: (axis) => log.push(`hold ${axis}`),
+    hold(axis) {
+      log.push(`hold ${axis}`);
+      held.add(axis);
+    },
     // Heavier the further it tips, as the real one.
     turn: (axis, by) => put({ [axis]: state[axis] + (axis === "yaw" ? by : by * Math.max(0, 1 - Math.abs(state.pitch + by) / 80)) }),
     letGo(axis, speed = 0, to) {
       log.push(`letGo ${axis} ${Math.round(speed)} ${to === undefined ? "free" : Math.round(to * 10) / 10}`);
+      held.delete(axis);
+      if (handle.slow) return;
       if (to !== undefined && !state.moving) put({ [axis]: to });
     },
     subscribe(run) {
@@ -42,4 +52,5 @@ export function phoneHandle(first: Partial<ControlledPhoneState> = {}): Handle {
       return () => listeners.delete(run);
     },
   };
+  return handle;
 }

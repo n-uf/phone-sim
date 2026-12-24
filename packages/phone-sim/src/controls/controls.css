@@ -40,9 +40,17 @@
   cursor: pointer;
   transition: var(--_quick);
 }
-[data-phone-sim-control] :is(button, [role="slider"]):focus-visible {
+/* A slider shows the focus on what one takes hold of: the bead, or the ring's grip. */
+[data-phone-sim-control] button:focus-visible,
+[role="slider"]:focus-visible > [data-phone-sim-part="bead"],
+[role="slider"]:focus-visible ~ [data-phone-sim-part="nub"] {
   outline: 2px solid var(--_line);
   outline-offset: 2px;
+}
+[data-phone-sim-control] [role="slider"] {
+  outline: none;
+}
+[data-phone-sim-control] button {
   border-radius: 0.75em;
 }
 [data-phone-sim-control] > svg,
@@ -355,9 +363,6 @@ button:not([aria-disabled="true"]):hover ~ [data-phone-sim-part="bead"],
 [data-phone-sim-part="near"] {
   border-radius: 45% / 30% 30% 90% 90%;
 }
-[data-phone-sim-control~="ring"] > [data-phone-sim-part="near"]:focus-visible {
-  outline: none;
-}
 [data-phone-sim-control~="ring"] > button {
   padding: 0.4em 0.7em;
   font-size: 0.875em;
@@ -396,10 +401,6 @@ button:not([aria-disabled="true"]):hover ~ [data-phone-sim-part="bead"],
 [data-phone-sim-control~="ring"]:is(:hover, [data-phone-sim-held], :focus-within) > [aria-disabled="false"] ~ [data-phone-sim-part="nub"] {
   background: var(--_glow);
   box-shadow: 0 0 1.25em var(--_line);
-}
-[data-phone-sim-part="near"]:focus-visible ~ [data-phone-sim-part="nub"] {
-  outline: 2px solid var(--_line);
-  outline-offset: 2px;
 }
 [data-phone-sim-held],
 [data-phone-sim-held] * {
