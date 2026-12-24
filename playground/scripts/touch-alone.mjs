@@ -538,7 +538,24 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
   await scene("pager", "&at=busy", async (d) => {
     await d.page.evaluate(() => {
       window.moves = [];
-      document.querySelector("#pager").addEventListener("touchmove", (e) => window.moves.push(Math.round(e.timeStamp)));
+      // The hand brings its own times, 130 px in 208 ms, which a real one's events carry. The test's input gets them when the
+      // busy browser takes it in: too late, and the hand looks slow, or in a bunch, and it looks several times as fast.
+      let first = null;
+      for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+        window.addEventListener(
+          type,
+          (e) => {
+            if (!e.isTrusted) return;
+            const given = e.timeStamp;
+            if (type === "pointerdown") first = { x: e.clientX, t: given };
+            if (first === null) return;
+            const own = first.t + ((first.x - e.clientX) * 208) / 130;
+            Object.defineProperty(e, "timeStamp", { value: own });
+            window.moves.push(`${type.slice(7)} ${Math.round(first.x - e.clientX)}px: ${Math.round(own - first.t)} ms, given ${Math.round(given - first.t)}`);
+          },
+          true,
+        );
+      }
       const work = () => {
         const until = performance.now() + 65;
         while (performance.now() < until);
@@ -551,8 +568,21 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
     await d.page.evaluate(() => (window.idle = true));
     await wait(1500);
     const left = await d.page.evaluate(() => Math.round(document.querySelector("#pager").scrollLeft));
-    check("on a busy page a normal flick turns the page", left === 360, { left, moves: await d.page.evaluate(() => window.moves) });
+    const moves = await d.page.evaluate(() => window.moves);
+    console.log(`     ${engine}: a busy page heard of ${moves.length - 2} moves: ${moves.join("; ")}`);
+    check("on a busy page a normal flick turns the page", left === 360, { left, moves });
   });
+  // A hard flick, as the finger's own curve has it: real touch differs here from system to system.
+  for (const [name, pages] of [["pager", 2], ["pager-always", 1]]) {
+    await scene(name, "&at=hard", async (d) => {
+      await d.page.evaluate(() => document.querySelector("#pager").scrollTo({ left: 720, behavior: "instant" }));
+      await wait(200);
+      await d.drag(await d.at("#pager", 0.9), [-240, 0], { steps: 6, ms: 20, hold: 0, flick: true });
+      await wait(1600);
+      const left = await d.page.evaluate(() => Math.round(document.querySelector("#pager").scrollLeft));
+      check(`${name}: a hard flick goes on for ${pages === 1 ? "one page, where each stops it" : "two pages"}`, left === 720 + pages * 360, left);
+    });
+  }
 
   // Escape gives up any press, moved or not, and `pressed` says what the button does.
   const pressed = (d) => d.page.evaluate(() => window.touchLab.finger().pressed);

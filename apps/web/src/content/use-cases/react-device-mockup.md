@@ -58,7 +58,7 @@ The package works with React 18 and 19. `preset` takes one of nine names:
 | `iphone-18-pro` | 402 × 874 | small island |
 | `iphone-18-pro-max` | 440 × 956 | small island |
 | `iphone-air` | 420 × 912 | island |
-| `iphone-duo`, a foldable | 890 × 626 | none when open |
+| `iphone-duo`, a foldable | 951 × 669 | none when open |
 
 Add a `finish`, such as `finish="burgundy"`, and the phone gets a metal body with side buttons. [Phones, sizes and colors](/docs/phones/) lists the finishes.
 

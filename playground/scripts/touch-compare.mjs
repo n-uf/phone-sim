@@ -34,7 +34,7 @@ const EXPECTED = {
   selectstart: "The finger never starts a selection, and Chromium asks for one on every tap on text: not compared.",
   twice: "A double tap on a label's text selects a word under real touch, which asks for a menu and leaves the field without the focus; the finger selects nothing, and the label works. Only the clicks and the checkbox are compared.",
   webkitLabels: "WebKit sends a label's field its click itself, uncounted and before the focus, and gives a checkbox no focus: its own way, also without the finger. What the field hears, and the focus of a checkbox, are not compared there.",
-  far: "Not explained yet: after a hard flick on the snapping pager, real touch turns one page on a Mac and two on the Linux machines, with the same moves at the same times, while on a plain list it runs equally far on both. Either is taken for real touch there; the finger has to turn one page, as its curve says.",
+  curves: "Real touch itself flicks differently from system to system: up to about 1 px/ms a flick runs equally far, but at 1.42 px/ms Chromium runs 291 px on a Mac and 391 on Linux. The finger runs as on the Mac (280). So no flick faster than 1.2 px/ms is compared; what a hard one does is checked on its own.",
   caught: "A press that stops a flick is no click, as the contract says and as phones do; headless Chromium's touch input still clicks there. The mouse events, focus and click are not compared.",
   fields: "A press on a text field is left to the browser as a mouse press (caret, selection), as the contract says: the page hears the mouse there. Only the focus and the click are compared.",
 };
@@ -61,17 +61,28 @@ async function open(browser, kind, scene, query = "", contextOptions = {}) {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${base}/touch.html?scene=${scene}${kind === "touch" ? "&finger=off" : ""}${query}`);
   await page.waitForFunction(() => window.touchLab?.ready === true);
-  const cdp = kind === "touch" || contextOptions.hasTouch ? await context.newCDPSession(page) : null;
-  // Real touch says when it happened: a busy machine that takes the moves in late, and then all at once, sees no faster flick.
+  const cdp = browser.browserType().name() === "chromium" ? await context.newCDPSession(page) : null;
+  // A flick says when each move of it happened: a busy machine that takes them in late, and then all at once, would see a
+  // hand several times as fast. Chromium alone lets a test say so, of real touch and of the mouse.
   const touch = (type, points, at = Date.now()) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y]) => ({ x, y })), timestamp: at / 1000 });
+  const timed = (type, [x, y], at, buttons) => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: type === "mouseMoved" ? 0 : 1, timestamp: at / 1000 });
+  let place = [0, 0];
   const input =
     kind === "touch"
       ? { down: (p) => touch("touchStart", [p]), move: (p, at) => touch("touchMove", [p], at), up: (_count, at) => touch("touchEnd", [], at) }
       : {
-          // Playwright leaves counting the clicks of a double one to its caller.
-          down: async (p, clickCount = 1) => (await page.mouse.move(...p), await page.mouse.down({ clickCount })),
-          move: (p) => page.mouse.move(...p),
-          up: (clickCount = 1) => page.mouse.up({ clickCount }),
+          // Playwright leaves counting the clicks of a double one to its caller. It must not press what it doesn't let go of,
+          // so a timed press is timed from its beginning.
+          async down(p, clickCount = 1, at) {
+            await page.mouse.move(...p);
+            place = p;
+            await (cdp !== null && at !== undefined ? timed("mousePressed", p, at, 1) : page.mouse.down({ clickCount }));
+          },
+          move(p, at) {
+            place = p;
+            return cdp !== null && at !== undefined ? timed("mouseMoved", p, at, 1) : page.mouse.move(...p);
+          },
+          up: (clickCount = 1, at) => (cdp !== null && at !== undefined ? timed("mouseReleased", place, at, 0) : page.mouse.up({ clickCount })),
         };
   const d = {
     page,
@@ -89,7 +100,7 @@ async function open(browser, kind, scene, query = "", contextOptions = {}) {
         [selector, x, y],
       ),
     async drag(from, [dx, dy], { steps = 12, ms = 16, hold = 150, up = true, flick = false } = {}) {
-      await d.down(from);
+      await d.down(from, 1, flick ? Date.now() : undefined);
       const sent = [];
       const began = Date.now();
       for (let i = 1; i <= steps; i += 1) {
@@ -426,7 +437,7 @@ const CASES = [
     async run(d) {
       const at = [];
       // A short slow drag, a long slow one, small and hard flicks, a flick back.
-      for (const [x, options] of [[-100, { steps: 20 }], [-230, { steps: 20 }], [-90, FLICK], [-170, FLICK], [90, FLICK], [-110, { ...FLICK, steps: 14 }]]) {
+      for (const [x, options] of [[-100, { steps: 20 }], [-230, { steps: 20 }], [-90, FLICK], [-140, FLICK], [90, FLICK], [-110, { ...FLICK, steps: 14 }]]) {
         await d.page.evaluate(() => document.querySelector("#pager").scrollTo({ left: 720, behavior: "instant" }));
         await wait(200);
         // Inside the window all the way: Firefox's test input reports the button as up beyond it.
@@ -438,8 +449,6 @@ const CASES = [
     },
     // Each round starts with a scripted scroll, whose `scrollend` is no finger's.
     skip: (e) => e.type === "scrollend",
-    // The hard flick, see EXPECTED.far: the finger has to turn one page, as its own curve says.
-    ...(scene === "pager" ? { far: { round: 3, id: "pager", finger: [1080, 0], real: [1080, 1440] } } : {}),
   })),
   {
     name: "flick",
@@ -542,9 +551,7 @@ function compare(engine, item, real, mouse) {
     check(`${name}: clicks`, real.clicks === mouse.clicks, { real: real.clicks, mouse: mouse.clicks });
   }
   const near = (a, b) => Math.abs(a - b) <= Math.max(NEAR, (item.tolerance ?? 0) * Math.abs(a));
-  const { far } = item;
-  const measured = real.positions.map((scrollers, i) => (far?.round === i && far.real.includes(scrollers[far.id][0]) ? { ...scrollers, [far.id]: far.finger } : scrollers));
-  const same = measured.every((scrollers, i) => Object.entries(scrollers).every(([id, [x, y]]) => near(x, mouse.positions[i]?.[id]?.[0]) && near(y, mouse.positions[i]?.[id]?.[1])));
+  const same = real.positions.every((scrollers, i) => Object.entries(scrollers).every(([id, [x, y]]) => near(x, mouse.positions[i]?.[id]?.[0]) && near(y, mouse.positions[i]?.[id]?.[1])));
   check(`${name}: positions`, same, { real: real.positions, mouse: mouse.positions });
   return same;
 }

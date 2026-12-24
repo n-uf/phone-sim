@@ -1,8 +1,10 @@
 # @n-uf/phone-sim
 
-A phone frame for web pages, and mouse drags that swipe as a finger does. Device presets with a status bar,
+A CSS phone frame for live web pages, in 2D or 3D, and a mouse that works as a finger. Device presets with a status bar,
 island / notch / punch-hole cutouts and a home indicator; portrait and landscape; plain CSS you theme with custom
 properties. One package, zero dependencies, for vanilla DOM, a light-DOM custom element, React, Vue, Svelte and Astro.
+
+[![A live web page in a phone](https://phone-sim.n-uf.com/og.png)](https://phone-sim.n-uf.com)
 
 Try it at [phone-sim.n-uf.com](https://phone-sim.n-uf.com), or read the [docs](https://phone-sim.n-uf.com/docs/).
 
@@ -19,6 +21,7 @@ motion bridge.
 | `@n-uf/phone-sim/dom` | `attachMouseSwipe`, `lockOverscroll`, `composeSinks` | a DOM |
 | `@n-uf/phone-sim/touch` | `attachFinger`: [the mouse as a finger](#the-mouse-as-a-finger) | a DOM |
 | `@n-uf/phone-sim/3d` | `attachPhone3D`, `PHONE_POSTURES`: [a body in 3D](#in-3d) | a DOM, WebGL2 |
+| `@n-uf/phone-sim/controls` | `posturePicker`, `ringGrip`, `tiltArc`, `foldArc`, `modelSwitch`: [light around the phone](#light-around-the-phone) | a DOM |
 | `@n-uf/phone-sim/bridge` | `connectPage`: [a page in an iframe](#a-page-in-an-iframe) | a DOM |
 | `@n-uf/phone-sim/keyboard` | `attachKeyboard`: [the phone's keyboard](#the-keyboard) | a DOM |
 | `@n-uf/phone-sim/motion` | `motionSwipeSink`, `connectPhoneSimMotion` | `@n-uf/motion` |
@@ -31,6 +34,7 @@ motion bridge.
 | `@n-uf/phone-sim/astro/motion` | `<MotionPhoneSim>` | `astro`, `@n-uf/motion` |
 | `@n-uf/phone-sim/styles.css` | the frame's CSS | — |
 | `@n-uf/phone-sim/3d.css` | what `./3d` adds to it | — |
+| `@n-uf/phone-sim/controls.css` | the look of the controls | — |
 | `@n-uf/phone-sim/keyboard.css` | the look of the keys | — |
 
 Import the CSS once, wherever your app loads global styles:
