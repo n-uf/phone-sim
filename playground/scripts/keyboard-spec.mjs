@@ -374,6 +374,21 @@ const CHECKS = {
       ok(`${act}(), with a look at the focus to come and a turn after it: it stays away`, was && at.join() === "false,false,first", [was, at]);
       await done(page);
     }
+    const next = await open("bare&view=own");
+    const taken = await next.evaluate(() => {
+      const { attachKeyboard, phone } = window.lab;
+      const own = document.querySelector(".page");
+      const keyboard = (window.lab.keyboard = attachKeyboard(phone));
+      document.getElementById("first").focus();
+      keyboard.watch(own);
+      const was = keyboard.state.open;
+      // Who hears that the last watch ends destroys it, in the middle of the next one's beginning.
+      phone.addEventListener("phone-sim-keyboard", () => keyboard.destroy(), { once: true });
+      keyboard.watch(own);
+      return [was, keyboard.state.open, keyboard.root.isConnected];
+    });
+    ok("destroyed while another watch begins: it doesn't open", taken.join() === "true,false,false", taken);
+    await done(next);
     const start = async (view = "form") => {
       const page = await open(`bare&view=${view}`);
       await page.waitForFunction(() => window.lab.iframe.contentDocument?.querySelector("input"));
@@ -516,6 +531,31 @@ const CHECKS = {
     await frame.evaluate(() => document.getElementById("email").select());
     await tap(page, "x");
     ok("but a letter in place of what is selected", (await look(page, "email")).value === "x", (await look(page, "email")).value);
+
+    await frame.evaluate(() => {
+      const own = document.execCommand;
+      document.execCommand = () => ((document.execCommand = own), false);
+      document.getElementById("email").value = "abc";
+      document.getElementById("email").select();
+    });
+    await tap(page, "y");
+    ok("also where the browser refuses the command", (await look(page, "email")).value === "y", (await look(page, "email")).value);
+
+    // The browser's own `change` doesn't leave a shadow root.
+    await frame.evaluate(() => {
+      const root = document.getElementById("pair").shadowRoot;
+      root.innerHTML = '<form><input id="deep"></form>';
+      root.querySelector("form").addEventListener("submit", (event) => event.preventDefault());
+      window.deep = [];
+      root.querySelector("input").addEventListener("change", () => window.deep.push("change"));
+      root.querySelector("input").focus();
+    });
+    await pause(page);
+    await tap(page, "a", "enter");
+    await frame.evaluate(() => document.getElementById("pair").shadowRoot.activeElement.blur());
+    await pause(page);
+    const deep = await frame.evaluate(() => window.deep);
+    ok("a field in a shadow root hears of its change once too", deep.length === 1, deep);
 
     await focus(page, "name");
     await frame.evaluate(() => {

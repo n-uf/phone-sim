@@ -41,7 +41,7 @@ export const wantsCapital = (field: Field): boolean => {
 export function caretLine(field: Field, room: Element): readonly [number, number] {
   const box = field.getBoundingClientRect();
   let line: { readonly top: number; readonly bottom: number } = box;
-  const caret = field.value === undefined ? caretIn(field) : undefined;
+  const caret = "value" in field ? undefined : caretIn(field);
   if (field.localName === "textarea") {
     // It doesn't tell. The same text, as wide and in the same type, does.
     const { font, letterSpacing, lineHeight, padding, whiteSpace } = getComputedStyle(field);
