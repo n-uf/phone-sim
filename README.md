@@ -373,6 +373,81 @@ A preset of your own has the body that its `body` describes, with a plain back. 
 seen from behind, from its top left corner: `depth`, a camera `plate` (`[x, y, half width, half height, radius, height]`),
 up to three in `lens` (`[x, y, radius]` each) and a `flash` (`[x, y, radius]`).
 
+## Light around the phone
+
+Controls for a page that shows a phone: thin lines, small models, a grip on the ring. Each piece stands alone, and a
+bundler drops the ones you don't import. The words are yours. `./3d` is not needed: a phone is anything with the methods
+of its handle, or `null`.
+
+```html
+<div id="postures" data-phone-sim-control="postures" aria-label="How to hold it"></div>
+<div id="fold" data-phone-sim-control="fold"></div>
+<div id="tilt" data-phone-sim-control="tilt"></div>
+<div id="drawn" data-phone-sim-control="switch" aria-label="How it is drawn"></div>
+```
+
+```js
+import "@n-uf/phone-sim/controls.css";
+import { foldArc, modelSwitch, postureAt, posturePicker, posturesFor, ringGrip, tiltArc } from "@n-uf/phone-sim/controls";
+
+const words = { front: "Front", open: "Open", upright: "Upright", half: "Half open" /* … */ };
+const items = posturesFor("iphone-duo", "3d").map((posture) => ({ ...posture, label: words[posture.id] }));
+
+const tilt = tiltArc(document.querySelector("#tilt"), phone3d, { label: "Tilt" });
+const picker = posturePicker(document.querySelector("#postures"), {
+  items,
+  value: "open",
+  onPick(id) {
+    const { fold, orientation, pose, exploded } = items.find((item) => item.id === id);
+    Object.assign(phone, { fold, orientation }); // the <phone-sim>
+    phone3d.set({ pose, exploded, turnable: pose !== "front" });
+    tilt.set({ disabled: pose === "front" }); // a phone that faces you stays so
+  },
+});
+foldArc(document.querySelector("#fold"), phone, phone3d, {
+  label: "Fold",
+  onFold(degrees, done) {
+    if (done) picker.set({ value: postureAt("iphone-duo", degrees, phone) });
+  },
+});
+ringGrip(phone, phone3d, { label: "Turn the phone", words: { front: "Front", side: "Side", back: "Back" } }); // with `ring: true`
+modelSwitch(document.querySelector("#drawn"), {
+  items: [{ id: "light", label: "2D" }, { id: "3d", label: "3D" }],
+  value: "3d",
+  onPick(id) {},
+});
+```
+
+| Piece | |
+|---|---|
+| `posturesFor(preset, weight)` | the ways to hold a phone, as data: `id`, `fold`, `orientation`, `pose`, `exploded`, `needs3d`, `disabled` (it needs 3D and `weight` is `"light"`), and `nearest`: what comes closest, on this phone while it is disabled, else on the other kind of phone |
+| `postureAt(preset, fold, held?)` | the one a phone is in after its fold was let go; `held` has the `orientation` and the `weight` |
+| `posturePicker(host, …)` | each posture as a small model, the one in use with its screen lit. A posture of your own is drawn from the same numbers |
+| `ringGrip(phone, phone3d, …)` | words and a grip on the ring of `./3d`: drag it, flick it, or click a word |
+| `tiltArc(host, phone3d, …)`, `foldArc(host, phone, phone3d, …)` | a fine arc with a bead; a click goes to the nearest long mark. The fold works in the light frame too |
+| `modelSwitch(host, …)` | two small models on a line of light. `light` and `3d` are drawn; an item with an `element` brings its own |
+
+- Each returns `{ set(options), destroy() }`. `set` changes what it is given, `phone` and `disabled` too. After you moved
+  or scaled the phone, `ring.set({})` puts the grip in its place again.
+- The ring and the arcs click in: at the front, the sides and the back, and at an arc's long marks. They hold for a moment
+  there, light up, and call `onSnap(value)`, on the ring with the degrees 0, 90, 180 or -90. A pushed ring does so at each
+  quarter while it spins. What your page or a posture moves doesn't.
+- One feels a tick there in Chrome on Android, through `navigator.vibrate`, once the page has been touched before. Not on an
+  iPhone, and no browser lets a page tick a laptop's touchpad: there one feels the hold and sees the light. `haptic: false`
+  turns the vibration off.
+- What can't be used now is dimmed in its place, `aria-disabled`, and keeps the focus.
+- The picker and the switch are radio groups with one tab stop, the ring and the arcs are sliders: arrow keys, Home and End.
+- With `data-phone-sim-control` in the markup a host has its size before any script. Everything follows its `font-size`.
+  The picker keeps room for `--phone-sim-control-count` postures, seven unless you say so. For a row, give its host
+  `grid-auto-flow: column` and a size.
+- `foldArc` folds a `<phone-sim>` by itself. With the frame of a framework, set its `fold` in `onFold`.
+
+| Property | Default |
+|---|---|
+| `--phone-sim-control` | `currentColor`: lines, beads and lit screens. Give it a colour of its own, and what is in use stands out |
+| `--phone-sim-control-ink` | `currentColor`: words |
+| `--phone-sim-control-metal` | `#8e8e96`: the small models' metal |
+
 ## With @n-uf/motion
 
 `@n-uf/motion`'s `pagedSwipeOn` pages content under a finger. `motionSwipeSink()` hands it mouse swipes too:
