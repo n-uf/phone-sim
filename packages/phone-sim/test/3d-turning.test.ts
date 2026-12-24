@@ -38,18 +38,16 @@ it("no browser drags the selection away instead of turning the phone", () => {
 });
 
 describe("a throw of the body", () => {
-  it.each(["yaw", "pitch"] as const)("is as strong on a slow computer, where few moves arrive in it: %s", (axis) => {
+  it.each([["yaw", 120], ["pitch", 60]] as const)("is as fast as the hand was, however seldom its moves arrive, with and without a rest before it: %s", (axis, px) => {
     const phone = body();
-    const quick = phone.throw(8)[axis];
-    expect(quick).toBeGreaterThan(100);
-    const kept = (every: number, rest?: number): number => phone.throw(every, rest)[axis] / quick;
-    for (const every of [16, 33, 65]) {
-      expect(kept(every), `every ${every} ms`).toBeGreaterThan(0.8);
-      expect(kept(every), `every ${every} ms`).toBeLessThan(1.25);
+    const hand = (px * 0.36) / 0.13; // degrees per second
+    for (const every of [8, 16, 33, 65, 130]) {
+      for (const rest of [0, 40, 900]) {
+        const share = phone.throw(every, rest)[axis] / hand;
+        expect(share, `every ${every} ms, after ${rest} ms`).toBeGreaterThan(0.8);
+        expect(share, `every ${every} ms, after ${rest} ms`).toBeLessThan(1.15);
+      }
     }
-    expect(kept(130), "a single move").toBeGreaterThan(0.8);
-    // Who holds still first throws as well.
-    for (const every of [8, 33]) expect(kept(every, 900), `every ${every} ms, after a rest`).toBeGreaterThan(0.6);
   });
 
   it("is none for a hand that rests at the end", () => {
