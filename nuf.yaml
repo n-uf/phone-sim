@@ -48,11 +48,12 @@ checks:
     - install
     - { name: browser, run: [pnpm, "spec:browser"], timeout: 15m, proving: true }
 
-  # WebKit. `webkit-libs` brings its system libraries, with the version of playwright-core that pnpm-lock.yaml pins; the engine
-  # itself goes into the job's own home. `xvfb-run` gives a virtual screen, which a page needs for WebGL2 on a machine
+  # WebKit. `webkit-libs` brings its system libraries, with the version of playwright-core that pnpm-lock.yaml pins. Packages
+  # the machine has already stay as they are: to renew them would pull in its compilers, 220 MB. The engine itself goes into
+  # the job's own home. `xvfb-run` gives a virtual screen, which a page needs for WebGL2 on a machine
   # without a graphics card.
   webkit-3d-body:
-    - { name: webkit-libs, run: [sh, -c, "sudo npx --yes playwright-core@1.66.1 install-deps webkit"], timeout: 4m, proving: false, privileged: true }
+    - { name: webkit-libs, run: [sh, -c, "echo 'APT::Get::Upgrade \"false\";' | sudo tee /etc/apt/apt.conf.d/99-no-upgrade > /dev/null && sudo npx --yes playwright-core@1.66.1 install-deps webkit"], timeout: 4m, proving: false, privileged: true }
     - install
     - { name: get-webkit, run: [sh, -c, 'PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" pnpm --filter phone-sim-playground exec playwright-core install webkit'], timeout: 2m, proving: false }
     - { name: webkit-3d-body, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && VERBOSE=1 xvfb-run -a -s "-screen 0 2560x1440x24" node scripts/phone-3d-spec.mjs --engine webkit --body'], timeout: 10m, proving: true }
