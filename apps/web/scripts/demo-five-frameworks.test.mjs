@@ -97,13 +97,19 @@ test("a framework loads once it is chosen", () => {
 
 test("an island that waits to be chosen starts once, and is asked for again if it didn't come", async () => {
   const around = Object.assign(new EventTarget(), { dataset: { starts: "" } });
-  const island = { closest: () => around };
+  const islandOf = () => {
+    const files = { "component-url": "/VuePhone.js", "renderer-url": "/client.js" };
+    return Object.assign(new EventTarget(), { closest: () => around, getAttribute: (name) => files[name], setAttribute: (name, value) => void (files[name] = value), files });
+  };
+  const island = islandOf();
   const pause = () => new Promise((next) => setTimeout(next));
   let [asked, started, comes] = [0, 0, false];
+  // As Astro's own does: a script that didn't come is no failure of `load`, but an event of the island.
   const load = async () => {
     asked += 1;
-    if (!comes) throw new TypeError("Failed to fetch");
-    return async () => void (started += 1);
+    if (comes) return async () => void (started += 1);
+    island.dispatchEvent(new Event("astro:hydration-error"));
+    return () => {};
   };
   startChosen(load, {}, island);
   await pause();
@@ -114,15 +120,17 @@ test("an island that waits to be chosen starts once, and is asked for again if i
     await pause();
   };
   await choose();
-  assert.deepEqual([asked, started], [1, 0]);
+  assert.deepEqual([asked, started, ...Object.values(island.files)], [1, 0, "/VuePhone.js?again=1", "/client.js?again=1"]);
+  await choose();
+  assert.deepEqual([asked, island.files["component-url"]], [2, "/VuePhone.js?again=2"]);
   comes = true;
   await choose();
   await choose();
-  assert.deepEqual([asked, started], [2, 1]);
+  assert.deepEqual([asked, started], [3, 1]);
   // One that comes to listen only after it was chosen.
-  startChosen(load, {}, island);
+  startChosen(load, {}, islandOf());
   await pause();
-  assert.deepEqual([asked, started], [3, 2]);
+  assert.deepEqual([asked, started], [4, 2]);
 });
 
 test("the Astro config has its integrations and keeps the site's settings", () => {
