@@ -79,7 +79,7 @@ const MODELS: Readonly<Record<string, PhoneModel | undefined>> = {
     [[1, 210, 0, 0], [1, 262, 48, 2.6], [1, 262, 48, 2.6], [1, 392, 30, 2.6], [1, 602, 0, 0]],
   ),
   "iphone-duo": phone(
-    [82.3, 117.8, 5.2], 74, [4.4, 6], [5, 7], display(445, 626, 54, 0, 460 / 430),
+    [82.3, 117.8, 5.2], 74, [4.4, 6], [5, 7], display(475.5, 669, 58, 0),
     [178, 84, 150, 52, 52, 10], [[84, 84, 43], [180, 84, 43], [84, 84, 0]], [266, 100, 11], [266, 68, 7], [5, 5, 69],
     [[2, 261, 34, 2.4], [2, 341, 35, 2.4], [1, 256, 57, 2.4], [1, 582, 57, 0.6]], 7, display(466, 678, 56, 9),
   ),
@@ -103,7 +103,7 @@ const rearOf = ({ plate, lens, flash, lidar, panel }: PhoneModel, k: number): Re
 function described(like: PhoneModel, { width, height, cornerRadius, body, body3d }: DevicePreset): PhoneModel {
   const { depth, ...back } = { ...body3d } as { readonly depth?: number } & Back;
   const cover = body?.cover;
-  // A foldable's two displays are equally tall; the inner one has smaller px for that.
+  // A foldable's two displays are equally tall; the inner one's px are as large as that makes them.
   const [m, halves, q] = cover ? [MODELS["iphone-duo"] as PhoneModel, 2, cover.height / height] : [like, 1, 1];
   const w = body ? (body.width * q) / halves : m.w;
   const inner = display(width / halves, height, cornerRadius, cover ? 0 : cornerRadius, q);

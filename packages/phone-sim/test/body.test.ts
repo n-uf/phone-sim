@@ -121,10 +121,29 @@ describe("the fold", () => {
 
   it("the page's size depends on the angle alone", () => {
     expect([0, 45, 89.9].map((fold) => page(at(fold)))).toEqual([[466, 678], [466, 678], [466, 678]]);
-    expect([90, 135, 179].map((fold) => page(at(fold)))).toEqual([[445, 626], [445, 626], [445, 626]]);
-    expect(page(at(180))).toEqual([890, 626]);
-    expect(page(at(120, { orientation: "landscape" }))).toEqual([626, 445]);
+    expect([90, 135, 179].map((fold) => page(at(fold)))).toEqual([[475, 669], [475, 669], [475, 669]]);
+    expect(page(at(180))).toEqual([951, 669]);
+    expect(page(at(120, { orientation: "landscape" }))).toEqual([669, 475]);
     for (const [fold, seen] of [[-5, 0], [400, 180], [Number.NaN, 180]] as const) expect(at(fold).fold).toBe(seen);
+  });
+
+  it("each half is whole px, and the hinge has the odd one", () => {
+    const beside = (orientation: (typeof ORIENTATIONS)[number], fold = 120) => {
+      const g = at(fold, { orientation });
+      return [g.beside, (toPhoneStyleVars(g) as Record<string, string>)["--phone-sim-glass"]];
+    };
+    const none = { top: 0, right: 0, bottom: 0, left: 0 };
+    // What is dark beside the page begins where the page ends.
+    expect(beside("portrait")).toEqual([{ ...none, right: 476 }, "0 0 0 calc(50% - 0.5px)"]);
+    expect(beside("landscape")).toEqual([{ ...none, top: 476 }, "0 0 calc(50% - 0.5px) 0"]);
+    expect(beside("landscape-secondary")).toEqual([{ ...none, bottom: 476 }, "calc(50% - 0.5px) 0 0 0"]);
+    expect(beside("portrait", 0)).toEqual([none, "0 0 0 50%"]);
+  });
+
+  it("the open and the closed phone have the same edge, in points of the same size", () => {
+    const [open, closed] = [at(180), at(0)];
+    expect([open.width, open.height, closed.width, closed.height]).toEqual([993, 711, 508, 720]);
+    expect([open.bezelWidth, closed.bezelWidth]).toEqual([21, 21]);
   });
 
   it("the cover has its camera at the top right and small corners at the hinge", () => {

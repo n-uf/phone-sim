@@ -97,7 +97,7 @@ describe("presets and orientation", () => {
     expect(DEVICE_PRESETS["iphone-18-pro"]).toMatchObject({ width: 402, height: 874, cutout: { kind: "island" } });
     expect(DEVICE_PRESETS["iphone-18-pro-max"]).toMatchObject({ width: 440, height: 956, cutout: { kind: "island" } });
     expect(DEVICE_PRESETS["iphone-air"]).toMatchObject({ width: 420, height: 912, cutout: { kind: "island" } });
-    expect(DEVICE_PRESETS["iphone-duo"]).toMatchObject({ width: 890, height: 626, body: { cover: { width: 466, height: 678, cutout: { kind: "punch-hole" } } } });
+    expect(DEVICE_PRESETS["iphone-duo"]).toMatchObject({ width: 951, height: 669, body: { cover: { width: 466, height: 678, cutout: { kind: "punch-hole" } } } });
     const iphone = DEVICE_PRESETS.iphone;
     expect(iphone).toMatchObject({ width: 390, height: 844, cornerRadius: 40, bezelWidth: 1, insetPadding: 2, statusBarHeight: 60, trackWidth: 119, homeIndicator: null });
     expect(iphone.cutout).toEqual({ kind: "island", width: 122, height: 36, offset: 11, radius: 18 });

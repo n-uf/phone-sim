@@ -170,7 +170,10 @@ The same props, with the same defaults, on every renderer (`<phone-sim>` takes k
 | `iphone-18-pro` | 402 × 874 | small island |
 | `iphone-18-pro-max` | 440 × 956 | small island |
 | `iphone-air` | 420 × 912 | island |
-| `iphone-duo` | 890 × 626 open, 445 × 626 folded, 466 × 678 closed | foldable |
+| `iphone-duo` | 951 × 669 open, 475 × 669 folded, 466 × 678 closed | foldable |
+
+A folded page has whole pixels: where the open screen has an odd width, each half has half of what is left, and the pixel
+between them is the hinge's.
 
 Names of products only name sizes. `defineDevicePreset({ id, width, height, … })` checks a phone of your own: its cutout,
 status bar and home bar, its `body` (`{ width, height, cornerRadius, buttons }`, and `cover` for a foldable's outer
