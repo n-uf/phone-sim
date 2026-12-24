@@ -50,7 +50,24 @@ const open = async (query = "", { width = 1000, height = 960, touch = false, bot
   return page;
 };
 const inner = async (page) => (await page.$("iframe")).contentFrame();
-const pause = (page, ms = 560) => page.waitForTimeout(ms);
+/**
+ * Until nothing has moved for a while: neither the phone nor the keys, nor the push, which has a clock among the keys'
+ * animations. A slow machine takes longer to get there, and what doesn't get to its end stays wrong here too.
+ */
+const settle = (page) =>
+  page.evaluate(async () => {
+    const { phone, keyboard } = window.lab;
+    const until = performance.now() + 10_000;
+    for (let still = performance.now(); performance.now() < Math.min(still + 200, until); ) {
+      for (let i = 0; i < 3; i += 1) await new Promise((next) => requestAnimationFrame(next));
+      if ([phone, keyboard?.root].some((el) => el?.getAnimations().length > 0)) still = performance.now();
+    }
+  });
+/** Waits so many ms, or for the movements that an act sets off; a long wait is one for both. */
+const pause = async (page, ms = 0) => {
+  if (ms > 0) await page.waitForTimeout(ms);
+  if (ms === 0 || ms >= 600) await settle(page);
+};
 /** What one can see and read of the keyboard. */
 const look = (page, id = null) =>
   page.evaluate((id) => {
@@ -162,6 +179,52 @@ const CHECKS = {
     await done(page);
   },
 
+  async "a new shape that is held back"() {
+    // As the 3D body does it on a slow computer: the frame says that it turns, and its insets follow seconds later.
+    const page = await open();
+    const read = () =>
+      page.evaluate(() => {
+        const { phone, iframe } = window.lab;
+        const names = ["safe-top", "safe-right", "safe-bottom", "safe-left"].map((name) => `--phone-sim-${name}`);
+        return [getComputedStyle(phone), iframe.contentDocument.documentElement.style].map((css) => names.map((name) => css.getPropertyValue(name)).join(" "));
+      });
+    await page.addStyleTag({ content: "#phone#phone { transition: 0s 130ms; transition-property: --phone-sim-safe-top, --phone-sim-safe-right, --phone-sim-safe-bottom, --phone-sim-safe-left }" });
+    await page.evaluate(async () => {
+      const { phone } = window.lab;
+      await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
+      phone.setAttribute("orientation", "landscape");
+      const held = phone.getAnimations().filter((change) => change.transitionProperty?.startsWith("--phone-sim-safe"));
+      for (const change of held) change.pause();
+      setTimeout(() => held.forEach((change) => change.finish()), 3000);
+    });
+    await page.waitForTimeout(1500);
+    const held = await read();
+    ok("the page keeps the insets that the frame still has", held[0] === held[1] && held[0].startsWith("62px"), held);
+    await pause(page, 2000);
+    const now = await read();
+    ok("and has the new ones when the frame has, seconds later", now[0] === now[1] && now[0] === "0px 62px 21px 62px", now);
+    const frames = await page.evaluate(async () => {
+      let count = 0;
+      const ask = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (run) => ((count += 1), ask(run));
+      await new Promise((next) => setTimeout(next, 300));
+      return count;
+    });
+    ok("then nothing runs any more", frames === 0, frames);
+    await done(page);
+
+    const body = await open("weight=3d", { width: 1100 });
+    if (await body.evaluate(() => window.lab.body.state.weight === "3d")) {
+      await pause(body, 1200);
+      await body.evaluate(() => window.lab.phone.setAttribute("orientation", "landscape"));
+      await body.waitForFunction(() => getComputedStyle(window.lab.phone).getPropertyValue("--phone-sim-safe-left") === "62px", null, { timeout: 20_000 });
+      await pause(body, 200);
+      const left = await body.evaluate(() => window.lab.iframe.contentDocument.documentElement.style.getPropertyValue("--phone-sim-safe-left"));
+      ok("the same under the 3D body itself", left === "62px", left);
+    }
+    await done(body);
+  },
+
   async "each document once"() {
     const page = await open();
     const pages = async () => (await log(page)).filter((line) => line.startsWith("page"));
@@ -270,7 +333,7 @@ const CHECKS = {
     await page.route("**/slow.png", (route) => setTimeout(() => route.abort().catch(() => {}), 1500));
     await page.evaluate(() => {
       window.seen = {};
-      for (const [name, src] of [["never", "/never.html"], ["error", "http://127.0.0.1:1/"], ["modules", "/modules.html"]]) {
+      for (const [name, src] of [["never", "/never.html"], ["error", "http://127.0.0.1:1/"], ["refused", "http://127.0.0.1:59999/"], ["modules", "/modules.html"]]) {
         const iframe = document.createElement("iframe");
         // How often the bridge looks.
         const own = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentDocument").get;
@@ -278,23 +341,22 @@ const CHECKS = {
         Object.defineProperty(iframe, "contentDocument", { get: () => ((mine.looks += 1), own.call(iframe)) });
         iframe.src = src;
         document.body.append(iframe);
-        iframe.addEventListener("load", () => (mine.loaded = true));
-        const bridge = window.lab.connectPage(iframe, window.lab.phone, { onPage: (w) => void mine.pages.push([w.ran === true, mine.loaded === true]), onLost: () => (mine.lost += 1) });
+        const bridge = window.lab.connectPage(iframe, window.lab.phone, { onPage: (w) => void mine.pages.push([w.ran === true, w.document.readyState]), onLost: () => (mine.lost += 1) });
         Object.defineProperty(mine, "state", { enumerable: true, get: () => bridge.state });
       }
     });
     const read = () => page.evaluate(() => JSON.parse(JSON.stringify(window.seen)));
     await pause(page, 3000);
     const early = await read();
-    ok("a page is ready when its module scripts have run, and before its load", JSON.stringify(early.modules.pages) === "[[true,false]]", early.modules);
+    ok("a page is ready when its module scripts have run, and before its load", JSON.stringify(early.modules.pages) === '[[true,"interactive"]]', early.modules);
     ok("one on its way is waited for", early.never.state === "loading" && early.never.lost === 0, early.never);
     await pause(page, 7600);
     const lost = await read();
     ok("after 10 s it is given up and told once", lost.never.state === "foreign" && lost.never.lost === 1, lost.never);
-    ok("so is an error page of the browser", lost.error.state === "foreign" && lost.error.lost === 1 && lost.error.pages.length === 0, lost.error);
+    for (const [name, what] of [["error", "an address the browser refuses"], ["refused", "a server that isn't there"]]) ok(`so is ${what}`, lost[name].state === "foreign" && lost[name].lost === 1 && lost[name].pages.length === 0, lost[name]);
     await pause(page, 1000);
     const quiet = await read();
-    ok("nobody looks any more", ["never", "error", "modules"].every((name) => quiet[name].looks === lost[name].looks), [lost, quiet]);
+    ok("nobody looks any more", ["never", "error", "refused", "modules"].every((name) => quiet[name].looks === lost[name].looks), [lost, quiet]);
     answer();
     await pause(page, 1000);
     const late = await read();
@@ -714,6 +776,56 @@ const CHECKS = {
     await done(page);
   },
 
+  async "on a slow machine"() {
+    const page = await open("view=talk");
+    const [up, down] = await page.evaluate(async () => {
+      const { phone, iframe, keyboard } = window.lab;
+      const doc = iframe.contentDocument;
+      const frame = () => new Promise((next) => requestAnimationFrame(next));
+      // Every picture takes 70 ms.
+      const slow = () => {
+        const until = performance.now() + 70;
+        while (performance.now() < until);
+        requestAnimationFrame(slow);
+      };
+      requestAnimationFrame(slow);
+      for (let i = 0; i < 5; i += 1) await frame();
+      /** Does something, and follows the shift picture by picture until it has stood still for a second. */
+      const follow = async (act) => {
+        const seen = [];
+        const start = performance.now();
+        act();
+        let last = -1;
+        let moved = start;
+        while (performance.now() < moved + 1000) {
+          await frame();
+          const pan = Number.parseFloat(phone.style.getPropertyValue("--phone-sim-pan")) || 0;
+          if (pan !== last) {
+            moved = performance.now();
+            seen.push(Math.round(pan));
+          }
+          last = pan;
+        }
+        const { top } = keyboard.root.getBoundingClientRect();
+        const { bottom } = doc.getElementById("line").getBoundingClientRect();
+        return {
+          seen,
+          took: Math.round(moved - start),
+          above: top - iframe.getBoundingClientRect().top - bottom,
+          says: doc.documentElement.style.getPropertyValue("--phone-sim-keyboard-height"),
+          pan: phone.style.getPropertyValue("--phone-sim-pan"),
+          shown: getComputedStyle(keyboard.root).visibility,
+        };
+      };
+      return [await follow(() => doc.getElementById("line").focus()), await follow(() => doc.activeElement.blur())];
+    });
+    ok("a few pictures are all there is", up.seen.length < 15 && down.seen.length < 15, [up, down]);
+    ok("the push comes to its end all the same", near(up.above, 26, 1.5) && up.says === "272px" && up.shown === "visible", up);
+    ok("and so does the way back, down to the last px", down.pan === "" && down.says === "" && down.shown === "hidden", down);
+    ok("in the time it has, and a picture or two", up.took < 900 && down.took < 900, [up, down]);
+    await done(page);
+  },
+
   async "the slide"() {
     const page = await open("view=talk");
     const frames = await page.evaluate(async () => {
@@ -732,8 +844,9 @@ const CHECKS = {
     });
     const goal = frames.at(-1)[1];
     const parts = frames.map(([slide, pan]) => [slide, pan / goal]);
-    const between = parts.filter(([, pan]) => pan > 0.05 && pan < 0.95);
-    ok("the page moves with the keys, picture by picture", between.length >= 3 && between.every(([slide, pan]) => near(slide, pan, 0.12)), parts.slice(0, 14).map((p) => p.map((v) => v.toFixed(2)).join("/")));
+    // The browser may begin one of the two movements a picture before the other.
+    const apart = parts.filter(([, pan], i) => pan > 0.05 && pan < 0.95 && (pan < (parts[i - 1] ?? [0])[0] - 0.05 || pan > (parts[i + 1] ?? [1])[0] + 0.05));
+    ok("the page moves with the keys, picture by picture", parts.filter(([, pan]) => pan > 0.05 && pan < 0.95).length >= 3 && apart.length === 0,parts.slice(0, 14).map((p) => p.map((v) => v.toFixed(2)).join("/")));
     await done(page);
   },
 
