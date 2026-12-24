@@ -36,7 +36,7 @@ const squeezeCss = (css) =>
     .replace(/="([a-z][a-z-]*)"\]/g, "=$1]")
     .replace(/(?<![\w.])0\.(?=\d)/g, ".")
     .trim();
-for (const [from, to] of [["styles.css", "styles.css"], ["3d/3d.css", "3d.css"], ["controls/controls.css", "controls.css"], ["keyboard/keyboard.css", "keyboard.css"]])writeFileSync(join(dist, to), `${squeezeCss(readFileSync(join(root, "src", from), "utf8"))}\n`);
+for (const [from, to] of [["styles.css", "styles.css"], ["3d/3d.css", "3d.css"], ["controls/controls.css", "controls.css"], ["keyboard/keyboard.css", "keyboard.css"]]) writeFileSync(join(dist, to), `${squeezeCss(readFileSync(join(root, "src", from), "utf8"))}\n`);
 
 /** GLSL without comments and needless spaces; `#version` keeps its line. */
 const squeezeGlsl = (glsl) =>

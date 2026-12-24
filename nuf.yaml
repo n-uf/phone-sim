@@ -23,6 +23,11 @@
 #   - `browser-3d-<engine>`, and the same with `-edges`, `-lines`, `-hands` and `-torch` (19m each): the 3D body's spec
 #     (playground/scripts/phone-3d-spec.mjs) in Chromium or Firefox, in parts that run side by side, because such a machine
 #     draws in software.
+#   - `touch-chromium` (18m), `touch-firefox` (19m): the finger against real touch, in one engine each.
+#   - `controls-chromium-1`, `controls-chromium-2` (18m), `controls-firefox` (17m): the browser spec of ./controls, and with
+#     `controls-faults-1`, `controls-faults-2` (18m) the faults it has to notice.
+#   - `keyboard-chromium` (18m), `keyboard-firefox` (17m): the spec of ./bridge and ./keyboard, and with `keyboard-faults`
+#     (18m), `keyboard-faults-firefox` (17m) the faults it has to notice.
 version: 1
 
 ceilings: { total: 19m }
@@ -274,3 +279,48 @@ checks:
     - build
     - get-firefox
     - { name: 3d-firefox-torch, run: [sh, -c, 'cd playground && VERBOSE=1 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" xvfb-run -a -s "-screen 0 2560x1440x24" node scripts/phone-3d-spec.mjs --engine firefox --torch'], timeout: 12m, proving: true }
+
+  # The finger of ./touch against real touch. Real touch is measured in Chromium in both sets, so the Firefox set brings
+  # both browsers. WebKit runs on a Mac.
+  touch-chromium:
+    - install
+    - { name: touch-chromium, run: [sh, -c, "pnpm build && node playground/scripts/touch-compare.mjs --browser chromium"], timeout: 15m, proving: true }
+  touch-firefox:
+    - install
+    - { name: get-browsers, run: [sh, -c, 'PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" pnpm --filter phone-sim-playground exec playwright-core install chromium-headless-shell firefox'], timeout: 3m, proving: false }
+    - { name: touch-firefox, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && xvfb-run -a -s "-screen 0 1280x1024x24" node playground/scripts/touch-compare.mjs --browser firefox'], timeout: 13m, proving: true }
+
+  # The controls. Without a graphics card Chromium takes several times as long over each picture of the 3D phone, so the
+  # spec's sections run in two halves. The fault sets run it against a library broken in one place at a time.
+  controls-chromium-1:
+    - install
+    - { name: controls-1, run: [sh, -c, "pnpm build && cd playground && node scripts/controls-spec.mjs --only size,boxes,keys,drags,slant"], timeout: 15m, proving: true }
+  controls-chromium-2:
+    - install
+    - { name: controls-2, run: [sh, -c, "pnpm build && cd playground && node scripts/controls-spec.mjs --only feel,light,models,fonts,rtl,touch,rest,media,end"], timeout: 15m, proving: true }
+  controls-firefox:
+    - install
+    - get-firefox
+    - { name: controls-in-firefox, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && xvfb-run -a -s "-screen 0 1440x1024x24" node scripts/controls-spec.mjs --engine firefox'], timeout: 12m, proving: true }
+  controls-faults-1:
+    - install
+    - { name: controls-faults-1, run: [sh, -c, "pnpm build && cd playground && node scripts/controls-spec.mjs --faults --only size,boxes,keys,drags,slant"], timeout: 15m, proving: true }
+  controls-faults-2:
+    - install
+    - { name: controls-faults-2, run: [sh, -c, "pnpm build && cd playground && node scripts/controls-spec.mjs --faults --only feel,light,models,fonts,rtl,touch,rest,media,end"], timeout: 15m, proving: true }
+
+  # The page in the phone and its keyboard.
+  keyboard-chromium:
+    - install
+    - { name: keyboard-in-chromium, run: [sh, -c, "pnpm build && cd playground && VERBOSE=1 node scripts/keyboard-spec.mjs --engine chromium"], timeout: 15m, proving: true }
+  keyboard-faults:
+    - install
+    - { name: keyboard-faults, run: [sh, -c, "pnpm build && cd playground && node scripts/keyboard-spec.mjs --engine chromium --faults"], timeout: 15m, proving: true }
+  keyboard-firefox:
+    - install
+    - get-firefox
+    - { name: keyboard-in-firefox, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && VERBOSE=1 xvfb-run -a -s "-screen 0 1280x1024x24" node scripts/keyboard-spec.mjs --engine firefox'], timeout: 12m, proving: true }
+  keyboard-faults-firefox:
+    - install
+    - get-firefox
+    - { name: keyboard-faults-in-firefox, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && xvfb-run -a -s "-screen 0 1280x1024x24" node scripts/keyboard-spec.mjs --engine firefox --faults'], timeout: 12m, proving: true }
