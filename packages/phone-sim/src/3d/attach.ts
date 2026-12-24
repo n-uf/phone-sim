@@ -319,11 +319,24 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   };
 
   const listeners = new Set<{ readonly run: (state: Phone3DState) => void }>();
-  /** Tells whoever listens how the phone is now. */
+  /** Set while the weight changes: then a listener hears of it when all is done, not in the middle. */
+  let hushed = false;
+  let owed = false;
+  /** Tells whoever listens how the phone is now. An error of one of them is the page's, and nobody else's. */
   const report = (): void => {
+    owed = hushed;
+    if (hushed) return;
     const is = state();
-    given.onFrame?.(is);
-    for (const { run } of listeners) run(is);
+    const tell = (run: Phone3DOptions["onFrame"]): void => {
+      try {
+        run?.(is);
+      } catch (error) {
+        if (typeof reportError === "function") reportError(error);
+        else setTimeout(() => { throw error; });
+      }
+    };
+    tell(given.onFrame);
+    for (const { run } of listeners) tell(run);
   };
   const fire = (name: string, detail: unknown): boolean => frame.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
   /** The shape the page was told last. */
@@ -862,6 +875,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     if (said("") !== "inactive") frame.setAttribute("data-phone-sim-weight", next);
     if (next === "light") entering = false;
     faced = next === "light" && given.weight === "light";
+    hushed = true;
     shows(fades);
     clearPapers();
     wall?.el.remove();
@@ -885,6 +899,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       if (changed && sized() && said("") !== "inactive") tellShape();
     }
     say();
+    hushed = false;
+    if (owed && !gone) report();
   };
   onContext = settle;
 
