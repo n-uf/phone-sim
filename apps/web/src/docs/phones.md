@@ -14,6 +14,8 @@ Pick one of nine phones, turn it on its side, change its colors, or describe a p
 | `iphone-air` | 420 × 912 | island | on |
 | `iphone-duo` | 890 × 626 | none when open | on |
 
+These are the sizes of the screens: a browser on the phone gives a page less room, because its own bars take some of it, most of all on the closed foldable.
+
 The size includes the frame's thin border. With a `finish`, which draws the phone's metal body, the frame is wider and taller than that, by 16 pixels on each side on most phones. The last column is the default, and `homeIndicator` changes it.
 
 `iphone-duo` folds. `fold` is its angle: 180, the default, is open, 90 is half folded, and 0 is closed. Every other phone ignores it.
