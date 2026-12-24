@@ -1,7 +1,7 @@
 // The site's fixed pages: the texts search shows, the home page's FAQ, the docs list, and the changes made to rendered
 // markdown (src/lib/html.mjs).
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { externalLinks, headingLinks, pageHtml, scrollTables, splitLead } from "../src/lib/html.mjs";
 import { HOME_DESCRIPTION, HOME_FAQ, HOME_TITLE } from "../src/lib/home.mjs";
@@ -9,6 +9,8 @@ import { article, faqPage } from "../src/lib/jsonld.mjs";
 import { ASSET_VERSION, DOCS, OG_IMAGE, SECTIONS, SITE } from "../src/lib/site.mjs";
 
 const file = (path) => new URL(path, import.meta.url);
+/** The library as npm has it (`phone-sim-released` in package.json). */
+const released = JSON.parse(readFileSync(file("../node_modules/phone-sim-released/package.json"), "utf8"));
 
 test("titles fit in 60 characters, descriptions take 120 to 155, and none repeats", () => {
   const useCases = SECTIONS.find(({ dir }) => dir === "use-cases");
@@ -42,8 +44,19 @@ test("the frameworks page has its five sections as headings, and the install pag
   const headings = [...readFileSync(file("../src/docs/frameworks.md"), "utf8").matchAll(/^## (.+)$/gm)].map((m) => m[1]);
   assert.deepEqual(headings, ["HTML", "React", "Vue", "Svelte", "Astro"]);
   const install = readFileSync(file("../src/docs/install.md"), "utf8");
-  const library = JSON.parse(readFileSync(file("../../../packages/phone-sim/package.json"), "utf8"));
-  for (const subpath of Object.keys(library.exports)) assert.ok(install.includes(`| \`${library.name}${subpath.slice(1)}\` |`), subpath);
+  for (const subpath of Object.keys(released.exports)) assert.ok(install.includes(`| \`${released.name}${subpath.slice(1)}\` |`), subpath);
+});
+
+test("the pages speak of what one gets from npm: no import that isn't released, and a release that is no older than it must be", () => {
+  const texts = ["docs", "content"].flatMap((folder) => readdirSync(file(`../src/${folder}`), { recursive: true }).filter((name) => name.endsWith(".md")).map((name) => [name, readFileSync(file(`../src/${folder}/${name}`), "utf8")]));
+  assert.ok(texts.length >= 8);
+  for (const [name, text] of texts) {
+    for (const [, subpath] of text.matchAll(/@n-uf\/phone-sim((?:\/[\w.-]+)*)/g)) assert.ok(`.${subpath}` in released.exports, `${name}: ${subpath}`);
+  }
+  // The sizes are measured from this release too (src/lib/sizes.mjs). It can be behind the library here, never ahead.
+  const [ours, theirs] = [JSON.parse(readFileSync(file("../../../packages/phone-sim/package.json"), "utf8")), released].map(({ version }) => version.split(".").map(Number));
+  assert.ok(theirs.every(Number.isInteger));
+  assert.ok(ours[0] * 1e6 + ours[1] * 1e4 + ours[2] >= theirs[0] * 1e6 + theirs[1] * 1e4 + theirs[2]);
 });
 
 test("the icons and the share image are built files with one version", () => {

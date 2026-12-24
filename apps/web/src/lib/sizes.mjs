@@ -1,13 +1,15 @@
 // What a page pays for each part of the library, measured when the site is built, so no page ever states a size by hand.
-// Each entry is bundled and minified as an app's build does it, its stylesheet is added, and both are gzipped: the same
-// sums as the package's own check (packages/phone-sim/scripts/check-dist.mjs).
+// Measured is what one gets from npm: the release that package.json names as `phone-sim-released`, not the library of this
+// repository, which may be ahead of it. After a release, raise it there. Each entry is bundled and minified as an app's
+// build does it, its stylesheet is added, and both are gzipped: the same sums as the package's own check
+// (packages/phone-sim/scripts/check-dist.mjs).
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build } from "vite";
 
-const dist = dirname(fileURLToPath(import.meta.resolve("@n-uf/phone-sim")));
+const dist = dirname(fileURLToPath(import.meta.resolve("phone-sim-released")));
 
 /** @type {Record<string, { entry: string, sheet?: string }>} */
 const PARTS = {
