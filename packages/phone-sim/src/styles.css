@@ -123,9 +123,9 @@
   border-color: #0d0d0dfe;
   border-image: var(--phone-sim-body) var(--phone-sim-slice) / calc(var(--phone-sim-slice) * 1px) / 3px;
   border-radius: var(--phone-sim-curve);
-  /* Over the metal, unseen: black while a finish comes or goes. 3px wider, as far as the picture moves with the buttons. */
-  outline: calc(var(--phone-sim-metal-width) + 3px) solid #0d0d0d00;
-  outline-offset: calc(-3px - var(--phone-sim-metal-width));
+  /* Over the band, unseen: black while a finish comes or goes, and while the body gets another shape. */
+  outline: var(--phone-sim-bezel) solid #0d0d0d00;
+  outline-offset: calc(-1 * var(--phone-sim-bezel));
   /*
    * The first one is never seen: it loads a new picture at once, before the border turns to it half-way (Firefox). Its box
    * is the glass's: Chrome and Safari hold the clip of all of them only if the first one's changes.
@@ -390,10 +390,11 @@
     --_dark: calc(var(--_time) * 0.4) step-end;
     --_frame:
       width var(--_move), height var(--_move), margin var(--_move), padding calc(var(--_time) * 2 / 3) var(--_ease) calc(var(--_time) / 3), transform var(--_move),
-      border-width var(--_move), border-radius var(--_move), corner-shape var(--_move), border-color var(--_edge);
+      border-width var(--_move), border-radius var(--_swift, var(--_move)), corner-shape var(--_move), border-color var(--_edge), outline-width var(--_move),
+      outline-offset var(--_move);
     transition:
       var(--_frame), background var(--_hold), background-color var(--_metal, 0s), border-image var(--_dark), border-image-outset calc(var(--_time) / 5) linear calc(var(--_time) / 5),
-      outline-width var(--_dark), outline-offset var(--_dark), outline-color calc(var(--_time) / 3) linear;
+      outline-color calc(var(--_time) / 3) linear;
     transition-behavior: allow-discrete;
   }
 
@@ -414,15 +415,28 @@
 
   /*
    * A new one, the other way round: the glass turns opaque and a black band opens, half-way it gets its picture, the buttons
-   * come out, and the metal lights up. From one phone to the next the corners change around the moment the picture does, or
-   * bare metal would show beside the old one's.
+   * come out, and the metal lights up.
    */
   [data-phone-sim-drawn]:where([data-phone-sim-finish]) {
     transition:
-      var(--_frame), border-radius calc(var(--_time) / 5) linear calc(var(--_time) * 0.4), color var(--_move), background-color var(--_time) linear, border-image var(--_time) linear,
-      border-image-outset calc(var(--_time) / 5) linear calc(var(--_time) / 2), outline-width var(--_dark), outline-color calc(var(--_time) / 2) linear calc(var(--_time) / 2), --phone-sim-screen calc(var(--_time) / 4) linear,
+      var(--_frame), color var(--_move), background-color var(--_time) linear, background-size var(--_late, 0s), border-image var(--_swift, var(--_time) linear),
+      border-image-outset calc(var(--_time) / 5) linear calc(var(--_time) / 2), outline-color calc(var(--_time) / 2) linear calc(var(--_time) / 2), --phone-sim-screen calc(var(--_time) / 4) linear,
       --phone-sim-presence calc(var(--_time) / 4) linear calc(var(--_time) / 4);
     transition-behavior: allow-discrete;
+  }
+
+  /*
+   * A body that gets other corners (another phone, a fold): the band goes dark, its corners and its picture change under the
+   * black, half-way, and the metal comes back. The client marks it, `a` and `b` in turn.
+   */
+  [data-phone-sim-reshaped] {
+    --_swift: calc(var(--_time) / 5) linear calc(var(--_time) * 0.4);
+    --_late: 0s linear calc(var(--_time) / 2);
+    animation: phone-sim-dim-a var(--_time) linear;
+  }
+
+  [data-phone-sim-reshaped="b"] {
+    animation-name: phone-sim-dim-b;
   }
 
   [data-phone-sim-drawn] > :is([data-phone-sim-status-bar], [data-phone-sim-cutout]),
@@ -472,6 +486,20 @@
   59.1%,
   60% {
     box-shadow: inset 0 0 0 100vmax var(--phone-sim-bg, var(--_paper));
+  }
+}
+
+@keyframes phone-sim-dim-a {
+  38%,
+  62% {
+    outline-color: #0d0d0d;
+  }
+}
+
+@keyframes phone-sim-dim-b {
+  38%,
+  62% {
+    outline-color: #0d0d0d;
   }
 }
 

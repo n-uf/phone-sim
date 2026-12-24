@@ -185,6 +185,28 @@ describe("the root says what is drawn", () => {
     expect(mark()).toBe(false);
   });
 
+  it("marks each change that gives a body in a finish other corners, and nothing else", () => {
+    const el = mountElement();
+    const mark = () => el.getAttribute("data-phone-sim-reshaped");
+    el.preset = "iphone-duo";
+    el.finish = "black";
+    expect(mark()).toBeNull();
+    el.fold = 0;
+    expect(mark()).toBe("a");
+    el.time = "10:10";
+    expect(mark()).toBe("a");
+    el.preset = "android";
+    expect(mark()).toBe("b");
+    // A turn of a phone with four like corners, and another finish, are no other shape.
+    el.orientation = "landscape";
+    expect(mark()).toBeNull();
+    el.finish = "silver";
+    expect(mark()).toBeNull();
+    el.preset = "iphone-duo";
+    el.finish = undefined;
+    expect(mark()).toBeNull();
+  });
+
   it("a listener that changes the frame has the last word", () => {
     const el = mountElement();
     el.addEventListener("phone-sim-change", () => {
