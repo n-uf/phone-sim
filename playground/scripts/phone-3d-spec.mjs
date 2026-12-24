@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Browser spec of @n-uf/phone-sim/3d, with a real mouse on playground/3d.html.
 //
-//   node scripts/phone-3d-spec.mjs [--url http://localhost:5173] [--engine chromium|firefox|webkit] [--edges | --torch]
+//   node scripts/phone-3d-spec.mjs [--url http://localhost:5173] [--engine chromium|firefox|webkit] [--edges | --torch | --body]
 //
-// `--edges` runs only what phone-3d-edges.mjs holds, `--torch` only phone-3d-torch.mjs.
+// `--edges` runs only what phone-3d-edges.mjs holds, `--torch` only phone-3d-torch.mjs, `--body` only what is here.
 //
 // Without --url it starts the playground's Vite dev server on a free port and stops it at the end. PW names another
 // Playwright package folder. What it checks: the page lies where the light frame had it, stays clickable at every angle,
@@ -94,10 +94,10 @@ const finish = async () => {
   process.exit(failed === 0 ? 0 : 1);
 };
 
-if (!process.argv.includes("--torch")) await edges({ open, ok, near, turn, done });
-if (process.argv.includes("--edges")) await finish();
-await torch({ open, ok, near, turn, done });
-if (process.argv.includes("--torch")) await finish();
+const only = ["--edges", "--torch", "--body"].find((part) => process.argv.includes(part));
+if (only === undefined || only === "--edges") await edges({ open, ok, near, turn, done });
+if (only === undefined || only === "--torch") await torch({ open, ok, near, turn, done });
+if (only === "--edges" || only === "--torch") await finish();
 
 { // the page is where the light frame had it
   const light = await open("light&clean&hold=front");
