@@ -56,6 +56,8 @@ const servers = [serve(false), serve(true), stranger];
 const [SITE, BARE, STRANGER] = [await listen(servers[0]), await listen(servers[1]), await listen(servers[2])];
 const ROUTES = [...readFileSync(join(dist, "sitemap-0.xml"), "utf8").matchAll(/<loc>https:\/\/[^/]+([^<]*)<\/loc>/g)].map((m) => m[1]);
 
+/** The file with the 3D part, however it is asked for. */
+const PART = /\/phone-3d\.[^/]*\.js/;
 /** Chromium's way to WebGL2: the graphics card on a Mac, its own software drawing on a machine without one. */
 const GPU = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 
@@ -119,18 +121,19 @@ for (const engine of list("ENGINES", "chromium")) {
     const errors = [];
     /**
      * Firefox's own word about its fade from page to page, where it calls the window hidden: the page is there all the same.
-     * That the window is a hidden one each page says at its start, in a word of the console that no page of the site uses. It
-     * is noted for good: the message comes while one page goes to the next, when neither says so any more.
+     * Whether the window is a hidden one each page says at its start, in a word of the console that no page of the site uses.
+     * The message comes while one page goes to the next, so it counts for a way that a hidden page is at either end of.
      */
     const OWN = /^(\[JavaScript Error: ")?(InvalidStateError: )?Skipped ViewTransition due to document being hidden("\])?$/;
-    let hidden = false;
-    const heard = (text) => (engine === "firefox" && hidden && OWN.test(text)) || errors.push(text);
+    /** The page one comes from, and the one that is there. */
+    let hidden = [false, false];
+    const heard = (text) => (engine === "firefox" && hidden.includes(true) && OWN.test(text)) || errors.push(text);
     page.on("pageerror", (error) => heard(error.message));
     page.on("console", (message) => {
-      if (message.type() === "debug" && message.text() === "a hidden window") hidden = true;
+      if (message.type() === "debug" && /^a (hidden|visible) window$/.test(message.text())) hidden = [hidden[1], message.text() === "a hidden window"];
       else if (message.type() === "error") heard(message.text());
     });
-    if (engine === "firefox" && options.javaScriptEnabled !== false) await page.addInitScript(() => { if (window === window.top && document.hidden) console.debug("a hidden window"); });
+    if (engine === "firefox" && options.javaScriptEnabled !== false) await page.addInitScript(() => { if (window === window.top) console.debug(`a ${document.hidden ? "hidden" : "visible"} window`); });
     if (options.javaScriptEnabled !== false) await page.addInitScript(counting);
     await before(page);
     /** Waits for something to come to its end: a slow machine gets more time for it. */
@@ -148,12 +151,13 @@ for (const engine of list("ENGINES", "chromium")) {
       }
     };
     /**
-     * Until nothing asks for another picture and none is on its way, which a slow computer takes longer to come to. Says
-     * whether it came to that.
+     * Until nothing asks for another picture and none is on its way, which a slow computer takes longer to come to. A page
+     * that never comes to rest fails here, wherever it is waited for.
      */
     const quiet = async () => {
       const owed = () => page.evaluate(() => window.owed.size + (document.querySelector("#phone iframe")?.contentWindow?.owed?.size ?? 0));
       for (let i = 0; i < 40; i += 1) if ((await busy(250)).every((n) => n === 0) && (await owed()) === 0) return true;
+      say("the page comes to rest", false, [new URL(page.url()).pathname, await busy(250), await owed()]);
       return false;
     };
     /** It comes to rest in some seconds, and stays there. */
@@ -838,8 +842,6 @@ for (const engine of list("ENGINES", "chromium")) {
       await context.close();
     }
 
-    /** The file with the 3D part, however it is asked for. */
-    const PART = /\/phone-3d\.[^/]*\.js/;
     // The file with the 3D part is lost once, and lost for good until it is wished for again.
     if (slow) {
       const { context, page, pause, beat, draw, shot, ready, seen } = await visit();
@@ -1330,6 +1332,131 @@ for (const engine of list("ENGINES", "chromium")) {
       await page.locator('.dp-ways label').first().click();
       await pause(700);
       say("one of the two is on the glass, the one that is chosen", first === "hidden,visible" && (await shown()) === "visible,hidden", [first, await shown()]);
+      await context.close();
+    }
+
+    // One window that gets another size: from a phone's to a desktop's and back, in the same document.
+    for (const path of [REACT, PREVIEW]) {
+      const { context, page, errors, pause } = await visit({ width: 390, height: 844 });
+      await page.goto(SITE + path);
+      await page.locator(".dp").scrollIntoViewIfNeeded();
+      await pause(1200);
+      const got = [];
+      for (const [width, height, solid] of [[900, 800, false], [1440, 900, true], [390, 844, false], [1440, 900, true]]) {
+        await page.setViewportSize({ width, height });
+        if (width > 600) await there(page, solid).catch(() => {}); // what is there is said below
+        await pause(1700);
+        const { state, weight, chrome, bodies } = await look(page);
+        got.push(`${width}: ${width > 600 ? `${state} ${weight} ${chrome} ${bodies}` : `${chrome} ${bodies}`}`);
+      }
+      say(`${path}: a small window made large has the phone, and made small again the app alone`, got.join() === "900: active light 2 0,1440: active 3d 2 1,390: 0 0,1440: active 3d 2 1" && errors.length === 0, [got, errors]);
+      await context.close();
+    }
+
+    // By keys: one never stands on something that isn't to be seen.
+    {
+      const { context, page, pause, quiet } = await visit();
+      await page.goto(SITE + REACT);
+      await there(page, true);
+      await pause(1700);
+      await quiet();
+      const tab = engine === "webkit" ? "Alt+Tab" : "Tab";
+      const back = engine === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab";
+      const on = () => page.evaluate(() => { const e = document.activeElement; let clear = 1; for (let p = e; p; p = p.parentElement) clear *= Number(getComputedStyle(p).opacity); return [e.ariaLabel ?? e.textContent.trim().slice(0, 20), clear > 0.05 && getComputedStyle(e).visibility === "visible"]; });
+      const slider = page.locator('.dp [data-phone-sim-control="ring"] [role="slider"]');
+      const radio = (n) => page.locator('.dp-switch [role="radio"]').nth(n);
+      await radio(0).focus();
+      await page.keyboard.press(back);
+      const reached = (await on())[0];
+      // The frame goes while the ring has the focus.
+      await slider.focus();
+      await radio(1).evaluate((e) => e.click());
+      await page.waitForFunction(() => document.querySelector(".dp [data-phone-sim]").dataset.phoneSim === "inactive", undefined, { timeout: 20000 });
+      await pause(700);
+      const kept = await on();
+      const ways = [];
+      for (const key of [back, back, tab, tab, tab]) { await page.keyboard.press(key); await pause(60); ways.push(await on()); }
+      say("the ring is reached by keys while it is there, and never while it isn't", reached === "Turn the phone" && kept[1] && kept[0] === "No frame" && ways.every(([name, clear]) => clear && name !== "Turn the phone"), [reached, kept, ways]);
+      await context.close();
+    }
+
+    // The 3D file: only for a phone in sight, also once the page has nothing else to do.
+    {
+      const { context, page, pause, beat } = await visit({}, (p) => p.addInitScript(() => { window.requestIdleCallback = (run) => setTimeout(run, 1500); }));
+      let asked = 0;
+      page.on("request", (request) => (asked += PART.test(request.url()) ? 1 : 0));
+      await page.goto(SITE + REACT);
+      await page.waitForSelector(".dp[data-ready]");
+      await beat(150);
+      await page.evaluate(() => { document.querySelector(".dp").style.transform = "translateY(4000px)"; });
+      await pause(3000);
+      const early = asked;
+      await page.evaluate(() => { document.querySelector(".dp").style.transform = ""; });
+      const comes = await page.waitForFunction(() => document.querySelector(".dp [data-phone-sim]").dataset.phoneSimWeight === "3d", undefined, { timeout: 20000 }).then(() => true, () => false);
+      say("a phone that is out of sight by the time doesn't load its 3D part, and gets it in sight again", early === 0 && comes, [early, comes]);
+      await context.close();
+    }
+
+    // The frame taken away and brought back while the 3D file is on its way, and when it doesn't come.
+    for (const comes of [true, false]) {
+      const { context, page, errors, pause, beat } = await visit();
+      let open = false;
+      await page.route(PART, async (route) => {
+        while (!open) await new Promise((ready) => setTimeout(ready, 50));
+        return (comes ? route.continue() : route.abort()).catch(() => {});
+      });
+      const asks = page.waitForRequest(PART);
+      await page.goto(SITE + REACT);
+      await asks;
+      const flip = page.locator('.dp-switch [role="radio"]');
+      for (const ms of [0, 120, 400, 60]) { await flip.nth(1).click(); await beat(ms); await flip.nth(0).click(); await beat(ms); }
+      open = true;
+      if (comes) await there(page, true);
+      await pause(3500);
+      const end = await look(page);
+      // What a file that doesn't come writes into the console is the browser's.
+      const ours = errors.filter((text) => !/Failed to load resource|phone-3d|Load failed|due to access control/i.test(text));
+      say(`changed quickly while the 3D part ${comes ? "is on its way" : "fails to load"}, the phone is there as it can be`, end.state === "active" && end.chrome === 2 && end.weight === (comes ? "3d" : "light") && end.bodies === (comes ? 1 : 0) && ours.length === 0, [end, ours]);
+      await context.close();
+    }
+
+    // Another finish, picked in the Mobile view: the page in the iframe has it too, and is the same one.
+    {
+      const { context, page, pause } = await visit();
+      await page.goto(SITE + PREVIEW);
+      await there(page, true);
+      await page.waitForFunction(() => document.querySelector(".framed").contentDocument?.querySelector(".media-card") != null);
+      await page.evaluate(() => { document.querySelector(".framed").contentWindow.stillHere = true; });
+      const view = page.locator('#view [role="radio"]');
+      await view.nth(1).click();
+      await page.waitForFunction(() => document.documentElement.dataset.view === "mobile" && document.documentElement.dataset.moving === undefined, undefined, { timeout: 15000 });
+      await page.locator('.dot[data-finish="sage"]').click();
+      await pause(500);
+      await view.nth(0).click();
+      await there(page, true);
+      await pause(900);
+      const colours = await page.evaluate(() => { const w = document.querySelector(".framed").contentWindow; const lit = (d) => { const e = d.createElement("i"); e.style.color = "var(--strong)"; d.body.append(e); const painted = d.defaultView.getComputedStyle(e).color; e.remove(); return painted; }; return [document.documentElement.dataset.colour, w.document.documentElement.dataset.colour, lit(document) === lit(w.document), w.stillHere === true]; });
+      say("a finish picked in the Mobile view is the iframe's too, without loading it again", colours.join() === "sage,sage,true,true", colours);
+      await context.close();
+    }
+
+    // For those who hear the page.
+    {
+      const { context, page, pause } = await visit();
+      await page.goto(SITE + PREVIEW);
+      const heard = [];
+      for (const n of [0, 1]) {
+        await page.locator(".dp-ways label").nth(n).click();
+        await pause(500);
+        heard.push(await page.evaluate(() => [...document.querySelectorAll(".sees span")].filter((e) => getComputedStyle(e).visibility === "visible").map((e) => e.className).join()));
+      }
+      const headings = [];
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(`${SITE}/examples/media-demo/`);
+        headings.push(await page.getByRole("heading", { level: 1 }).allTextContents());
+      }
+      say("only the sentence of the chosen way is heard, and the little page has its heading at every width", heard.join("|") === "of-direct|of-iframe" && headings.join("|") === "Harbor walk|Harbor walk", [heard, headings]);
       await context.close();
     }
 
