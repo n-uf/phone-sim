@@ -52,6 +52,43 @@ const NAMES: Readonly<Record<string, string>> = { front: "Front", angle: "Uprigh
 const itemsOf = (preset: string, weight: "light" | "3d" = "3d"): PostureItem[] => posturesFor(preset, weight).map((posture) => ({ ...posture, label: NAMES[posture.id] ?? posture.id }));
 const radios = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>("[role=radio]")];
 
+describe("an arrow key on a phone that something else has brought back", () => {
+  const near = (): HTMLElement => document.querySelector<HTMLElement>("[role=slider]")!;
+  const sent = (): string[] => phone.log.splice(0).filter((line) => line.startsWith("letGo"));
+  const start = { yaw: 0, pitch: 0 };
+  it.each<[string, "yaw" | "pitch", number, () => Control<never>]>([
+    ["ringGrip", "yaw", 15, () => ringGrip(frame, phone, { label: "Turn", words: { front: "Front", side: "Side", back: "Back" } })],
+    ["tiltArc", "pitch", 5, () => tiltArc(host, phone, { label: "Tilt" })],
+  ])("%s goes one step from where it is, after a posture and after a drag", (_name, axis, step, make) => {
+    keep(make());
+    press(near(), "ArrowRight");
+    expect([sent(), phone.state[axis]]).toEqual([[`letGo ${axis} 0 ${step}`], step]);
+    // A posture brings it back: on the way, and at rest.
+    phone.put({ [axis]: step / 2, moving: true });
+    phone.put({ ...start, moving: false });
+    press(near(), "ArrowRight");
+    expect(sent()).toEqual([`letGo ${axis} 0 ${step}`]);
+    // So does one that is there at once, as with less motion.
+    phone.put(start);
+    press(near(), "ArrowRight");
+    expect(sent()).toEqual([`letGo ${axis} 0 ${step}`]);
+    // Taken away before it got there.
+    phone.put(start);
+    phone.slow = true;
+    press(near(), "ArrowRight");
+    phone.slow = false;
+    phone.put({ [axis]: step / 2, moving: true });
+    phone.put({ ...start, moving: false });
+    press(near(), "ArrowRight");
+    expect(sent()).toEqual([`letGo ${axis} 0 ${step}`, `letGo ${axis} 0 ${step}`]);
+    // By a hand on the phone itself.
+    phone.put({ [axis]: -step / 2, moving: false });
+    phone.put({ ...start, moving: false });
+    press(near(), "ArrowLeft");
+    expect(sent()).toEqual([`letGo ${axis} 0 ${-step}`]);
+  });
+});
+
 describe("posturePicker", () => {
   const picked = vi.fn();
   beforeEach(() => picked.mockClear());
