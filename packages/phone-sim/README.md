@@ -227,7 +227,8 @@ takes, and the status bar's height while it is shown. These lines are right in t
 ```
 
 `--phone-sim-safe-left` and `-right` do the same on its side. With `"contain"` the frame pads the page itself and all four
-are `0px`.
+are `0px`. The insets are drawn to be realistic; they are not Apple's figures. On a phone, a page reads
+`env(safe-area-inset-*)`, as above.
 
 A colour picker needs nothing but the catalogue: `PHONE_FINISHES` from `@n-uf/phone-sim` is a list of
 `{ id, label, metal, back }`.
