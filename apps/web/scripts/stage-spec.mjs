@@ -558,6 +558,7 @@ for (const engine of list("ENGINES", "chromium")) {
         await beat(50);
         await page.mouse.up();
         await pause(900);
+        await quiet(); // the soft light goes by the pictures, and takes a slow machine longer
       };
       const name = calm ? "torch, less motion" : "torch";
       await back();
@@ -568,12 +569,12 @@ for (const engine of list("ENGINES", "chromium")) {
         await pause(1200);
         await quiet(); // a slow machine may still draw the blink of the search
         const dark = (await record(at, 50))[0];
-        // A blink is some 90 ms long: it takes a machine that draws more often than that to see three of them.
-        const rate = await page.evaluate(() => new Promise((ready) => { let n = 0; const from = performance.now(); const next = (now) => { n += 1; if (now - from < 1000) requestAnimationFrame(next); else ready((n * 1000) / (now - from)); }; requestAnimationFrame(next); }));
         const watch = record(at, 1600 * PACE); // to its end, which a slow machine comes to later
         await page.mouse.move(at[0], at[1]);
         await page.mouse.move(at[0] + 1, at[1]);
         const seen = await watch;
+        // A blink is some 90 ms long: it takes a machine that draws more often than that, while it blinks, to see three of them.
+        const rate = seen.length / (1.6 * PACE);
         const rise = Math.max(...seen) - dark;
         /** Ups that follow a down: by a third and two thirds of the way, so a wobble is none. */
         let [ups, high] = [0, false];
@@ -599,6 +600,8 @@ for (const engine of list("ENGINES", "chromium")) {
           }, at);
           await act();
           await pause(2200);
+          // Until the light has been as it is for a while.
+          await page.waitForFunction(() => { const now = performance.now(), late = window.lights.filter(([time]) => time > now - 1500).map(([, v]) => v); return late.length > 1 && Math.max(...late) - Math.min(...late) < 0.5; }, undefined, { timeout: 15000 }).catch(() => {});
           return page.evaluate((low) => {
             const all = window.lights;
             window.lights = null;
