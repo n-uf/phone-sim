@@ -1606,6 +1606,21 @@ for (const engine of list("ENGINES", "chromium")) {
       await context.close();
     }
 
+    // The light frame shows the same list on the Duo's right half, from the hinge to the edge of the glass, and only there.
+    {
+      const { context, page, pause } = await visit({ width: 900, height: 800 });
+      await page.goto(SITE + PHONES);
+      await there(page, false);
+      const seen = [];
+      for (const value of ["half", "iphone-duo", "closed", "half", "android"]) {
+        await page.locator(`.dp-words input[value="${value}"]`).evaluate((e) => e.click());
+        await pause(900);
+        seen.push(await page.evaluate(() => { const [p, s] = [".dp [data-phone-sim]", ".dp-second"].map((q) => document.querySelector(q).getBoundingClientRect()); return s.width === 0 ? "none" : Math.abs(s.left - (p.left + p.width / 2)) < 1 && s.right < p.right - 5 && s.right > p.right - 30 && s.top > p.top + 5 && s.bottom < p.bottom - 5 ? "right half" : [p, s].map((r) => [r.left, r.top, r.right, r.bottom].map(Math.round).join(" ")).join("/"); }));
+      }
+      say("in the light frame too, the other half of the Duo has its list while it is half open", seen.join() === "none,right half,none,right half,none", seen);
+      await context.close();
+    }
+
     // The mouse in the app of three pages, on the tilted glass and on the light frame.
     for (const [width, height, solid] of [[1440, 900, true], [900, 800, false]]) {
       const { context, page, errors, pause, beat, quiet } = await visit({ width, height });

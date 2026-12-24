@@ -229,6 +229,12 @@ a:hover {
     padding-inline: 32px;
   }
 
+  /* The switch in the corner hangs a little below the header: what scrolls under it is gone before its line. */
+  :root[data-page="reading"]:not([data-framed]) .site-head::before {
+    inset: 0 0 -24px;
+    background: linear-gradient(var(--site-top) 80px, transparent);
+  }
+
   :root:not([data-framed]) .site-head {
     & .wrap {
       gap: 28px;
