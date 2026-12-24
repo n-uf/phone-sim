@@ -90,6 +90,8 @@ export interface Sample extends Vec {
 const LOOK_BACK = 100;
 /** A finger that rested this long (ms), before it was lifted or between two moves, had stopped there. */
 const REST = 40;
+/** A busy page hears of a moving hand this seldom (ms), or less. */
+const SELDOM = 250;
 /** Speeds (px/ms) under and over which there is no flick, or none faster. */
 const SLOWEST = 0.05;
 const FASTEST = 8;
@@ -101,7 +103,10 @@ export function speedOf(samples: readonly Sample[], now: number): Vec {
   let first = last;
   for (let i = samples.length - 2; i >= 0; i -= 1) {
     const s = samples[i]!;
-    if (last.t - s.t > LOOK_BACK || first.t - s.t > REST) break;
+    const gap = first.t - s.t;
+    // The last move counts from the one before it, late as that may be on a slow page. A hand that had stopped there says so
+    // by itself: it went a short way in a long time.
+    if (first === last ? gap > SELDOM : gap > REST || last.t - s.t > LOOK_BACK) break;
     first = s;
   }
   const dt = last.t - first.t;

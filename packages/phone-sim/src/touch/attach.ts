@@ -396,7 +396,10 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     // The release never reached the page.
     if ((event.buttons & 1) === 0) return lose();
     begin(p);
-    if (press !== p) return;
+    if (press === p) follow(p, event);
+  };
+  /** The finger is where `event` says. */
+  const follow = (p: Press, event: PointerEvent): void => {
     p.last = event;
     const at = inner(event);
     const point = local(event);
@@ -468,6 +471,8 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     const p = press;
     if (p === null || event.pointerId !== p.id || event.button !== 0) return;
     begin(p);
+    // A busy page may hear of the last way the hand went by the release alone.
+    if (press === p && (event.clientX !== p.last.clientX || event.clientY !== p.last.clientY)) follow(p, event);
     if (press !== p) return;
     p.last = event;
     let tap = false;

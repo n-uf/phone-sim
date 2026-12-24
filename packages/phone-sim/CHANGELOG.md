@@ -42,6 +42,8 @@ The finger of `./touch`, after a first use of it in drawing:
   goes later. `toLocal` is needed only for surfaces of your own, and is the stronger where both are there.
 - A surface whose CSS scale changes in the middle of a drag no longer moves its page by that.
 - In Firefox a tap of the finger on a `<label>` reaches its field: a text field gets the focus, a checkbox its tick.
+- A flick keeps its speed on a slow computer. Where the page heard of the mouse less than every 40 ms, there was no flick.
+  And where the button came up further on than the last move had told, that last way counts.
 - `touch-action` counts on a canvas, an image and an SVG that sit in a line. A drag on `<canvas style="touch-action: none">`
   draws, and no longer scrolls the page.
 - Escape gives up any press under way, also one that has not moved: `pointercancel` and `touchcancel`, the key marked as

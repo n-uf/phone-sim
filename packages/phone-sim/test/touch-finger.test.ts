@@ -44,6 +44,30 @@ describe("attachFinger", () => {
     expect(heard).toEqual(["pointerdown touch", "touchstart", "pointerup touch", "touchend", "mousedown", "mouseup", "click touch"]);
   });
 
+  it("goes by where the button came up, when no move told of it before", () => {
+    finger = attachFinger(surface, { spot: false });
+    button.style.setProperty("touch-action", "none");
+    const at: string[] = [];
+    for (const type of ["touchmove", "touchend"]) button.addEventListener(type, (e) => at.push(`${type} ${(e as TouchEvent).changedTouches[0]!.clientY}`));
+    real("pointerdown", { x: 10, y: 10, t: 0 });
+    real("pointermove", { x: 10, y: 50, t: 16 });
+    real("pointerup", { x: 10, y: 90, t: 32 });
+    expect(at).toEqual(["touchmove 50", "touchmove 90", "touchend 90"]);
+    vi.advanceTimersByTime(1);
+    // A page so busy that it hears of nothing but the press and its end: that is a drag, and no tap.
+    at.length = heard.length = 0;
+    real("pointerdown", { x: 10, y: 10, t: 100 });
+    real("pointerup", { x: 10, y: 90, t: 200 });
+    expect(heard).toEqual(["pointerdown touch", "touchstart", "pointermove touch", "touchmove", "pointerup touch", "touchend"]);
+    expect(click(button, 1, 201, true).defaultPrevented).toBe(true);
+    vi.advanceTimersByTime(1);
+    // Where it was already, nothing is added.
+    heard.length = 0;
+    real("pointerdown", { x: 10, y: 10, t: 300 });
+    real("pointerup", { x: 10, y: 10, t: 320 });
+    expect(heard).not.toContain("pointermove touch");
+  });
+
   it("holds the press it makes after a tap back from the browser, and the page sees only what it prevents itself", () => {
     finger = attachFinger(surface, { spot: false });
     const seen: boolean[] = [];

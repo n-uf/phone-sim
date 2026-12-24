@@ -70,7 +70,17 @@ describe("speed at the release", () => {
     expect(speedOf(steady, 160)).toEqual({ x: 0, y: 1 });
     // A slow start says nothing of how fast it ended, nor does what came before a rest.
     expect(speedOf([{ x: 0, y: 0, t: 0 }, { x: 0, y: 0, t: 400 }, { x: 0, y: 60, t: 430 }, { x: 0, y: 120, t: 460 }], 465).y).toBe(2);
-    expect(speedOf([{ x: 0, y: 0, t: 0 }, { x: 0, y: 90, t: 45 }], 50).y).toBe(0);
+    expect(speedOf([{ x: 0, y: 0, t: 0 }, { x: 0, y: 90, t: 60 }, { x: 0, y: 110, t: 70 }], 72).y).toBe(2);
+    expect(speedOf([{ x: 0, y: 0, t: 0 }, { x: 0, y: 90, t: 251 }], 255).y).toBe(0);
+  });
+  it("is the hand's, however seldom a slow page hears of it", () => {
+    for (const every of [8, 16, 33, 45, 65, 90, 130, 240]) {
+      const heard = Array.from({ length: Math.floor(250 / every) + 1 }, (_, i) => ({ x: -1.4 * i * every, y: 0, t: i * every }));
+      expect([every, speedOf(heard, heard.at(-1)!.t + 2).x.toFixed(3)]).toEqual([every, "-1.400"]);
+    }
+  });
+  it("is next to nothing for a hand that stood still and twitched as it let go", () => {
+    expect(speedOf([{ x: 0, y: 0, t: 0 }, { x: 0, y: 200, t: 100 }, { x: 0, y: 203, t: 190 }], 195).y).toBe(0);
   });
   it("is nothing after a rest, for one point, or for a crawl", () => {
     expect(speedOf(steady, 160 + 51)).toEqual({ x: 0, y: 0 });
