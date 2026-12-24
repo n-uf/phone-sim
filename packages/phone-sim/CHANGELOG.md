@@ -40,6 +40,9 @@ The finger of `./touch`, after a first use of it in drawing:
   hears no `mousedown` or `mouseup`.
 - In Firefox a press on text or a link in a line is the finger's too. It was taken for one on a scrollbar.
 
+The mouse swipe: Escape before a press has decided drops that press, so that no later move makes a swipe of it. The key
+stays the page's there. In a swipe Escape is as it was. With the finger on the same press, both give it up.
+
 ## 26.12.2 — 2026-12-23
 
 **Landscape on the built-in presets looks different, because it was wrong.** It left a blank band on the cutout's side

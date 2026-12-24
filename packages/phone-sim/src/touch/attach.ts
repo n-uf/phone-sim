@@ -372,8 +372,11 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     safely(() => on.setPointerCapture(event.pointerId));
     // The mouse swipe listens on the window from its own `pointerdown` on, a capturing one: the finger's listeners go after
     // those. Not capturing here, because on the target itself one more of those would only hear the next press.
-    if (hasSwipe(within)) on.addEventListener("pointerdown", watchPress, { once: true, signal: life.signal });
-    else watchPress();
+    // It hears Escape in its own window alone, so the focus goes there with the press, as under a pressed mouse.
+    if (hasSwipe(within)) {
+      on.addEventListener("pointerdown", watchPress, { once: true, signal: life.signal });
+      if (!doc.hasFocus()) view.focus();
+    } else watchPress();
     // The browser sends no `mousedown` after a `pointerdown` the page prevented.
     view.setTimeout(() => {
       if (press === p) begin(p);

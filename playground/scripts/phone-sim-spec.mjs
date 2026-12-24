@@ -233,6 +233,20 @@ await scene("mouse swipe", "/", async (page) => {
   check("Escape: no page turn", await pageIndex(page), 0);
   check("Escape: cancelled", await page.evaluate(() => window.phoneSimPlayground.calls.at(-1)?.reason), "escape");
 
+  // Escape before the press has decided: the key stays the page's, and no swipe comes of the press.
+  const calm = await page.evaluate(() => {
+    addEventListener("keydown", (event) => (window.escapeUsed = event.defaultPrevented), { once: true });
+    return window.phoneSimPlayground.calls.length;
+  });
+  await page.mouse.move(lead.x, lead.y);
+  await page.mouse.down();
+  await page.keyboard.press("Escape");
+  await page.mouse.move(lead.x - 150, lead.y, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(320);
+  check("Escape before a swipe: none comes, and the key is free", await page.evaluate((n) => [window.phoneSimPlayground.calls.length - n, window.escapeUsed], calm), [0, false]);
+  check("Escape before a swipe: no page turn", await pageIndex(page), 0);
+
   // Kept content, a scrollbar, and code keep their drags.
   const before = await page.evaluate(() => window.phoneSimPlayground.calls.length);
   await drag(page, center(await rectOf(page, "#keep")), -150, 0);
