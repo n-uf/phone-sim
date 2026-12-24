@@ -7,3 +7,10 @@ declare module "virtual:phone-3d-address" {
   const address: string;
   export default address;
 }
+
+declare namespace AstroBuiltinAttributes {
+  interface AstroClientDirectives {
+    /** src/lib/client-chosen.mjs */
+    "client:chosen"?: boolean;
+  }
+}

@@ -5,6 +5,7 @@ import sitemap from "@astrojs/sitemap";
 import svelte from "@astrojs/svelte";
 import vue from "@astrojs/vue";
 import { defineConfig } from "astro/config";
+import { clientChosen } from "./src/lib/client-chosen.mjs";
 import { CODE_THEMES } from "./src/lib/code-theme.mjs";
 import { buildLastmod, draftUrls, lastmodSerialize } from "./src/lib/lastmod.mjs";
 import { partAddress } from "./src/lib/part-address.mjs";
@@ -24,6 +25,7 @@ export default defineConfig({
     react(),
     vue(),
     svelte(),
+    clientChosen(),
     // the pages under /examples/ are shown inside the demos' iframes, not found by search
     sitemap({ filter: (page) => !drafts.has(page) && !page.startsWith(`${SITE}/examples/`), serialize: lastmodSerialize(lastmod) }),
   ],

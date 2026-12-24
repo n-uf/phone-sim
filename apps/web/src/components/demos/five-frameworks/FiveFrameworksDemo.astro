@@ -1,98 +1,169 @@
 ---
-// One package, five renderers: a tab per renderer with its live demo, subpath import and usage snippet. The framework
-// islands hydrate when their tab is first seen. Without scripts every panel shows, one after another.
+// One app in five frameworks: the phone beside the text stays, and what runs in it changes, each in its own framework. The
+// code for the chosen one is in the text. A framework is loaded once it is chosen. The phone around it is the site's
+// (../phone).
 import "@n-uf/phone-sim/styles.css";
-import "./demo.css";
-import AstroPhoneDemo from "./AstroPhoneDemo.astro";
-import HtmlPhoneDemo from "./HtmlPhoneDemo.astro";
-import ReactPhoneDemo from "./ReactPhoneDemo.tsx";
-import SveltePhoneDemo from "./SveltePhoneDemo.svelte";
-import VuePhoneDemo from "./VuePhoneDemo.vue";
-import { RENDERERS, STYLES_IMPORT } from "./renderers.mjs";
+import "../phone/demo-phone.css";
+import "../phone/words.css";
+import "./app.css";
+import AstroPhone from "./AstroPhone.astro";
+import HtmlPhone from "./HtmlPhone.astro";
+import ReactPhone from "./ReactPhone.tsx";
+import SveltePhone from "./SveltePhone.svelte";
+import VuePhone from "./VuePhone.vue";
+import { RENDERERS } from "./renderers.mjs";
+import { Code } from "astro:components";
+import { CODE_THEMES } from "../../../lib/code-theme.mjs";
 
-interface Props {
-  /** Prefix of the tab and panel ids: give each demo on one page its own. */
-  id?: string;
-  /** The tab list's accessible name. */
-  label?: string;
-}
-const { id = "five-frameworks", label = "Renderer" } = Astro.props;
+const LANGUAGES = { html: "html", react: "tsx", vue: "vue", svelte: "svelte", astro: "astro" } as const;
 ---
 
-<div class="ff ff-switcher" data-ff-switcher>
-  <div class="ff-tabs" role="tablist" aria-label={label}>
+<div class="fw">
+  <div class="beside">
+    <div class="dp" data-demo="frameworks">
+      <div class="dp-view">
+        <div class="dp-place">
+          <div class="fw-one" data-fw="html"><HtmlPhone /></div>
+          <div class="fw-one" data-fw="react" data-starts hidden><ReactPhone client:chosen /></div>
+          <div class="fw-one" data-fw="vue" data-starts hidden><VuePhone client:chosen /></div>
+          <div class="fw-one" data-fw="svelte" data-starts hidden><SveltePhone client:chosen /></div>
+          <div class="fw-one" data-fw="astro" hidden><AstroPhone /></div>
+        </div>
+      </div>
+      <div class="dp-side">
+        <fieldset class="dp-words fw-words" aria-label="Framework">
+          {RENDERERS.map(({ id, label }, i) => <label><input type="radio" name="framework" value={id} checked={i === 0} autocomplete="off" /><span>{label}</span></label>)}
+        </fieldset>
+        <div class="dp-switch" data-phone-sim-control="switch"></div>
+      </div>
+    </div>
+  </div>
+  <div class="fw-codes">
     {
-      RENDERERS.map((renderer, index) => (
-        <button
-          type="button"
-          role="tab"
-          class="ff-tab"
-          id={`${id}-tab-${renderer.id}`}
-          aria-controls={`${id}-panel-${renderer.id}`}
-          aria-selected={index === 0 ? "true" : "false"}
-          tabindex={index === 0 ? 0 : -1}
-        >
-          {renderer.label}
-        </button>
+      RENDERERS.map(({ id, label, snippet }) => (
+        <div data-code={id} role="group" aria-label={`${label} code`}><Code code={snippet} lang={LANGUAGES[id]} themes={CODE_THEMES} defaultColor={false} /></div>
       ))
     }
   </div>
-  {
-    RENDERERS.map((renderer, index) => (
-      <div role="tabpanel" class="ff-panel" id={`${id}-panel-${renderer.id}`} aria-labelledby={`${id}-tab-${renderer.id}`} hidden={index !== 0}>
-        {renderer.id === "html" && <HtmlPhoneDemo />}
-        {renderer.id === "react" && <ReactPhoneDemo client:visible />}
-        {renderer.id === "vue" && <VuePhoneDemo client:visible />}
-        {renderer.id === "svelte" && <SveltePhoneDemo client:visible />}
-        {renderer.id === "astro" && <AstroPhoneDemo shared />}
-        <div class="ff-info">
-          <code class="ff-import">{renderer.importPath}</code>
-          <pre class="ff-code ff-usage" tabindex="0" aria-label={`${renderer.label} usage`}><code>{renderer.snippet}</code></pre>
-          <div>
-            <pre class="ff-code" tabindex="0" aria-label="Stylesheet import"><code>{STYLES_IMPORT}</code></pre>
-            <p class="ff-caption">Import the CSS once, wherever your app loads global styles.</p>
-          </div>
-        </div>
-      </div>
-    ))
-  }
 </div>
-<noscript>
-  <style is:inline>
-    .ff-switcher .ff-tabs {
-      display: none;
-    }
-    .ff-switcher .ff-panel[hidden] {
-      display: grid;
-    }
-  </style>
-</noscript>
 
 <script>
-  import { nextTabIndex } from "./helpers.mjs";
+  import { startDemo } from "../phone/boot";
+  import { onceRuns, runs, tell } from "./frame";
 
-  for (const switcher of document.querySelectorAll("[data-ff-switcher]")) {
-    const tabs = Array.from(switcher.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-    const panels = Array.from(switcher.querySelectorAll<HTMLElement>(':scope > [role="tabpanel"]'));
-    const select = (chosen: HTMLButtonElement): void => {
-      tabs.forEach((tab, i) => {
-        const on = tab === chosen;
-        tab.setAttribute("aria-selected", String(on));
-        tab.tabIndex = on ? 0 : -1;
-        const panel = panels[i];
-        if (panel !== undefined) panel.hidden = !on;
-      });
-    };
-    tabs.forEach((tab, index) => {
-      tab.addEventListener("click", () => select(tab));
-      tab.addEventListener("keydown", (event) => {
-        const next = nextTabIndex(event.key, index, tabs.length);
-        const target = next === null ? undefined : tabs[next];
-        if (target === undefined) return;
-        event.preventDefault();
-        select(target);
-        target.focus();
+  const host = document.querySelector('[data-demo="frameworks"]') as HTMLElement;
+  const ones = [...host.querySelectorAll<HTMLElement>("[data-fw]")];
+  // These two are elements, which are there from the start.
+  const elements = ones.filter(({ dataset }) => dataset.fw === "html" || dataset.fw === "astro").map((one) => one.querySelector("[data-phone-sim]") as HTMLElement);
+  runs("html");
+  runs("astro");
+
+  const demo = startDemo(
+    host,
+    (shown) => {
+      for (const element of elements) for (const [name, value] of Object.entries(shown)) element.setAttribute(name, String(value));
+      tell(shown);
+    },
+    { own: true, frameSwitch: true },
+  );
+  let wanted = "html";
+  const choose = (id: string): void => {
+    wanted = id;
+    const chosen = ones.find((one) => one.dataset.fw === id) as HTMLElement;
+    if (chosen.dataset.starts !== undefined) {
+      chosen.dataset.starts = "now";
+      chosen.dispatchEvent(new Event("starts"));
+    }
+    onceRuns(id, () => {
+      if (wanted !== id) return;
+      demo.swap(() => {
+        for (const one of ones) one.hidden = one !== chosen;
       });
     });
-  }
+  };
+  host.addEventListener("change", ({ target }) => target instanceof HTMLInputElement && choose(target.value));
 </script>
+
+<style>
+  .fw-one {
+    grid-area: 1 / 1;
+  }
+
+  .fw-one[hidden] {
+    display: none;
+  }
+
+  fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .fw-words {
+    font-size: 16px;
+  }
+
+  /* On a small screen too, where the frame's switch has nothing to do. */
+  .dp-side {
+    display: block;
+    margin-top: 16px;
+  }
+
+  @media (max-width: 600px), (max-height: 480px) {
+    .dp-switch {
+      display: none;
+    }
+  }
+
+  :root[data-framed] .dp-switch {
+    display: none;
+  }
+
+  /* All in one place, as high as the longest, so nothing under them moves. */
+  .fw-codes {
+    display: grid;
+    max-width: 720px;
+    margin: 0 0 52px;
+    border-block: 1px solid var(--site-border);
+  }
+
+  .fw-codes > div {
+    grid-area: 1 / 1;
+    min-width: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.25s ease,
+      visibility 0.25s;
+  }
+
+  .fw-codes :global(.astro-code) {
+    margin: 0;
+    border: 0;
+  }
+
+  .fw:has([value="html"]:checked) [data-code="html"],
+  .fw:has([value="react"]:checked) [data-code="react"],
+  .fw:has([value="vue"]:checked) [data-code="vue"],
+  .fw:has([value="svelte"]:checked) [data-code="svelte"],
+  .fw:has([value="astro"]:checked) [data-code="astro"] {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  @media (min-height: 600px) {
+    @container phone-room (min-width: 1015px) {
+      :root:not([data-framed]) .fw-words {
+        display: grid;
+        justify-items: start;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fw-codes > div {
+      transition: none;
+    }
+  }
+</style>

@@ -1,20 +1,14 @@
-// The five renderers of the live demo: tab label, subpath import and usage snippet. The snippets keep README.md's
-// import lines and header mechanism; scripts/demo-five-frameworks.test.mjs fails when they drift from it.
+// The five frameworks of the live demo and the code for each. The snippets keep README.md's import lines and header
+// mechanism; scripts/demo-five-frameworks.test.mjs fails when they drift from it.
 
-/**
- * @typedef {{ id: "html" | "react" | "vue" | "svelte" | "astro", label: string, importPath: string, snippet: string }}
- *   Renderer
- */
-
-/** Needed once by every renderer. */
-export const STYLES_IMPORT = 'import "@n-uf/phone-sim/styles.css";';
+/** @typedef {"html" | "react" | "vue" | "svelte" | "astro"} RendererId */
+/** @typedef {{ id: RendererId, label: string, snippet: string }} Renderer */
 
 /** @type {readonly Renderer[]} */
 export const RENDERERS = [
   {
     id: "html",
     label: "HTML",
-    importPath: "@n-uf/phone-sim/element/register",
     snippet: `<script type="module">
   import "@n-uf/phone-sim/element/register";
 </script>
@@ -27,7 +21,6 @@ export const RENDERERS = [
   {
     id: "react",
     label: "React",
-    importPath: "@n-uf/phone-sim/react",
     snippet: `import { PhoneSim } from "@n-uf/phone-sim/react";
 
 <PhoneSim
@@ -41,7 +34,6 @@ export const RENDERERS = [
   {
     id: "vue",
     label: "Vue",
-    importPath: "@n-uf/phone-sim/vue",
     snippet: `<script setup>
 import { PhoneSim } from "@n-uf/phone-sim/vue";
 </script>
@@ -56,7 +48,6 @@ import { PhoneSim } from "@n-uf/phone-sim/vue";
   {
     id: "svelte",
     label: "Svelte",
-    importPath: "@n-uf/phone-sim/svelte",
     snippet: `<script>
   import { PhoneSim } from "@n-uf/phone-sim/svelte";
   let active = $state(true);
@@ -70,7 +61,6 @@ import { PhoneSim } from "@n-uf/phone-sim/vue";
   {
     id: "astro",
     label: "Astro",
-    importPath: "@n-uf/phone-sim/astro",
     snippet: `---
 import PhoneSim from "@n-uf/phone-sim/astro";
 ---

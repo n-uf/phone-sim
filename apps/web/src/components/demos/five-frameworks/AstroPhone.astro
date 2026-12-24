@@ -1,0 +1,17 @@
+---
+// The app in Astro: drawn on the server, without a script or an island of its own. Keep it that way.
+import PhoneSim from "@n-uf/phone-sim/astro";
+import { DEFAULT_FINISH } from "../../../lib/rooms.mjs";
+import { APPS } from "./app.mjs";
+---
+
+<PhoneSim preset="iphone-18-pro" interactive={false} finish={DEFAULT_FINISH} surface="dark" viewportFit="cover" fit="none" overscroll="none">
+  <div class="dp-app fw-app">
+    <p class="fw-name">{APPS.astro.name}</p>
+    <div class="fw-number">
+      <span class="fw-disc"></span>
+      <span class="fw-count">0</span>
+    </div>
+    <p class="fw-line">{APPS.astro.line}</p>
+  </div>
+</PhoneSim>

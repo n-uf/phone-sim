@@ -1,15 +1,16 @@
-// The five-renderer demo (src/components/demos/five-frameworks): its snippets against README.md and the package's
-// exports, its helpers, the live demos' imports, and the Astro config that builds them. Text and data only, no build.
+// The frameworks page's demo (src/components/demos/five-frameworks): its code against README.md and the package's exports, what
+// each app is made with, and the Astro config that builds them. Text and data only, no build; the page itself is in
+// ./stage-spec.mjs, part `apps`.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import config from "../astro.config.mjs";
-import { lightDomReport, nextTabIndex } from "../src/components/demos/five-frameworks/helpers.mjs";
-import { RENDERERS, STYLES_IMPORT } from "../src/components/demos/five-frameworks/renderers.mjs";
-import { SCREEN } from "../src/components/demos/five-frameworks/screen.mjs";
+import { APPS } from "../src/components/demos/five-frameworks/app.mjs";
+import { RENDERERS } from "../src/components/demos/five-frameworks/renderers.mjs";
 import { SITE } from "../src/lib/site.mjs";
+import startChosen from "../src/lib/start-chosen.mjs";
 
 const app = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...path) => readFileSync(join(app, ...path), "utf8");
@@ -39,19 +40,22 @@ function frameAttributes(snippet) {
 }
 const props = [...readme.split(/^## Props$/m)[1].split(/^## /m)[0].matchAll(/^\| `([a-zA-Z]+)` \|/gm)].map((m) => m[1]);
 
-test("one tab per renderer, in the README's order of the package's promise", () => {
+test("one word per framework, in the README's order of the package's promise, and an app for each", () => {
   assert.deepEqual(
     RENDERERS.map((renderer) => renderer.id),
     ["html", "react", "vue", "svelte", "astro"],
   );
+  assert.deepEqual(
+    RENDERERS.map(({ id }) => APPS[id].name),
+    RENDERERS.map(({ label }) => label),
+  );
 });
 
-test("every import badge is a subpath the package exports", () => {
-  for (const renderer of RENDERERS) {
-    const subpath = renderer.importPath.replace(library.name, ".");
-    assert.ok(library.exports[subpath], `${renderer.importPath} is exported`);
-    assert.ok(renderer.snippet.includes(`"${renderer.importPath}"`), `${renderer.id}: the snippet imports its badge`);
-  }
+/** The entry of the package a snippet imports. */
+const entryOf = ({ snippet }) => snippet.match(/"(@n-uf\/phone-sim\/[^"]+)"/)[1];
+
+test("every snippet imports a subpath the package exports", () => {
+  for (const renderer of RENDERERS) assert.ok(library.exports[entryOf(renderer).replace(library.name, ".")], `${entryOf(renderer)} is exported`);
 });
 
 test("each snippet imports and places its header as the README does", () => {
@@ -62,7 +66,6 @@ test("each snippet imports and places its header as the README does", () => {
     assert.ok(header(block), `${renderer.id}: README header`);
     assert.equal(header(renderer.snippet), header(block), `${renderer.id}: header`);
   }
-  assert.ok(lines(readme).includes(STYLES_IMPORT), "the stylesheet import");
 });
 
 test("the frame tags use only props the README names", () => {
@@ -74,30 +77,57 @@ test("the frame tags use only props the README names", () => {
   }
 });
 
-test("each live demo imports what its badge says", () => {
-  const files = { html: "HtmlPhoneDemo.astro", react: "ReactPhoneDemo.tsx", vue: "VuePhoneDemo.vue", svelte: "SveltePhoneDemo.svelte", astro: "AstroPhoneDemo.astro" };
-  for (const renderer of RENDERERS) {
-    const source = demo(files[renderer.id]);
-    assert.ok(source.includes(`"${renderer.importPath}"`), `${renderer.id}: imports ${renderer.importPath}`);
-    assert.match(source, /preset="iphone"/, `${renderer.id}: the same phone`);
-    assert.ok(source.includes('"@n-uf/phone-sim/styles.css"'), `${renderer.id}: stands alone with its styles`);
-  }
+test("each app runs in what its code says", () => {
+  const files = { react: "ReactPhone.tsx", vue: "VuePhone.vue", svelte: "SveltePhone.svelte", astro: "AstroPhone.astro" };
+  for (const renderer of RENDERERS) if (renderer.id !== "html") assert.ok(demo(files[renderer.id]).includes(`"${entryOf(renderer)}"`), `${renderer.id}: imports ${entryOf(renderer)}`);
+  // The element is defined by the phone's own script; without a frame none is needed.
+  assert.ok(read("src/components/demos/phone/demo-phone.ts").includes(`"${entryOf(RENDERERS[0])}"`));
 });
 
-test("the static Astro demo adds no script and no island", () => {
-  const source = demo("AstroPhoneDemo.astro");
-  assert.match(source, /<PhoneSim preset="iphone" interactive=\{false\}/);
+test("Astro's app has no script and no island", () => {
+  const source = demo("AstroPhone.astro");
+  assert.match(source, /<PhoneSim [^>]*interactive=\{false\}/);
   assert.doesNotMatch(source, /<script|client:(load|idle|visible|media|only)/);
 });
 
-test("the three framework islands hydrate when seen", () => {
+test("a framework loads once it is chosen", () => {
   const source = demo("FiveFrameworksDemo.astro");
-  for (const name of ["ReactPhoneDemo", "VuePhoneDemo", "SveltePhoneDemo"]) assert.ok(source.includes(`<${name} client:visible />`), name);
+  for (const name of ["ReactPhone", "VuePhone", "SveltePhone"]) assert.match(source, new RegExp(`data-starts hidden><${name} client:chosen />`), name);
 });
 
-test("the Astro config has the three integrations and keeps the site's settings", () => {
+test("an island that waits to be chosen starts once, and is asked for again if it didn't come", async () => {
+  const around = Object.assign(new EventTarget(), { dataset: { starts: "" } });
+  const island = { closest: () => around };
+  const pause = () => new Promise((next) => setTimeout(next));
+  let [asked, started, comes] = [0, 0, false];
+  const load = async () => {
+    asked += 1;
+    if (!comes) throw new TypeError("Failed to fetch");
+    return async () => void (started += 1);
+  };
+  startChosen(load, {}, island);
+  await pause();
+  assert.deepEqual([asked, started], [0, 0], "nobody has chosen it");
+  const choose = async () => {
+    around.dataset.starts = "now";
+    around.dispatchEvent(new Event("starts"));
+    await pause();
+  };
+  await choose();
+  assert.deepEqual([asked, started], [1, 0]);
+  comes = true;
+  await choose();
+  await choose();
+  assert.deepEqual([asked, started], [2, 1]);
+  // One that comes to listen only after it was chosen.
+  startChosen(load, {}, island);
+  await pause();
+  assert.deepEqual([asked, started], [3, 2]);
+});
+
+test("the Astro config has its integrations and keeps the site's settings", () => {
   const names = config.integrations.map((integration) => integration.name);
-  assert.deepEqual(names, ["@astrojs/react", "@astrojs/vue", "@astrojs/svelte", "@astrojs/sitemap"]);
+  assert.deepEqual(names, ["@astrojs/react", "@astrojs/vue", "@astrojs/svelte", "client-chosen", "@astrojs/sitemap"]);
   assert.equal(config.site, SITE);
   assert.equal(config.trailingSlash, "always");
   assert.deepEqual(config.build, { inlineStylesheets: "always" });
@@ -113,31 +143,4 @@ test("the site runs the frameworks at the versions the package is checked with",
   for (const name of ["@types/react", "@types/react-dom", "react", "react-dom", "svelte", "vue"]) {
     assert.equal(dependencies[name], library.devDependencies[name], name);
   }
-});
-
-test("arrow, Home and End move between tabs, other keys do not", () => {
-  assert.equal(nextTabIndex("ArrowRight", 0, 5), 1);
-  assert.equal(nextTabIndex("ArrowRight", 4, 5), 0);
-  assert.equal(nextTabIndex("ArrowLeft", 0, 5), 4);
-  assert.equal(nextTabIndex("Home", 3, 5), 0);
-  assert.equal(nextTabIndex("End", 1, 5), 4);
-  assert.equal(nextTabIndex("Enter", 1, 5), null);
-  assert.equal(nextTabIndex("Tab", 1, 5), null);
-});
-
-test("the light DOM report names what querySelector found", () => {
-  const frame = (found, shadowRoot = null) => ({ querySelector: (selector) => (selector === "[data-demo-probe]" ? found : null), shadowRoot });
-  assert.deepEqual(lightDomReport(frame({ tagName: "LI" })), { found: true, text: "querySelector found <li data-demo-probe>. shadowRoot: null" });
-  assert.deepEqual(lightDomReport(frame(null)), { found: false, text: "querySelector found nothing. shadowRoot: null" });
-  assert.match(lightDomReport(frame(null, {})).text, /shadowRoot: present/);
-});
-
-test("the shared screen has something to show", () => {
-  assert.ok(SCREEN.title && SCREEN.action && SCREEN.rows.length > 0);
-});
-
-test("server-rendered phone-sim frames are never hidden by the undefined-element reveal", () => {
-  const css = demo("demo.css");
-  assert.match(css, /\.ff-stage > phone-sim:not\(:defined\):not\(\[data-phone-sim\]\)/);
-  assert.doesNotMatch(css, /\.ff-stage > phone-sim:not\(:defined\)\s*\{/);
 });
