@@ -22,6 +22,13 @@ const tools = () => {
       do for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
       while (el.getAnimations({ subtree: true }).length > 0);
     },
+    /** Until it has gone over to this weight and rests there, however long a picture takes. */
+    over: async (phone, weight) => {
+      const points = [...document.querySelectorAll("#place > [data-phone-sim-3d=over]")].at(-1);
+      const there = () => phone.state.weight === weight && !phone.state.moving && (weight === "light" ? points.hidden : getComputedStyle(points).opacity === "1");
+      for (let i = 0; i < 600 && !there(); i += 1) await wait(50);
+      await window.edge.rest(phone);
+    },
     canvas: (root) => [...root.parentElement.querySelectorAll("[data-phone-sim-3d=body]")].at(-1),
     pixels: (canvas) => canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height),
     /** The share of two pictures' pixels that clearly differ. */
@@ -60,12 +67,15 @@ async function reactPage() {
   return output[0].code;
 }
 
+const visiting = (open) => async (query, options) => {
+  const page = await open(query, options);
+  await page.evaluate(tools);
+  return page;
+};
+
+/** Frames that aren't there, listeners, the page's shape, and the way to the light frame and back. */
 export async function edges({ open, ok, near, turn, done }) {
-  const visit = async (query, options) => {
-    const page = await open(query, options);
-    await page.evaluate(tools);
-    return page;
-  };
+  const visit = visiting(open);
 
   { // a frame that is turned off, and one whose context is lost
     const page = await visit("clean&light");
@@ -164,12 +174,12 @@ export async function edges({ open, ok, near, turn, done }) {
       const asked = {};
       for (const [name, change] of [["fixed", { pose: "front", turnable: false }], ["light", { weight: "light" }], ["destroyed", null]]) {
         phone.set({ pose: "angle", turnable: true, weight: "3d" });
-        for (let i = 0; i < 100 && (phone.state.moving || phone.state.weight !== "3d" || phone.state.ring === null); i += 1) await wait(50);
+        for (let i = 0; i < 600 && (phone.state.moving || phone.state.weight !== "3d" || phone.state.ring === null); i += 1) await wait(50);
         await rest(phone);
         const held = phone.state;
         if (change === null) phone.destroy();
         else phone.set(change);
-        for (let i = 0; i < 100 && phone.state.ring !== null; i += 1) await wait(50);
+        for (let i = 0; i < 600 && phone.state.ring !== null; i += 1) await wait(50);
         try {
           asked[name] = [held.ring !== null, phone.state.ring === null, Object.values(held.ring(20, 0.5)).every(Number.isFinite)].join();
         } catch (error) {
@@ -195,10 +205,10 @@ export async function edges({ open, ok, near, turn, done }) {
         const { top, right, bottom, left } = safe;
         heard.push({ width, height, safe: [top, right, bottom, left], there: target === root && width === root.offsetWidth && height === root.offsetHeight && there.join() === [top, right, bottom, left].join() });
       });
-      const phone = attachPhone3D(root, {});
+      let phone = null;
       const seen = {};
       for (const [name, change] of Object.entries({
-        attached: () => {},
+        attached: () => (phone = attachPhone3D(root, {})),
         turned: () => window.phone3d.frame.set({ orientation: "landscape" }),
         "back again": () => window.phone3d.frame.set({ orientation: "portrait" }),
         "without a bar": () => window.phone3d.frame.set({ statusBar: false }),
@@ -212,7 +222,7 @@ export async function edges({ open, ok, near, turn, done }) {
         change();
         await rest(phone);
         await wait(500);
-        await rest(phone);
+        await window.edge.over(phone, name === "light" ? "light" : "3d");
         seen[name] = heard.map(({ width, height, there }) => `${width}x${height} ${there}`);
       }
       phone.destroy();
@@ -242,58 +252,75 @@ export async function edges({ open, ok, near, turn, done }) {
       let lost = 0;
       mark.addEventListener("blur", () => (lost += 1));
       const over = canvas(root).parentElement;
-      /** What one sees in every picture until nothing changes any more. */
-      const watch = async (change) => {
+      // A machine that draws slowly shows few pictures of a fade: whether it ran to its end the browser says.
+      let faded = [];
+      over.addEventListener("transitionrun", ({ target }) => {
+        if (target === over) for (const fade of over.getAnimations()) void fade.finished.then(() => faded.push(Math.round(fade.currentTime)), () => faded.push("cut"));
+      });
+      /** What one sees in every picture until it rests in this weight. */
+      const watch = async (weight, change) => {
         const seen = [];
         let on = true;
-        const look = () => {
+        const note = () => {
           const { weight, yaw, pitch, torch } = phone.state;
-          seen.push({ weight, yaw, pitch, torch, there: !over.hidden, opacity: Number(getComputedStyle(over).opacity) });
+          seen.push({ at: Math.round(performance.now()), weight, yaw, pitch, torch, there: !over.hidden, opacity: Number(getComputedStyle(over).opacity), moves: root.getAnimations().length });
+        };
+        const look = () => {
+          note();
           if (on) requestAnimationFrame(look);
         };
+        faded = [];
         look();
-        change();
-        await rest(phone);
-        await wait(900);
-        await rest(phone);
+        await change();
+        await window.edge.over(phone, weight);
         on = false;
+        note();
         return seen;
       };
+      /** The pictures around a change of weight: when, and how much of the body is there. */
+      const story = (seen) => seen.filter(({ there, opacity }) => there && opacity < 1).map(({ at, opacity }) => [at - seen[0].at, Math.round(opacity * 100) / 100]);
       const facing = ({ yaw, pitch }) => yaw % 360 === 0 && pitch === 0;
       const told = [];
       const end = phone.subscribe(({ weight }) => told.push(weight));
 
-      const away = await watch(() => phone.set({ weight: "light" }));
+      const away = await watch("light", () => phone.set({ weight: "light" }));
       const light = away.findIndex(({ weight }) => weight === "light");
-      const fading = away.slice(light).filter(({ there, opacity }) => there && opacity > 0 && opacity < 1);
+      const fading = away.slice(light).filter(({ there }) => there);
+      const gone = faded.join();
       const heard = [told.filter((weight) => weight === "light").length, told.at(-1)];
       told.length = 0;
       await wait(300);
       const to = {
         faced: light > 0 && facing(away[light]) && away.slice(0, light).every(({ opacity }) => opacity === 1),
-        fades: fading.length > 0 && fading.every(({ opacity }, i) => i === 0 || opacity <= fading[i - 1].opacity),
+        ran: gone,
+        story: story(away),
+        fades: gone === "220" && fading.every(({ opacity }, i) => i === 0 || opacity <= fading[i - 1].opacity),
         nothing: over.hidden && canvas(root).width === 0 && told.length === 0 && phone.state.torch === 0 && phone.toLocal(600, 400) === null,
+        // Its corners don't come from none, nor its rim.
+        whole: Math.max(...away.slice(light).map(({ moves }) => moves)),
         frame: [root.dataset.phoneSimWeight, getComputedStyle(root).transform, getComputedStyle(root).clipPath].join(),
       };
 
-      const again = await watch(() => phone.set({ weight: "3d" }));
+      const again = await watch("3d", () => phone.set({ weight: "3d" }));
       heard.push(told.includes("3d"), told.at(-1));
       const body = again.findIndex(({ weight }) => weight === "3d");
       const rising = again.slice(0, body).filter(({ there }) => there);
       const from = {
-        fades: rising.length > 0 && rising.every(({ opacity }, i) => facing(rising[i]) && (i === 0 || opacity >= rising[i - 1].opacity)) && again[body].opacity > 0.9,
+        ran: faded.join(),
+        story: story(again),
+        fades: faded.join() === "220" && rising.every(({ opacity }, i) => facing(rising[i]) && (i === 0 || opacity >= rising[i - 1].opacity)) && again[body].opacity > 0.9,
         last: again.at(-1),
       };
 
       // Another wish on the way, in both directions.
-      const turns = await watch(async () => {
+      const turns = await watch("3d", async () => {
         phone.set({ weight: "light" });
         await wait(150);
         phone.set({ weight: "3d" });
       });
       phone.set({ weight: "light" });
-      for (let i = 0; i < 1000 && phone.state.weight === "3d"; i += 1) await wait(10);
-      const half = await watch(async () => {
+      for (let i = 0; i < 3000 && phone.state.weight === "3d"; i += 1) await wait(10);
+      const half = await watch("light", async () => {
         await wait(60);
         phone.set({ weight: "3d" });
         await wait(60);
@@ -303,21 +330,21 @@ export async function edges({ open, ok, near, turn, done }) {
 
       // Turned by hand it comes back to where it was.
       phone.set({ weight: "3d" });
-      await wait(900);
-      await rest(phone);
+      await window.edge.over(phone, "3d");
       phone.turn("yaw", 50);
       phone.letGo("yaw", 0, phone.state.yaw);
       phone.letGo("pitch", 0, 4);
       await rest(phone);
       const before = phone.state.yaw;
-      await watch(() => phone.set({ weight: "light" }));
+      await watch("light", () => phone.set({ weight: "light" }));
       phone.turn("yaw", 90); // there is nothing to turn
-      const hand = [before, (await watch(() => phone.set({ weight: "3d" }))).at(-1).yaw];
+      const hand = [before, (await watch("3d", () => phone.set({ weight: "3d" }))).at(-1).yaw];
       end();
       return { to, from, heard, wishes, hand, page: { moved, lost, top: app.scrollTop, focus: document.activeElement === mark } };
     });
     ok("on the way to the light frame the phone faces the viewer first, and then the body fades", out.to.faced && out.to.fades, out.to);
     ok("in the light frame nothing runs, no picture is kept and the frame is itself", out.to.nothing && out.to.frame === "light,none,none", out.to);
+    ok("under the fading body the light frame is whole at once", out.to.whole === 0, out.to.whole);
     ok("on the way back the body fades in, and only then turns to its pose, with its torch", out.from.fades && turn(out.from.last.yaw) === 328 && out.from.last.torch === 1, out.from);
     ok("a listener hears once that the body is gone, and that it is back", out.heard.join() === "1,light,true,3d", out.heard);
     ok("another wish on the way is followed at once", out.wishes.never && turn(out.wishes.yaw) === 328 && out.wishes.light, out.wishes);
@@ -328,13 +355,10 @@ export async function edges({ open, ok, near, turn, done }) {
     const folded = await visit("clean&preset=iphone-duo&hold=half");
     const duo = await folded.evaluate(async () => {
       const { phone } = window.phone3d;
-      const { wait, rest } = window.edge;
       const seen = [];
       for (const weight of ["3d", "light", "3d"]) {
         phone.set({ weight });
-        await rest(phone);
-        await wait(900);
-        await rest(phone);
+        await window.edge.over(phone, weight);
         seen.push([phone.state.weight, Math.round(phone.state.fold), getComputedStyle(document.getElementById("second")).visibility, document.querySelector(".app").clientWidth].join(" "));
       }
       return seen;
@@ -363,6 +387,12 @@ export async function edges({ open, ok, near, turn, done }) {
     await done(still);
   }
 
+}
+
+/** What lies along an edge, in pixels. */
+export async function lines({ open, ok, done }) {
+  const visit = visiting(open);
+
   { // nothing of the light frame's own body is left along the sheets: all is white here, so what isn't would be that
     const white = `
       html, body, .stage, .several, .app, .other { background: #fff !important; }
@@ -373,7 +403,7 @@ export async function edges({ open, ok, near, turn, done }) {
     const left = [];
     for (const dpr of [1, 1.5]) {
       for (const query of ["hold=exploded", "hold=front", "preset=iphone-duo&hold=open", "preset=iphone-duo&hold=half"]) {
-        const page = await visit(`clean&ring=no&finish=black&${query}`, { deviceScaleFactor: dpr });
+        const page = await visit(`clean&ring=no&finish=black&${query}`, { deviceScaleFactor: dpr, reducedMotion: "reduce" });
         await page.addStyleTag({ content: white });
         for (const scale of [0.66, 0.83, 0.5]) {
           await page.addStyleTag({ content: `#place { scale: ${scale} !important; }` });
@@ -402,13 +432,14 @@ export async function edges({ open, ok, near, turn, done }) {
   }
 
   { // the edge of the flash
-    const page = await visit("clean&ring=no&finish=burgundy&hold=back", { reducedMotion: "reduce" });
-    const rough = await page.evaluate(async () => {
+    const rough = [];
+    for (const dpr of [1, 2]) {
+    const page = await visit("clean&ring=no&finish=burgundy&hold=back", { reducedMotion: "reduce", deviceScaleFactor: dpr });
+    rough.push(...(await page.evaluate(async (ratio) => {
       const { phone } = window.phone3d;
       const out = [];
-      const place = document.getElementById("place");
       for (const wide of [260, 330, 434]) {
-        document.head.append(Object.assign(document.createElement("style"), { textContent: `#place { scale: ${wide / 434} !important; transition: none !important; }` }));
+        document.getElementById("phone").style.setProperty("--phone-sim-scale", String(wide / 434));
         for (const yaw of [180, 196, 207, 225]) {
           phone.set({ pose: { yaw, pitch: 3 }, torch: false });
           await window.edge.rest(phone);
@@ -422,30 +453,37 @@ export async function edges({ open, ok, near, turn, done }) {
             if (g > 105 && b > 95 && r - b < 45) spot.push([x, y]);
           }
           const mid = [0, 1].map((k) => spot.reduce((sum, p) => sum + p[k], 0) / spot.length);
-          const near = spot.filter(([x, y]) => Math.hypot(x - mid[0], y - mid[1]) < 30);
+          const near = spot.filter(([x, y]) => Math.hypot(x - mid[0], y - mid[1]) < 30 * ratio);
           const [cx, cy] = [0, 1].map((k) => near.reduce((sum, p) => sum + p[k], 0) / near.length);
           const [rx, ry] = [0, 1].map((k) => (Math.max(...near.map((p) => p[k])) - Math.min(...near.map((p) => p[k])) + 1) / 2);
           const at = (x, y) => {
             const [i, j] = [Math.floor(x), Math.floor(y)];
             const [u, v] = [x - i, y - j];
-            const p = (a, b) => data[(b * width + a) * 4 + 1];
+            const p = (a, b) => data[(b * width + a) * 4];
             return (p(i, j) * (1 - u) + p(i + 1, j) * u) * (1 - v) + (p(i, j + 1) * (1 - u) + p(i + 1, j + 1) * u) * v;
           };
-          // Round the edge: how dark it gets on the way out. A clean edge changes little from one step to the next.
+          // On the way out it gets dark, everywhere round the edge: how much darker than the body behind it.
           const steps = 64;
-          const least = Array.from({ length: steps }, (_, i) => {
+          const darker = Array.from({ length: steps }, (_, i) => {
             const a = (i / steps) * 2 * Math.PI;
-            return Math.min(...Array.from({ length: 15 }, (__, k) => at(cx + Math.cos(a) * rx * (0.8 + k * 0.04), cy + Math.sin(a) * ry * (0.8 + k * 0.04))));
+            const on = (far) => at(cx + Math.cos(a) * rx * far, cy + Math.sin(a) * ry * far);
+            return 1 - Math.min(...Array.from({ length: 16 }, (__, k) => on(0.8 + k * 0.03))) / on(1.45);
           });
-          const jump = least.reduce((sum, v, i) => sum + Math.abs(v - (least[(i + 1) % steps] + least[(i + steps - 1) % steps]) / 2), 0) / steps;
-          out.push([wide, yaw, near.length, Math.round(jump * 100) / 100]);
+          out.push([ratio, wide, yaw, near.length, ...[Math.min(...darker), darker.reduce((sum, v) => sum + v, 0) / steps].map((v) => Math.round(v * 100) / 100)]);
         }
       }
-      return [place.id, out];
-    });
-    ok("the edge of the flash is even all round, at every size and angle", rough[1].every(([, , count, jump]) => count > 40 && jump < 3), rough[1]);
+      return out;
+    }, dpr)));
     await done(page);
+    }
+    ok("the edge of the flash is dark all round, at every size and angle", rough.every(([, , , count, least]) => count > 40 && least > 0.08), rough);
   }
+
+}
+
+/** A hand that is still on the phone, what outlives `destroy()`, and what the frame tells in no attribute. */
+export async function hands({ open, ok, near, turn, done }) {
+  const visit = visiting(open);
 
   { // fixed while a hand is on it
     const page = await visit("clean&hold=front");
