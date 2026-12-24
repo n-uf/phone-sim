@@ -158,7 +158,8 @@ export function resolvePhoneGeometry(preset: DevicePresetId | DevicePreset, opti
   const finish = resolvePhoneFinish(options.finish);
   const body = finish === null ? null : resolvePhoneBody(p);
   const edge = body === null ? 0 : Math.max(3, Math.round((body.width - p.width + body.height - p.height) / 4));
-  const metal = Math.round(edge * 0.32);
+  // A foldable's halves are thinner, and round off sooner.
+  const metal = Math.round(edge * (outer === undefined ? 0.32 : 0.2));
   const border = body === null ? p.bezelWidth : edge;
   const across = face.width + 2 * edge;
   const along = face.height + 2 * edge;
