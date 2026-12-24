@@ -502,7 +502,7 @@ export async function lines({ open, ok, done }) {
 }
 
 /** A hand that is still on the phone, what outlives `destroy()`, and what the frame tells in no attribute. */
-export async function hands({ open, ok, near, turn, done }) {
+export async function hands({ open, ok, near, turn, done, heard }) {
   const visit = visiting(open);
 
   { // fixed while a hand is on it
@@ -532,6 +532,7 @@ export async function hands({ open, ok, near, turn, done }) {
     await page.mouse.move(...from);
     await page.mouse.down();
     await page.mouse.move(from[0] - 70, from[1], { steps: 5 });
+    await heard(page, "move", [from[0] - 70, from[1]]);
     const dragged = await page.evaluate(async () => {
       const { phone } = window.phone3d;
       const { yaw } = phone.state;
@@ -541,6 +542,7 @@ export async function hands({ open, ok, near, turn, done }) {
     });
     await page.mouse.move(from[0] - 90, from[1], { steps: 3 });
     await page.mouse.up();
+    await heard(page, "up", [from[0] - 90, from[1]]);
     const after = await page.evaluate(async () => (await window.edge.rest(window.phone3d.phone), window.phone3d.phone.state.yaw));
     ok("fixed in the middle of a drag, it goes to the front", dragged < -10 && Math.abs(after) % 360 === 0, [dragged, after]);
     await done(page);
@@ -623,7 +625,10 @@ export async function hands({ open, ok, near, turn, done }) {
     /** Changes the options in the middle of a drag, goes on dragging, and lets go in full swing. */
     const cut = async (options, by = 60) => {
       const [x, y] = await start();
-      if (by > 0) await page.mouse.move(x + by, y + 20, { steps: 5 });
+      if (by > 0) {
+        await page.mouse.move(x + by, y + 20, { steps: 5 });
+        await heard(page, "move", [x + by, y + 20]);
+      }
       const held = await page.evaluate((next) => {
         const { phone } = window.phone3d;
         const { yaw } = phone.state;
@@ -634,6 +639,7 @@ export async function hands({ open, ok, near, turn, done }) {
       }, options);
       await page.mouse.move(x + by + 80, y + 20, { steps: 4 });
       await page.mouse.up();
+      await heard(page, "up", [x + by + 80, y + 20]);
       return page.evaluate(async (yaw) => {
         const { phone } = window.phone3d;
         await window.edge.rest(phone);

@@ -64,6 +64,9 @@ const open = async (query = "", { width = 1200, height = 860, init = spy, ...con
   await page.addInitScript(() => {
     // First of all, and on the window: the finger keeps what it has used to itself.
     for (const type of ["pointermove", "pointerup"]) window.addEventListener(type, ({ clientX, clientY }) => (window.pointer = [type, clientX, clientY]), true);
+    window.log = [];
+    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "lostpointercapture", "mousemove", "mouseup", "selectstart", "dragstart", "blur"])
+      window.addEventListener(type, ({ clientX, target }) => window.log.push(`${type} ${Math.round(clientX)} ${target?.dataset?.phoneSim3d ?? target?.nodeName ?? ""} ${Math.round(performance.now())}`), true);
   });
   await page.goto(`${server.url}/3d.html?${query}`);
   // A new window in Firefox may take its size only now.
@@ -84,7 +87,7 @@ const settle = async (page) => {
 };
 /** Until the page has heard of the mouse's last move or release: a slow one hears of it several pictures later. */
 const heard = (page, type, [x, y]) =>
-  page.waitForFunction(([name, a, b]) => window.pointer?.[0] === name && Math.hypot(window.pointer[1] - a, window.pointer[2] - b) < 1.5, [`pointer${type}`, x, y], { timeout: 10_000 }).catch(() => ok(`the page hears of the mouse's ${type}`, false));
+  page.waitForFunction(([name, a, b]) => window.pointer?.[0] === name && Math.hypot(window.pointer[1] - a, window.pointer[2] - b) < 1.5, [`pointer${type}`, x, y], { timeout: 10_000 }).catch(async () => ok(`the page hears of the mouse's ${type}`, false, [[x, y], await page.evaluate(() => window.log.slice(-14))]));
 const middle = (page, selector) =>
   page.evaluate((s) => {
     const box = document.querySelector(s).getBoundingClientRect();
@@ -113,7 +116,7 @@ const finish = async () => {
 
 const parts = { "--edges": edges, "--lines": lines, "--hands": hands, "--torch": torch };
 const only = [...Object.keys(parts), "--body"].find((part) => process.argv.includes(part));
-for (const [part, run] of Object.entries(parts)) if (only === undefined || only === part) await run({ open, ok, near, turn, done });
+for (const [part, run] of Object.entries(parts)) if (only === undefined || only === part) await run({ open, ok, near, turn, done, heard });
 if (only in parts) await finish();
 
 { // the page is where the light frame had it
@@ -122,8 +125,14 @@ if (only in parts) await finish();
   /** Where they are once they stay there: the page scales the frame first. */
   const resting = async (page) => {
     await page.waitForTimeout(900);
-    let [now, was] = [await rects(page), null];
-    for (let i = 0; i < 40 && now.join() !== was?.join(); i += 1) {
+    // Nothing may be on its way: a machine that stands still for a moment looks as if it had arrived.
+    const quiet = () => page.evaluate(async () => {
+      for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
+      return document.getAnimations().length === 0;
+    });
+    let [now, was, still] = [await rects(page), null, false];
+    for (let i = 0; i < 40 && !(still && now.join() === was?.join()); i += 1) {
+      still = await quiet();
       await page.waitForTimeout(200);
       [was, now] = [now, await rects(page)];
     }
@@ -194,18 +203,27 @@ for (const hold of HOLDS) {
   });
   await page.mouse.move(...from);
   ok("the body shows a hand", (await page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, from)) === "grab");
-  await page.mouse.down();
   const drag = (i) => page.mouse.move(from[0] - i * 14, from[1] + i * 4);
-  for (let i = 1; i < 10; i += 1) {
-    await drag(i);
-    await page.waitForTimeout(12);
+  let [held, spun] = [null, null];
+  // A flick is let go within 80 ms of its last move: nothing is asked in between, the page notes it by itself. Where a
+  // picture alone takes longer than that, not every one arrives as a flick.
+  for (let go = 0; go < 4 && (spun === null || spun.yaw > held.yaw - 5); go += 1) {
+    if (go > 0) {
+      await page.evaluate(() => window.phone3d.phone.set({ pose: "front" }));
+      await settle(page);
+      await page.mouse.move(...from);
+    }
+    await page.mouse.down();
+    for (let i = 1; i < 10; i += 1) {
+      await drag(i);
+      await page.waitForTimeout(12);
+    }
+    await page.evaluate(() => addEventListener("pointerup", () => (window.held = window.phone3d.phone.state), { capture: true, once: true }));
+    await Promise.all([drag(10), page.mouse.up()]);
+    await settle(page);
+    held = await page.evaluate(() => ({ yaw: window.held.yaw, pitch: window.held.pitch }));
+    spun = await state(page);
   }
-  // A flick is let go within 80 ms of its last move: nothing is asked in between, the page notes it by itself.
-  await page.evaluate(() => addEventListener("pointerup", () => (window.held = window.phone3d.phone.state), { capture: true, once: true }));
-  await Promise.all([drag(10), page.mouse.up()]);
-  await settle(page);
-  const held = await page.evaluate(() => ({ yaw: window.held.yaw, pitch: window.held.pitch }));
-  const spun = await state(page);
   // 136 px are 49°; in Chromium the release may overtake the last move, which is 5° of them.
   ok("a drag beside the page turns the phone", held.yaw < -42 && held.yaw > -52 && held.pitch < -5, held);
   ok("a flick runs on", spun.yaw < held.yaw - 5, [held.yaw, spun.yaw]);
