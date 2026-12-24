@@ -581,7 +581,7 @@ for (const engine of browsers) {
   }
   if (only === null || only.includes("3d")) {
     const { turned } = await import("./touch-3d.mjs");
-    await turned({ engine, browser, check, wait, base });
+    await turned({ engine, browser, launch: () => playwright[engine].launch(), check, wait, base });
   }
   if (browser !== chromium) await browser.close();
 }

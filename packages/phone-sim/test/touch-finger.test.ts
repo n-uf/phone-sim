@@ -3,7 +3,7 @@
 // belongs to, what is listened on, and letting go. Scrolling, focus and real clicks need a browser:
 // `playground/scripts/touch-compare.mjs`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { attachMouseSwipe } from "../src/dom.js";
+import { attachMouseSwipe, lockOverscroll } from "../src/dom.js";
 import { linkFrame } from "../src/internal/registry.js";
 import { attachFinger, type Finger } from "../src/touch.js";
 import { blurWindow, click, key, pointer, spyListeners, type PointerInit, type Win } from "./helpers/pointer.js";
@@ -189,7 +189,7 @@ describe("attachFinger", () => {
     ["Escape", false],
     ["the way out of the window", true],
     ["the way out of the window", false],
-  ])("cancels the page's touch at the moment %s gives the swipe up, not at the release (finger first: %s)", async (how, fingerFirst) => {
+  ])("cancels the page's touch at the moment %s gives the swipe up, not at the release (finger first: %s)", (how, fingerFirst) => {
     const calls: string[] = [];
     const attachSwipe = (): (() => void) => attachMouseSwipe(surface, { sink: { onStart: () => calls.push("start"), onEnd: () => calls.push("end"), onCancel: (e) => calls.push(e.reason) } });
     let detach = fingerFirst ? (): void => {} : attachSwipe();
@@ -200,7 +200,6 @@ describe("attachFinger", () => {
     // Escape is held down: its release comes after the button's, or never.
     if (how === "Escape") key(button, "Escape", 20);
     else real("pointermove", { x: -5, y: 12, t: 20 });
-    await Promise.resolve();
     expect(calls).toEqual(["start", how === "Escape" ? "escape" : "leave-viewport"]);
     expect(heard.slice(-2)).toEqual(["pointercancel touch", "touchcancel"]);
     expect(finger.pressed).toBe(true);
@@ -213,9 +212,26 @@ describe("attachFinger", () => {
     heard.length = calls.length = 0;
     real("pointerdown", { x: 100, y: 10, t: 500 });
     real("pointermove", { x: 40, y: 12, t: 516 });
-    await Promise.resolve();
     real("pointerup", { x: 40, y: 12, t: 532 });
     expect([calls, heard.at(-1)]).toEqual([["start", "end"], "touchend"]);
+    detach();
+  });
+
+  it.each(["detaches the swipe", "takes an overscroll lock", "gives one back"])("cancels the page's touch also when the swipe's onCancel %s", (what) => {
+    let undo = what === "gives one back" ? lockOverscroll("x", document) : (): void => {};
+    const onCancel = (): void => {
+      if (what === "takes an overscroll lock") undo = lockOverscroll("x", document);
+      else if (what === "gives one back") undo();
+      else detach();
+    };
+    const detach = attachMouseSwipe(surface, { sink: { onCancel } });
+    finger = attachFinger(surface, { spot: false });
+    real("pointerdown", { x: 100, y: 10, t: 0 });
+    real("pointermove", { x: 40, y: 12, t: 16 });
+    key(button, "Escape", 20);
+    real("pointerup", { x: 40, y: 12, t: 32 });
+    expect(heard.filter((type) => /^touch/.test(type))).toEqual(["touchstart", "touchmove", "touchcancel"]);
+    undo();
     detach();
   });
 
@@ -233,6 +249,53 @@ describe("attachFinger", () => {
     focused.mockRestore();
     expect([finger.pressed, spy.active().length, vi.getTimerCount()]).toEqual([false, 0, 0]);
     expect(real("pointerdown", { x: 1, y: 1, t: 100 }, document.body).defaultPrevented).toBe(false);
+  });
+
+  it.each([
+    ["on the target", true, 2],
+    ["on the target, the first button's release lost too", true, 3],
+    ["beside it", false, 2],
+  ])("leaves a new press of the second button to the mouse when its last release was lost: %s", (_, inside, left) => {
+    finger = attachFinger(surface, { spot: false });
+    real("pointerdown", { x: 10, y: 10, t: 0 });
+    real("pointermove", { x: 10, y: 10, t: 10, button: 2, buttons: 3 });
+    if (left === 2) real("pointermove", { x: 10, y: 10, t: 20, button: 0, buttons: 2 });
+    vi.advanceTimersByTime(1);
+    // No move in between: the first thing to be heard is the new press.
+    const on = inside ? button : document.body;
+    const got: string[] = [];
+    const says = (event: Event): number => got.push(event.type);
+    for (const type of ["pointerdown", "mousedown", "contextmenu"]) on.addEventListener(type, says);
+    real("pointerdown", { x: 10, y: 10, t: 900, button: 2, buttons: 2 }, on);
+    for (const type of ["mousedown", "contextmenu"]) {
+      const event = new win.MouseEvent(type, { bubbles: true, cancelable: true, composed: true, button: 2, buttons: 2 });
+      Object.defineProperty(event, "isTrusted", { value: true });
+      on.dispatchEvent(event);
+      expect([type, event.defaultPrevented]).toEqual([type, false]);
+    }
+    for (const type of ["pointerdown", "mousedown", "contextmenu"]) on.removeEventListener(type, says);
+    expect(got).toEqual(["pointerdown", "mousedown", "contextmenu"]);
+    vi.advanceTimersByTime(1);
+    expect([finger.pressed, spy.active().length]).toEqual([false, 0]);
+  });
+
+  it("does not take the pointer's change of hands for the last button's release", () => {
+    finger = attachFinger(surface, { spot: false });
+    real("pointerdown", { x: 10, y: 10, t: 0 });
+    real("pointermove", { x: 10, y: 10, t: 10, button: 2, buttons: 3 });
+    // As WebKit sends them when the capture goes to another element: with no button in them.
+    for (const type of ["pointerout", "pointerover"]) {
+      const event = new win.PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: "mouse", button: 0, buttons: 0 });
+      Object.defineProperty(event, "isTrusted", { value: true });
+      button.dispatchEvent(event);
+    }
+    vi.advanceTimersByTime(40);
+    expect([finger.pressed, spy.active().length > 0]).toEqual([true, true]);
+    real("pointermove", { x: 10, y: 10, t: 60, button: 0, buttons: 2 });
+    expect([finger.pressed, click(button, 1, 61, true).defaultPrevented]).toEqual([false, true]);
+    real("pointerup", { x: 10, y: 10, t: 90, button: 2, buttons: 0 });
+    vi.advanceTimersByTime(1);
+    expect(spy.active()).toHaveLength(0);
   });
 
   it("lets the first event through that says a second button's release was lost", () => {

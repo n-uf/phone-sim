@@ -42,10 +42,7 @@ const once = (run: () => void): (() => void) => {
   };
 };
 
-/**
- * Marks `doc`'s `<html>` with `data-phone-sim-swiping` until the returned function is called. Reference-counted. Empty
- * while a swipe goes on; the reason it was given up for, from then until the button is up.
- */
+/** Marks `doc`'s `<html>` with `data-phone-sim-swiping` until the returned function is called. Reference-counted. */
 export function holdSwiping(doc: Document): () => void {
   const counts = countsOf(doc);
   counts.swiping += 1;
