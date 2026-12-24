@@ -73,8 +73,8 @@ const share = `<!doctype html><meta charset="utf-8"><style>
 </style>
 <div class="text">
   <div class="name">${mark(2.2, tint)}phone-sim</div>
-  <h1>CSS phone frame for web pages, with mouse swipe</h1>
-  <p>One package for HTML, React, Vue, Svelte and Astro<span class="host">phone-sim.n-uf.com</span></p>
+  <h1>CSS phone frame for your live web page</h1>
+  <p>In 2D or 3D, for HTML, React, Vue, Svelte and Astro<span class="host">phone-sim.n-uf.com</span></p>
 </div>
 <svg class="phone" width="332" height="560" viewBox="0 0 332 560" fill="none" stroke="${tint}" stroke-width="2">
   <defs>

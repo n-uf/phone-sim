@@ -36,7 +36,7 @@ test("the home page has five questions with answers of 40 to 60 words, the same 
 });
 
 test("the docs are six pages, and each points to a use case that exists", () => {
-  assert.deepEqual(DOCS.map(({ path }) => path), ["/docs/", "/docs/frameworks/", "/docs/phones/", "/docs/mouse-swipe/", "/docs/finger/", "/docs/3d/"]);
+  assert.deepEqual(DOCS.map(({ path }) => path), ["/docs/", "/docs/frameworks/", "/docs/phones/", "/docs/mouse-swipe/", "/docs/mouse-as-finger/", "/docs/3d/"]);
   for (const { path, useCase } of DOCS) assert.ok(existsSync(file(`../src/content${useCase.slice(0, -1)}.md`)), `${path} -> ${useCase}`);
 });
 

@@ -85,6 +85,6 @@ Media queries follow the browser window, not the frame. If your page depends on 
 - [Use phone-sim in your framework](/docs/frameworks/): the import, the header and the swipe, one section per framework.
 - [Phones, sizes and colors](/docs/phones/): the phones, landscape, colors and your own sizes.
 - [How the mouse swipe works](/docs/mouse-swipe/): the events your code gets, and what never swipes.
-- [Use the mouse as a finger](/docs/finger/): drags that scroll, flicks and taps, on any page of yours.
+- [Use the mouse as a finger](/docs/mouse-as-finger/): drags that scroll, flicks and taps, on any page of yours.
 - [Put a 3D body around the frame](/docs/3d/): turn and fold the phone around the live page.
 - [Build a React device mockup with live content](/use-cases/react-device-mockup/): a longer example.

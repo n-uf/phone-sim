@@ -1,5 +1,7 @@
 Desktop browsers don't turn a mouse drag into a swipe. phone-sim watches the drag, decides whether it's a swipe, and calls your functions as it starts, moves and ends.
 
+If the whole page should scroll, flick and tap as on a touchscreen, without code of your own, [use the mouse as a finger](/docs/mouse-as-finger/) instead.
+
 ## The four events
 
 Pass a `sink`, an object with any of these four functions. Without a sink, a mouse drag does what it always does.

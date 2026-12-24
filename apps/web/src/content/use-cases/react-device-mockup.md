@@ -112,4 +112,4 @@ A media query such as `@media (max-width: 600px)` looks at the browser window, a
 
 ## What the mockup can't tell you
 
-The frame doesn't emulate iOS, Android or a mobile browser, and by itself it doesn't create touch events. A page that needs those can [use the mouse as a finger](/docs/finger/). Use the mockup to show your work, and test on a real phone.
+The frame doesn't emulate iOS, Android or a mobile browser, and by itself it doesn't create touch events. A page that needs those can [use the mouse as a finger](/docs/mouse-as-finger/). Use the mockup to show your work, and test on a real phone.

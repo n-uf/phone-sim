@@ -15,7 +15,7 @@ export const OG_IMAGE = `${SITE}/og.png${ASSET_VERSION}`;
 
 /** The home page's description, also the package's in structured data and llms.txt. 120 to 155 characters. */
 export const DESCRIPTION =
-  "Put your web page in a CSS phone frame and swipe it with the mouse. One open source package for plain HTML, React, Vue, Svelte and Astro.";
+  "Put your live web page in a CSS phone frame on the desktop, in 2D or 3D. Light, no dependencies, for HTML, React, Vue, Svelte and Astro.";
 
 /**
  * The content sections: the folder under src/content (also the URL segment) and the collection name. `title` is the
@@ -77,9 +77,9 @@ export const DOCS = [
     useCase: "/use-cases/react-device-mockup/",
   },
   {
-    path: "/docs/finger/",
+    path: "/docs/mouse-as-finger/",
     label: "Mouse as a finger",
-    title: "Use the mouse as a finger: touch events on a desktop",
+    title: "Use the mouse as a finger on a web page",
     description: "Make a desktop mouse act like a finger on your page: touch events, scrolling by drag, flicks and taps, on an element or in a page in an iframe.",
     h1: "Use the mouse as a finger",
     useCase: "/use-cases/phone-preview-in-docs/",
@@ -87,7 +87,7 @@ export const DOCS = [
   {
     path: "/docs/3d/",
     label: "3D phone",
-    title: "A 3D phone around your live web page",
+    title: "A 3D phone frame around a live web page",
     description: "Draw a 3D phone around a live web page with WebGL2 and no 3D library. Turn it, fold it, set a pose, and keep the page clickable at every angle.",
     h1: "Put a 3D body around the frame",
     useCase: "/use-cases/react-device-mockup/",

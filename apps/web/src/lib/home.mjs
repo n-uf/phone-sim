@@ -2,14 +2,14 @@
 // structured data come from the same array.
 import { DESCRIPTION, PACKAGE, REPO } from "./site.mjs";
 
-export const HOME_TITLE = "CSS phone frame for web pages, with mouse swipe";
+export const HOME_TITLE = "CSS phone frame for your live web page | phone-sim";
 export const HOME_DESCRIPTION = DESCRIPTION;
 export const HOME_H1 = "Your mobile site, live on a desktop";
 
 export const HERO = {
-  text: "phone-sim puts your live page in a phone frame of plain CSS, with its status bar, camera cutout and home bar. It's light and fast: no canvas and no images to load. Drag with the mouse and the page follows, as it would under a finger.",
+  text: "phone-sim puts your live web page in a CSS phone frame, with its status bar, camera cutout and home bar. The frame is light and fast: plain CSS, no images to load. Drag with the mouse and the page can follow, as it would under a finger.",
   /** The first figure is the light frame's size, which the build measures. */
-  facts: { size: "gzipped", dependencies: ["0", "dependencies"], body: ["3D", "if you want it"] },
+  facts: { size: "frame, gzipped", dependencies: ["0", "dependencies"], body: ["3D", "if you want it"] },
   command: `npm install ${PACKAGE}`,
   links: [
     { href: "/docs/", label: "Install guide" },
@@ -54,7 +54,7 @@ export const SCENES = [
     spot: "finger",
     scene: "front",
     title: "Mouse drags that act like swipes",
-    text: "Desktop browsers don't turn a mouse drag into a swipe. phone-sim does: drag to scroll, flick and let it run, tap to click. Form fields and scrollbars keep working as usual.",
+    text: "Desktop browsers don't turn a mouse drag into a swipe. phone-sim can: one import makes the mouse a finger. Drag to scroll, flick and let it run, tap to click. Form fields and scrollbars keep working as usual.",
   },
   {
     spot: "frameworks",
@@ -66,7 +66,7 @@ export const SCENES = [
     spot: "yours",
     scene: "layers",
     title: "Your page stays your page",
-    text: "Ordinary HTML and CSS around your own markup. Turning, folding or switching the frame never loads it again.",
+    text: "Ordinary HTML and CSS around your own markup. Turning, folding or switching the frame never loads it again. It's a frame, not an emulator: your page still runs in the desktop browser you're using.",
     count: { label: "Counted", hint: "Count here, then switch views." },
   },
 ];
