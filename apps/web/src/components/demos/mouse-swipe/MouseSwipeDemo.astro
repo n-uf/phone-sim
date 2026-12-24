@@ -1,555 +1,299 @@
 ---
-// The mouse swipe demo: a three-page mobile app in the frame, paged by @n-uf/motion under a mouse used as a finger,
-// with the controls a real app has so you can see which presses stay the browser's. No site copy or styling of its
-// own beyond the demo: colours and motion come from the `--demo-*` properties (demo.css). With `showPresetPicker` it is
-// one narrow column: a button per phone above the frame, and a short readout below it.
-import MotionPhoneSim from "@n-uf/phone-sim/astro/motion";
+// The mouse swipe page's demo: an app of three pages in the phone beside the text, turned by a mouse as by a finger, with
+// what a real app has, so one can feel which presses stay the browser's. A quiet line says what the last press did. The
+// phone around it is the site's (../phone).
+import PhoneSim from "@n-uf/phone-sim/astro";
 import "@n-uf/phone-sim/styles.css";
-import "./demo.css";
-import { MIN_COMMIT_PX, PAGE_TITLES, UPRIGHT_PRESET_IDS, pageLabel } from "./logic.mjs";
+import "../phone/demo-phone.css";
+import { DEFAULT_FINISH } from "../../../lib/rooms.mjs";
+import { FIRST, PAGE_TITLES } from "./logic.mjs";
 
-interface Props {
-  /** Show the phones that fit as buttons that change the frame live. */
-  showPresetPicker?: boolean;
-}
-const { showPresetPicker = false } = Astro.props;
-
-const chips = ["All", "Unread", "Flagged", "Today", "This week", "Shared", "Drafts", "Archive", "Photos", "Links"];
+const chips = ["All", "Unread", "Flagged", "Today", "This week", "Shared", "Drafts", "Archive"];
 const messages = [
   ["Ferry tickets", "Two seats, the 08:10 boat"],
   ["Lighthouse tour", "Meet at the north gate"],
   ["Night market", "Bring small change"],
   ["Sunrise swim", "Low tide at 05:52"],
+  ["Ferry home", "Sunday, the 17:40 boat"],
 ];
+const page = (index: number) => ({ class: "ms-page", "data-demo-page": index, "aria-label": PAGE_TITLES[index], inert: index !== 0 });
 ---
 
-<section class:list={["ps-demo", "demo-swipe", { "with-picker": showPresetPicker }]} data-demo="mouse-swipe" data-page="0" aria-label="Mouse swipe demo">
-  {
-    showPresetPicker && (
-      <div class="presets" role="group" aria-label="Phone">
-        {UPRIGHT_PRESET_IDS.map((id, i) => (
-          <button type="button" class="preset" data-demo-preset={id} aria-pressed={i === 0 ? "true" : "false"}>
-            {id}
-          </button>
-        ))}
-      </div>
-    )
-  }
-  <p class="cue">
-    {showPresetPicker ? "Drag the screen sideways, or pick another phone." : "Drag horizontally with your mouse as a finger; hold 500 ms to select text."}
-  </p>
-  <div class="layout">
-    <div class="frame-slot">
-      <MotionPhoneSim preset="iphone">
-        <div slot="header" class="appbar">
-          <span class="titles">
-            {PAGE_TITLES.map((title, i) => <span data-title={i} aria-hidden="true">{title}</span>)}
-          </span>
-          <span class="dots" aria-hidden="true">{PAGE_TITLES.map((_, i) => <i data-dot={i}></i>)}</span>
-        </div>
-        <div class="pager" data-demo-pager tabindex="0" role="group" aria-label="Demo app screen. Left and right arrows change the page.">
-          <div class="track" data-demo-track>
-            <section class="page" data-demo-page="0" aria-label={`Page ${pageLabel(0)}: ${PAGE_TITLES[0]}`}>
-              <p class="card" data-demo-paragraph>
-                This paragraph is real text. Drag across it quickly and the page turns. Rest the button for half a second,
-                then drag, and you select the words instead.
-              </p>
-              <div class="chips" data-demo-chips tabindex="0" role="group" aria-label="Filters, scrolls sideways">
-                {chips.map((chip) => <span class="chip">{chip}</span>)}
-              </div>
-              <button type="button" class="tap" data-demo-tap>Tap me: <span class="count" data-demo-count>0</span></button>
-              <p class="hint">A tap counts. A drag that starts on the button turns the page and does not count.</p>
-              <ul class="messages">
-                {messages.map(([title, line]) => (
-                  <li>
-                    <strong>{title}</strong>
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-            <section class="page" data-demo-page="1" aria-label={`Page ${pageLabel(1)}: ${PAGE_TITLES[1]}`} inert>
-              <label class="field">
-                <span>Subject</span>
-                <input type="text" data-demo-input placeholder="Type, or drag to select" autocomplete="off" />
-              </label>
-              <div class="card keep" data-demo-keep data-swipe-keep tabindex="0" role="group" aria-label="Pin position. Drag, or use left and right arrows.">
-                <p><code>data-swipe-keep</code>: drags here move the pin, never the page.</p>
-                <div class="rail" data-demo-pin-area><span class="pin"></span></div>
-                <p class="pin-value">Pin at <span data-demo-pin-value aria-live="polite">30%</span></p>
-              </div>
-              <p class="hint">Drag anywhere else on this page to turn it. The field and the card keep their own drags.</p>
-            </section>
-            <section class="page" data-demo-page="2" aria-label={`Page ${pageLabel(2)}: ${PAGE_TITLES[2]}`} inert>
-              <p class="card">
-                Inline code such as <code data-demo-code>motionSwipeSink()</code> swipes like any text until you add it to
-                the exclusions.
-              </p>
-              <pre data-demo-pre>{`import { motionSwipeSink }
-  from "@n-uf/phone-sim/motion";
-
-phone.sink = motionSwipeSink();`}</pre>
-              <p class="hint">A <code>pre</code> block keeps its own drags by default.</p>
-            </section>
+<div class="beside">
+  <div class="dp" data-demo="mouse-swipe">
+    <div class="dp-view">
+      <div class="dp-place">
+        <PhoneSim preset="iphone-18-pro" finish={DEFAULT_FINISH} surface="dark" viewportFit="cover" fit="none" interactive={false} overscroll="none">
+          <div class="dp-app ms-app" data-demo-pager tabindex="0" role="group" aria-label="An app of three pages. The left and right arrow keys turn them.">
+            <div class="ms-track" data-demo-track>
+              <section {...page(0)}>
+                <p class="ms-title">{PAGE_TITLES[0]}</p>
+                <p data-demo-paragraph>This is real text. Drag across it, and the page turns. Hold still for half a second first, and you select the words.</p>
+                <div class="ms-chips" data-demo-chips tabindex="0" role="group" aria-label="Filters, which scroll sideways">
+                  {chips.map((chip) => <span>{chip}</span>)}
+                </div>
+                <button type="button" class="ms-tap" data-demo-tap>Tapped <span data-demo-count>0</span> times</button>
+                <ul>
+                  {messages.map(([title, line]) => <li><b>{title}</b><span>{line}</span></li>)}
+                </ul>
+              </section>
+              <section {...page(1)}>
+                <p class="ms-title">{PAGE_TITLES[1]}</p>
+                <label class="ms-field"><span>Subject</span><input type="text" value="Two seats for Sunday" autocomplete="off" spellcheck="false" /></label>
+                <div class="ms-field">
+                  <span aria-hidden="true">Volume</span>
+                  <div class="ms-slider" data-demo-keep data-swipe-keep role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"></div>
+                </div>
+                <p>The field and the slider keep their own drags. Anywhere else, the page turns.</p>
+              </section>
+              <section {...page(2)}>
+                <p class="ms-title">{PAGE_TITLES[2]}</p>
+                <pre tabindex="0" aria-label="Code">{`phone.sink = {
+  onEnd: ({ direction }) =>
+    turnPage(-direction),
+};`}</pre>
+                <p>Drag over the code to select it. In a sentence, code such as <code>sink</code> swipes like the words around it.</p>
+              </section>
+            </div>
+            <div class="ms-dots" role="group" aria-label="Pages">
+              {PAGE_TITLES.map((title, i) => <button type="button" data-demo-dot aria-label={title} aria-pressed={i === 0 ? "true" : "false"}></button>)}
+            </div>
           </div>
-        </div>
-      </MotionPhoneSim>
+        </PhoneSim>
+      </div>
     </div>
-
-    {
-      showPresetPicker && (
-        <div class="bar" role="group" aria-label="Page navigation">
-          <button type="button" data-demo-prev aria-disabled="true">
-            Previous
-          </button>
-          <div class="status">
-            <span data-demo-page-readout>{pageLabel(0)}</span>
-            <span data-demo-gesture aria-live="polite">Waiting for a press</span>
-          </div>
-          <button type="button" data-demo-next aria-disabled="false">
-            Next
-          </button>
-        </div>
-      )
-    }
-    {!showPresetPicker && <div class="panel">
-      <div class="nav" role="group" aria-label="Page navigation">
-        <button type="button" data-demo-prev aria-disabled="true">Previous</button>
-        <button type="button" data-demo-next aria-disabled="false">Next</button>
-      </div>
-      <dl class="readout">
-        <dt>Page</dt>
-        <dd data-demo-page-readout>{pageLabel(0)}</dd>
-        <dt>Last gesture</dt>
-        <dd data-demo-gesture aria-live="polite">Waiting for a press</dd>
-        <dt>Button taps</dt>
-        <dd data-demo-taps>0</dd>
-      </dl>
-      <p class="rule">Swipes under {MIN_COMMIT_PX} px go back.</p>
-      <label class="switch">
-        <input type="checkbox" data-demo-code-toggle autocomplete="off" />
-        <span>Keep inline <code>code</code> native</span>
-      </label>
-      <pre class="tip">{`phone.exclusions = {
-  selector: "code",
-};
-
-[data-phone-sim-swipe] code {
-  cursor: text;
-}`}</pre>
-    </div>}
+    <div class="dp-side">
+      <div class="dp-models"></div>
+      <p class="ms-said"><small>Your last press</small><span data-demo-said aria-live="polite">{FIRST}</span></p>
+    </div>
+    <p class="dp-note">On a small screen there is no frame, and a finger turns the pages. On a wide one, the frame lets a mouse turn them too.</p>
   </div>
-</section>
+</div>
 
 <script>
-  import { initMouseSwipeDemos } from "./mouse-swipe-client";
+  import { startMouseSwipe } from "./mouse-swipe-client";
 
-  initMouseSwipeDemos();
+  startMouseSwipe(document.querySelector('[data-demo="mouse-swipe"]') as HTMLElement);
 </script>
 
 <style>
-  .cue {
-    margin: 0 0 12px;
-    text-align: center;
-    color: var(--_demo-muted);
-  }
-
-  .layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    justify-items: center;
-  }
-
-  @container (min-width: 700px) {
-    .layout {
-      grid-template-columns: minmax(0, 390px) minmax(240px, 320px);
-      justify-content: center;
-      /* Top aligned: a readout that grows never moves the buttons above it. */
-      align-items: start;
-      gap: 32px;
-    }
-
-    .panel {
-      padding-top: 48px;
-    }
-  }
-
-  .frame-slot {
-    --phone-sim-bg: var(--demo-screen-bg, var(--_demo-panel));
-    --phone-sim-ink: var(--_demo-ink);
-    --phone-sim-border-color: var(--demo-frame-color, color-mix(in srgb, var(--_demo-ink) 30%, transparent));
-
-    display: flex;
-    justify-content: center;
-    width: 100%;
-    height: var(--demo-frame-height, clamp(500px, 82vh, 760px));
-  }
-
-  .appbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 6px 18px 10px;
-    border-bottom: 1px solid var(--_demo-line);
-  }
-
-  /* The titles share one cell, so changing page never moves anything. */
-  .titles {
-    display: grid;
-    font-size: 19px;
-    font-weight: 700;
-  }
-
-  .titles span {
-    grid-area: 1 / 1;
-    opacity: 0;
-    transition: opacity var(--_demo-ms) ease;
-  }
-
-  .dots {
-    display: flex;
-    gap: 6px;
-  }
-
-  .dots i {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: var(--_demo-ink);
-    opacity: 0.22;
-    transition: opacity var(--_demo-ms) ease;
-  }
-
-  .demo-swipe[data-page="0"] [data-title="0"],
-  .demo-swipe[data-page="1"] [data-title="1"],
-  .demo-swipe[data-page="2"] [data-title="2"],
-  .demo-swipe[data-page="0"] [data-dot="0"],
-  .demo-swipe[data-page="1"] [data-dot="1"],
-  .demo-swipe[data-page="2"] [data-dot="2"] {
-    opacity: 1;
-  }
-
-  .pager {
-    flex: 1;
-    min-height: 0;
-    overflow: clip;
-  }
-
-  .pager:focus-visible {
-    outline-offset: -3px;
-  }
-
-  .track {
-    display: flex;
-    height: 100%;
-  }
-
-  .track[data-animate] {
-    transition: transform var(--_demo-ms) var(--_demo-ease);
-  }
-
-  .page {
-    flex: 0 0 100%;
-    min-width: 0;
-    height: 100%;
-    overflow: hidden auto;
+  .ms-app {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    padding: 16px;
+
+    /* A finger scrolls the page up and down, and turns the app's pages across. */
+    touch-action: pan-y;
   }
 
-  .page > * {
+  .ms-app:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -6px;
+    border-radius: inherit;
+  }
+
+  .ms-track {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .ms-track[data-animate] {
+    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ms-page {
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 100%;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+    padding: calc(var(--top) + 18px) 28px 12px;
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+
+  .ms-page > * {
     flex: none;
     margin: 0;
   }
 
-  .card {
-    padding: 14px;
-    border: 1px solid var(--_demo-line);
-    border-radius: 14px;
+  .ms-title {
+    font-size: 42px;
+    font-weight: 720;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
   }
 
-  .chips {
+  /* A strip that scrolls by itself, over the edges of the page. */
+  .ms-page > .ms-chips {
     display: flex;
     gap: 8px;
+    margin-inline: -28px;
+    padding-inline: 28px;
     overflow-x: auto;
-    padding-bottom: 8px;
-    scrollbar-width: thin;
-    /* Controls, not text: a drag over them selects nothing. */
+    scrollbar-width: none;
+    font-size: 16px;
+    font-weight: 580;
     user-select: none;
     -webkit-user-select: none;
   }
 
-  .messages {
+  .ms-chips span {
+    flex: none;
+    padding: 9px 17px;
+    border-radius: 21px;
+    background: rgb(255 255 255 / 0.15);
+  }
+
+  .ms-tap {
+    height: 62px;
+    padding: 0;
+    border: 0;
+    border-radius: 31px;
+    background: #fff;
+    color: var(--deep);
+    font: 650 20px/1 var(--site-sans);
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    transition: scale 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ms-tap:active {
+    scale: 0.97;
+  }
+
+  .ms-tap span {
+    display: inline-block;
+    min-width: 1.4ch;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ms-page ul {
     padding: 0;
     list-style: none;
   }
 
-  .messages li {
+  .ms-page li {
     display: grid;
-    padding: 10px 2px;
-    border-top: 1px solid var(--_demo-line);
+    padding: 13px 2px;
+    border-top: 1px solid rgb(255 255 255 / 0.2);
   }
 
-  .messages span {
-    color: var(--_demo-muted);
-    font-size: 14px;
+  .ms-page li b {
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
   }
 
-  .chip {
-    flex: none;
-    padding: 6px 13px;
-    border: 1px solid var(--_demo-line);
-    border-radius: 999px;
-    white-space: nowrap;
-    font-size: 14px;
+  .ms-page li span {
+    opacity: 0.8;
+    font-size: 16.5px;
   }
 
-  .demo-swipe .tap {
-    min-height: 48px;
-    background: var(--_demo-accent);
-    border-color: transparent;
-    color: var(--_demo-accent-ink);
-    font-weight: 600;
-  }
-
-  .demo-swipe .tap:hover {
-    background: color-mix(in srgb, var(--_demo-accent) 86%, var(--_demo-ink));
-  }
-
-  .count {
-    display: inline-block;
-    min-width: 3ch;
-    text-align: left;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .hint {
-    color: var(--_demo-muted);
-    font-size: 14px;
-  }
-
-  .field {
+  .ms-field {
     display: grid;
-    gap: 6px;
-    font-weight: 600;
-  }
-
-  .field input {
-    font-weight: 400;
-  }
-
-  .keep {
-    display: grid;
-    gap: 12px;
-    cursor: ew-resize;
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  .keep p {
-    margin: 0;
-  }
-
-  .rail {
-    position: relative;
-    height: 36px;
-    margin: 0 12px;
-  }
-
-  .rail::before {
-    content: "";
-    position: absolute;
-    inset: 16px 0;
-    border-radius: 999px;
-    background: var(--_demo-line);
-  }
-
-  .pin {
-    position: absolute;
-    top: 6px;
-    left: calc(var(--pin, 30) * 1% - 12px);
-    width: 24px;
-    height: 24px;
-    border: 3px solid var(--_demo-panel);
-    border-radius: 999px;
-    background: var(--_demo-accent);
-    box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
-  }
-
-  .pin-value {
-    font-variant-numeric: tabular-nums;
-  }
-
-  pre {
-    margin: 0;
-    padding: 12px 0;
-    border-block: 1px solid var(--_demo-line);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-
-  code {
+    gap: 8px;
     font-weight: 550;
-    overflow-wrap: anywhere;
   }
 
-  /* The production tip: code that keeps its drags also shows the text cursor. */
-  .demo-swipe[data-code-native] :global([data-phone-sim-swipe] code) {
+  .ms-field input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 58px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 20px;
+    background: rgb(255 255 255 / 0.15);
+    color: inherit;
+    font: 500 19px/1 var(--site-sans);
+  }
+
+  /* Filled as far as it is turned up. */
+  .ms-slider {
+    height: 58px;
+    border-radius: 20px;
+    background: linear-gradient(#fff, #fff) no-repeat left / calc(var(--level, 40) * 1%) 100% rgb(255 255 255 / 0.15);
+    cursor: ew-resize;
+    touch-action: pan-y;
+  }
+
+  .ms-page pre {
+    padding: 20px;
+    border-radius: 20px;
+    background: rgb(0 0 0 / 0.3);
+    font: 15px/1.7 var(--site-mono);
+    white-space: pre-wrap;
     cursor: text;
   }
 
-  .panel {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    width: 100%;
-    max-width: 390px;
+  .ms-page code {
+    font: 0.94em/1 var(--site-mono);
   }
 
-  .nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+  .ms-app :is(input, pre, button, .ms-slider, .ms-chips):focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
   }
 
-  .readout {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    align-content: start;
-    gap: 6px 14px;
-    margin: 0;
-    padding: 12px 14px;
-    border: 1px solid var(--_demo-line);
-    border-radius: 12px;
-    background: var(--_demo-panel);
-  }
-
-  .readout dt {
-    color: var(--_demo-muted);
-  }
-
-  .readout dd {
-    margin: 0;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Room for two lines, so a longer message moves nothing below it. */
-  .readout [data-demo-gesture] {
-    min-height: 2.9em;
-  }
-
-  .rule {
-    margin: 0;
-    color: var(--_demo-muted);
-    font-size: 14px;
-  }
-
-  .switch {
+  .ms-dots {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    cursor: pointer;
-  }
-
-  .switch input {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--_demo-accent);
-  }
-
-  .tip {
-    color: var(--_demo-muted);
-  }
-
-  /* With the phone buttons: one column at any width. */
-  .with-picker .layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-
-  .with-picker .frame-slot {
-    align-items: center;
-  }
-
-  .with-picker .frame-slot :global(phone-sim) {
-    transition:
-      width var(--_demo-ms) var(--_demo-ease),
-      height var(--_demo-ms) var(--_demo-ease),
-      border-radius var(--_demo-ms) var(--_demo-ease);
-  }
-
-  .presets {
-    display: flex;
-    flex-wrap: wrap;
+    flex: none;
     justify-content: center;
-    gap: 6px;
-    margin-bottom: 12px;
+    padding-bottom: calc(var(--low) + 4px);
   }
 
-  .ps-demo .preset {
-    min-height: 32px;
-    padding: 4px 9px;
-    border-color: var(--_demo-line);
-    border-radius: 8px;
-    background: var(--_demo-panel);
-    color: var(--_demo-ink);
-    font: 500 13px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
-    transition:
-      background-color var(--_demo-ms) ease,
-      border-color var(--_demo-ms) ease,
-      color var(--_demo-ms) ease;
+  .ms-dots button {
+    width: 30px;
+    height: 30px;
+    margin: 0;
+    padding: 11px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff content-box;
+    opacity: 0.42;
+    cursor: pointer;
+    transition: opacity 0.25s ease;
   }
 
-  .ps-demo .preset:hover {
-    border-color: var(--_demo-accent);
-    background: var(--_demo-panel);
+  .ms-dots button[aria-pressed="true"] {
+    opacity: 1;
   }
 
-  /* Choosing changes colours only, so nothing moves. */
-  .ps-demo .preset[aria-pressed="true"] {
-    border-color: var(--_demo-accent);
-    background: var(--_demo-accent);
-    color: var(--_demo-accent-ink);
-  }
-
-  .bar {
+  /* Room for the longest words, so nothing moves when they change. */
+  .ms-said {
     display: grid;
-    grid-template-columns: 92px minmax(0, 1fr) 92px;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    max-width: 430px;
-  }
-
-  .bar button {
-    padding-inline: 0;
-  }
-
-  .bar button:not([aria-disabled="true"]) {
-    background: var(--_demo-panel);
-  }
-
-  /* Room for the longest message, so nothing moves when it changes. */
-  .status {
-    display: grid;
-    align-content: center;
-    height: 60px;
-    text-align: center;
-    font-size: 13px;
+    flex-basis: 100%;
+    align-content: start;
+    min-height: 3.1em;
+    margin: 0;
+    color: var(--site-ink);
+    font-size: 14.5px;
+    font-weight: 580;
     line-height: 1.4;
+    text-align: center;
   }
 
-  .status [data-demo-page-readout] {
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
+  .ms-said small {
+    color: var(--site-muted);
+    font-size: 13px;
+    font-weight: 400;
   }
 
-  .status [data-demo-gesture] {
-    color: var(--_demo-muted);
+  @media (min-height: 600px) {
+    @container phone-room (min-width: 1015px) {
+      .ms-said {
+        width: 100%;
+        min-height: 6em;
+        text-align: left;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ms-track[data-animate],
+    .ms-tap {
+      transition: none;
+    }
   }
 </style>
