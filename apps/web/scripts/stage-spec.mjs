@@ -266,11 +266,11 @@ for (const engine of list("ENGINES", "chromium")) {
     await inner.locator('[data-option="status-bar"]').click();
     await pause(300);
 
-    // The keyboard, and the push it gives the page.
+    // The keyboard, which is made when a field first asks for it, and the push it gives the page.
     const typing = () =>
       page.evaluate(() => {
         const w = document.querySelector("#phone iframe").contentWindow, d = w.document, f = d.querySelector("#mark"), k = document.querySelector("[data-phone-sim-keyboard]"), r = f.getBoundingClientRect();
-        return { open: k.hasAttribute("data-open"), value: f.value, focused: d.activeElement === f, bottom: Math.round(r.bottom), sight: w.innerHeight - k.offsetHeight, y: Math.round(d.scrollingElement.scrollTop), room: d.documentElement.style.getPropertyValue("--phone-sim-keyboard-height") };
+        return { open: k?.hasAttribute("data-open") ?? false, value: f.value, focused: d.activeElement === f, bottom: Math.round(r.bottom), sight: w.innerHeight - (k?.offsetHeight ?? 0), y: Math.round(d.scrollingElement.scrollTop), room: d.documentElement.style.getPropertyValue("--phone-sim-keyboard-height") };
       });
     const key = (k) => page.locator(`[data-phone-sim-keyboard] [data-k="${k}"]`);
     const untyped = await typing();
@@ -393,7 +393,7 @@ for (const engine of list("ENGINES", "chromium")) {
     await drawn("light");
     await shot("6-2d");
     const plain = await seen();
-    say("2D is the light frame around the same page", plain.weight === "light" && plain.held === "Front" && plain.waiting === "Upright,Layers" && (await page.evaluate(() => document.querySelectorAll("#place canvas").length)) === 0, plain);
+    say("2D is the light frame around the same page", plain.weight === "light" && plain.held === "Front" && plain.waiting === "Upright,Layers" && (await page.evaluate(() => [...document.querySelectorAll("#place canvas")].filter((e) => e.getClientRects().length > 0).length)) === 0, plain);
     say("and no control moved", (await boxes(around)) === still, [still, await boxes(around)]);
     await drawn("3d");
     say("3D comes back as it was", (await seen()).weight === "3d" && (await seen()).held === "Upright", await seen());
@@ -566,6 +566,7 @@ for (const engine of list("ENGINES", "chromium")) {
       if (at !== null) {
         await page.mouse.move(200, 800);
         await pause(1200);
+        await quiet(); // a slow machine may still draw the blink of the search
         const dark = (await record(at, 50))[0];
         // A blink is some 90 ms long: it takes a machine that draws more often than that to see three of them.
         const rate = await page.evaluate(() => new Promise((ready) => { let n = 0; const from = performance.now(); const next = (now) => { n += 1; if (now - from < 1000) requestAnimationFrame(next); else ready((n * 1000) / (now - from)); }; requestAnimationFrame(next); }));
@@ -1103,7 +1104,7 @@ for (const engine of list("ENGINES", "chromium")) {
           await page.waitForFunction((w) => document.querySelector("#phone").dataset.phoneSimWeight === w, last, { timeout: 20000 }).catch(() => {});
           await pause(1500);
           await quiet();
-          const now = await page.evaluate(() => [document.querySelector("#phone").dataset.phoneSimWeight, document.querySelectorAll("#place canvas").length > 0 ? "body" : "none"].join());
+          const now = await page.evaluate(() => [document.querySelector("#phone").dataset.phoneSimWeight, [...document.querySelectorAll("#place canvas")].some((e) => e.getClientRects().length > 0) ? "body" : "none"].join());
           if (now !== (last === "3d" ? "3d,body" : "light,none")) wrong.push(`${last} after ${ms} ms: ${now}`);
         }
       }
@@ -1259,7 +1260,8 @@ for (const engine of list("ENGINES", "chromium")) {
         state: frame.dataset.phoneSim, weight: frame.dataset.phoneSimWeight ?? null, frame: box(frame), shape: frame.offsetWidth / frame.offsetHeight, nub: nub && box(nub), app: box(frame.querySelector(".dp-app")),
         text: d.querySelector(".prose:not(.lead)").getBoundingClientRect().width, over: d.documentElement.scrollWidth - w.innerWidth, high: w.innerHeight,
         chrome: [...frame.querySelectorAll(":scope > :is([data-phone-sim-status-bar], [data-phone-sim-cutout])")].filter((e) => e.getClientRects().length > 0).length,
-        bodies: document.querySelectorAll('[data-phone-sim-3d="body"]').length, count: frame.querySelector("[data-rm-count], .fw-count")?.textContent ?? null, day: d.querySelector('.rm-dots [aria-pressed="true"]')?.ariaLabel ?? null, same: frame.querySelector(".dp-app").stillHere === true,
+        // In 2D the library keeps the body's elements, hidden and empty.
+        bodies: [...document.querySelectorAll('[data-phone-sim-3d="body"]')].filter((e) => e.getClientRects().length > 0).length, count: frame.querySelector("[data-rm-count], .fw-count")?.textContent ?? null, day: d.querySelector('.rm-dots [aria-pressed="true"]')?.ariaLabel ?? null, same: frame.querySelector(".dp-app").stillHere === true,
       };
     }, inPhone);
   /** The phone is there, with its body where it has one, and nothing moves any more. */
