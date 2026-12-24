@@ -75,7 +75,7 @@ const attach = () => {
 };
 const attached = query.has("bare") ? null : attach();
 const body = query.get("weight") === "3d" ? attachPhone3D(phone, { pose: (query.get("pose") as "angle" | null) ?? "angle" }) : null;
-Object.assign(window, { lab: { phone, iframe, log, attach, connectPage, attachKeyboard, attachFinger, ...attached, body } });
+Object.assign(window, { lab: { phone, iframe, log, attach, attachPhone3D, connectPage, attachKeyboard, attachFinger, ...attached, body } });
 
 /** The whole phone in the room it has. */
 const place = get("place");
