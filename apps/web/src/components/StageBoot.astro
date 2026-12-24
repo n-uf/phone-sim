@@ -1,0 +1,26 @@
+---
+// Runs in <head> before the first paint and says on <html> where this page is:
+//   data-framed       in the phone, which gives its iframe a name: the site alone, without the stage;
+//   data-play         in the phone beside the words of the home page: only the page to play with;
+//   data-view=mobile  the reader was in the Mobile view when this page was left or loaded again: the history entry says so,
+//                     and no address does;
+//   data-arriving     the reader left the phone for this page and goes on where they were (src/scripts/site.ts);
+//   data-colour       the finish picked last in this tab.
+import { FRAME_NAME, KEYS, PLAY_NAME } from "../lib/marks.mjs";
+---
+
+<script is:inline define:vars={{ FRAME_NAME, PLAY_NAME, KEYS }}>
+  (() => {
+    const { dataset } = document.documentElement;
+    const framed = window !== window.parent && (window.name === FRAME_NAME || window.name === PLAY_NAME);
+    if (framed) {
+      dataset.framed = "";
+      if (window.name === PLAY_NAME && dataset.page === "home") dataset.play = "";
+    } else if (history.state?.view === "mobile") dataset.view = "mobile";
+    try {
+      const colour = sessionStorage.getItem(KEYS.colour);
+      if (colour) dataset.colour = colour;
+      if (!framed && dataset.view === undefined && JSON.parse(sessionStorage.getItem(KEYS.place) ?? "null")?.path === location.pathname) dataset.arriving = "";
+    } catch {}
+  })();
+</script>

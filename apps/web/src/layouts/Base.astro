@@ -1,8 +1,14 @@
 ---
-// Every page: the head (search, share and structured data), the header and the footer.
+// Every page: the head (search, share and structured data), the header and the footer, and the stage with the phone, in
+// which the whole site can be read (components/stage/Stage.astro).
 import PhoneMark from "../components/PhoneMark.astro";
+import Stage from "../components/stage/Stage.astro";
+import StageBoot from "../components/StageBoot.astro";
 import ThemeBoot from "../components/ThemeBoot.astro";
+import ThemeToggle from "../components/ThemeToggle.astro";
+import { STAGE } from "../lib/home.mjs";
 import { scriptJson } from "../lib/jsonld.mjs";
+import { roomsCss } from "../lib/rooms.mjs";
 import { ASSET_VERSION, LICENSE_URL, NAME, NPM, OG_IMAGE, ORG_URL, REPO } from "../lib/site.mjs";
 import "../styles/site.css";
 
@@ -12,8 +18,10 @@ interface Props {
   jsonLd?: object[];
   /** a draft shown in dev or a preview: kept out of search results */
   noindex?: boolean;
+  /** the home page, which stands beside the phone and is always dark */
+  home?: boolean;
 }
-const { title, description, jsonLd = [], noindex = false } = Astro.props;
+const { title, description, jsonLd = [], noindex = false, home = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const hidden = noindex || process.env.VERCEL_ENV === "preview";
 const path = Astro.url.pathname;
@@ -25,11 +33,12 @@ const current = (href: string) => (path === href ? "page" : path.startsWith(href
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-page={home ? "home" : "reading"} data-theme={home ? "dark" : undefined}>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <ThemeBoot />
+    <StageBoot />
     <title>{title}</title>
     <meta name="description" content={description} />
     {hidden && <meta name="robots" content="noindex" />}
@@ -52,39 +61,45 @@ const current = (href: string) => (path === href ? "page" : path.startsWith(href
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={OG_IMAGE} />
     {jsonLd.map((node) => <script is:inline type="application/ld+json" set:html={scriptJson(node)} />)}
+    <style is:inline set:html={roomsCss()} />
   </head>
   <body>
     <a class="skip" href="#content">Skip to content</a>
-    <header class="site-head">
-      <div class="wrap">
-        <div class="brand">
-          <a class="brand-home" href="/"><PhoneMark />{NAME}</a>
-          <a class="brand-org" href={ORG_URL} target="_blank" rel="noopener">n-uf</a>
+    <div id="switches">
+      <div id="depth" data-phone-sim-control="switch"></div>
+      <div id="view" data-phone-sim-control="switch"></div>
+    </div>
+    <div id="site">
+      <header class="site-head">
+        <div class="wrap">
+          <div class="brand">
+            <a class="brand-home" href="/"><PhoneMark />{NAME}</a>
+            <a class="brand-org" href={ORG_URL} target="_blank" rel="noopener">n-uf</a>
+          </div>
+          <nav class="site-nav" aria-label="Site">
+            {nav.map(({ href, label }) => <a class="line-link" href={href} aria-current={current(href)}>{label}</a>)}
+            <a class="line-link" href={REPO} target="_blank" rel="noopener">GitHub</a>
+            <a class="line-link is-extra" href={NPM} target="_blank" rel="noopener">npm</a>
+          </nav>
+          {!home && <ThemeToggle />}
         </div>
-        <nav class="site-nav" aria-label="Site">
-          {nav.map(({ href, label }) => <a class="line-link" href={href} aria-current={current(href)}>{label}</a>)}
-          <a class="line-link" href={REPO} target="_blank" rel="noopener">GitHub</a>
-          <a class="line-link" href={NPM} target="_blank" rel="noopener">npm</a>
-        </nav>
-        <button class="theme" type="button" data-theme-toggle aria-label="Light theme" aria-pressed="false">
-          <span class="theme-dot" aria-hidden="true"></span>
-          <span class="theme-word" aria-hidden="true"><span class="is-light">Light</span><span class="is-dark">Dark</span></span>
-        </button>
-      </div>
-    </header>
-    <slot />
-    <footer class="site-foot">
-      <div class="wrap">
-        <span>phone-sim is an independent project. It isn't affiliated with Apple or Google.</span>
-        <nav class="foot-links" aria-label="Footer">
-          {nav.map(({ href, label }) => <a href={href}>{label}</a>)}
-          <a href={ORG_URL} target="_blank" rel="noopener">n-uf</a>
-          <a href={REPO} target="_blank" rel="noopener">GitHub</a>
-          <a href={NPM} target="_blank" rel="noopener">npm</a>
-          <a href={LICENSE_URL} target="_blank" rel="noopener">MIT license</a>
-        </nav>
-      </div>
-    </footer>
+      </header>
+      <slot />
+      <footer class="site-foot">
+        <div class="wrap">
+          <span>phone-sim is an independent project. It isn't affiliated with Apple or Google.</span>
+          <nav class="foot-links" aria-label="Footer">
+            {nav.map(({ href, label }) => <a href={href}>{label}</a>)}
+            <a href={ORG_URL} target="_blank" rel="noopener">n-uf</a>
+            <a href={REPO} target="_blank" rel="noopener">GitHub</a>
+            <a href={NPM} target="_blank" rel="noopener">npm</a>
+            <a href={LICENSE_URL} target="_blank" rel="noopener">MIT license</a>
+          </nav>
+          {!home && <ThemeToggle />}
+        </div>
+      </footer>
+    </div>
+    <Stage label={STAGE.label} home={home} />
     <script>
       import "../scripts/site";
     </script>

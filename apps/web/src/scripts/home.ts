@@ -1,0 +1,105 @@
+// The home page's own pieces: the page to play with, the counter, the light phone and the glass links. The same in the
+// window and in the phone; what is changed in one shows in the other (src/stage/page.ts).
+import { framed, here, setFinish, still } from "../stage/page";
+
+const root = document.documentElement;
+const $ = <E extends HTMLElement>(selector: string): E => document.querySelector(selector) as E;
+const $$ = (selector: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(selector)];
+const instantly = (top: number): void => scrollTo({ top, behavior: "instant" });
+
+/* ---------- the finish ---------- */
+const light = $("#light");
+const tiles = $$(".tile[data-finish]");
+const showFinish = (id: string): void => {
+  setFinish(id);
+  light.setAttribute("finish", id);
+  for (const tile of tiles) tile.setAttribute("aria-pressed", String(tile.dataset.finish === id));
+};
+here.finish = showFinish;
+for (const tile of tiles) {
+  tile.addEventListener("click", () => {
+    showFinish(tile.dataset.finish as string);
+    here.told.finish?.(tile.dataset.finish as string);
+  });
+}
+
+/* ---------- the counter ---------- */
+const counter = $("#count");
+let counted = 0;
+const count = (n: number): void => {
+  counted = n;
+  (counter.querySelector("span") as HTMLElement).textContent = String(n);
+};
+here.count = count;
+here.counted = () => counted;
+counter.addEventListener("click", () => {
+  count(counted + 1);
+  here.told.count?.(counted);
+});
+
+/* ---------- the light phone ---------- */
+// Its element is only defined when somebody comes near it: until then it is the server's markup, and looks the same.
+const wakeLight = (): Promise<unknown> => import("@n-uf/phone-sim/element/register");
+new IntersectionObserver(
+  (entries, watch) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    watch.disconnect();
+    void wakeLight();
+  },
+  { rootMargin: "300px" },
+).observe(light);
+// A finish picked on an earlier page: the server's markup is burgundy.
+if (root.dataset.colour !== undefined) {
+  showFinish(root.dataset.colour);
+  void wakeLight();
+}
+const turn = $("#turn");
+turn.addEventListener("click", () => {
+  void wakeLight().then(() => {
+    const lies = light.getAttribute("orientation") !== "landscape";
+    light.setAttribute("orientation", lies ? "landscape" : "portrait");
+    [...turn.children].forEach((word, i) => (i === (lies ? 1 : 0) ? word.removeAttribute("aria-hidden") : word.setAttribute("aria-hidden", "true")));
+  });
+});
+
+/* ---------- the glass links, drawn when they are first in sight ---------- */
+const panes = $(".panes");
+new IntersectionObserver((entries, watch) => {
+  if (!entries.some((entry) => entry.isIntersecting)) return;
+  watch.disconnect();
+  void import("../stage/panes").then(({ drawPanes }) => drawPanes(panes, still));
+}).observe(panes);
+
+/* ---------- in the phone ---------- */
+if (framed) {
+  const mark = $<HTMLInputElement>("#mark");
+  mark.addEventListener("input", () => here.told.mark?.(mark.value));
+  $("#over").addEventListener("click", () => here.told.over?.());
+  for (const option of $$("[data-option]")) {
+    option.addEventListener("click", () => {
+      const on = option.getAttribute("aria-checked") !== "true";
+      option.setAttribute("aria-checked", String(on));
+      here.told.option?.(option.dataset.option as string, on);
+    });
+  }
+  addEventListener("scroll", () => root.toggleAttribute("data-scrolled", scrollY > 6), { passive: true });
+
+  const play = (on: boolean): void => {
+    if ((root.dataset.play !== undefined) === on) return;
+    root.toggleAttribute("data-play", on);
+    if (on) instantly(0);
+  };
+  here.play = play;
+  here.wordsAt = (id) => {
+    const playing = root.dataset.play !== undefined;
+    const y = scrollY;
+    play(false);
+    if (playing) here.lookAt({ id, part: 0 });
+    const box = document.querySelector(`[data-spot="${CSS.escape(id)}"] .col`)?.getBoundingClientRect();
+    if (playing) {
+      play(true);
+      instantly(y);
+    }
+    return box ? { left: box.left, right: box.right, top: box.top } : null;
+  };
+}

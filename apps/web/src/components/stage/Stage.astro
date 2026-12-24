@@ -1,0 +1,29 @@
+---
+// The phone and what stands around it, on every page of the site. On the home page it is the light frame at once, in the
+// HTML and in its place without a script; src/stage/stage.ts brings the live page, the 3D body and the controls. On the
+// reading pages it waits, unseen, for the Mobile view. On a real phone, and in the phone itself, it isn't there.
+import PhoneSim from "@n-uf/phone-sim/astro";
+import { DEFAULT_FINISH } from "../../lib/rooms.mjs";
+import Play from "../home/Play.astro";
+import "./stage.css";
+
+interface Props {
+  label: string;
+  home: boolean;
+}
+const { label, home } = Astro.props;
+---
+
+<section id="stage" aria-label={label}>
+  <div class="wall" aria-hidden="true"></div>
+  <div id="place">
+    <PhoneSim id="phone" preset="iphone-18-pro" finish={DEFAULT_FINISH} surface="dark" viewportFit="cover" fit="none" interactive={false}>
+      <div class="glass"><div class="still">{home && <Play still />}</div></div>
+    </PhoneSim>
+  </div>
+  <div class="bay shelf-bay"><div id="postures" data-phone-sim-control="postures"></div></div>
+  <div class="bay fold-bay"><div id="fold" data-phone-sim-control="fold"></div></div>
+  <div class="bay tilt-bay"><div id="tilt" data-phone-sim-control="tilt"></div></div>
+  <div class="bay dots-bay"><div id="dots" role="group"></div><span id="dot-name"></span></div>
+  <div class="bay models-bay" id="models" role="group"></div>
+</section>
