@@ -85,7 +85,7 @@ export const DEVICE_PRESETS: Readonly<Record<DevicePresetId, DevicePreset>> = Ob
   ),
   "iphone-18-pro": phone("iphone-18-pro", "Phone with a small island", [402, 874, 64, 0, 62, 130], SMALL_ISLAND, LOW_HOME, 16),
   "iphone-18-pro-max": phone("iphone-18-pro-max", "Large phone with a small island", [440, 956, 64, 0, 62, 144], SMALL_ISLAND, LOW_HOME, 15),
-  "iphone-air": phone("iphone-air", "Thin phone with an island", [420, 912, 64, 0, 62, 136], cutout("island", 122, 36, 14, 18), LOW_HOME, 15),
+  "iphone-air": phone("iphone-air", "Thin phone with an island", [420, 912, 64, 0, 68, 136], cutout("island", 122, 36, 20, 18), LOW_HOME, 15),
   "iphone-duo": phone(
     "iphone-duo",
     "Foldable phone",
