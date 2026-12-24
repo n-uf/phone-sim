@@ -317,7 +317,9 @@ finger.destroy(); // for good
 
 `{ spot: false }` keeps the arrow. The round fingertip takes `--phone-sim-finger-size`, `-fill`, `-edge` and `-press` (its
 scale while pressed) from the target. Where the exact point matters, as in a drawing, `--phone-sim-finger-dot: #000` puts a
-small dot of that colour at it. On a surface that is turned or seen at an angle, pass `toLocal`, as for the mouse swipe.
+small dot of that colour at it. On the frame, or on any element inside it, the finger finds the glass of a 3D phone by
+itself, also when the body comes or goes later. On another surface that is turned or seen at an angle, pass `toLocal`, as
+for the mouse swipe; yours is the stronger.
 
 Most of these events are made by script, so their `isTrusted` is false, and `:hover` styles still apply. Test on a phone
 before you ship.
@@ -438,17 +440,8 @@ and is repainted. `PHONE_POSTURES` lists ways to hold a foldable, each a `fold` 
   it in again and turns it back to its pose. The page is never remounted, scrolled or left by it, and in `"light"` nothing
   runs. `weight` is what you wish for, `state.weight` what is there; another wish on the way is followed at once.
 - `hold(axis)`, `turn(axis, degrees)` and `letGo(axis, speed, to)` are for a control of your own.
-- `toLocal` and `toScreen` map the window onto the glass and back. The mouse swipe uses that by itself; the finger is given
-  it: `attachFinger(phone, { toLocal: phone3d.toLocal })`. Beside the glass a drag still turns the phone.
-- The frame fires `phone-sim-tap`, which bubbles, for a press on the body that was no drag: `detail.part` is `"torch"`,
-  `"camera"`, `"back"` or `"side"`. What it does is up to you: `if (detail.part === "torch") phone3d.set({ torch: true })`.
-  With the focus on the body, Enter taps the torch while the back faces the viewer. `state.torch`, 0 to 1, lets a page light
-  its room in `onFrame`.
-- `phone-sim-hover` bubbles too: `detail.part` is one of those parts, or `null`, once for every change of what is under a
-  mouse without a pressed button. A page can let the torch blink when the pointer comes onto it, to say that it can be
-  tapped: three times `set({ torch: 0.65 })` for about 90 ms. **Never let more than three flashes come within a second, all
-  phones of a page counted together**, wait a second before the next ones, and leave them out under
-  `prefers-reduced-motion: reduce`: flashes can set off a seizure.
+- `toLocal` and `toScreen` map the window onto the glass and back. The mouse swipe and the finger of `./touch` use that
+  by themselves. Beside the glass a drag still turns the phone.
 - When the page gets a new shape, its content fades into its own wallpaper, changes, and fades in again. So the frame's box
   has its new size a moment after you asked for it. `phone-sim-shape`, which bubbles, says when: once for every change of the
   box, the insets or the weight, with `{ width, height, safe: { top, right, bottom, left } }`. The wallpaper is the background
