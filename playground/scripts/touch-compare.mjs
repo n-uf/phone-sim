@@ -36,6 +36,9 @@ const EXPECTED = {
   twice: "A double tap on a label's text selects a word under real touch, which asks for a menu and leaves the field without the focus; the finger selects nothing, and the label works. Only the clicks and the checkbox are compared.",
   webkitLabels: "WebKit sends a label's field its click itself, uncounted and before the focus, and gives a checkbox no focus: its own way, also without the finger. What the field hears, and the focus of a checkbox, are not compared there.",
   gone: "Chromium tells an element that has the focus of its loss when a page takes it out; Firefox and WebKit say nothing, also without the finger. That one `blur` is not asked of them.",
+  wanders: "A finger that moves a few px onto the next element and lifts there: real touch taps the next one in Chromium on a Mac, and the pressed one on Linux. The finger taps what is at the point of the press on both, so it is held to that rule and not to the system's real touch, which is printed.",
+  between: "The finger asks once, after `touchend`, what is there to be tapped. Real touch asks again before each mouse event, so what a page changes at `mousemove`, `mousedown` or `mouseup` goes another way there: no case here.",
+  frames: "A framed page that comes over the pressed element during the tap gets the tap and the focus under real touch. The finger can't tap in a page it isn't attached to, so nothing is tapped: neither side sends this page a click.",
   curves: "Real touch itself flicks differently from system to system: up to about 1 px/ms a flick runs equally far, but at 1.42 px/ms Chromium runs 291 px on a Mac and 391 on Linux. The finger runs as on the Mac (280). So no flick faster than 1.2 px/ms is compared; what a hard one does is checked on its own.",
   caught: "A press that stops a flick is no click, as the contract says and as phones do; headless Chromium's touch input still clicks there. The mouse events, focus and click are not compared.",
   fields: "A press on a text field is left to the browser as a mouse press (caret, selection), as the contract says: the page hears the mouse there. Only the focus and the click are compared.",
@@ -246,16 +249,38 @@ const CASES = [
       return [await d.scrolled()];
     },
   },
-  {
-    name: "tap that wanders onto the next row",
+  ...[
+    [3, false],
+    [6, false],
+    [3, true],
+  ].map(([inside, changed]) => ({
+    name: `tap that wanders onto the next row, from ${inside}px before it${changed ? ", its own replaced" : ""}`,
     scene: "list",
+    // What the finger has to do, whatever the system's real touch does.
+    rule: changed ? ["New mousedown", "New click"] : ["Row 4 mousedown", "Row 4 click"],
     async run(d) {
-      const p = await d.page.evaluate(() => {
-        const r = document.querySelector("#list .row:nth-child(4)").getBoundingClientRect();
-        window.got = [];
-        for (const type of ["mousedown", "click"]) document.querySelector("#list").addEventListener(type, (e) => window.got.push(`${e.target.textContent} ${type} ${Math.round(e.clientY - r.bottom)}px from its end`));
-        return [Math.round(r.left + 100), Math.round(r.bottom - 3)];
-      });
+      const p = await d.page.evaluate(
+        ([px, replace]) => {
+          const list = document.querySelector("#list");
+          const row = list.querySelector(".row:nth-child(4)");
+          const r = row.getBoundingClientRect();
+          window.got = [];
+          window.places = [];
+          for (const type of ["mousedown", "click"])
+            list.addEventListener(type, (e) => {
+              window.got.push(`${e.target.textContent} ${type}`);
+              window.places.push(Math.round(e.clientY - r.bottom));
+            });
+          if (replace)
+            list.addEventListener("touchend", () => {
+              const next = row.cloneNode();
+              next.textContent = "New";
+              row.replaceWith(next);
+            });
+          return [Math.round(r.left + 100), Math.round(r.bottom - px)];
+        },
+        [inside, changed],
+      );
       await d.down(p);
       await wait(30);
       await d.move([p[0], p[1] + 9]);
@@ -263,8 +288,9 @@ const CASES = [
       await d.up();
       await wait(150);
       d.got = await d.page.evaluate(() => window.got);
+      d.note = `${d.got.join(", ") || "nothing"}, at ${await d.page.evaluate(() => window.places.join(" and "))}px from the row's end (pressed at ${-inside}, lifted at ${9 - inside})`;
     },
-  },
+  })),
   // The page changes what lies under the finger in the middle of the tap: who gets the mouse events, the focus and the click?
   ...[
     ["replaced", "pointerup"],
@@ -273,24 +299,44 @@ const CASES = [
     ["removed", "touchend"],
     ["covered", "pointerup"],
     ["covered", "touchend"],
-    ["replaced", "mousedown"],
-    ["covered", "mousedown"],
     ["replaced", "pointerdown"],
-    ["covered", "mousemove"],
-    ["replaced", "mouseup"],
-    ["covered", "mouseup"],
     ["replaced", "pointerup", "whose parent keeps the focus"],
     ["replaced", "pointerup", "whose parent prevents pointerdown"],
     ["replaced", "touchend", "each time of two"],
+    ["replaced by a link", "pointerup"],
+    ["replaced by a label with a checkbox", "pointerup"],
+    ["replaced by a submit button", "pointerup"],
+    ["covered by a frame", "pointerup"],
+    ["enabled", "pointerup"],
+    ["enabled", "touchend"],
+    ["disabled", "pointerup"],
+    ["still there", "pointerup", "in a closed shadow root"],
+    ["replaced", "pointerup", "in a closed shadow root"],
   ].map(([what, when, more]) => ({
     name: `tap on an element that is ${what} at ${when}${more ? `, ${more}` : ""}`,
     scene: "replaced",
+    // The page hears nothing of what is in a closed root but its host; there the finger is on what is in it alone.
+    skip: more === "in a closed shadow root" ? () => true : undefined,
+    expected: what === "covered by a frame" ? "frames" : undefined,
+    label: what === "replaced by a label with a checkbox" ? "once" : undefined,
     async run(d) {
       await d.page.focus("#name");
-      await d.page.evaluate(
-        ([how, type, kept, twice]) => {
+      const p = await d.page.evaluate(
+        ([how, type, kept, twice, closed]) => {
           const tray = document.querySelector("#tray");
           const old = document.querySelector("#old");
+          if (closed) {
+            const host = Object.assign(document.createElement("div"), { id: "host" });
+            tray.replaceWith(host);
+            host.attachShadow({ mode: "closed" }).append(tray);
+            old.style.cssText = "width:100%;height:60px";
+            const { touchLab } = window;
+            if (touchLab.finger() !== null) {
+              touchLab.finger().destroy();
+              touchLab.attachFinger(tray);
+            }
+          }
+          old.disabled = how === "enabled";
           window.got = [];
           // Also what an element hears that has left the page.
           const hear = (el) => {
@@ -299,15 +345,52 @@ const CASES = [
           };
           hear(tray);
           hear(old);
-          const made = (id) => hear(Object.assign(document.createElement("button"), { id, type: "button", className: "row", textContent: id }));
+          const made = (id) => {
+            const button = Object.assign(document.createElement("button"), { id, type: "button", className: "row", textContent: id });
+            button.style.cssText = old.style.cssText;
+            return hear(button);
+          };
           if (kept) tray.addEventListener(kept, (e) => e.preventDefault());
           let here = old;
           let count = 0;
+          const kinds = {
+            "replaced by a link"() {
+              const link = Object.assign(document.createElement("a"), { id: "new", className: "row", href: "#there", textContent: "new" });
+              window.addEventListener("hashchange", () => window.got.push(`the page is at ${location.hash}`));
+              return hear(link);
+            },
+            "replaced by a label with a checkbox"() {
+              const label = Object.assign(document.createElement("label"), { id: "new", className: "row", textContent: "new" });
+              const box = Object.assign(document.createElement("input"), { id: "new-field", type: "checkbox" });
+              // The tap is for the label, not for the box.
+              label.style.cssText = "display:block;height:60px";
+              box.style.cssText = "width:20px;height:20px";
+              box.addEventListener("change", () => window.got.push(`the box is ${box.checked ? "on" : "off"}`));
+              label.append(box);
+              return hear(label);
+            },
+            "replaced by a submit button"() {
+              const form = document.createElement("form");
+              form.addEventListener("submit", (e) => {
+                e.preventDefault();
+                window.got.push(`the form is sent by ${e.submitter?.id}`);
+              });
+              form.append(Object.assign(made("new"), { type: "submit" }));
+              return form;
+            },
+          };
           tray.addEventListener(
             type,
             () => {
               count += 1;
-              if (how === "replaced") {
+              if (how === "still there") return;
+              if (how in kinds) old.replaceWith(kinds[how]());
+              else if (how === "enabled" || how === "disabled") old.disabled = how === "disabled";
+              else if (how === "covered by a frame") {
+                const frame = Object.assign(document.createElement("iframe"), { id: "frame-over", title: "Over it" });
+                frame.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
+                tray.append(frame);
+              } else if (how === "replaced") {
                 const next = made(count === 1 ? "new" : "newer");
                 here.replaceWith(next);
                 here = next;
@@ -320,11 +403,12 @@ const CASES = [
             },
             { once: !twice },
           );
+          const r = old.getBoundingClientRect();
+          return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];
         },
-        [what, when, { "whose parent keeps the focus": "mousedown", "whose parent prevents pointerdown": "pointerdown" }[more], more === "each time of two"],
+        [what, when, { "whose parent keeps the focus": "mousedown", "whose parent prevents pointerdown": "pointerdown" }[more], more === "each time of two", more === "in a closed shadow root"],
       );
       await d.clear();
-      const p = await d.at("#old");
       for (let i = 1; i <= (more === "each time of two" ? 2 : 1); i += 1) {
         await d.down(p, i);
         await wait(30);
@@ -614,7 +698,7 @@ async function result(browser, kind, item) {
     }
     const positions = (await item.run(d)) ?? [];
     const heard = await d.heard();
-    return { heard, positions, got: d.got ?? null, focus: await d.focus(), clicks: heard.filter((e) => e.type === "click").length, errors: d.errors };
+    return { heard, positions, got: d.got ?? null, note: d.note, focus: await d.focus(), clicks: heard.filter((e) => e.type === "click").length, errors: d.errors };
   } finally {
     await d.close();
   }
@@ -626,10 +710,22 @@ const NEAR = 3;
 function compare(engine, item, real, mouse) {
   const name = `${engine}: ${item.name}`;
   check(`${name}: no error in the page`, mouse.errors.length === 0, mouse.errors);
+  if (item.rule !== undefined) {
+    console.log(`     ${name}: real touch on ${process.platform}: ${real.note}`);
+    check(`${name}: the tap is for what is at the point of the press`, JSON.stringify(mouse.got) === JSON.stringify(item.rule), { rule: item.rule, mouse: mouse.got });
+    check(`${name}: clicks`, mouse.clicks === 1, mouse.clicks);
+    return true;
+  }
+  if (item.expected === "frames") {
+    if (verbose) console.log(`     real touch: ${lines(real.heard).slice(-9).join(", ")}; the focus: ${real.focus || "nowhere"}`);
+    check(`${name}: no click`, real.clicks === 0 && mouse.clicks === 0, { real: real.clicks, mouse: mouse.clicks });
+    check(`${name}: nothing else either`, mouse.got.length === 0 && mouse.focus === "name", { got: mouse.got, focus: mouse.focus });
+    return true;
+  }
   const own = engine === "webkit" && item.label !== undefined;
   const gone = engine !== "chromium" && item.scene === "replaced";
   if (item.field !== true && item.label !== "twice") {
-    const skip = own ? (e) => e.target.endsWith("-field") : gone ? (e) => e.type === "focusout" && /^#(old|new)$/.test(e.target) : item.skip;
+    const skip = own ? (e) => e.target.endsWith("-field") : (item.skip ?? (gone ? (e) => e.type === "focusout" && /^#(old|new)$/.test(e.target) : undefined));
     const a = lines(real.heard, skip);
     const b = lines(mouse.heard, skip);
     const at = a.findIndex((line, i) => line !== b[i]);
@@ -638,7 +734,7 @@ function compare(engine, item, real, mouse) {
   }
   if (item.expected === "caught") check(`${name}: no click`, mouse.clicks === 0, mouse.clicks);
   else {
-    const free = item.label === "twice" || (own && real.focus === "box-field");
+    const free = item.label === "twice" || (own && /^(box|new)-field$/.test(real.focus));
     if (!free) check(`${name}: focus`, real.focus === mouse.focus, { real: real.focus, mouse: mouse.focus });
     check(`${name}: clicks`, real.clicks === mouse.clicks, { real: real.clicks, mouse: mouse.clicks });
   }
