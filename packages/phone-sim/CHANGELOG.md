@@ -53,6 +53,7 @@ The 3D body:
 - Fixed: `NaN` or an infinite number as an angle, a speed or a brightness is ignored. The phone vanished for good.
 - Fixed: an error in `onFrame` no longer stops the phone in the middle of a turn. It goes to `reportError`.
 - Fixed: the back of a phone of your own with very round corners no longer sticks out behind them.
+- Fixed: a `mark` that can't be drawn, as a picture of another origin without its leave, is left out and goes to `reportError`.
 - Fixed: a press made by a script, which can't be captured, no longer ends all dragging.
 - Fixed: a preset of your own that keeps its `id` and changes its size or insets changes the page unseen, as any other does.
 - Fixed: with something selected on the page, a drag turns the phone in WebKit too, instead of dragging the selection.

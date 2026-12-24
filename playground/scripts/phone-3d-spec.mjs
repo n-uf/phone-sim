@@ -5,6 +5,9 @@
 //
 // One part alone: `--edges`, `--lines` and `--hands` are in phone-3d-edges.mjs, `--torch` in phone-3d-torch.mjs, `--body` is here.
 //
+// `--slow 480` starts Chromium without the graphics card, as on a machine that has none, and lets no picture take less
+// than 480 ms (1: as fast as it goes). It says first how long a picture takes there.
+//
 // Without --url it starts the playground's Vite dev server on a free port and stops it at the end. PW names another
 // Playwright package folder. What it checks: the page lies where the light frame had it, stays clickable at every angle,
 // and keeps its focus, scrolling and nodes through folds and turns; the frame's box and the page around it never change;
@@ -20,7 +23,8 @@ import { findChromium, startPlayground } from "./playground-server.mjs";
 const flag = (name, other) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : other);
 const engine = flag("--engine", "chromium");
 const playwright = createRequire(import.meta.url)(process.env.PW ?? "playwright-core");
-const gpu = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+const slow = engine === "chromium" ? Number(flag("--slow", 0)) : 0;
+const gpu = process.platform === "darwin" && !slow ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 const server = await startPlayground(flag("--url", null));
 const browser = await playwright[engine].launch(engine === "chromium" ? { args: gpu, executablePath: findChromium() } : {});
 
@@ -56,8 +60,20 @@ const spy = () => {
     return context;
   };
 };
+/** Keeps the page busy in each picture for so many ms, as one does that is drawn without a graphics card. */
+const hold = (ms) => {
+  const raf = window.requestAnimationFrame.bind(window);
+  let last = 0;
+  window.requestAnimationFrame = (run) =>
+    raf((now) => {
+      if (now !== last) for (const end = performance.now() + ms; performance.now() < end; );
+      last = now;
+      run(now);
+    });
+};
 const open = async (query = "", { width = 1200, height = 860, init = spy, ...context } = {}) => {
   const page = await (await browser.newContext({ viewport: { width, height }, ...context })).newPage();
+  if (slow > 1) await page.addInitScript(hold, slow);
   page.on("pageerror", (error) => ok(`no page error (${query})`, false, String(error.stack)));
   page.on("console", (message) => message.type() === "error" && ok(`no console error (${query})`, false, message.text()));
   await page.addInitScript(init);
@@ -112,6 +128,22 @@ const finish = async () => {
     ok("this browser draws in 3D; it was refused WebGL2, so nothing is checked: run it again", false, webgl);
     await finish();
   }
+}
+
+if (slow) {
+  const page = await open("clean&hold=front");
+  const took = await page.evaluate(async () => {
+    const { phone } = window.phone3d;
+    const picture = () => new Promise(requestAnimationFrame);
+    while (phone.state.moving || phone.state.weight !== "3d") await picture();
+    phone.set({ pose: "back" });
+    for (let i = 0; i < 3; i += 1) await picture();
+    const from = performance.now();
+    for (let i = 0; i < 10; i += 1) await picture();
+    return Math.round((performance.now() - from) / 10);
+  });
+  console.log(`a picture of a turn takes ${took} ms`);
+  await done(page);
 }
 
 // `--edges` holds `--life` too, which can be run alone.

@@ -250,7 +250,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       /** What decides the page's shape. A preset of the page's own may keep its name and be another in what the page has of it. */
       shape: [
         preset, quarter, part, ...["-viewport-fit", "-status", "-home"].map(said),
-        JSON.stringify(own && [own.width, own.height, own.statusBarHeight, own.insetPadding, own.cutout, own.homeIndicator, own.body?.cover]),
+        JSON.stringify(own && [own.width, own.height, own.cornerRadius, own.bezelWidth, own.insetPadding, own.statusBarHeight, own.cutout, own.homeIndicator, own.landscape, own.body?.cover]),
       ].join(),
       colours: [colour("--phone-sim-metal", "#3a3a3d"), colour("--phone-sim-back", "#222224"), colour("--phone-sim-ring", "#fff"), clamp01(px("--phone-sim-ring-cover", 0.3))] as const,
       scale: px("--phone-sim-scale", 1),
