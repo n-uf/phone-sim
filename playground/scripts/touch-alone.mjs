@@ -351,6 +351,27 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
     await d.drag(await d.at("#phone", 0.5, 0.7), [0, -100]);
     await wait(200);
     check("under a scale the page follows the finger", Math.abs((await top(d)) - 185) <= 4, await top(d));
+    // The scale changes in the middle of a drag, as a frame's does that is still coming to rest: travel is on the surface.
+    await d.page.evaluate(() => (document.querySelector("#list").scrollTop = 0));
+    await wait(80);
+    const on = (x, y) =>
+      d.page.evaluate(
+        ([a, b]) => {
+          const phone = document.querySelector("#phone");
+          const r = phone.getBoundingClientRect();
+          return [r.left + (a * r.width) / phone.offsetWidth, r.top + (b * r.height) / phone.offsetHeight];
+        },
+        [x, y],
+      );
+    await d.down(await on(180, 400));
+    for (let i = 1; i <= 10; i += 1) {
+      if (i === 5) await d.page.evaluate(() => (document.querySelector("#phone").style.transform = "scale(0.6)"));
+      await d.move(await on(180, 400 - i * 12));
+    }
+    await wait(80);
+    await d.up();
+    await wait(100);
+    check("also when the scale changes in the middle of a drag", Math.abs((await top(d)) - 105) <= 4, await top(d));
   });
 
   await scene("list", "&at=local", async (d) => {

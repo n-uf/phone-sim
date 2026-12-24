@@ -19,7 +19,7 @@ import { createServer } from "vite";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const browsers = (option("--browser") ?? "chromium").split(",");
-/** Parts of the names of what to run, or `alone` and `motion` for the checks of their own; all of it without. */
+/** Parts of the names of what to run, or `alone`, `motion` and `3d` for the checks of their own; all of it without. */
 const only = option("--only")?.split("|") ?? null;
 const verbose = process.argv.includes("--verbose");
 const playwright = createRequire(import.meta.url)(process.env.PHONE_SIM_PLAYWRIGHT ?? "playwright-core");
@@ -522,6 +522,10 @@ for (const engine of browsers) {
   if (only === null || only.includes("motion")) {
     const { pager } = await import("./touch-pager.mjs");
     await pager({ engine, browser, check, wait, base });
+  }
+  if (only === null || only.includes("3d")) {
+    const { turned } = await import("./touch-3d.mjs");
+    await turned({ engine, browser, check, wait, base });
   }
   if (browser !== chromium) await browser.close();
 }

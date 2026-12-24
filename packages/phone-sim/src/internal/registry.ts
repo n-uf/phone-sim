@@ -42,6 +42,9 @@ export function entryOf(root: Element): Entry {
 /** What the frame at `root` draws now, or `null` when no frame runs there. Changes are told by `phone-sim-change`. */
 export const frameStateOf = (root: Element): FrameState | null => entries.get(root)?.state ?? null;
 
+/** How a window point is mapped onto the glass of the frame at `root` now; `undefined` without a frame drawn that way. */
+export const glassOf = (root: Element): ToLocal | undefined => entries.get(root)?.link?.toLocal;
+
 /**
  * Links an entry to the frame at `root`, or changes what it said before; `null` lets go. The frame sets
  * `data-phone-sim-weight` and fires `phone-sim-change` if the weight or the pose is a new one, so call it with a pose at

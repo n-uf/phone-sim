@@ -174,7 +174,7 @@ get("phone").addEventListener("phone-sim-tap", ({ detail }) => {
   phone?.set({ torch: lit }); // from a blink straight to full
 });
 // The finger is on the glass wherever the phone is turned; beside it the mouse is left alone and turns the phone.
-if (phone !== null && wanted.has("finger")) attachFinger(get("phone"), { toLocal: phone.toLocal });
+if (wanted.has("finger")) attachFinger(get("phone"));
 
 const press = (list: Iterable<Element>, on: (el: HTMLElement) => boolean): void => {
   for (const el of list) el.setAttribute("aria-pressed", String(on(el as HTMLElement)));
@@ -272,7 +272,7 @@ if (!wanted.has("clean")) {
 
 declare global {
   interface Window {
-    phone3d: { phone: Phone3D | null; frame: typeof frame; shelf: Phone3D[]; attachPhone3D: typeof attachPhone3D };
+    phone3d: { phone: Phone3D | null; frame: typeof frame; shelf: Phone3D[]; attachPhone3D: typeof attachPhone3D; attachFinger: typeof attachFinger };
   }
 }
-window.phone3d = { phone, frame, shelf, attachPhone3D };
+window.phone3d = { phone, frame, shelf, attachPhone3D, attachFinger };

@@ -4,6 +4,7 @@
 // `playground/scripts/touch-compare.mjs`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attachMouseSwipe } from "../src/dom.js";
+import { linkFrame } from "../src/internal/registry.js";
 import { attachFinger, type Finger } from "../src/touch.js";
 import { click, key, pointer, spyListeners, type PointerInit, type Win } from "./helpers/pointer.js";
 
@@ -226,6 +227,37 @@ describe("attachFinger", () => {
     heard.length = 0;
     real("pointerdown", { x: 10, y: 10, t: 0 });
     expect(heard).toEqual(["pointerdown mouse"]);
+  });
+
+  it("asks the frame around it where the glass is, whenever that comes or goes; an own toLocal is the stronger", () => {
+    const root = document.createElement("div");
+    surface.replaceWith(root);
+    root.append(surface);
+    finger = attachFinger(surface, { spot: false });
+    /** Whether a press is the finger's: off the glass it stays the mouse's. */
+    const taken = (): boolean => {
+      const event = real("pointerdown", { x: 10, y: 10, t: 0 });
+      real("pointerup", { x: 10, y: 10, t: 10 });
+      vi.advanceTimersByTime(1);
+      return event.pointerType === "touch";
+    };
+    expect(taken()).toBe(true);
+    linkFrame(root, { weight: "3d", toLocal: () => null });
+    expect(taken()).toBe(false);
+    linkFrame(root, { weight: "3d", toLocal: (x, y) => ({ x, y, pane: "main" }) });
+    expect(taken()).toBe(true);
+    linkFrame(root, { weight: "light" });
+    expect(taken()).toBe(true);
+    linkFrame(root, { weight: "3d", toLocal: () => null });
+    finger.destroy();
+    finger = attachFinger(surface, { spot: false, toLocal: (x, y) => ({ x, y }) });
+    expect(taken()).toBe(true);
+    finger.destroy();
+    // The frame's own root is inside its frame too.
+    finger = attachFinger(root, { spot: false });
+    expect(taken()).toBe(false);
+    linkFrame(root, null);
+    expect(taken()).toBe(true);
   });
 
   it("is safe on a window it may not read", () => {
