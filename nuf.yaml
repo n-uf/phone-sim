@@ -12,6 +12,9 @@
 #   - `pack` (6m): a pack dry run of the library.
 #   - `ci` (19m): the same steps, in the same order, as .github/workflows/ci.yml.
 #   - `browser` (18m): the browser spec (`pnpm spec:browser` builds the library first).
+#   - `webkit-<part>` (19m each): one part of the library in WebKit. Request them with `settings: "base"`: WebKit needs a root
+#     step, and nuf honours one only from the base branch's file. The scripts are those of the commit that is checked, so a
+#     set can name a part that only a branch has yet.
 version: 1
 
 ceilings: { total: 19m }
@@ -41,3 +44,53 @@ checks:
   browser:
     - install
     - { name: browser, run: [pnpm, "spec:browser"], timeout: 15m, proving: true }
+
+  # WebKit. `webkit-libs` brings its system libraries, with the version of playwright-core that pnpm-lock.yaml pins; the engine
+  # itself goes into the job's own home. `xvfb-run` gives a virtual screen, which a page needs for WebGL2 on a machine
+  # without a graphics card.
+  webkit-3d-body:
+    - { name: webkit-libs, run: [sh, -c, "sudo npx --yes playwright-core@1.66.1 install-deps webkit"], timeout: 4m, proving: false, privileged: true }
+    - install
+    - { name: get-webkit, run: [sh, -c, 'PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" pnpm --filter phone-sim-playground exec playwright-core install webkit'], timeout: 2m, proving: false }
+    - { name: webkit-3d-body, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && VERBOSE=1 xvfb-run -a -s "-screen 0 2560x1440x24" node scripts/phone-3d-spec.mjs --engine webkit --body'], timeout: 10m, proving: true }
+  webkit-3d-edges:
+    - webkit-libs
+    - install
+    - get-webkit
+    - { name: webkit-3d-edges, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && VERBOSE=1 xvfb-run -a -s "-screen 0 2560x1440x24" node scripts/phone-3d-spec.mjs --engine webkit --edges'], timeout: 10m, proving: true }
+  webkit-3d-lines:
+    - webkit-libs
+    - install
+    - get-webkit
+    - { name: webkit-3d-lines, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && VERBOSE=1 xvfb-run -a -s "-screen 0 2560x1440x24" node scripts/phone-3d-spec.mjs --engine webkit --lines'], timeout: 10m, proving: true }
+  webkit-3d-hands:
+    - webkit-libs
+    - install
+    - get-webkit
+    - { name: webkit-3d-hands, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && VERBOSE=1 xvfb-run -a -s "-screen 0 2560x1440x24" node scripts/phone-3d-spec.mjs --engine webkit --hands'], timeout: 10m, proving: true }
+  webkit-3d-torch:
+    - webkit-libs
+    - install
+    - get-webkit
+    - { name: webkit-3d-torch, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && VERBOSE=1 xvfb-run -a -s "-screen 0 2560x1440x24" node scripts/phone-3d-spec.mjs --engine webkit --torch'], timeout: 10m, proving: true }
+  # Real touch is measured in Chromium, so this set brings both.
+  webkit-touch:
+    - webkit-libs
+    - install
+    - { name: get-webkit-and-chromium, run: [sh, -c, 'PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" pnpm --filter phone-sim-playground exec playwright-core install chromium-headless-shell webkit'], timeout: 2m, proving: false }
+    - { name: webkit-touch, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && xvfb-run -a -s "-screen 0 1280x1024x24" node playground/scripts/touch-compare.mjs --browser webkit'], timeout: 10m, proving: true }
+  webkit-controls-1:
+    - webkit-libs
+    - install
+    - get-webkit
+    - { name: webkit-controls-1, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && xvfb-run -a -s "-screen 0 1440x1024x24" node scripts/controls-spec.mjs --engine webkit --only size,boxes,keys,drags,slant'], timeout: 10m, proving: true }
+  webkit-controls-2:
+    - webkit-libs
+    - install
+    - get-webkit
+    - { name: webkit-controls-2, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && xvfb-run -a -s "-screen 0 1440x1024x24" node scripts/controls-spec.mjs --engine webkit --only feel,light,models,fonts,rtl,touch,rest,media,end'], timeout: 10m, proving: true }
+  webkit-keyboard:
+    - webkit-libs
+    - install
+    - get-webkit
+    - { name: webkit-keyboard, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && VERBOSE=1 xvfb-run -a -s "-screen 0 1280x1024x24" node scripts/keyboard-spec.mjs --engine webkit'], timeout: 10m, proving: true }
