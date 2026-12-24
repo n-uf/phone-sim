@@ -175,11 +175,17 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
   const attach = (): void => {
     if (part === null) return;
     const el = frame();
+    // Both go right after the frame: the ring first, so that the body comes before it, and the keys go from the phone down to its ring.
+    const grip = ringGrip(el, null, { label: STAGE.ring.label, words: STAGE.ring });
     const made = part.attachPhone3D(el, { pose: "angle", ring: true, second: second() });
     flat = made.state.webgl === "none";
-    if (flat) return made.destroy();
+    if (flat) {
+      grip.destroy();
+      return made.destroy();
+    }
     phone = made;
-    ring = ringGrip(el, made, { label: STAGE.ring.label, words: STAGE.ring });
+    ring = grip;
+    ring.set({ phone: made });
   };
 
   const swap = (to: () => void): void => {
