@@ -5,7 +5,12 @@
 //   connectPage     "@n-uf/phone-sim/bridge"
 //   attachKeyboard  "@n-uf/phone-sim/keyboard", with "@n-uf/phone-sim/keyboard.css"
 //   loadPhone3D     () => import("@n-uf/phone-sim/3d"), once it takes `weight` and has `subscribe`
-import "@n-uf/phone-sim/controls.css";
+//
+// Their stylesheets come with their scripts (./style.ts).
+import controls from "@n-uf/phone-sim/controls.css?inline";
+import { addStyle } from "./style";
+
+addStyle(controls);
 
 export { foldArc, modelSwitch, postureAt, posturePicker, posturesFor, ringGrip, tiltArc } from "@n-uf/phone-sim/controls";
 export type { Control, ModelSwitchOptions, Posture, PostureId } from "@n-uf/phone-sim/controls";
