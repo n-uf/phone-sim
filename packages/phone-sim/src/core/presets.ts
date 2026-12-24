@@ -64,6 +64,8 @@ const phone = (
 const NO_CUTOUT: PhoneCutout = { kind: "none" };
 const SMALL_ISLAND = cutout("island", 95, 36, 14, 18);
 const LOW_HOME: PhoneHomeIndicator = { ...home(140), space: 34 };
+/** The same room for a page that covers the glass; a contained one keeps the smaller one of 26.12.1. */
+const OLD_HOME: PhoneHomeIndicator = { ...home(134), coverSpace: 34 };
 
 /**
  * The built-in presets. `"iphone"` is the default: 390 × 844 with a 122 × 36 island 11 px from the top, a 60 px
@@ -71,8 +73,8 @@ const LOW_HOME: PhoneHomeIndicator = { ...home(140), space: 34 };
  */
 export const DEVICE_PRESETS: Readonly<Record<DevicePresetId, DevicePreset>> = Object.freeze({
   iphone: phone("iphone", "Phone with an island", [390, 844, 40, 2, 60, 119], cutout("island", 122, 36, 11, 18), null, 16),
-  "iphone-max": phone("iphone-max", "Large phone with an island", [430, 932, 55, 2, 60, 139], cutout("island", 126, 37, 11, 18.5), home(134), 16),
-  "iphone-notch": phone("iphone-notch", "Phone with a notch", [390, 844, 40, 2, 47, 105], cutout("notch", 162, 30, 0, 16), home(134), 18),
+  "iphone-max": phone("iphone-max", "Large phone with an island", [430, 932, 55, 2, 60, 139], cutout("island", 126, 37, 11, 18.5), OLD_HOME, 16),
+  "iphone-notch": phone("iphone-notch", "Phone with a notch", [390, 844, 40, 2, 47, 105], cutout("notch", 162, 30, 0, 16), OLD_HOME, 18),
   "iphone-se": phone("iphone-se", "Compact phone", [375, 667, 28, 2, 28, 120], NO_CUTOUT, null, 18),
   android: phone(
     "android",

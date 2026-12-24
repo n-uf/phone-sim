@@ -59,6 +59,8 @@ export interface PhoneHomeIndicator {
   readonly offset: number;
   /** What the page keeps clear for it in portrait. Default: the bar and its offset on both sides, as in landscape. */
   readonly space?: number;
+  /** What a page that covers the glass is told of it in portrait. Default: the same. */
+  readonly coverSpace?: number;
 }
 
 /** A side of the upright phone. */

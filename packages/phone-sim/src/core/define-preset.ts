@@ -112,7 +112,7 @@ export function defineDevicePreset(input: DevicePresetInput): DevicePreset {
     statusBarHeight,
     trackWidth,
     cutout,
-    homeIndicator: home == null ? null : Object.freeze(lengths("homeIndicator", home, "width+ height+ offset space?")),
+    homeIndicator: home == null ? null : Object.freeze(lengths("homeIndicator", home, "width+ height+ offset space? coverSpace?")),
     ...(body && { body: checkBody(body, width, height) }),
     ...(body3d && { body3d }),
     ...(landscape && { landscape: Object.freeze({ statusBar: landscape.statusBar, insets: landscape.insets }) }),
