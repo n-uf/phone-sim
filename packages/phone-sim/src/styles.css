@@ -384,16 +384,12 @@
     --_move: var(--_time) var(--_ease);
     --_swap: 0s linear calc(var(--_time) / 2);
     --_show: calc(var(--_time) / 3) linear calc(var(--_time) * 2 / 3);
-    --_hold: calc(var(--_time) * 0.6) step-end;
-    --_fade: calc(var(--_time) * 0.4) linear calc(var(--_time) * 0.6);
-    --_edge: var(--_move);
-    --_dark: calc(var(--_time) * 0.4) step-end;
     --_frame:
       width var(--_move), height var(--_move), margin var(--_move), padding calc(var(--_time) * 2 / 3) var(--_ease) calc(var(--_time) / 3), transform var(--_move),
-      border-width var(--_move), border-radius var(--_swift, var(--_move)), corner-shape var(--_move), border-color var(--_edge), outline-width var(--_move),
+      border-width var(--_move), border-radius var(--_swift, var(--_move)), corner-shape var(--_move), border-color var(--_edge, var(--_move)), outline-width var(--_move),
       outline-offset var(--_move);
     transition:
-      var(--_frame), background var(--_hold), background-color var(--_metal, 0s), border-image var(--_dark), border-image-outset calc(var(--_time) / 5) linear calc(var(--_time) / 5),
+      var(--_frame), background calc(var(--_time) * 0.6) step-end, background-color var(--_metal, 0s), border-image calc(var(--_time) * 0.4) step-end, border-image-outset calc(var(--_time) / 5) linear calc(var(--_time) / 5),
       outline-color calc(var(--_time) / 3) linear;
     transition-behavior: allow-discrete;
   }
@@ -405,7 +401,7 @@
    */
   [data-phone-sim-undressed] {
     --_move: calc(var(--_time) * 0.6) var(--_ease) calc(var(--_time) * 0.4);
-    --_edge: var(--_fade);
+    --_edge: calc(var(--_time) * 0.4) linear calc(var(--_time) * 0.6);
     --_metal: 0s linear calc(var(--_time) * 0.6);
   }
 
