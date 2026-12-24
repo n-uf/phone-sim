@@ -5,15 +5,16 @@
 //   3. no entry reaches another framework's (or motion's) types or code: each sees only its own optional peer;
 //   4. no touch events outside ./touch, which no other entry imports, "use client" on the React entry, no private names or work-item codes;
 //   5. the entries Node can load import cleanly without a DOM;
-//   6. nine isolated `tsc --noEmit --skipLibCheck false` fixtures (core without the DOM library, vanilla, touch, 3D,
-//      motion, React, Vue, Svelte, Astro), each installed with copies of only its own peer and that peer's own `dependencies` (no
+//   6. ten isolated `tsc --noEmit --skipLibCheck false` fixtures (core without the DOM library, vanilla, touch, 3D,
+//      the controls, motion, React, Vue, Svelte, Astro), each installed with copies of only its own peer and that peer's own `dependencies` (no
 //      links into the workspace, so nothing next to them in the store can be found), plus a red control: a React type
 //      leaked into vue.d.ts must fail the Vue fixture;
 //   7. vue.d.ts types the component as a one-argument `DefineComponent<…>`, which every Vue from 3.3 accepts (the
 //      expanded form a newer Vue's compiler writes has more type arguments than older Vues declare);
 //   8. each part a page can take on its own stays within its weight, minified and gzipped (the table in section 8);
 //   9. the 3D entry meets the frame only in `internal/registry`, nothing else reaches it, and its arithmetic has no DOM
-//      types and no host globals.
+//      types and no host globals;
+//  10. the controls reach no other entry, and each piece comes without the others' script.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,7 +41,7 @@ const stripComments = (text) => text.replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/g
 
 // 1. Manifest and exports.
 {
-  const expected = [".", "./dom", "./touch", "./motion", "./3d", "./element", "./element/register", "./react", "./vue", "./svelte", "./astro", "./astro/motion", "./styles.css", "./3d.css", "./package.json"];
+  const expected = [".", "./dom", "./touch", "./motion", "./3d", "./controls", "./element", "./element/register", "./react", "./vue", "./svelte", "./astro", "./astro/motion", "./styles.css", "./3d.css", "./controls.css", "./package.json"];
   const keys = Object.keys(pkg.exports);
   if (JSON.stringify(keys) !== JSON.stringify(expected)) fail(`exports are ${keys.join(" ")}`);
   for (const [key, target] of Object.entries(pkg.exports)) {
@@ -114,6 +115,7 @@ function reach(entries) {
     "dom.js": [],
     "touch.js": [],
     "3d.js": [],
+    "controls.js": [],
     "motion.js": ["@n-uf/motion/browser"],
     "element.js": [],
     "element/register.js": [],
@@ -161,7 +163,7 @@ function reach(entries) {
 
 // 5. Node loads the entries it can (Svelte and Astro need their compilers) with no DOM.
 {
-  const specs = ["@n-uf/phone-sim", "@n-uf/phone-sim/dom", "@n-uf/phone-sim/touch", "@n-uf/phone-sim/motion", "@n-uf/phone-sim/3d", "@n-uf/phone-sim/element", "@n-uf/phone-sim/element/register", "@n-uf/phone-sim/react", "@n-uf/phone-sim/vue"];
+  const specs = ["@n-uf/phone-sim", "@n-uf/phone-sim/dom", "@n-uf/phone-sim/touch", "@n-uf/phone-sim/motion", "@n-uf/phone-sim/3d", "@n-uf/phone-sim/controls", "@n-uf/phone-sim/element", "@n-uf/phone-sim/element/register", "@n-uf/phone-sim/react", "@n-uf/phone-sim/vue"];
   const script = `for (const s of ${JSON.stringify(specs)}) { const m = await import(s); if (Object.keys(m).length === 0 && !s.endsWith("register")) throw new Error(s + " exports nothing"); } if (typeof document !== "undefined") throw new Error("document");`;
   const run = spawnSync(process.execPath, ["--input-type=module", "-e", script], { cwd: root, encoding: "utf8" });
   if (run.status !== 0) fail(`node import: ${run.stderr}`);
@@ -261,6 +263,7 @@ function fixture(name, peers, { lib = ["ES2022", "DOM", "DOM.Iterable"], mutate,
     ["vanilla", []],
     ["touch", []],
     ["3d", []],
+    ["controls", []],
     ["motion", ["@n-uf/motion"]],
     ["react", ["react", "@types/react"], { absent: ["vue", "svelte", "astro"] }],
     ["vue", ["vue"], { absent: ["@types/react", "react", "svelte", "astro"] }],
@@ -331,6 +334,7 @@ function defineComponentUses(text) {
     ["the light frame", "react.js", "useMouseSwipe", "styles.css", 15_000],
     ["./touch", "touch.js", "attachFinger", null, 8 * 1024],
     ["./3d", "3d.js", "attachPhone3D", "3d.css", 17 * 1024],
+    ["./controls", "controls.js", "modelSwitch", "controls.css", 7 * 1024],
   ];
   const zipped = (text) => gzipSync(text, { level: 9 }).length;
   for (const [part, entry, proof, sheet, limit] of parts) {
@@ -368,6 +372,35 @@ function defineComponentUses(text) {
     if (hit !== null) fail(`${file} names ${hit[0]}`);
   }
   ok(`3d: apart from the frame and every other entry; ${pure.length} files of arithmetic without the DOM`);
+}
+
+// 10. The controls: apart from every other entry, and each piece without the others' script.
+{
+  const inside = (file) => relative(dist, file).split("\\").join("/");
+  const strangers = [...reach([join(dist, "controls.js")]).seen].map(inside).filter((file) => !/^controls(\/|\.)/.test(file));
+  if (strangers.length > 0) fail(`controls.js reaches ${strangers.join(", ")}`);
+  /** [export, the files of ./controls it may bring along] */
+  const pieces = [
+    ["posturesFor", ["postures"]],
+    ["posturePicker", ["dom", "radios", "picker"]],
+    ["modelSwitch", ["dom", "radios", "switch"]],
+    ["ringGrip", ["dom", "drag", "ring"]],
+    ["tiltArc", ["dom", "drag", "arcs"]],
+    ["foldArc", ["dom", "drag", "arcs"]],
+  ];
+  for (const [name, allowed] of pieces) {
+    const { output } = await build({
+      root,
+      configFile: false,
+      logLevel: "error",
+      plugins: [{ name: "piece", resolveId: (id) => (id === "piece" ? join(root, "piece.js") : null), load: (id) => (id === join(root, "piece.js") ? `export { ${name} } from ${JSON.stringify(join(dist, "controls.js"))};` : null) }],
+      build: { write: false, minify: true, target: "es2022", rolldownOptions: { input: "piece", preserveEntrySignatures: "strict" } },
+    });
+    const brought = Object.entries(output[0].modules).filter(([file, { renderedLength }]) => renderedLength > 0 && file.startsWith(join(dist, "controls/"))).map(([file]) => inside(file).replace(/^controls\/|\.js$/g, ""));
+    const extra = brought.filter((file) => !allowed.includes(file));
+    if (!brought.includes(allowed.at(-1)) || extra.length > 0) fail(`controls: ${name} brings ${brought.join(", ")}`);
+  }
+  ok(`controls: apart from every other entry; ${pieces.length} pieces, each without the others' script`);
 }
 
 if (failures > 0) {

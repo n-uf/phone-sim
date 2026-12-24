@@ -22,6 +22,7 @@ export default defineConfig({
         frame: resolve(import.meta.dirname, "frame.html"),
         touch: resolve(import.meta.dirname, "touch.html"),
         "3d": resolve(import.meta.dirname, "3d.html"),
+        controls: resolve(import.meta.dirname, "controls.html"),
       },
     },
   },
