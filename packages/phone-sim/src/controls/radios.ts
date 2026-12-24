@@ -1,8 +1,9 @@
 // A group of small models of which one is in use: radio buttons with one tab stop. The posture picker and the switch.
 import { html, live, say, wayOf, type Control } from "./dom.js";
 
-export interface Choice {
-  readonly id: string;
+/** `Id` follows from the ids a piece is made with, and with it what `onPick` gets. `set()` may bring others, so it takes any. */
+export interface Choice<Id extends string = string> {
+  readonly id: Id;
   /** The word under the model. */
   readonly label: string;
   /** Can't be used now: dimmed in its place. */

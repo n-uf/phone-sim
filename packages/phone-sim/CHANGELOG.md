@@ -8,6 +8,9 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
 - Fixed: with a `finish`, the metal of the light frame no longer breaks into dots at the bottom corners of a small phone in
   Chrome on a screen with one pixel per px. Its bottom edge is now as dark in every browser as that of the body of `./3d`;
   Firefox and Safari drew it brighter.
+- Types only, no script has changed: `./keyboard` declares the event `phone-sim-keyboard`, so a listener knows its `detail`;
+  `onPick` of `modelSwitch` and `posturePicker` gets the type of the ids that were given instead of any `string`; and
+  `./element/register` alone makes `<phone-sim>` known to `querySelector` and `createElement`, as `./element` does.
 
 ## 26.12.3 — 2026-12-24
 

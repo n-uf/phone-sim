@@ -22,6 +22,12 @@ export interface KeyboardState {
   readonly height: number;
 }
 
+declare global {
+  interface HTMLElementEventMap {
+    "phone-sim-keyboard": CustomEvent<KeyboardState>;
+  }
+}
+
 export interface PhoneKeyboard {
   /**
    * Opens for the fields of a page: a framed window of the same origin, or an element in the frame. Returns what ends it.

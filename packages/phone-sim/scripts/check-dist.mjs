@@ -6,7 +6,7 @@
 //   4. no touch events outside ./touch, which no other entry imports, "use client" on the React entry, no private names or work-item codes;
 //   5. the entries Node can load import cleanly without a DOM;
 //   6. isolated `tsc --noEmit --skipLibCheck false` fixtures (core without the DOM library, vanilla, touch, 3D, the
-//      controls, the bridge, the keyboard, motion, React, Vue, Svelte, Astro), each installed with copies of only its own peer and that peer's own `dependencies` (no
+//      controls, the bridge, the keyboard, the defining entry alone, all of these together, motion, React, Vue, Svelte, Astro), each installed with copies of only its own peer and that peer's own `dependencies` (no
 //      links into the workspace, so nothing next to them in the store can be found), plus a red control: a React type
 //      leaked into vue.d.ts must fail the Vue fixture;
 //   7. vue.d.ts types the component as a one-argument `DefineComponent<…>`, which every Vue from 3.3 accepts (the
@@ -270,6 +270,8 @@ function fixture(name, peers, { lib = ["ES2022", "DOM", "DOM.Iterable"], mutate,
     ["controls", []],
     ["bridge", []],
     ["keyboard", []],
+    ["register", []],
+    ["together", []],
     ["motion", ["@n-uf/motion"]],
     ["react", ["react", "@types/react"], { absent: ["vue", "svelte", "astro"] }],
     ["vue", ["vue"], { absent: ["@types/react", "react", "svelte", "astro"] }],

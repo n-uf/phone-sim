@@ -5,11 +5,11 @@ import type { Posture } from "./postures.js";
 import { radios, type Choice, type ChoiceOptions, type Look } from "./radios.js";
 
 /** A posture as {@link posturesFor} gives it, with its word. One of the page's own needs no more than this. */
-export interface PostureItem extends Choice, Pick<Posture, "fold" | "orientation" | "pose"> {
+export interface PostureItem<Id extends string = string> extends Choice<Id>, Pick<Posture, "fold" | "orientation" | "pose"> {
   readonly exploded?: boolean;
 }
 
-export type PosturePickerOptions = ChoiceOptions<PostureItem>;
+export type PosturePickerOptions<Id extends string = string> = ChoiceOptions<PostureItem<Id>>;
 
 /** Half a small foldable's width, in its own font size. */
 const HALF = 1.56;
@@ -41,6 +41,6 @@ function look({ fold, orientation, pose, exploded }: PostureItem, items: readonl
 }
 
 /** Each way to hold the phone as a small model over its word; the one in use has its screen lit. A radio group. */
-export function posturePicker(host: HTMLElement, options: PosturePickerOptions): Control<PosturePickerOptions> {
-  return radios(host, "postures", options, [], look);
+export function posturePicker<Id extends string>(host: HTMLElement, options: PosturePickerOptions<Id>): Control<PosturePickerOptions> {
+  return radios(host, "postures", options as unknown as PosturePickerOptions, [], look);
 }
