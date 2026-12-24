@@ -1588,12 +1588,14 @@ for (const engine of list("ENGINES", "chromium")) {
       const told = await page.evaluate(() => { const e = document.querySelector(".dp [data-phone-sim]"); return [e.getAttribute("preset"), e.getAttribute("finish"), document.documentElement.dataset.colour, document.querySelector("[data-snippet]").textContent, document.querySelector(".dp-app input").value, document.querySelector("[data-count]").textContent, getComputedStyle(document.querySelector(".dp .dp-app")).backgroundColor]; });
       say("the phone, its finish and its colors are the chosen ones, and the app has stayed", told.slice(0, 3).join() === "iphone-duo,sage,sage" && told[3].startsWith('<phone-sim preset="iphone-duo" finish="sage" style="--phone-sim-bg: #f6efe2') && told.slice(4).join("|") === "Two pairs of socks|5|rgb(246, 239, 226)", told);
       // The foldable folds, and only its own ways to be held can be reached.
-      const ways = [];
+      const [ways, halves] = [[], []];
       for (const value of ["upright", "half", "closed", "open"]) {
         await page.locator(`[name="folded"][value="${value}"]`).evaluate((e) => e.click());
         await pause(1700);
         ways.push(await page.evaluate(() => { const e = document.querySelector(".dp [data-phone-sim]"); return [e.getAttribute("orientation"), e.getAttribute("fold"), document.querySelector("[data-snippet]").textContent.match(/ (?:orientation|fold)="[^"]+"/)?.[0] ?? "", e.dataset.phoneSimWeight, document.querySelector(".dp-app input").value].join(); }));
+        halves.push(await page.evaluate(() => getComputedStyle(document.querySelector(".dp-second")).visibility));
       }
+      say("the other half of the Duo has something of its own while it is half open, and only then", halves.join() === "hidden,visible,hidden,hidden", halves);
       const seen = () => page.evaluate(() => ["orientation", "folded"].map((of) => getComputedStyle(document.querySelector(`[data-of="${of}"]`)).visibility).join());
       const duo = await seen();
       await page.locator('.dp-words input[value="iphone-air"]').evaluate((e) => e.click());

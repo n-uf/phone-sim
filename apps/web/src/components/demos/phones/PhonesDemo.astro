@@ -19,6 +19,8 @@ const places = [
   ["Old pier", "The café opens at nine"],
   ["Ferry home", "Sunday, the 17:40 boat"],
 ];
+/** On the other half of the Duo, while it is half open. */
+const packing = ["Raincoat", "Good shoes", "Swimsuit", "Small change", "Camera"];
 ---
 
 <div class="beside">
@@ -39,6 +41,10 @@ const places = [
             </ul>
           </div>
         </PhoneSim>
+        <div class="dp-second packing" role="group" aria-label="To pack">
+          <p class="notes-title">To pack</p>
+          {packing.map((thing, i) => <label><input type="checkbox" checked={i < 2} autocomplete="off" /><span>{thing}</span></label>)}
+        </div>
       </div>
     </div>
     <p class="dp-note">On a small screen there is no frame, and so nothing to choose: on a wide one you can try every phone here.</p>
@@ -134,8 +140,48 @@ const places = [
     color: var(--phone-sim-ink, #fff);
   }
 
+  /* What the glass has where no page is: on the other half of a folded phone, in the light frame. */
+  .dp {
+    --phone-sim-bg: var(--wall);
+  }
+
+  .packing {
+    display: grid;
+    align-content: start;
+    padding: 34px 26px 26px;
+    background: radial-gradient(120% 70% at 90% 100%, var(--strong), transparent 72%), linear-gradient(170deg, var(--wall), var(--deep));
+    color: var(--phone-sim-ink, #fff);
+    font: 600 21px/1.3 var(--site-sans);
+    text-align: left;
+  }
+
+  .packing p {
+    margin: 0 0 18px;
+  }
+
+  .packing label {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 2px;
+    border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    cursor: pointer;
+  }
+
+  .packing input {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    accent-color: var(--strong);
+  }
+
+  .packing :checked + span {
+    opacity: 0.6;
+  }
+
   /* Colours of the page's own lie over the finish's. */
-  .dp[style*="--phone-sim-bg"] .notes {
+  .dp[style*="--phone-sim-bg"] :is(.notes, .packing) {
     background: var(--phone-sim-bg);
   }
 
