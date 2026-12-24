@@ -23,6 +23,22 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
 - The open `iphone-duo` is 951 × 669 instead of 890 × 626, and half of it 475 × 669 instead of 445 × 626. Closed it stays
   466 × 678. The phone is as large as before; its body, corners and buttons are measured in the new points. In a foldable
   of your own with an odd width, a folded page now has whole pixels too: the odd one is the hinge's.
+The finger of `./touch`, after a first use of it in drawing:
+
+- `touch-action` counts on a canvas, an image and an SVG that sit in a line. A drag on `<canvas style="touch-action: none">`
+  draws, and no longer scrolls the page.
+- Escape gives up any press under way, also one that has not moved: `pointercancel` and `touchcancel`, the key marked as
+  used, and no click. Until now a press of under 15 px left the key to the page.
+- `finger.pressed`: whether the finger is down, until the button is up, also after Escape or `stop()`. For a page around the
+  frame that closes things of its own on Escape.
+- Another mouse button in the middle of a press gives it up. The page hears nothing of that button and gets no menu. A real
+  finger or a pen that comes down gives it up too.
+- A press that stays the mouse's own shows the page's own cursor for as long as it lasts, also dragged out of its field.
+- Under reduced motion a flick no longer jumps to where it would have come to rest: the page stays where it is let go of.
+  A snapping scroller is at its snap position at once, as before.
+- A press on a disabled control takes the focus from a field only when it is a tap, as under a real finger, and the control
+  hears no `mousedown` or `mouseup`.
+- In Firefox a press on text or a link in a line is the finger's too. It was taken for one on a scrollbar.
 
 ## 26.12.2 — 2026-12-23
 

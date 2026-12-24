@@ -303,10 +303,14 @@ finger.destroy(); // for good
 - Fields keep the mouse, for the caret and the selection. So do scrollbars, the wheel, other buttons, pens and real fingers.
 - With the mouse swipe on the same press, the swipe decides first. What it claims, the finger does not scroll; the page
   still hears the touch.
-- Escape ends a drag. A press that has not moved yet is no drag, so there Escape goes to the page. A drag takes the focus
-  into its window, as a pressed mouse does, so a page around the frame does not hear that Escape. In one and the same window,
-  a capture listener added before the press still hears it first.
-- Under `prefers-reduced-motion: reduce` a flick is where it would come to rest at once.
+- Escape gives up any press under way, moved or not: the page hears `pointercancel` (unless it was scrolling already) and
+  `touchcancel`, the key is marked as used (`preventDefault`), and the lift is no click. Another mouse button, a real finger
+  or a pen in the middle of a press gives it up too, and the page hears nothing of that button.
+- `finger.pressed` is true from a press until its button is up, also after Escape or `stop()` has ended it. It is for a page
+  around the frame that closes things of its own on Escape, and may hear the key before the finger does:
+  `if (event.key === "Escape" && !finger.pressed) closeDialog()`. It is false for a press that stays the mouse's.
+- Under `prefers-reduced-motion: reduce` a flick does not run on: the page stays where it is let go of, and a snapping
+  scroller is at its snap position at once.
 - A framed page is let go when it is left. Attach again on the frame's `load`, and on its window's `pageshow` when
   `event.persisted` is true. A window of another origin is left alone.
 
