@@ -853,8 +853,10 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     if (!under.hidden) fade(0, hide);
     await ended(frame);
     if (mine !== changes) return;
-    if (shows()) stand();
-    fade(1, () => become("3d"));
+    if (!shows()) return become("3d"); // without a size there is nothing to fade
+    stand();
+    // Who listens to that first picture may have wished for something else.
+    if (mine === changes) fade(1, () => become("3d"));
   };
   /** Goes over to 3D, or back to the light frame, and says so. */
   const settle = (): void => {
