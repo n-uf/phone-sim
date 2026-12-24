@@ -334,6 +334,35 @@ describe("swipes", () => {
   });
 });
 
+describe("Escape before a press has decided", () => {
+  it("drops the press and leaves the key to the page; the next press swipes", async () => {
+    await fc.assert(
+      fc.property(axisArb, startArb, fc.integer({ min: 0, max: 7 }), fc.constantFrom(-1, 1), (axis, start, wander, sign) => {
+        const spy = spyListeners(win);
+        const s = scene(`<div><span id="t">pane</span></div>`, axis);
+        const to = (along: number): { x: number; y: number } => {
+          const d = at(axis, sign * along, 0);
+          return { x: start.x + d.x, y: start.y + d.y };
+        };
+        pointer(s.target, "pointerdown", { ...start, t: 1000 });
+        if (wander > 0) pointer(s.target, "pointermove", { ...to(wander), t: 1016 });
+        let reached = false;
+        s.target.addEventListener("keydown", () => (reached = true), { once: true });
+        const free = !key(s.target, "Escape", 1020).defaultPrevented && reached;
+        const listeners = spy.active().length;
+        pointer(s.target, "pointermove", { ...to(60), t: 1032 });
+        pointer(s.target, "pointerup", { ...to(60), t: 1048, buttons: 0 });
+        const quiet = s.calls.length === 0 && !html().hasAttribute("data-phone-sim-swiping") && !click(s.target, 1, 1050).defaultPrevented;
+        const next = drag(s, axis, start, [[60, 0]]);
+        s.detach();
+        spy.restore();
+        return free && listeners === 0 && quiet && next.swipingSeen && s.calls.map((c) => c.kind).join() === "start,move,end";
+      }),
+      { numRuns: RUNS },
+    );
+  });
+});
+
 describe("cancels", () => {
   const reasons: Array<[MouseSwipeCancelReason, (s: Scene, axis: SwipeAxis, p: { x: number; y: number }) => void]> = [
     ["escape", (s) => {

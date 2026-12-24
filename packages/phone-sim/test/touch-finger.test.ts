@@ -111,6 +111,28 @@ describe("attachFinger", () => {
     expect(finger.pressed).toBe(false);
   });
 
+  it.each([true, false])("gives a press up for the mouse swipe too, when Escape comes before it has decided (finger first: %s)", (fingerFirst) => {
+    const calls: string[] = [];
+    const attachSwipe = (): (() => void) => attachMouseSwipe(surface, { sink: { onStart: () => calls.push("start"), onEnd: () => calls.push("end") } });
+    let detach = fingerFirst ? (): void => {} : attachSwipe();
+    finger = attachFinger(surface, { spot: false });
+    if (fingerFirst) detach = attachSwipe();
+    const across = (): void => {
+      for (const x of [70, 40]) real("pointermove", { x, y: 10, t: 40 });
+      real("pointerup", { x: 40, y: 10, t: 60 });
+      vi.advanceTimersByTime(1);
+    };
+    real("pointerdown", { x: 100, y: 10, t: 0 });
+    // The finger marks the key as used; the swipe only drops its press.
+    expect(key(button, "Escape", 20).defaultPrevented).toBe(true);
+    across();
+    expect(calls).toEqual([]);
+    real("pointerdown", { x: 100, y: 10, t: 0 });
+    across();
+    expect(calls).toEqual(["start", "end"]);
+    detach();
+  });
+
   it("gives a press up when another button goes down, and keeps that button and its menu from the page", () => {
     finger = attachFinger(surface, { spot: false });
     const others: string[] = [];

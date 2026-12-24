@@ -172,10 +172,12 @@ function snapshotAll(view: Window, up: PointerEvent): void {
  * the axis, a swipe (the sink gets `onStart` and the first `onMove` in the same frame; text selection is cleared and the
  * click at its end is swallowed); slantwise, across, or after `holdToSelectMs`, the browser's own drag. A swipe let go
  * under `minCommitPx` along the axis, or ended by Escape, a window blur, leaving the viewport, losing the button, a
- * `pointercancel` or teardown, is cancelled. Pen and touch pointers and other buttons never interrupt it, nor does a
- * pointer event made by script, whatever its `pointerId`, while the press is the browser's own. A window blur
- * also ends the press at once (its release may never reach the page). The press keeps the sink it started with, and
- * the press is over before its last call (`onEnd` or `onCancel`) is made, so that call may tear the swipe down. Where
+ * `pointercancel` or teardown, is cancelled. Escape in a swipe is the swipe's (`preventDefault`, and it goes no further);
+ * Escape before the press has decided drops the press, and the key stays the page's. Pen and touch pointers and other
+ * buttons never interrupt it, nor does a pointer event made by script, whatever its `pointerId`, while the press is the
+ * browser's own. A window blur also ends the press at once (its release may never reach the page). The press keeps the
+ * sink it started with, and it is over before its last call (`onEnd` or `onCancel`) is made, so that call may tear the
+ * swipe down. Where
  * the release's click lands is snapshotted across all active bindings before any sink's last call runs, so laying the
  * page out again or detaching a binding there changes nothing for surviving bindings. The click guard is armed after
  * that call even if it throws (the error goes on), and a new press made by script inside it never bypasses a real
@@ -408,10 +410,12 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     view.addEventListener(
       "keydown",
       (event: KeyboardEvent) => {
-        if (event.key !== "Escape" || press?.phase !== "swiping") return;
-        // This Escape belongs to the swipe, not to the page.
-        event.preventDefault();
-        event.stopImmediatePropagation();
+        if (event.key !== "Escape") return;
+        // In a swipe this Escape belongs to the swipe, not to the page; before one, it only drops the press.
+        if (press?.phase === "swiping") {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
         cancel("escape");
       },
       opts,

@@ -259,7 +259,8 @@ Desktop browsers have no finger. `attachMouseSwipe` turns a mouse drag into a sw
   one element each hold their own claim, so one detaching keeps the others' click swallowed; detaching the only one,
   in `onEnd` or `onCancel` too, lets go of the guard at once and leaves no listener or timer behind, so that
   release's click goes through. Let go under 24 px, press Escape, leave the window or lose the button, and the swipe
-  is cancelled. A window blur cancels it and ends the press at once. Pens, fingers, other buttons and non-primary
+  is cancelled. Escape before the press has decided drops it, and the key stays the page's: no later move makes a swipe
+  of it. A window blur cancels a swipe and ends the press at once. Pens, fingers, other buttons and non-primary
   mouse pointers pressed meanwhile leave it alone.
 - Each press keeps the sink it started with: changing or clearing `sink` mid-swipe sends the rest of that swipe
   (or its `onCancel` with `"teardown"`) to the old sink, and the next press goes to the new one. The swipe is over

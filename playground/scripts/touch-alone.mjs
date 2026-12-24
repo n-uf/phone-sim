@@ -308,8 +308,44 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
       await d.clear();
       await d.tap(await d.at("#swipe"));
       check(`swipe${query}: a tap on it is a tap`, types(await d.heard()).includes("click(touch)"), types(await d.heard()));
+      // Escape before the swipe has decided: the finger gives the press up, and the swipe drops it too.
+      for (const wander of [0, 4]) {
+        await swipes();
+        const r = await d.at("#swipe");
+        await d.down(r);
+        if (wander > 0) await d.move([r[0] - wander, r[1]]);
+        await d.page.keyboard.press("Escape");
+        for (const x of [-40, -90, -130]) await d.move([r[0] + x, r[1]]);
+        await d.up();
+        await wait(60);
+        const after = await swipes();
+        check(`swipe${query}: Escape after ${wander} px leaves no swipe to come`, after.length === 0, after);
+        await d.drag(r, [-120, 0], { steps: 6, hold: 0 });
+        await wait(60);
+        const next = await swipes();
+        check(`swipe${query}: and the next drag swipes`, JSON.stringify(next) === '["start","end -1"]', next);
+      }
     });
   }
+  await scene("frame", "&at=swipe", async (d) => {
+    // A mouse swipe inside the framed page, whose window hears keys only while it has the focus; that is around it.
+    await d.page.evaluate(() => {
+      const w = document.querySelector("#frame").contentWindow;
+      window.framed = [];
+      window.touchLab.attachMouseSwipe(w.document.body, { sink: { onStart: () => window.framed.push("start"), onEnd: () => window.framed.push("end") } });
+    });
+    const p = await d.at("#frame", 0.6, 0.3);
+    for (const escape of [true, false]) {
+      await d.page.focus("#scenes a");
+      await d.down(p);
+      if (escape) await d.page.keyboard.press("Escape");
+      for (const x of [-40, -90, -130]) await d.move([p[0] + x, p[1]]);
+      await d.up();
+      await wait(60);
+      const framed = await d.page.evaluate(() => window.framed.splice(0));
+      check(`frame: with the focus around it, a swipe inside ${escape ? "is dropped by Escape" : "goes on as ever without"}`, framed.join() === (escape ? "" : "start,end"), framed);
+    }
+  });
 
   await scene("list", "&scale=0.5", async (d) => {
     await d.drag(await d.at("#phone", 0.5, 0.7), [0, -100]);
