@@ -12,8 +12,8 @@
 //   7. vue.d.ts types the component as a one-argument `DefineComponent<…>`, which every Vue from 3.3 accepts (the
 //      expanded form a newer Vue's compiler writes has more type arguments than older Vues declare);
 //   8. each part a page can take on its own stays within its weight, minified and gzipped (the table in section 8);
-//   9. the 3D entry meets the frame only in `internal/registry`, nothing else reaches it, and its arithmetic has no DOM
-//      types and no host globals;
+//   9. the 3D entry meets the frame only in `internal/registry`, takes the measure of a throw from `internal/pace`,
+//      nothing else reaches it, and its arithmetic has no DOM types and no host globals;
 //  10. the controls reach no other entry, and each piece comes without the others' script;
 //  11. the bridge and the keyboard reach no other entry.
 import { spawnSync } from "node:child_process";
@@ -367,7 +367,7 @@ function defineComponentUses(text) {
 {
   const inside = (file) => relative(dist, file).split("\\").join("/");
   const of3d = (file) => /^3d(\/|\.)/.test(file);
-  const strangers = [...reach([join(dist, "3d.js"), join(dist, "3d.d.ts")]).seen].map(inside).filter((file) => !of3d(file) && file !== "internal/registry.js");
+  const strangers = [...reach([join(dist, "3d.js"), join(dist, "3d.d.ts")]).seen].map(inside).filter((file) => !of3d(file) && !["internal/registry.js", "internal/pace.js"].includes(file));
   if (strangers.length > 0) fail(`3d.js reaches ${strangers.join(", ")}`);
   for (const entry of ["index.js", "dom.js", "touch.js", "motion.js", "element/register.js", "react.js", "vue.js", "svelte/index.js"]) {
     if ([...reach([join(dist, entry)]).seen].map(inside).some(of3d)) fail(`${entry} reaches the 3D entry`);

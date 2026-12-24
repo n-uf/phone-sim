@@ -1,5 +1,6 @@
 // Turning the phone by hand: a drag on the body or just beside it, a flick that runs on, and the arrow keys while the
 // body has the focus. The listeners sit on the grip, an element of our own that lies under the page.
+import { pace } from "../internal/pace.js";
 import { LEVEL } from "./poses.js";
 import { FRICTION, type Spring } from "./springs.js";
 
@@ -26,8 +27,6 @@ const TURN = 0.36;
 const MOST = 80;
 const REST = 45;
 const FAST = 900;
-/** A hand that hasn't moved for this long, ms, rests: letting go then is no flick. */
-const RESTED = 80;
 const KEYS: Readonly<Record<string, readonly [axis: PhoneAxis, by: number] | undefined>> = { ArrowLeft: ["yaw", -15], ArrowRight: ["yaw", 15], ArrowUp: ["pitch", 10], ArrowDown: ["pitch", -10] };
 
 const clamp = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
@@ -81,11 +80,9 @@ export function attachTurning(
   over: (event: PointerEvent | null) => void,
   entered: () => unknown,
 ):(allowed: boolean, posed: boolean) => void {
-  /**
-   * `slop`: how far it may still go before it is a drag, which one that stops a spin is at once. `yaw` and `pitch`: how far
-   * it turned lately, and `span` how long that took, ms: older moves count less. A slow computer sends few of them.
-   */
-  let drag: { x: number; y: number; t: number; yaw: number; pitch: number; span: number; slop: number } | null = null;
+  /** `slop`: how far it may still go before it is a drag, which one that stops a spin is at once. */
+  let drag: { x: number; y: number; slop: number } | null = null;
+  const speeds = { yaw: pace(), pitch: pace() };
   const turnable = (): boolean => grip.tabIndex >= 0;
   /** The end of a press that was no drag, or that may be none any more. */
   const release = (event: PointerEvent | null): void => {
@@ -96,7 +93,9 @@ export function attachTurning(
 
   grip.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || drag !== null) return;
-    drag = { x: event.clientX, y: event.clientY, t: event.timeStamp, yaw: 0, pitch: 0, span: 0, slop: springs.yaw.to === null ? 0 : event.pointerType === "mouse" ? 4 : 10 };
+    drag = { x: event.clientX, y: event.clientY, slop: springs.yaw.to === null ? 0 : event.pointerType === "mouse" ? 4 : 10 };
+    speeds.yaw.start(event.timeStamp);
+    speeds.pitch.start(event.timeStamp);
     grip.setPointerCapture(event.pointerId);
     if (turnable()) hand.hold("yaw", "pitch");
   });
@@ -104,10 +103,14 @@ export function attachTurning(
   grip.addEventListener("pointermove", (event) => {
     if (drag === null && event.pointerType === "mouse") over(event.buttons === 0 ? event : null);
     if (drag === null || !grip.hasPointerCapture(event.pointerId)) return;
-    const { clientX: x, clientY: y, timeStamp: t } = event;
+    const { clientX: x, clientY: y, timeStamp } = event;
     if (drag.slop > 0) {
       const far = Math.hypot(x - drag.x, y - drag.y);
-      if (far <= drag.slop) return;
+      if (far <= drag.slop) {
+        speeds.yaw.add(0, timeStamp);
+        speeds.pitch.add(0, timeStamp);
+        return;
+      }
       // It turns from here on, by what is left.
       drag.x += ((x - drag.x) * drag.slop) / far;
       drag.y += ((y - drag.y) * drag.slop) / far;
@@ -115,12 +118,11 @@ export function attachTurning(
       over(null);
     }
     if (!turnable()) return;
-    const dx = (x - drag.x) * TURN;
-    const dy = (drag.y - y) * TURN;
-    hand.turn("yaw", dx);
-    hand.turn("pitch", dy);
-    // A rest before it is no part of a flick.
-    drag = { ...drag, x, y, t, yaw: drag.yaw * 0.7 + dx, pitch: drag.pitch * 0.7 + dy, span: drag.span * 0.7 + Math.min(t - drag.t, RESTED) };
+    for (const [axis, by] of [["yaw", x - drag.x], ["pitch", drag.y - y]] as const) {
+      hand.turn(axis, by * TURN);
+      speeds[axis].add(by * TURN, timeStamp);
+    }
+    drag = { ...drag, x, y };
   });
   grip.addEventListener("pointerleave", () => over(null));
   grip.addEventListener("pointerup", (event) => {
@@ -132,9 +134,8 @@ export function attachTurning(
       release(null); // the browser took it, to scroll
       return;
     }
-    const flick = event.timeStamp - drag.t < RESTED ? 1000 / (drag.span || 1) : 0;
-    hand.letGo("pitch", drag.pitch * flick, LEVEL);
-    hand.letGo("yaw", drag.yaw * flick);
+    hand.letGo("pitch", speeds.pitch.speed(event.timeStamp), LEVEL);
+    hand.letGo("yaw", speeds.yaw.speed(event.timeStamp));
     drag = null;
   });
   // With something selected on the page WebKit would drag that, and no further move nor the release would come here.
