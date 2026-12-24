@@ -1,5 +1,5 @@
 import { glassOf } from "../internal/registry.js";
-import { cross, hasSwipe, holdBack, isElement, parentOf, relabel, sendMouse, sendPointer, sendTouch } from "./events.js";
+import { cross, hasSwipe, holdBack, isElement, outward, parentOf, relabel, sendMouse, sendPointer, sendTouch } from "./events.js";
 import { chainOf, SCROLLS, startPan, type Pan } from "./pan.js";
 import { isDrag, isSlanted, mayPan, slopOf, speedOf, takerOf, type Axis, type Sample, type Step, type Vec } from "./rules.js";
 import { FIELDS, makeSpot, NO_SPOT } from "./spot.js";
@@ -73,8 +73,10 @@ interface Press {
   claimed: boolean;
   /** The element that holds the pointer by capture, as the page knows it. */
   holder: Element | null;
-  /** The element the page believes the pointer is over. */
-  over: Element;
+  /** The element the page believes the pointer is over, and what holds it: the page may take it out. */
+  over: readonly Element[];
+  /** What a hit test finds where the press began. */
+  readonly hit: Element | null;
   pan: Pan | null;
   /** The drag's origin on the surface, and its axes. */
   origin: Vec;
@@ -129,7 +131,8 @@ function onScrollbar(el: Element, event: MouseEvent, view: Realm): boolean {
  * Turns the mouse into one finger on `target`, an element or a same-origin window, until `destroy()`.
  *
  * What is inside hears a finger: pointer events with `pointerType: "touch"`, touch events, no hover, and after a tap
- * the mouse events a browser makes up, with the browser's own trusted click. A drag scrolls what `touch-action` and
+ * the mouse events a browser makes up, with the browser's own trusted click; if something else is under the finger by
+ * then, that is what is tapped, with a click made by script. A drag scrolls what `touch-action` and
  * `overscroll-behavior` let it, a flick runs on, a snapping scroller comes to rest where the browser says, and an end
  * gives and springs back. Fields, scrollbars, the wheel, other buttons, pens and real fingers are left as they are.
  * Escape, another button, a real finger or a pen in the middle of a press gives the press up.
@@ -165,8 +168,8 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
   let chord = false;
   /** The window hears the press for the finger, not the target. */
   let outer = false;
-  /** The element the page believes the mouse is over, after a tap. */
-  let hovered: Element | null = null;
+  /** The element the page believes the mouse is over, after a tap, and what holds it. */
+  let hovered: readonly Element[] = [];
 
   const spot = options.spot === false ? NO_SPOT : makeSpot(edge, view);
 
@@ -212,13 +215,13 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     sendPointer(at, type, p.last, view);
     if (p.holder !== null) sendPointer(p.holder, "lostpointercapture", p.last, view);
     p.holder = null;
-    cross("pointer", p.over, null, edge, p.last, view);
+    cross("pointer", p.over, [], p.last, view);
   };
   /** The pointer goes on to another element: one that took it by capture, or where the page let go of it. */
   const onto = (p: Press, at: Element): void => {
     const was = p.over;
-    p.over = at;
-    if (was !== at) cross("pointer", was, at, edge, p.last, view);
+    p.over = outward(at, edge);
+    if (was[0] !== at) cross("pointer", was, p.over, p.last, view);
   };
 
   /** Holds the pointer on the target, so a drag that leaves the frame is still followed. */
@@ -377,13 +380,14 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       count: 1,
       claimed: false,
       holder: null,
-      over: on,
+      over: outward(on, edge),
+      hit: hit(event),
       pan: null,
       origin: from,
     };
     press = p;
     spot.at(event.clientX, event.clientY, true, on);
-    cross("pointer", null, on, edge, event, view);
+    cross("pointer", [], p.over, event, view);
     safely(() => on.setPointerCapture(event.pointerId));
     // The mouse swipe listens on the window from its own `pointerdown` on, a capturing one: the finger's listeners go after
     // those. Not capturing here, because on the target itself one more of those would only hear the next press.
@@ -449,19 +453,65 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     }
   };
 
-  /** What a browser does by itself on a tap: the mouse events, and the focus. */
-  const tapped = (p: Press): void => {
-    const from = p.last;
-    const at = p.on;
-    const was = hovered?.isConnected === true ? hovered : null;
-    if (was !== at) cross("mouse", was, at, edge, from, view);
-    hovered = at;
-    // A page that prevented `pointerdown` hears no more of the mouse than that it is there.
-    if (p.down.defaultPrevented) return;
-    sendMouse(at, "mousemove", from, view);
-    const heard = !matching(p.path, DISABLED);
-    if (!heard || sendMouse(at, "mousedown", from, view, null, p.count)) focus(p.path);
-    if (heard) sendMouse(at, "mouseup", from, view, null, p.count);
+  /** What lies at `event`'s point, inside open shadow roots too. */
+  const hit = (event: MouseEvent): Element | null => {
+    let el: Element | null = null;
+    for (let root: DocumentOrShadowRoot | null = doc; root !== null; root = el.shadowRoot) {
+      const next = root.elementFromPoint(event.clientX, event.clientY);
+      if (next === null || next === el) break;
+      el = next;
+    }
+    return el;
+  };
+  /** The element under the finger now: the page may have changed since the press, or the finger moved within the slop. */
+  const under = (p: Press): Element => {
+    const at = hit(p.last);
+    // A press can be on something no hit test names, as an area of an image: it is still there if the answer is the same.
+    if (at !== null && (at !== p.hit || !p.on.isConnected) && outward(at, edge).includes(edge)) return at;
+    return p.on.isConnected ? p.on : edge;
+  };
+  const hover = (p: Press, at: Element | null): void => {
+    const was = hovered;
+    hovered = outward(at, edge);
+    if (was[0] !== at) cross("mouse", was, hovered, p.last, view);
+  };
+
+  /**
+   * What a browser does by itself on a tap: the mouse events, the focus and the click, each for what is under the finger
+   * by then. Returns whether the click is the browser's own to send, a trusted one: it would go to the pressed element.
+   * Where that is no longer the one, the click is made here.
+   */
+  const tapped = (p: Press): boolean => {
+    const { last, count } = p;
+    let at: Element | null = under(p);
+    hover(p, at);
+    let path = outward(at, doc.documentElement);
+    // A page that prevented `pointerdown` hears no more of the mouse than that it is there, and the click.
+    if (!p.down.defaultPrevented) {
+      sendMouse(at, "mousemove", last, view);
+      at = under(p);
+      hover(p, at);
+      path = outward(at, doc.documentElement);
+      const heard = !matching(path, DISABLED);
+      if (!heard || sendMouse(at, "mousedown", last, view, null, count)) focus(path);
+      const up = under(p);
+      if (up !== at) {
+        hover(p, up);
+        // The click is for what holds both; an element that is gone has nothing in common with any.
+        const both = at.isConnected ? outward(at, edge) : [];
+        path = outward(up, doc.documentElement);
+        at = path.find((el) => both.includes(el)) ?? null;
+      }
+      if (!matching(path, DISABLED)) sendMouse(up, "mouseup", last, view, null, count);
+      // One that the `mouseup` took out still hears its click, but the mouse is no longer over it.
+      hover(p, at?.isConnected ? at : null);
+    }
+    if (at === p.on && at.isConnected) return true;
+    if (at !== null && press === p && !matching(path, DISABLED)) {
+      sendPointer(at, "click", last, view, null, count);
+      if (count % 2 === 0) sendMouse(at, "dblclick", last, view, null, count);
+    }
+    return false;
   };
   const focus = (path: readonly EventTarget[]): void => {
     if (!doc.hasFocus()) view.focus();
@@ -490,11 +540,13 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     } else if (p.phase !== "spent") {
       const still = p.phase === "tap";
       p.phase = "up";
+      // The page may have taken out the one that held the pointer.
+      onto(p, inner(event));
       leave(p, "pointerup", inner(event));
       const allowed = sendTouch(p.on, "touchend", event, view, !p.settled);
       tap = still && allowed && press === p && !p.refused && !p.caught && !p.claimed;
       letGo(p);
-      if (tap) tapped(p);
+      tap &&= tapped(p);
     }
     if (press !== p) return;
     spot.at(event.clientX, event.clientY, false, p.on);
@@ -579,6 +631,8 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     // A window's own listeners are the first there, before the page's; they stay unless the swipe has to come first.
     outer = !whole || hasSwipe(p.path);
     if (outer) for (const type of HEARD) view.addEventListener(type, onEvent, once);
+    // WebKit goes on to send the mouse's own to an element that has left the page, where no window hears them.
+    for (const type of ["mousedown", "mouseup"]) p.on.addEventListener(type, (event) => p.on.isConnected || onEvent(event), once);
     const around = windowsAround(view);
     const onKey = (event: KeyboardEvent): void => {
       // What has been given up is over; a key still held down is the same Escape.
@@ -645,7 +699,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       life.abort();
       safely(unwatch);
       press = null;
-      hovered = null;
+      hovered = [];
       safely(spot.destroy);
     },
   };
