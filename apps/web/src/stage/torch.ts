@@ -42,8 +42,8 @@ export function createTorch(frame: HTMLElement, place: HTMLElement): (phone: Pho
 
   const blink = ({ torch, weight }: Phone3D["state"]): void => {
     if (blinks === 0) return;
-    if (weight === "light") {
-      // The body went in the middle of it, and comes back as it was before.
+    if (weight === "light" || still.matches) {
+      // The body went in the middle of it, and comes back as it was before; or less motion is asked for now.
       blinks = 0;
       shine(lit);
     } else if (rising && torch >= SOFT) {
@@ -92,6 +92,10 @@ export function createTorch(frame: HTMLElement, place: HTMLElement): (phone: Pho
   };
 
   return (next) => {
+    // A phone that is made anew is dark.
+    light.end();
+    blinks = 0;
+    lit = rising = false;
     phone = next;
     phone.subscribe((state) => {
       blink(state);
