@@ -23,6 +23,8 @@ export default defineConfig({
         touch: resolve(import.meta.dirname, "touch.html"),
         "3d": resolve(import.meta.dirname, "3d.html"),
         controls: resolve(import.meta.dirname, "controls.html"),
+        keyboard: resolve(import.meta.dirname, "keyboard.html"),
+        framed: resolve(import.meta.dirname, "framed.html"),
       },
     },
   },

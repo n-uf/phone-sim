@@ -1,0 +1,148 @@
+/* A mobile page as any site has one: it knows the safe area, and nothing of the phone. */
+:root {
+  color-scheme: dark;
+  --paper: #10131c;
+  --panel: #1b2030;
+  --ink: #f2f4fa;
+  --soft: #a3abc0;
+  --tint: #8fb4ff;
+  --top: max(env(safe-area-inset-top, 0px), var(--phone-sim-safe-top, 0px));
+  --bottom: max(env(safe-area-inset-bottom, 0px), var(--phone-sim-safe-bottom, 0px));
+  --left: max(20px, env(safe-area-inset-left, 0px), var(--phone-sim-safe-left, 0px));
+  --right: max(20px, env(safe-area-inset-right, 0px), var(--phone-sim-safe-right, 0px));
+}
+:root[data-tone="light"] {
+  color-scheme: light;
+  --paper: #f5f6fa;
+  --panel: #fff;
+  --ink: #161922;
+  --soft: #5d6474;
+  --tint: #2450c8;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--paper);
+}
+body {
+  margin: 0;
+  padding: var(--top) var(--right) calc(var(--bottom) + 12px) var(--left);
+  color: var(--ink);
+  font: 17px/1.45 system-ui, sans-serif;
+}
+h1 {
+  margin: 14px 0 4px;
+  font-size: 32px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+p {
+  margin: 0 0 14px;
+  color: var(--soft);
+}
+a {
+  color: var(--tint);
+}
+form,
+.fields {
+  display: grid;
+  gap: 12px;
+}
+label {
+  display: grid;
+  gap: 5px;
+  color: var(--soft);
+  font-size: 15px;
+}
+input,
+textarea,
+[contenteditable] {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in srgb, var(--soft) 40%, transparent);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+}
+:is(input, textarea, [contenteditable]):focus {
+  outline: 2px solid var(--tint);
+  outline-offset: 1px;
+}
+textarea {
+  height: 96px;
+  resize: none;
+}
+button {
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 600;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 18px 0;
+}
+.box {
+  height: 260px;
+  margin: 12px 0;
+  padding: 12px;
+  overflow-y: auto;
+  border-radius: 14px;
+  background: var(--panel);
+}
+dialog {
+  width: 88%;
+  border: 0;
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--ink);
+}
+dialog[open] {
+  position: fixed;
+  inset: auto 0 calc(var(--bottom) + 20px);
+}
+/* A talk: nothing scrolls but the messages, and the line to write in is fixed. */
+body[data-view="talk"],
+body[data-view="inner"] {
+  height: 100vh;
+  overflow: hidden;
+}
+.talk {
+  height: calc(100vh - var(--top));
+  padding-bottom: calc(var(--bottom) + 76px);
+  overflow-y: auto;
+}
+.talk p {
+  width: fit-content;
+  max-width: 82%;
+  margin: 0 0 8px;
+  padding: 9px 14px;
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.talk p:nth-child(3n) {
+  margin-left: auto;
+  background: var(--tint);
+  color: var(--paper);
+}
+.bar {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  padding: 10px var(--right) calc(var(--bottom) + 8px) var(--left);
+  background: color-mix(in srgb, var(--paper) 88%, var(--soft));
+}
+.bar input {
+  border-radius: 22px;
+}
