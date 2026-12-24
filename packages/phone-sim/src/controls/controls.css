@@ -1,0 +1,438 @@
+/*
+ * @n-uf/phone-sim/controls.css: light around the phone. Unlayered, like styles.css, and apart from it.
+ *
+ * Each host has its size from here alone, before any script: write `data-phone-sim-control` into the markup. Every
+ * length is in the host's `font-size`, except the lines, which stay hairlines. What can be pressed keeps its box; only
+ * the light in it moves, and only by transitions, so nothing runs at rest.
+ *
+ *   --phone-sim-control         lines, beads and lit screens    default currentColor
+ *   --phone-sim-control-ink     words                           default currentColor
+ *   --phone-sim-control-metal   the small models' metal         default #8e8e96
+ *   --phone-sim-control-count   how many postures get room      default 7
+ */
+[data-phone-sim-control] {
+  --_line: var(--phone-sim-control, currentColor);
+  --_ink: var(--phone-sim-control-ink, currentColor);
+  --_metal: var(--phone-sim-control-metal, #8e8e96);
+  --_soft: color-mix(in oklab, var(--_ink) 80%, transparent);
+  --_dim: color-mix(in oklab, var(--_line) 24%, transparent);
+  --_glow: color-mix(in oklab, var(--_line) 52%, transparent);
+  --_quick: 0.25s ease;
+  --_slow: 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  color: var(--_soft);
+  font-weight: 550;
+  line-height: 1.2;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-phone-sim-control],
+[data-phone-sim-control] :is(button, i) {
+  box-sizing: border-box;
+}
+[data-phone-sim-control] button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--_soft);
+  font: inherit;
+  cursor: pointer;
+  transition: var(--_quick);
+}
+[data-phone-sim-control] :is(button, [role="slider"]):focus-visible {
+  outline: 2px solid var(--_line);
+  outline-offset: 2px;
+  border-radius: 0.75em;
+}
+[data-phone-sim-control] > svg,
+[data-phone-sim-part] > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--_line);
+  stroke-width: 1px;
+  pointer-events: none;
+}
+[data-phone-sim-control] path:not([pathLength]) {
+  vector-effect: non-scaling-stroke;
+}
+[data-phone-sim-part="notches"],
+[data-phone-sim-part="ticks"] {
+  stroke: var(--_ink);
+}
+[data-phone-sim-part="ticks"] {
+  opacity: 0.5;
+}
+/* The bead: a point of light in a thin ring. Its line is part of a wide circle, and it turns about that circle's middle. */
+[data-phone-sim-part="bead"] {
+  position: absolute;
+  width: 0.9em;
+  height: 0.9em;
+  margin: -0.45em;
+  border: 1.2px solid var(--_ink);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--_ink) 0 24%, var(--_dim) 30%);
+  box-shadow: 0 0 0.7em var(--_line);
+  font-style: normal;
+  pointer-events: none;
+  transition: var(--_quick);
+  transition-property: background-color, box-shadow;
+}
+/* The light grows under the pointer. */
+button:not([aria-disabled="true"]):hover ~ [data-phone-sim-part="bead"],
+[data-phone-sim-part="arc"]:not([aria-disabled="true"]):is(:hover, [data-phone-sim-held]) > [data-phone-sim-part="bead"] {
+  background-color: var(--_glow);
+  box-shadow: 0 0 1.25em var(--_line);
+}
+
+/* ---------- models and words ---------- */
+[data-phone-sim-control~="postures"] {
+  display: grid;
+  grid-auto-rows: 5em;
+  align-content: center;
+  gap: 0.375em;
+  width: 5.1em;
+  height: calc(var(--phone-sim-control-count, 7) * 5.375em - 0.375em);
+}
+[role="radiogroup"][data-phone-sim-control] > button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+}
+[role="radiogroup"] > button > span:last-child {
+  font-size: 0.8125em;
+}
+[role="radiogroup"] > button:is([aria-checked="true"], :not([aria-disabled="true"]):hover) {
+  color: var(--_ink);
+}
+/* What can't be used now stays in its place, dimmed; a focus ring on it doesn't dim. */
+[data-phone-sim-control] [aria-disabled="true"] {
+  cursor: default;
+}
+[data-phone-sim-control] > * > *,
+[data-phone-sim-part="name"] {
+  transition: opacity var(--_quick);
+}
+[data-phone-sim-control] > [aria-disabled="true"] > *,
+[aria-disabled="true"] ~ :is([data-phone-sim-part="nub"], [data-phone-sim-part="name"]) {
+  opacity: 0.32;
+}
+[data-phone-sim-part~="model"] {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4.6em;
+  height: 3.75em;
+  perspective: 15em;
+  --_over: -0.85deg;
+}
+/* The shadow it stands on. */
+[data-phone-sim-part~="model"]::after {
+  content: "";
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: 0.12em;
+  height: 0.45em;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.4);
+  filter: blur(0.25em);
+}
+[data-phone-sim-part~="model"] > span {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  z-index: 1;
+  transform-style: preserve-3d;
+  --_1: var(--_l);
+  --_2: var(--_r);
+  --_3: var(--_s, 0em);
+  transform: rotateX(calc(var(--_x, 0) * 1.3deg)) rotateY(calc(var(--_y, 0) * var(--_turn, 1deg))) rotateZ(var(--_z, 0deg)) translateX(var(--_3));
+}
+[data-phone-sim-part~="model"] i {
+  position: absolute;
+  width: 1.44em;
+  height: 2.88em;
+  margin: -1.44em -0.72em;
+  border-radius: 0.375em;
+  background: linear-gradient(140deg, color-mix(in oklab, var(--_metal) 48%, white), var(--_metal) 45%, color-mix(in oklab, var(--_metal) 55%, black));
+}
+[data-phone-sim-part~="model"] :is(span, i) {
+  transition: var(--_slow);
+}
+/* Its screen, and the same one lit. */
+[data-phone-sim-part~="model"] i::before,
+[data-phone-sim-part~="model"] i::after {
+  content: "";
+  position: absolute;
+  inset: 0.1em;
+  border-radius: 0.29em;
+  background: linear-gradient(160deg, #26262a, #060607);
+}
+[data-phone-sim-part~="model"] i::after {
+  background: linear-gradient(155deg, #fff, var(--_line) 32%, color-mix(in oklab, var(--_line) 55%, black));
+  opacity: 0;
+  transition: var(--_quick);
+}
+[aria-checked="true"] > [data-phone-sim-part~="model"] i::after {
+  opacity: 1;
+}
+/* Three sheets of one phone, taken apart; or a body one can see the side of. */
+:is([data-phone-sim-part~="sheets"], [data-phone-sim-part~="deep"]) i:first-child {
+  transform: translateZ(calc(-1 * var(--_deep)));
+}
+:is([data-phone-sim-part~="sheets"], [data-phone-sim-part~="deep"]) i:last-child {
+  transform: translateZ(var(--_deep));
+}
+[data-phone-sim-part~="sheets"] {
+  --_deep: 0.8125em;
+  --_over: 1.6deg;
+}
+[data-phone-sim-part~="deep"] {
+  --_deep: 0.3125em;
+}
+[data-phone-sim-part~="halves"] {
+  --_over: 1deg;
+}
+[data-phone-sim-part~="sheets"] i:last-child,
+[data-phone-sim-part~="outline"] i {
+  background: none;
+  box-shadow: inset 0 0 0 1.2px var(--_soft);
+}
+[data-phone-sim-part~="sheets"] i:not(:nth-child(2))::after,
+[data-phone-sim-part~="sheets"] i:last-child::before,
+[data-phone-sim-part~="deep"] i:not(:last-child)::before,
+[data-phone-sim-part~="deep"] i:not(:last-child)::after,
+[data-phone-sim-part~="outline"] i::before,
+[data-phone-sim-part~="outline"]::after {
+  content: none;
+}
+/* Two halves on a hinge. */
+[data-phone-sim-part~="halves"] i {
+  width: 1.56em;
+  height: 2.2em;
+  margin: -1.1em 0;
+}
+[data-phone-sim-part~="halves"] i:first-child {
+  right: 0;
+  border-radius: 0.32em 0.06em 0.06em 0.32em;
+  transform: rotateY(var(--_1));
+  transform-origin: 100%;
+}
+[data-phone-sim-part~="halves"] i:last-child {
+  left: 0;
+  border-radius: 0.06em 0.32em 0.32em 0.06em;
+  transform: rotateY(var(--_2));
+  transform-origin: 0;
+}
+[data-phone-sim-part~="halves"] i:first-child::before,
+[data-phone-sim-part~="halves"] i:first-child::after {
+  right: 0;
+  border-radius: 0.25em 0 0 0.25em;
+}
+[data-phone-sim-part~="halves"] i:last-child::before,
+[data-phone-sim-part~="halves"] i:last-child::after {
+  left: 0;
+  border-radius: 0 0.25em 0.25em 0;
+}
+
+/* ---------- the switch ---------- */
+[data-phone-sim-control~="switch"] {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 4.875em);
+  width: 9.75em;
+  height: 5em;
+}
+[data-phone-sim-control~="switch"] [data-phone-sim-part~="model"] {
+  height: 2.85em;
+  perspective: 11.4em;
+}
+[data-phone-sim-control~="switch"] [data-phone-sim-part~="model"] > span {
+  font-size: 0.76em;
+}
+[data-phone-sim-control~="switch"] > svg {
+  top: auto;
+  bottom: 0;
+  height: 1.25em;
+}
+[data-phone-sim-control~="switch"] > i {
+  --_way: 1;
+  left: 50%;
+  bottom: 0.625em;
+  margin-bottom: -0.45em;
+  rotate: calc(var(--_way) * 4.24deg);
+  transform-origin: 50% -32.1em;
+  transition: rotate var(--_slow);
+}
+[data-phone-sim-control~="switch"] > button:nth-child(2)[aria-checked="true"] ~ i {
+  rotate: calc(var(--_way) * -4.24deg);
+}
+[data-phone-sim-control~="switch"] > i:dir(rtl) {
+  --_way: -1;
+}
+
+/* ---------- the arcs ---------- */
+:is([data-phone-sim-control~="tilt"], [data-phone-sim-control~="fold"]) {
+  --_side: 1;
+  display: grid;
+  justify-items: center;
+  width: 3.375em;
+  height: 15.25em;
+}
+/* It bends round the phone's left side; the other one round its right. */
+[data-phone-sim-control~="fold"] {
+  --_side: -1;
+}
+[data-phone-sim-part="arc"] {
+  position: relative;
+  width: 3.375em;
+  height: 13.75em;
+  scale: var(--_side) 1;
+  cursor: grab;
+  touch-action: pan-x pinch-zoom;
+}
+[data-phone-sim-part="arc"] [data-phone-sim-part="bead"] {
+  left: 1.59em;
+  top: 50%;
+  transform-origin: calc(50% - 17.45em);
+}
+[data-phone-sim-control~="fold"] [data-phone-sim-part="arc"]:not([data-phone-sim-held]) :is(i, b) {
+  transition: rotate var(--_slow);
+}
+[data-phone-sim-part="arc"] b {
+  position: absolute;
+  right: calc(100% + 0.4em);
+  top: 50%;
+  margin-top: -0.6em;
+  font-size: 0.8125em;
+  font-weight: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--_ink);
+  opacity: 0;
+  transition: opacity var(--_quick);
+  transform-origin: calc(100% + 1.05em);
+}
+[data-phone-sim-part="arc"] b > span {
+  display: block;
+  scale: var(--_side) 1;
+}
+[data-phone-sim-part="arc"]:is(:hover, :focus-visible, [data-phone-sim-held]) b {
+  opacity: 1;
+}
+[data-phone-sim-part="name"] {
+  align-self: end;
+  font-size: 0.8125em;
+}
+
+/* ---------- the ring ---------- */
+/* A point beside the frame, as `./3d` has them; its width is a ruler, not a room. */
+[data-phone-sim-control~="ring"] {
+  position: absolute;
+  z-index: 3;
+  width: 100px;
+  height: 0;
+  contain: layout;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+}
+[data-phone-sim-control~="ring"] > * {
+  position: absolute;
+}
+[data-phone-sim-control~="ring"] > :is(i, button) {
+  translate: -50% -50%;
+}
+[data-phone-sim-part="near"] {
+  border-radius: 45% / 30% 30% 90% 90%;
+}
+[data-phone-sim-control~="ring"] > [data-phone-sim-part="near"]:focus-visible {
+  outline: none;
+}
+[data-phone-sim-control~="ring"] > button {
+  padding: 0.4em 0.7em;
+  font-size: 0.875em;
+  font-weight: 600;
+  line-height: 1;
+  cursor: inherit;
+  transition: var(--_quick);
+  transition-property: color, text-shadow;
+}
+[data-phone-sim-control~="ring"] > button[aria-disabled="true"] {
+  color: color-mix(in oklab, var(--_ink) 32%, transparent);
+}
+[data-phone-sim-near][aria-disabled="false"] {
+  color: var(--_ink);
+  text-shadow: 0 0 1em var(--_line);
+}
+[data-phone-sim-part="nub"] {
+  display: grid;
+  place-items: center;
+  width: 3.875em;
+  height: 1.375em;
+  border: 1px solid var(--_glow);
+  border-radius: 1em;
+  background: var(--_dim);
+  box-shadow: 0 0 1.25em var(--_glow);
+  pointer-events: none;
+  transition: var(--_quick);
+}
+[data-phone-sim-part="nub"] svg {
+  position: static;
+  width: 2.375em;
+  height: 0.75em;
+  stroke: var(--_ink);
+  stroke-width: 1.4px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-phone-sim-control~="ring"]:is(:hover, [data-phone-sim-held], :focus-within) > [aria-disabled="false"] ~ [data-phone-sim-part="nub"] {
+  background: var(--_glow);
+  box-shadow: 0 0 1.25em var(--_line);
+}
+[data-phone-sim-part="near"]:focus-visible ~ [data-phone-sim-part="nub"] {
+  outline: 2px solid var(--_line);
+  outline-offset: 3px;
+}
+[data-phone-sim-held],
+[data-phone-sim-held] * {
+  cursor: grabbing;
+}
+
+/* Under the pointer a slab turns to its other side, sheets show how far apart they are, and a foldable moves its hinge. */
+@media (hover: hover) {
+  :not([aria-disabled="true"]):hover > [data-phone-sim-part~="model"] > span {
+    --_1: var(--_l2);
+    --_2: var(--_r2);
+    --_3: var(--_s2, 0em);
+    --_turn: var(--_over);
+    scale: 1.06;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-phone-sim-control] {
+    --_quick: 0s;
+    --_slow: 0s;
+  }
+}
+@media (forced-colors: active) {
+  [data-phone-sim-control] {
+    --_line: Highlight;
+    --_ink: CanvasText;
+  }
+  [data-phone-sim-control] [aria-disabled="true"],
+  [aria-disabled="true"] ~ [data-phone-sim-part="name"] {
+    color: GrayText;
+  }
+  [data-phone-sim-control] [aria-checked="true"] > span:last-child {
+    text-decoration: underline;
+  }
+  [data-phone-sim-part] {
+    forced-color-adjust: none;
+  }
+}

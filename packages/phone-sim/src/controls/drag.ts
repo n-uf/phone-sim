@@ -1,0 +1,61 @@
+// A press that becomes a drag along one axis, for the ring and the arcs. The browser keeps the other axis to scroll the
+// page; a press that stays still is a click.
+import type { On } from "./dom.js";
+
+/** How far a press travels before it is a drag, px. */
+const SLOP = 4;
+/** A pointer that rested this long before it was lifted has no speed, ms. */
+const REST = 80;
+const HELD = "data-phone-sim-held";
+
+/**
+ * Listens on `el`; returns what lets go of a drag under way. `start` may refuse, `move` goes from one place in the window
+ * to the next and returns how far that was in its own measure, `end` gets the speed of it per second.
+ */
+export function drag(on: On, el: HTMLElement, axis: "clientX" | "clientY", start: (from: number) => boolean, move: (from: number, to: number) => number, end: (speed: number) => void): () => void {
+  let press: { readonly id: number; at: number; time: number; speed: number } | null = null;
+  let held = false;
+  let dragged = false;
+  const drop = (time = Infinity): void => {
+    const speed = press !== null && time - press.time < REST ? press.speed : 0;
+    press = null;
+    if (!held) return;
+    held = false;
+    el.removeAttribute(HELD);
+    end(speed);
+  };
+
+  on(el, "pointerdown", ({ button, pointerId, timeStamp, [axis]: at }) => {
+    if (button || held) return;
+    dragged = false;
+    press = { id: pointerId, at, time: timeStamp, speed: 0 };
+  });
+  on(el, "pointermove", ({ buttons, pointerId, timeStamp, [axis]: to }) => {
+    if (press?.id !== pointerId) return;
+    if (!held) {
+      if (Math.abs(to - press.at) < SLOP) return;
+      // Lifted where nobody told us, or nothing to hold.
+      if (!buttons || !start(press.at)) {
+        press = null;
+        return;
+      }
+      held = dragged = true;
+      el.setAttribute(HELD, "");
+      el.setPointerCapture(pointerId);
+    }
+    press.speed = press.speed * 0.7 + (move(press.at, to) / Math.max(timeStamp - press.time, 1)) * 300;
+    press.at = to;
+    press.time = timeStamp;
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
+    on(el, type, ({ pointerId, timeStamp }) => {
+      if (press?.id === pointerId) drop(type === "pointerup" ? timeStamp : Infinity);
+    });
+  }
+  // The click after a drag is none. One made by a key has no `detail` and always counts.
+  on(el, "click", (event) => {
+    if (dragged && event.detail) event.stopImmediatePropagation();
+    dragged = false;
+  }, true);
+  return drop;
+}

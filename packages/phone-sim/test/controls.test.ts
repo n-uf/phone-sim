@@ -1,0 +1,417 @@
+// @vitest-environment happy-dom
+// The controls' bookkeeping with a stand-in for the 3D phone: roles, keys, drags and clicks, what can't be used, a phone
+// that comes and goes, and letting go. How they look, their boxes and real pointers need a browser:
+// `playground/scripts/controls-spec.mjs`.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { foldArc, modelSwitch, posturePicker, posturesFor, ringGrip, tiltArc, type Control, type PostureItem } from "../src/controls.js";
+import { phoneHandle, type Handle } from "./helpers/phone-handle.js";
+import { click, pointer, spyListeners, type Win } from "./helpers/pointer.js";
+
+let host: HTMLElement;
+let frame: HTMLElement;
+let phone: Handle;
+let before: string;
+let spy: ReturnType<typeof spyListeners>;
+const pieces: Pick<Control<object>, "destroy">[] = [];
+const keep = <C extends Pick<Control<object>, "destroy">>(piece: C): C => (pieces.push(piece), piece);
+
+const box = (el: Element, left: number, top: number, width: number, height: number): void => {
+  el.getBoundingClientRect = () => ({ left, top, width, height, x: left, y: top, right: left + width, bottom: top + height }) as DOMRect;
+};
+const press = (el: Element, key: string, init: KeyboardEventInit = {}): boolean => el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+const drag = (el: Element, path: readonly (readonly [number, number])[], { t = 0, step = 16, wait = 0 } = {}): void => {
+  const at = ([x, y]: readonly [number, number], i: number) => ({ x, y, t: t + i * step });
+  pointer(el, "pointerdown", at(path[0], 0));
+  path.slice(1).forEach((point, i) => pointer(el, "pointermove", at(point, i + 1)));
+  const last = path.length - 1;
+  pointer(el, "pointerup", { ...at(path[last], last), t: t + last * step + wait });
+};
+const attr = (el: Element, name: string): string | null => el.getAttribute(`aria-${name}`);
+
+beforeEach(() => {
+  document.body.innerHTML = `<div id="host" data-phone-sim-control="here"></div><p><b id="frame" style="--phone-sim-fold: 180" data-phone-sim-hinge="vertical"></b></p>`;
+  host = document.querySelector("#host")!;
+  host.removeAttribute("data-phone-sim-control");
+  frame = document.querySelector("#frame")!;
+  phone = phoneHandle();
+  before = document.body.innerHTML;
+  HTMLElement.prototype.setPointerCapture = () => {};
+  spy = spyListeners(window as unknown as Win);
+});
+afterEach(() => {
+  expect(spy.active(), "nothing listens on the window").toEqual([]);
+  for (const piece of pieces.splice(0)) {
+    piece.destroy();
+    piece.destroy();
+  }
+  expect(phone.listeners.size).toBe(0);
+  spy.restore();
+});
+
+const NAMES: Readonly<Record<string, string>> = { front: "Front", angle: "Upright", landscape: "On its side", layers: "Layers" };
+const itemsOf = (preset: string, weight: "light" | "3d" = "3d"): PostureItem[] => posturesFor(preset, weight).map((posture) => ({ ...posture, label: NAMES[posture.id] ?? posture.id }));
+const radios = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>("[role=radio]")];
+
+describe("posturePicker", () => {
+  const picked = vi.fn();
+  beforeEach(() => picked.mockClear());
+
+  it("is a radio group with one tab stop, on the one in use", () => {
+    keep(posturePicker(host, { items: itemsOf("iphone-18-pro"), value: "angle", onPick: picked, label: "Hold it" }));
+    expect([host.getAttribute("role"), attr(host, "label")]).toEqual(["radiogroup", "Hold it"]);
+    expect(radios().map((el) => el.textContent)).toEqual(["Front", "Upright", "On its side", "Layers"]);
+    expect(radios().map((el) => attr(el, "checked"))).toEqual(["false", "true", "false", "false"]);
+    expect(radios().map((el) => el.tabIndex)).toEqual([-1, 0, -1, -1]);
+  });
+
+  it("picks by a click and by the arrow keys, round the end and past what waits", () => {
+    const items = itemsOf("iphone-18-pro", "light");
+    const picker = keep(posturePicker(host, { items, value: "front", onPick: picked }));
+    radios()[0].focus();
+    press(radios()[0], "ArrowDown");
+    expect([picked.mock.lastCall, document.activeElement]).toEqual([["landscape"], radios()[2]]);
+    press(radios()[2], "ArrowRight");
+    expect([picked.mock.lastCall, document.activeElement]).toEqual([["front"], radios()[0]]);
+    press(radios()[0], "ArrowUp");
+    expect(picked.mock.lastCall).toEqual(["landscape"]);
+    picked.mockClear();
+    press(radios()[2], "ArrowUp", { altKey: true });
+    press(radios()[2], "Tab");
+    radios()[1].click();
+    expect(picked).not.toHaveBeenCalled();
+    picker.set({ items: itemsOf("iphone-18-pro") });
+    (radios()[3].firstChild as HTMLElement).click();
+    expect(picked.mock.calls).toEqual([["layers"]]);
+    expect(attr(radios()[3], "checked")).toBe("true");
+  });
+
+  it("goes the other way with left and right where one reads from the right", () => {
+    host.style.direction = "rtl";
+    keep(posturePicker(host, { items: itemsOf("iphone-18-pro"), value: "angle", onPick: picked }));
+    press(radios()[1], "ArrowRight");
+    press(radios()[0], "ArrowLeft");
+    press(radios()[1], "ArrowDown");
+    expect(picked.mock.calls).toEqual([["front"], ["angle"], ["landscape"]]);
+  });
+
+  it("dims in place and keeps its buttons and the focus", () => {
+    const picker = keep(posturePicker(host, { items: itemsOf("iphone-18-pro"), value: "angle", onPick: picked }));
+    const [, angle] = radios();
+    angle.focus();
+    picker.set({ items: itemsOf("iphone-18-pro", "light"), value: "front" });
+    expect(radios()[1]).toBe(angle);
+    expect(document.activeElement).toBe(angle);
+    expect(attr(angle, "disabled")).toBe("true");
+    press(angle, "ArrowDown");
+    expect(picked.mock.lastCall).toEqual(["landscape"]);
+  });
+
+  it("keeps the focus in the group when the phone becomes one of the other kind", () => {
+    const picker = keep(posturePicker(host, { items: itemsOf("iphone-18-pro"), value: "front", onPick: picked }));
+    radios()[0].focus();
+    picker.set({ items: itemsOf("iphone-duo"), value: "front" });
+    expect(radios()).toHaveLength(7);
+    // "front" is on both, and drawn with two halves on a foldable.
+    expect(radios()[0].querySelectorAll("i")).toHaveLength(2);
+    expect(document.activeElement).toBe(radios()[0]);
+  });
+
+  it("draws a posture of the page's own from its numbers", () => {
+    keep(posturePicker(host, { items: [...itemsOf("iphone-duo"), { id: "book", label: "Book", fold: 90, orientation: "portrait", pose: { yaw: 10, pitch: 0 } }], value: null, onPick: picked }));
+    const { style } = radios()[7].querySelector<HTMLElement>("span > span")!;
+    expect([style.getPropertyValue("--_y"), Number.parseFloat(style.getPropertyValue("--_l")) - Number.parseFloat(style.getPropertyValue("--_r"))]).toEqual(["10", 90]);
+    expect(radios()[0].tabIndex).toBe(0);
+  });
+
+  it("gives the host back as it was", () => {
+    const picker = posturePicker(host, { items: itemsOf("iphone-duo"), value: "open", onPick: picked, label: "Hold it" });
+    host.remove();
+    picker.destroy();
+    picker.destroy();
+    document.body.prepend(host);
+    expect(document.body.innerHTML).toBe(before);
+    picker.set({ value: "half" });
+    host.click();
+    expect(host.childElementCount).toBe(0);
+  });
+});
+
+describe("modelSwitch", () => {
+  it("switches between two models, its own or the page's", () => {
+    const picked = vi.fn();
+    const mine = document.createElement("em");
+    const other = document.createElement("em");
+    const label = "View";
+    const view = keep(modelSwitch(host, { label, items: [{ id: "light", label: "2D" }, { id: "3d", label: "3D" }], value: "3d", onPick: picked }));
+    expect(radios().map((el) => el.querySelectorAll("i").length)).toEqual([1, 3]);
+    press(radios()[1], "ArrowLeft");
+    expect(picked.mock.calls).toEqual([["light"]]);
+    const [first] = radios();
+    view.set({ items: [{ id: "light", label: "2D" }, { id: "phone", label: "Phone", element: mine }] });
+    expect([radios()[1].contains(mine), mine.isConnected]).toEqual([true, true]);
+    view.set({ items: [{ id: "light", label: "2D" }, { id: "phone", label: "Phone", element: other }] });
+    expect([radios()[1].contains(other), mine.isConnected]).toEqual([true, false]);
+    expect(first.isConnected).toBe(false);
+  });
+});
+
+describe("tiltArc", () => {
+  const slider = (): HTMLElement => host.querySelector<HTMLElement>("[role=slider]")!;
+  const make = (of: Handle | null = phone) => {
+    const tilt = keep(tiltArc(host, of, { label: "Tilt" }));
+    box(slider(), 0, 0, 64, 260);
+    return tilt;
+  };
+
+  it("is a slider that follows the phone", () => {
+    make();
+    expect(["label", "orientation", "valuemin", "valuemax", "valuenow", "valuetext", "disabled"].map((name) => attr(slider(), name))).toEqual(["Tilt", "vertical", "-45", "45", "0", "0°", "false"]);
+    phone.put({ pitch: 12.4 });
+    expect([attr(slider(), "valuenow"), attr(slider(), "valuetext"), slider().textContent]).toEqual(["12", "12°", "12°"]);
+  });
+
+  it("goes by keys to round numbers, and counts on while the phone is on its way", () => {
+    make();
+    phone.put({ pitch: 6 });
+    press(slider(), "ArrowUp");
+    expect(phone.state.pitch).toBe(10);
+    press(slider(), "ArrowLeft");
+    expect(phone.state.pitch).toBe(5);
+    press(slider(), "Home");
+    press(slider(), "ArrowDown");
+    expect(phone.state.pitch).toBe(-45);
+    press(slider(), "End");
+    expect(phone.state.pitch).toBe(45);
+    phone.put({ moving: true, pitch: 0 });
+    phone.log.length = 0;
+    for (let i = 0; i < 3; i += 1) press(slider(), "ArrowUp");
+    // Something else has moved it meanwhile and it has come to rest: the key counts from there.
+    phone.put({ moving: false, pitch: 30 });
+    press(slider(), "ArrowUp");
+    expect(phone.log.filter((line) => line.startsWith("letGo"))).toEqual([45, 45, 45, 35].map((to) => `letGo pitch 0 ${to}`));
+    expect(press(slider(), "a") && press(slider(), "ArrowUp", { ctrlKey: true })).toBe(true);
+  });
+
+  it("keeps the bead under the hand, however heavy the phone is", () => {
+    make();
+    phone.put({ pitch: 20 });
+    const [half] = [Math.asin(116 / 330)];
+    const at = (v: number) => 130 - 330 * Math.sin((v / 45) * half);
+    pointer(slider(), "pointerdown", { x: 30, y: at(20) + 3, t: 0 });
+    pointer(slider(), "pointermove", { x: 30, y: at(20) + 1, t: 16 });
+    expect(phone.log).toEqual([]);
+    for (const [i, v] of [30, 40, 44, 10].entries()) {
+      pointer(slider(), "pointermove", { x: 30, y: at(v) + 3, t: 32 + i * 16 });
+      expect(Math.abs(phone.state.pitch - v), String(v)).toBeLessThan(0.6);
+    }
+    pointer(slider(), "pointerup", { x: 30, y: at(10) + 3, t: 300 });
+    expect(phone.log).toEqual(["hold pitch", "letGo pitch 0 10.1"].map((line) => line.replace("10.1", String(Math.round(phone.state.pitch * 10) / 10))));
+  });
+
+  it("flies on a little, clicks into level, and a rest before the release takes the speed away", () => {
+    make();
+    drag(slider(), [[30, 130], [30, 124], [30, 100], [30, 76]]);
+    const [, thrown] = phone.log;
+    expect(Number(thrown.split(" ")[2])).toBeGreaterThan(50);
+    phone.log.length = 0;
+    phone.put({ pitch: 0 });
+    drag(slider(), [[30, 130], [30, 122], [30, 126]], { wait: 200 });
+    expect(phone.log.at(-1)).toBe("letGo pitch 0 0");
+  });
+
+  it("goes to the nearest long mark by a click, but not by one on the bead or after a drag", () => {
+    make();
+    const at = (y: number, detail = 1) => {
+      const event = new MouseEvent("click", { bubbles: true, clientY: y, detail });
+      slider().dispatchEvent(event);
+    };
+    at(20);
+    expect(phone.state.pitch).toBe(45);
+    at(135);
+    expect(phone.state.pitch).toBe(0);
+    phone.put({ pitch: 20 });
+    at(80);
+    expect(phone.state.pitch).toBe(20);
+    drag(slider(), [[30, 80], [30, 90]]);
+    const { pitch } = phone.state;
+    at(250);
+    expect(phone.state.pitch).toBe(pitch);
+    at(250);
+    expect(phone.state.pitch).toBe(-45);
+  });
+
+  it("waits without a phone, in the light frame and when it is told to, and keeps the focus", () => {
+    const tilt = make(null);
+    slider().focus();
+    const uses = () => {
+      phone.log.length = 0;
+      press(slider(), "ArrowUp");
+      slider().dispatchEvent(new MouseEvent("click", { bubbles: true, clientY: 10, detail: 1 }));
+      drag(slider(), [[30, 130], [30, 100], [30, 60]]);
+      return phone.log.length > 0;
+    };
+    const says = () => [attr(slider(), "disabled"), document.activeElement === slider(), slider().tabIndex, uses()];
+    expect(says()).toEqual(["true", true, 0, false]);
+    tilt.set({ phone });
+    expect(says()).toEqual(["false", true, 0, true]);
+    phone.put({ weight: "light" });
+    expect(says()).toEqual(["true", true, 0, false]);
+    phone.put({ weight: "3d" });
+    tilt.set({ disabled: true });
+    expect(says()).toEqual(["true", true, 0, false]);
+    const other = phoneHandle({ pitch: 9 });
+    tilt.set({ disabled: false, phone: other });
+    expect([attr(slider(), "valuenow"), phone.listeners.size, other.listeners.size]).toEqual(["9", 0, 1]);
+    tilt.set({ phone: null });
+    expect(other.listeners.size).toBe(0);
+  });
+
+  it("lets go of the phone when it is taken away under the hand", () => {
+    const tilt = make();
+    pointer(slider(), "pointerdown", { x: 30, y: 130, t: 0 });
+    pointer(slider(), "pointermove", { x: 30, y: 100, t: 16 });
+    const el = slider();
+    tilt.destroy();
+    expect(phone.log.at(-1)).toMatch(/^letGo pitch 0/);
+    phone.log.length = 0;
+    pointer(el, "pointermove", { x: 30, y: 60, t: 32 });
+    press(el, "ArrowUp");
+    expect(phone.log).toEqual([]);
+    expect(document.body.innerHTML).toBe(before);
+  });
+});
+
+describe("foldArc", () => {
+  const slider = (): HTMLElement => host.querySelector<HTMLElement>("[role=slider]")!;
+  const put = (fold: number) => {
+    frame.style.setProperty("--phone-sim-fold", String(fold));
+    frame.dispatchEvent(new CustomEvent("phone-sim-change", { bubbles: true }));
+  };
+  const heard: [number, boolean][] = [];
+  const make = (given: Parameters<typeof foldArc>[2] = undefined) => {
+    heard.length = 0;
+    const fold = keep(foldArc(host, frame, given, { label: "Fold", onFold: (degrees, done) => (heard.push([degrees, done]), put(degrees)) }));
+    box(slider(), 0, 0, 64, 260);
+    return fold;
+  };
+
+  it("folds the frame by keys, one step at a time from either end, and by a click on a long mark", () => {
+    make();
+    for (const key of ["ArrowDown", "ArrowDown", "Home", "ArrowUp", "End"]) press(slider(), key);
+    slider().dispatchEvent(new MouseEvent("click", { bubbles: true, clientY: 130, detail: 1 }));
+    expect(heard).toEqual([170, 160, 0, 10, 180, 90].map((fold) => [fold, true]));
+    expect(attr(slider(), "valuenow")).toBe("90");
+  });
+
+  it("follows the hand, tells when it is let go, and closes or opens the last bit by itself", () => {
+    make(phone);
+    drag(slider(), [[30, 14], [30, 20], [30, 60], [30, 120]], { wait: 200 });
+    expect(phone.log).toEqual([`set {"exploded":false}`]);
+    expect(heard.map(([, done]) => done)).toEqual([false, false, false, true]);
+    expect(heard[3][0]).toBeGreaterThan(90);
+    expect(Number.isInteger(heard[3][0])).toBe(true);
+    drag(slider(), [[30, 122], [30, 200], [30, 240]], { wait: 200 });
+    expect(heard.at(-1)).toEqual([0, true]);
+  });
+
+  it("sets the fold of a <phone-sim> itself", () => {
+    const element = Object.assign(frame, { fold: 180 });
+    keep(foldArc(host, element, undefined, { label: "Fold" }));
+    press(slider(), "Home");
+    expect(element.fold).toBe(0);
+  });
+
+  it("waits while the phone doesn't fold, and comes back with one that does", () => {
+    make();
+    slider().focus();
+    frame.removeAttribute("data-phone-sim-hinge");
+    put(180);
+    press(slider(), "Home");
+    expect([heard, attr(slider(), "disabled"), document.activeElement]).toEqual([[], "true", slider()]);
+    frame.setAttribute("data-phone-sim-hinge", "vertical");
+    put(122);
+    expect([attr(slider(), "disabled"), attr(slider(), "valuenow")]).toEqual(["false", "122"]);
+  });
+});
+
+describe("ringGrip", () => {
+  const WORDS = { front: "Front", side: "Side", back: "Back" };
+  const slider = (): HTMLElement => frame.parentElement!.querySelector<HTMLElement>("[role=slider]")!;
+  const words = (): HTMLElement[] => [...frame.parentElement!.querySelectorAll("button")];
+  const seen = (): string[] => words().filter((el) => el.style.visibility !== "hidden").map((el) => el.textContent);
+  const make = (of: Handle | null = phone) => {
+    const ring = keep(ringGrip(frame, of, { label: "Turn", words: WORDS }));
+    box(slider().parentElement!, 0, 0, 100, 0);
+    return ring;
+  };
+
+  it("stands beside the frame, with the words the ring turns to the viewer", () => {
+    make();
+    expect(frame.nextElementSibling).toBe(slider().parentElement);
+    expect(seen()).toEqual(["Front"]);
+    phone.put({ yaw: -45 });
+    expect(seen()).toEqual(["Front", "Side"]);
+    phone.put({ yaw: 180 });
+    expect([seen(), attr(slider(), "valuetext"), attr(slider(), "valuenow")]).toEqual([["Back"], "Back", "-180"]);
+    phone.put({ yaw: 380 });
+    expect([attr(slider(), "valuetext"), attr(slider(), "valuenow")]).toEqual(["20°", "20"]);
+  });
+
+  it("turns the phone by what the pointer moved on the ring, and lets it fly", () => {
+    make();
+    drag(slider(), [[200, 930], [220, 930], [300, 934]]);
+    expect(phone.state.yaw).toBeCloseTo(30, 1);
+    expect(phone.log[0]).toBe("hold yaw");
+    expect(phone.log[1]).toMatch(/^letGo yaw \d{3,} free$/);
+  });
+
+  it("brings a word to the front by a click, keeps the focus on the slider, and takes none after a drag", () => {
+    make();
+    phone.put({ yaw: -45 });
+    words()[1].focus();
+    click(words()[1], 1, 0);
+    expect([phone.state.yaw, phone.state.pitch, document.activeElement]).toEqual([-90, 6, slider()]);
+    click(words()[0], 1, 0);
+    expect([phone.state.yaw, phone.state.pitch].map(Math.abs)).toEqual([0, 0]);
+    phone.log.length = 0;
+    drag(words()[0], [[200, 930], [240, 930]]);
+    click(words()[0], 1, 40);
+    expect(phone.log.some((line) => line.startsWith("set"))).toBe(false);
+    drag(words()[0], [[200, 930], [240, 930]]);
+    click(words()[0], 0, 80); // by a key
+    expect(phone.log.some((line) => line.startsWith("set"))).toBe(true);
+  });
+
+  it("turns by keys", () => {
+    make();
+    phone.put({ yaw: -32 });
+    press(slider(), "ArrowRight");
+    press(slider(), "ArrowRight");
+    press(slider(), "ArrowLeft");
+    press(slider(), "End");
+    press(slider(), "Home");
+    expect(phone.log.filter((line) => !line.startsWith("hold"))).toEqual(["letGo yaw 0 -30", "letGo yaw 0 -15", "letGo yaw 0 -30", `set {"pose":{"yaw":180,"pitch":6}}`, `set {"pose":{"yaw":0,"pitch":0}}`]);
+  });
+
+  it("waits in its place while there is no ring, and keeps the focus", () => {
+    const ring = make();
+    slider().focus();
+    const { cssText } = slider().style;
+    phone.put({ ring: null });
+    press(slider(), "ArrowRight");
+    drag(slider(), [[200, 930], [260, 930]]);
+    expect([phone.log, attr(slider(), "disabled"), slider().style.cssText, document.activeElement, seen()]).toEqual([[], "true", cssText, slider(), []]);
+    phone.put({ weight: "light" });
+    ring.set({ phone: null });
+    expect(attr(slider(), "disabled")).toBe("true");
+  });
+
+  it("goes when the frame has left the document too", () => {
+    const ring = make();
+    frame.parentElement!.remove();
+    ring.destroy();
+    ring.destroy();
+    phone.put({ yaw: 5 });
+    expect([frame.nextElementSibling, phone.listeners.size]).toEqual([null, 0]);
+  });
+});
