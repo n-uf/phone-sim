@@ -214,8 +214,8 @@ test("round trip: a CRLF page and a page with a byte-order mark are accepted", (
   git("add", "-A");
   git("commit", "-qm", "more");
   const before = tmp("check-patch-before-");
-  cpSync(dir, before, { recursive: true });
-  rmSync(join(before, ".git"), { recursive: true });
+  // Without `.git`, where git may still be tidying up after the commit: a file that goes while it is copied fails the copy.
+  cpSync(dir, before, { recursive: true, filter: (from) => from !== join(dir, ".git") });
   const pages = execFileSync("node", [publishDue, "--root", dir, "--today", "2026-11-01"], { encoding: "utf8" });
   assert.match(pages, /use-cases\/crlf/);
   assert.match(pages, /blog\/bom/);
