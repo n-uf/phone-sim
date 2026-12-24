@@ -384,8 +384,7 @@ export async function edges({ open, ok, near, turn, done }) {
       seen.push(phone.state.weight, Math.round(phone.state.yaw));
       await rest(phone);
       phone.set({ weight: "light" });
-      await wait(100);
-      seen.push(phone.state.weight, traces(root).length);
+      seen.push(phone.state.weight, traces(root).length); // without waiting for a picture
       phone.destroy();
       phone.set({ weight: "3d" });
       return [...seen, traces(root).length];

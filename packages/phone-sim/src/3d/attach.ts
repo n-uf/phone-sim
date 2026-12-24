@@ -962,9 +962,9 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     leave();
     wake();
   });
-  /** Out of view nothing moves, so there it is the light frame at once. */
+  /** Out of view nothing moves, nor with reduced motion, so there it is the light frame at once. */
   const leave = (): void => {
-    if (given.weight !== "light" || (visible && !under.hidden)) return;
+    if (given.weight !== "light" || (visible && !under.hidden && !still())) return;
     faced = true;
     settle();
   };
