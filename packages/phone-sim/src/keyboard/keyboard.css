@@ -1,0 +1,231 @@
+/*
+ * @n-uf/phone-sim/keyboard.css: the phone's keyboard. Unlayered, like styles.css, and after it.
+ *
+ * Theme (set on the frame or any ancestor):
+ *   --phone-sim-key       a key                 default by `surface`
+ *   --phone-sim-key-ink   its letters           default by `surface`
+ *   --phone-sim-key-back  what the keys lie on  default by `surface`
+ *   --phone-sim-key-go    the last key          default a blue
+ *
+ * The parts say in `data-phone-sim-key` what they are. A key takes a press on all of the room around it too; its `cap` is
+ * what one sees. The script says how high the keyboard is (`--_height`, and `--_band` for the home bar), and the rows
+ * share that.
+ */
+[data-phone-sim-keyboard] {
+  --_cap: var(--phone-sim-key, color-mix(in srgb, var(--_paper) 62%, #fff));
+  --_ink: var(--phone-sim-key-ink, var(--_pen));
+  --_go: var(--phone-sim-key-go, #2f66e8);
+  position: absolute;
+  left: 0;
+  right: var(--phone-sim-beside-right, 0px);
+  bottom: var(--phone-sim-beside-bottom, 0px);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: var(--_height);
+  /* Clear of the cutout and the corners on its side, and of the home bar. */
+  padding: 4px max(3px, calc(var(--phone-sim-safe-right) + var(--phone-sim-pad-right) - var(--phone-sim-beside-right, 0px)))
+    calc(var(--_band) + 6px) max(3px, calc(var(--phone-sim-safe-left) + var(--phone-sim-pad-left)));
+  background: var(--phone-sim-key-back, color-mix(in srgb, var(--_paper) 67%, #80808a));
+  color: var(--_ink);
+  font: 23px/1 system-ui, sans-serif;
+  text-align: center;
+  cursor: default;
+  translate: 0 102%;
+  visibility: hidden;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* What waits below the glass must not make the frame taller: a browser that brings something into view would scroll it. */
+[data-phone-sim-layer] {
+  overflow: clip;
+}
+
+[data-phone-sim-keyboard][data-open] {
+  translate: 0;
+  visibility: visible;
+}
+
+[data-phone-sim-key] {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+}
+
+[data-phone-sim-key~="row"] {
+  container-type: size;
+}
+
+[data-page="letters"] > [data-phone-sim-key~="in"] {
+  padding-inline: 5%;
+}
+
+[data-phone-sim-key="mid"] {
+  flex-grow: 7;
+  margin-inline: 8px;
+}
+
+[data-phone-sim-key][data-k] {
+  padding: min(6px, 11cqh) 3px;
+}
+
+[data-phone-sim-key="cap"] {
+  align-items: center;
+  justify-content: center;
+  border-radius: min(9px, 18cqh);
+  background: var(--_cap);
+  box-shadow: 0 1px rgb(0 0 0 / 0.3);
+  font-size: min(23px, 46cqh);
+  white-space: nowrap;
+}
+
+[data-phone-sim-key~="fn"] > * {
+  background: color-mix(in srgb, var(--_cap) 46%, transparent);
+}
+
+:is([data-phone-sim-key~="low"], [data-phone-sim-key="space"], [data-phone-sim-key~="side"]) > * {
+  font-size: min(17px, 36cqh);
+}
+
+[data-phone-sim-key~="side"] {
+  flex-grow: 1.26;
+}
+
+[data-phone-sim-key~="low"] {
+  flex-grow: 2.4;
+}
+
+[data-phone-sim-key="space"] {
+  flex-grow: 5;
+}
+
+/* Numbers stand in three columns. */
+[data-page="pad"] > * > * {
+  flex: 0 0 33.33%;
+}
+
+[data-phone-sim-key~="go"] > * {
+  background: var(--_go);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Black or white, whichever reads on it. */
+@supports (color: lch(from red l c h)) {
+  [data-phone-sim-key~="go"] > * {
+    color: lch(from var(--_go) calc((60 - l) * 999) 0 0);
+  }
+}
+
+[data-phone-sim-key] svg {
+  height: min(21px, 46cqh);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+
+/* Pressed; a letter and Shift turn white below. */
+[data-down] > [data-phone-sim-key="cap"] {
+  background-image: linear-gradient(color-mix(in srgb, var(--_ink) 20%, transparent) 0 0);
+}
+
+/* Capitals. */
+[data-page="letters"]:not([data-caps=""]) [data-phone-sim-key="char"] {
+  text-transform: uppercase;
+}
+
+:not([data-caps=""]) > * > [data-k="shift"] > *,
+[data-phone-sim-key="char"][data-down] > * {
+  background: #fff;
+  color: #000;
+}
+
+:not([data-caps=""]) > * > [data-k="shift"] svg {
+  fill: currentColor;
+}
+
+[data-caps="lock"] [data-k="shift"] > * {
+  box-shadow: inset 0 -5px 0 -2px var(--_go);
+}
+
+/* A letter stands over the finger that hides it. */
+[data-phone-sim-key][data-down] {
+  z-index: 1;
+}
+
+[data-phone-sim-key="char"][data-down]::after {
+  content: attr(data-k);
+  position: absolute;
+  left: calc(50% - 27px);
+  bottom: calc(100% - 9px);
+  width: 54px;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.36);
+  color: #000;
+  font-size: 32px;
+  line-height: 58px;
+}
+
+/* At the edge of the glass it leans inwards. */
+[data-phone-sim-key="row"] > :first-child::after {
+  left: 3px;
+}
+
+[data-phone-sim-key="row"] > :last-child::after {
+  left: auto;
+  right: 3px;
+}
+
+/* Over the frame's own home bar it draws one, where that one is. */
+[data-phone-sim-key="home"] {
+  position: absolute;
+  left: calc(50% - var(--phone-sim-home-width) / 2);
+  bottom: var(--phone-sim-home-offset);
+  width: var(--phone-sim-home-width);
+  height: var(--phone-sim-home-height);
+  border-radius: 99px;
+  background: var(--_ink);
+}
+
+/*
+ * A page that the frame pads is shifted within that padding: what goes over its top edge is cut off there, not drawn under
+ * the clock. For a page that is the frame's children CSS can't tell where it begins; they only pass below the clock.
+ */
+[style*="--phone-sim-pan"][data-phone-sim-viewport-fit="contain"] > [data-phone-sim-status-bar] {
+  z-index: 1;
+}
+
+[style*="--phone-sim-pan"][data-phone-sim-viewport-fit="contain"] > :is(iframe, :has(iframe)) {
+  clip-path: inset(var(--phone-sim-pan) 0 0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-phone-sim-keyboard] {
+    transition: 420ms cubic-bezier(0.2, 0.9, 0.25, 1);
+    transition-property: translate, height, visibility;
+  }
+
+  [data-phone-sim-key="cap"] {
+    transition: background-color 120ms;
+    animation: phone-sim-keys 140ms;
+  }
+
+  [data-down] > [data-phone-sim-key="cap"] {
+    transition: none;
+  }
+}
+
+/* Another page of keys fades in. */
+@keyframes phone-sim-keys {
+  from {
+    opacity: 0.35;
+  }
+}
