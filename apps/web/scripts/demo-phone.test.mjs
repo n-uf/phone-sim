@@ -52,6 +52,7 @@ test("a phone turns while its angles change, and not while only its ring or its 
   picture(171, 0, true);
   assert.equal(turns(), true);
   picture(168, 1, true);
+  picture(168, 1, true); // the library draws one twice now and then
   assert.equal(turns(), true);
   picture(167.9, 1, false); // the last one of a turn
   assert.equal(turns(), false);
@@ -59,6 +60,8 @@ test("a phone turns while its angles change, and not while only its ring or its 
   const sent = turning(phone, true);
   assert.equal(sent(), true);
   picture(167.9, 1, true);
+  assert.equal(sent(), true);
+  for (let i = 0; i < 3; i += 1) picture(167.9, 1, true); // its ring's light still comes, and it stands
   assert.equal(sent(), false);
 });
 

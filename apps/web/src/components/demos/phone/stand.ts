@@ -3,18 +3,22 @@ import type { WeightedPhone } from "../../../stage/parts";
 /** Where the library's pitch gets so heavy that it goes no further (degrees), and as far as it comes to rest. */
 const [MOST, REST] = [80, 45];
 
+/** After so many pictures at one angle a phone stands. A single one says nothing: some are drawn twice at the same moment. */
+const STANDS = 4;
+
 /**
  * Says whether a phone turns. Its own `moving` is true as well while only the light of its ring comes or its paint changes, so
- * this goes by the angles of its last two pictures. `sent`: it was just sent on its way, and turns before it draws the first.
+ * this goes by the angles of its last pictures. `sent`: it was just sent on its way, and turns before it draws the first.
  */
 export function turning(phone: Pick<WeightedPhone, "state" | "subscribe">, sent: boolean): () => boolean {
   let last = phone.state;
-  let turns = sent;
+  let same = sent ? 0 : STANDS;
   phone.subscribe((now) => {
-    turns = now.moving && Math.abs(now.yaw - last.yaw) + Math.abs(now.pitch - last.pitch) > 0.001;
+    const turned = Math.abs(now.yaw - last.yaw) + Math.abs(now.pitch - last.pitch) > 0.001;
+    same = !now.moving ? STANDS : turned ? 0 : same + 1;
     last = now;
   });
-  return () => turns;
+  return () => same < STANDS;
 }
 
 /**
