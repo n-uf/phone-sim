@@ -342,7 +342,7 @@ function defineComponentUses(text) {
     ["./3d", "3d.js", "attachPhone3D", "3d.css", 20 * 1024],
     ["./controls", "controls.js", "modelSwitch", "controls.css", 8.5 * 1024],
     ["./bridge", "bridge.js", "connectPage", null, 3 * 1024],
-    ["./keyboard", "keyboard.js", "attachKeyboard", "keyboard.css", 7 * 1024],
+    ["./keyboard", "keyboard.js", "attachKeyboard", "keyboard.css", 8 * 1024],
   ];
   const zipped = (text) => gzipSync(text, { level: 9 }).length;
   for (const [part, entry, proof, sheet, limit] of parts) {

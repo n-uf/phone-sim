@@ -94,7 +94,7 @@ describe("typing", () => {
           const next = key === "back" ? want.slice(0, -1) : want.length < (most ?? 99) ? want + key : want;
           if (next !== want) changes += 1;
           want = next;
-          strike(el, key, false, "");
+          strike(el, key, false, () => {});
         }
         expect(el.value).toBe(want);
         const count = (type: string): number => heard.filter((one) => one === type).length;
@@ -108,7 +108,7 @@ describe("typing", () => {
     const el = field('<input value="abcd">');
     el.selectionStart = 1;
     el.selectionEnd = 3;
-    strike(el, "x", false, "");
+    strike(el, "x", false, () => {});
     expect(el.value).toBe("axd");
   });
 
@@ -117,7 +117,7 @@ describe("typing", () => {
       const el = field("<input>");
       const heard = listen(el);
       el.addEventListener(type, (event) => event.preventDefault());
-      strike(el, "x", false, "");
+      strike(el, "x", false, () => {});
       expect([type, el.value, heard.includes("input")]).toEqual([type, "", false]);
       expect(heard.at(-1)).toBe("keyup");
     }
@@ -131,16 +131,14 @@ describe("typing", () => {
       form.requestSubmit = (by) => void (says += by ? "" : "form ");
       form.addEventListener("click", () => (says += "button "));
       form.addEventListener("submit", (event) => event.preventDefault());
-      el.addEventListener("change", () => (says += "change "));
       el.addEventListener("blur", () => (says += "left"));
-      el.value = "new";
-      strike(el, "enter", leaves, "");
+      strike(el, "enter", leaves, () => (says += "change "));
       return says.trim();
     };
     expect(send("<input><button>Go</button>")).toBe("change button");
     expect(send("<input><button>Go</button>", true)).toBe("change button left");
     expect(send("<input><input><button disabled>Go</button>")).toBe("left");
-    expect(send("<input><input type=checkbox readonly><input type=hidden>")).toMatch(/^change/);
+    expect(send("<input><input type=checkbox><input type=hidden>")).toBe("change form");
     expect(send("<input>")).toBe("change form");
     expect(send("<input><input>")).toBe("left");
   });

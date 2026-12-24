@@ -3,7 +3,7 @@
 import { focusedIn, takesText, wantsCapital, type Field } from "./fields.js";
 import { drawKeys, kindOf, PAGES, WORDS, type KeyboardWords } from "./keys.js";
 import { createPush } from "./push.js";
-import { hushOwn, strike } from "./typing.js";
+import { hushOwn, send, strike } from "./typing.js";
 
 export interface PhoneKeyboardOptions {
   /**
@@ -54,12 +54,16 @@ export function attachKeyboard(frame: HTMLElement, options: PhoneKeyboardOptions
   let iframe: HTMLElement | null = null;
   let scope: DocumentOrShadowRoot = document;
   let tells: HTMLElement = frame;
-  let unwatch = (): void => {};
+  /** Ends the watch there is; `null` while nothing is watched, and then nothing opens. */
+  let unwatch: (() => void) | null = null;
 
   let state: KeyboardState = { open: false, height: 0 };
-  /** The field the keys are for, what it held when it took the focus, and what lets go of it. */
+  /** The field the keys are for, and what lets go of it. */
   let field: Field | null = null;
+  /** The last one, the text the page last heard of by `change`, and whether that was from here: then the browser's own is due. */
+  let last: Field | null = null;
   let was: string | undefined;
+  let said = false;
   let letGo = (): void => {};
   /** The field the keyboard was put down for. */
   let rests: Element | null = null;
@@ -117,6 +121,12 @@ export function attachKeyboard(frame: HTMLElement, options: PhoneKeyboardOptions
     draw(kind[0] === "#" ? "pad" : "letters");
     capital();
   };
+  const change = (): void => {
+    if (!field || field.value === was) return;
+    was = field.value;
+    said = true;
+    send(field, "Event", "change");
+  };
   const type = (name: string): void => {
     if (!field || composing) return;
     const { caps, page } = dataset;
@@ -126,7 +136,7 @@ export function attachKeyboard(frame: HTMLElement, options: PhoneKeyboardOptions
       tapped = now;
     } else if (name in PAGES) draw(name);
     else {
-      strike(field, caps && page === "letters" && !name[1] ? name.toUpperCase() : name, dataset.enter === "done", was);
+      strike(field, caps && page === "letters" && !name[1] ? name.toUpperCase() : name, dataset.enter === "done", change);
       if (!field) return; // the page has taken the focus away
       if (name === " " && page !== "pad") draw("letters");
       if (caps !== "lock") capital();
@@ -145,15 +155,20 @@ export function attachKeyboard(frame: HTMLElement, options: PhoneKeyboardOptions
     light(down, false);
     light((down = key), true);
   };
+  /** How many presses have ended. */
+  let lifted = 0;
   const lift = (types: boolean): void => {
+    lifted += 1;
     clearTimeout(again);
     const name = down?.dataset.k;
     hold(null);
     if (types && name && name !== "back") type(name);
   };
   const erase = (next: number): void => {
+    const mine = lifted;
     type("back");
-    again = window.setTimeout(erase, next, 70);
+    // The page may have ended the press when it heard of the key.
+    if (mine === lifted) again = window.setTimeout(erase, next, 70);
   };
   const on = <K extends keyof HTMLElementEventMap>(name: K, run: (event: HTMLElementEventMap[K]) => void): void => root.addEventListener(name, run, { signal: life.signal });
   // The keys never take the focus from the field.
@@ -201,8 +216,11 @@ export function attachKeyboard(frame: HTMLElement, options: PhoneKeyboardOptions
   const open = (el: Field): void => {
     lift(false);
     letGo();
-    field = el;
-    was = el.value;
+    field = last = el;
+    if (el !== rests) {
+      was = el.value;
+      said = false;
+    }
     rests = null;
     const ends = new AbortController();
     const changes = new MutationObserver(check);
@@ -230,13 +248,14 @@ export function attachKeyboard(frame: HTMLElement, options: PhoneKeyboardOptions
     delete dataset.kind; // the next field may ask for other capitals and another word
     dress();
     fit();
+    if (field !== el) return; // who heard that it opens has put it down
     void root.offsetHeight; // where it slides from
     root.setAttribute("data-open", "");
   };
   /** Looks where the focus is; `press`: somebody has just pressed there. */
   const look = (press = false): void => {
     const el = iframe || host.contains(scope.activeElement) ? focusedIn(scope) : null;
-    if (!takesText(el) || finger || !drawn() || !frame.contains(host) || !matchMedia("(any-pointer: fine)").matches) {
+    if (!unwatch || !takesText(el) || finger ||!drawn() || !frame.contains(host) || !matchMedia("(any-pointer: fine)").matches) {
       rests = null;
       close();
     } else if (el !== field && (press || el !== rests)) open(el);
@@ -247,17 +266,22 @@ export function attachKeyboard(frame: HTMLElement, options: PhoneKeyboardOptions
   const watch = (page: Window | HTMLElement): (() => void) => {
     const ends = new AbortController();
     const { signal } = ends;
-    const end = (): void => {
-      if (signal.aborted) return;
+    const drop = (gone = false): void => {
+      if (signal.aborted || unwatch !== end) return;
       ends.abort();
-      close(true);
+      close(gone);
+      if (unwatch !== end) return; // somebody has begun another watch when it closed
+      unwatch = iframe = field = last = rests = null;
+      scope = document;
+      host = tells = frame;
     };
+    const end = (): void => drop();
     let from: EventTarget = page;
     let view = window;
     try {
       const { document: doc } = page as Window;
       if (life.signal.aborted) return end;
-      unwatch();
+      unwatch?.();
       iframe = doc ? ((page as Window).frameElement as HTMLElement | null) : null;
       host = iframe ?? (doc ? frame : (page as HTMLElement));
       if (iframe) view = page as Window & typeof globalThis;
@@ -307,7 +331,14 @@ export function attachKeyboard(frame: HTMLElement, options: PhoneKeyboardOptions
       }
     });
     view.addEventListener("beforeinput", hushOwn, { capture: true, signal });
-    if (iframe) view.addEventListener("pagehide", end, { signal });
+    if (iframe) view.addEventListener("pagehide", () => drop(true), { capture: true, signal });
+    // The browser tells of a change when the field is left. What came from here already, the page doesn't hear again.
+    hear("change", (event: Event) => {
+      if (!event.isTrusted || event.composedPath()[0] !== last) return;
+      if (said && last?.value === was) event.stopImmediatePropagation();
+      was = last?.value;
+      said = false;
+    });
     look();
     return end;
   };
@@ -333,8 +364,8 @@ export function attachKeyboard(frame: HTMLElement, options: PhoneKeyboardOptions
     hide,
     root,
     destroy() {
-      unwatch();
       life.abort();
+      unwatch?.();
       push.end();
       root.remove();
     },

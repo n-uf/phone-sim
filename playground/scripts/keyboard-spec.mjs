@@ -303,6 +303,192 @@ const CHECKS = {
     ok("without a taker it opens in a tab", (await popup) !== null && other.frames()[1].url().startsWith(server.url));
     await done(page);
     await done(other);
+    // A `download` from another origin: what the browser makes of it by itself, and what the bridge does with it.
+    for (const bare of [true, false]) {
+      const get = await open(bare ? "bare" : "");
+      await get.waitForFunction(() => window.lab.iframe.contentDocument?.getElementById("far"));
+      const third = await inner(get);
+      await third.evaluate((href) => {
+        document.getElementById("far").href = href;
+        document.getElementById("far").download = "";
+      }, far);
+      await third.locator("#far").click();
+      await get.waitForTimeout(700);
+      const at = get.frames()[1]?.url();
+      if (bare) ok("a browser loads a download from another origin in the frame", at === far, at);
+      else ok("so the bridge takes it for a link that leaves", at.startsWith(server.url) && (await log(get)).at(-1) === `leave ${far}`, [at, await log(get)]);
+      await done(get);
+    }
+  },
+
+  async "a page the browser brings back"() {
+    const page = await open("wait=600");
+    const read = () => page.evaluate(() => [window.lab.bridge.state, window.lab.phone.getAttribute("data-phone-sim-wait"), getComputedStyle(window.lab.iframe).visibility, window.lab.log.filter((line) => line.startsWith("page /")).length]);
+    await pause(page, 1200);
+    ok("it shows after its wait", (await read()).join() === "ready,,visible,1", await read());
+    await page.evaluate(() => {
+      const w = window.lab.iframe.contentWindow;
+      w.dispatchEvent(new w.PageTransitionEvent("pagehide", { persisted: true }));
+      window.between = window.lab.phone.hasAttribute("data-phone-sim-wait");
+      w.dispatchEvent(new w.PageTransitionEvent("pageshow", { persisted: true }));
+    });
+    await pause(page, 1000);
+    ok("told by its events: it is there again, and in sight", (await page.evaluate(() => window.between)) && (await read()).join() === "ready,,visible,2", await read());
+    // By the browser itself, where it keeps pages for the way back; not all do under test.
+    await page.evaluate(() => (window.mine = true));
+    await page.goto(`${server.url}/framed.html?view=talk`);
+    await page.goBack();
+    await page.waitForTimeout(1200);
+    const kept = await page.evaluate(() => window.mine === true);
+    if (kept) await pause(page, 1000);
+    ok(kept ? "and on the way back through the history" : "(this browser loads it anew on the way back)", !kept || (await read()).join() === "ready,,visible,3", kept ? await read() : "");
+    await done(page);
+  },
+
+  async "let go of in the middle"() {
+    const start = async (view = "form") => {
+      const page = await open(`bare&view=${view}`);
+      await page.waitForFunction(() => window.lab.iframe.contentDocument?.querySelector("input"));
+      await page.evaluate(() => {
+        const { attachKeyboard, phone, iframe } = window.lab;
+        window.lab.keyboard = attachKeyboard(phone);
+        window.lab.end = window.lab.keyboard.watch(iframe.contentWindow);
+      });
+      return page;
+    };
+    const there = (page) => page.evaluate(() => [window.lab.keyboard.state.open, window.lab.phone.querySelector("[data-phone-sim-keyboard][data-open]") !== null]);
+
+    const ended = await start();
+    await focus(ended, "name");
+    const before = await there(ended);
+    await ended.evaluate(() => {
+      window.lab.end();
+      window.lab.phone.setAttribute("orientation", "landscape");
+    });
+    await pause(ended, 800);
+    ok("a turn after the end of its watch doesn't bring it back", before.join() === "true,true" && (await there(ended)).join() === "false,false", [before, await there(ended)]);
+    await done(ended);
+
+    const gone = await start();
+    await focus(gone, "name");
+    await gone.evaluate(() => {
+      const field = window.lab.iframe.contentDocument.getElementById("name");
+      // A look at the focus is still to come when it is destroyed.
+      field.blur();
+      field.focus();
+      window.lab.keyboard.destroy();
+    });
+    await gone.waitForTimeout(400);
+    ok("nor a look at the focus that was still to come", (await there(gone)).join() === "false,false" && !(await gone.evaluate(() => window.lab.keyboard.root.isConnected)), await there(gone));
+    await done(gone);
+
+    const held = await start();
+    await focus(held, "name");
+    await held.keyboard.type("abcdefgh");
+    await (await inner(held)).evaluate(() => {
+      window.heard.length = 0;
+      document.getElementById("name").addEventListener("input", () => window.parent.lab.keyboard.destroy(), { once: true });
+    });
+    await held.mouse.move(...(await keyAt(held, "back")));
+    await held.mouse.down();
+    await held.waitForTimeout(1400);
+    const strokes = (await heard(held)).filter((line) => line.startsWith("keydown"));
+    await held.mouse.up();
+    ok("a delete held down ends with it", strokes.length === 1 && (await (await inner(held)).evaluate(() => document.getElementById("name").value)) === "abcdefg", strokes);
+    await done(held);
+
+    for (const how of ["destroy", "end"]) {
+      const page = await start();
+      const from = await press(page, "find");
+      const pushed = await look(page);
+      const now = await page.evaluate((how) => {
+        if (how === "end") window.lab.end();
+        else window.lab.keyboard.destroy();
+        return window.lab.iframe.contentDocument.scrollingElement.scrollTop;
+      }, how);
+      await pause(page);
+      const scroll = await page.evaluate(() => window.lab.iframe.contentDocument.scrollingElement.scrollTop);
+      ok(`${how}() while it is open gives back what was pushed`, pushed.scroll > from + 100 && near(scroll, from, 1) && (how === "end" || near(now, from, 1)), [from, pushed.scroll, now, scroll]);
+      await done(page);
+    }
+    const stays = await start();
+    await press(stays, "find");
+    await stays.evaluate(() => (window.lab.iframe.contentDocument.scrollingElement.scrollTop += 80));
+    const own = await stays.evaluate(() => {
+      const el = window.lab.iframe.contentDocument.scrollingElement;
+      const at = el.scrollTop;
+      window.lab.keyboard.destroy();
+      return [at, el.scrollTop];
+    });
+    ok("but not from where somebody has scrolled since", own[0] === own[1], own);
+    await done(stays);
+  },
+
+  async "a password goes nowhere"() {
+    const page = await open();
+    await (await inner(page)).evaluate(() => (document.getElementById("pass").style.height = "760px")); // more than there is room for
+    await page.evaluate(() => {
+      window.written = [];
+      new MutationObserver((changes) => {
+        for (const { addedNodes, target } of changes) for (const node of [target, ...addedNodes]) window.written.push(node.textContent);
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+    });
+    await focus(page, "pass");
+    await page.keyboard.type("Hunter2x");
+    await tap(page, "a", "b");
+    await pause(page);
+    const { value, open: up } = await look(page, "pass");
+    const written = await page.evaluate(() => window.written.filter((text) => /Hun|unt|2xa/.test(text)));
+    ok("not into an element of the page outside, however tall its field", up && value === "Hunter2xab" && written.length === 0, [value, written.slice(0, 3)]);
+    await done(page);
+  },
+
+  async "forms, and fields that change under a key"() {
+    const page = await open();
+    const frame = await inner(page);
+    await frame.evaluate(() => {
+      const form = document.createElement("form");
+      form.innerHTML = '<input id="only" name="only"><input type="checkbox" checked><input type="range"><input type="hidden">';
+      document.body.prepend(form);
+      window.told = [];
+      for (const type of ["change", "submit"]) form.addEventListener(type, () => window.told.push(type));
+      form.addEventListener("submit", (event) => event.preventDefault());
+    });
+    const told = () => frame.evaluate(() => window.told.splice(0).join());
+    await focus(page, "only");
+    await tap(page, "a", "enter");
+    ok("Enter sends a form of one line that has a box and a slider too", (await told()) === "change,submit" && (await look(page)).focus === "only");
+    await tap(page, "enter");
+    ok("a second Enter tells of no change", (await told()) === "submit");
+    await frame.evaluate(() => document.activeElement.blur());
+    await pause(page);
+    ok("nor does the browser when the field is left", (await told()) === "");
+    await focus(page, "only");
+    await tap(page, "b");
+    await frame.evaluate(() => document.activeElement.blur());
+    await pause(page);
+    ok("a new change is told, once", (await told()) === "change");
+
+    await frame.evaluate(() => {
+      const email = document.getElementById("email");
+      email.maxLength = 3;
+      email.value = "abc";
+    });
+    await focus(page, "email");
+    await tap(page, "z");
+    ok("a full address field takes no more", (await look(page, "email")).value === "abc", await look(page, "email"));
+    await frame.evaluate(() => document.getElementById("email").select());
+    await tap(page, "x");
+    ok("but a letter in place of what is selected", (await look(page, "email")).value === "x", (await look(page, "email")).value);
+
+    await focus(page, "name");
+    await frame.evaluate(() => {
+      const name = document.getElementById("name");
+      name.addEventListener("beforeinput", () => (name.readOnly = true), { once: true });
+    });
+    await tap(page, "q");
+    ok("a field closed by the page in the middle of a key is left alone", (await look(page, "name")).value === "", (await look(page, "name")).value);
+    await done(page);
   },
 
   async "a page of another origin"() {
