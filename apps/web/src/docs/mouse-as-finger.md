@@ -1,5 +1,7 @@
 `attachFinger` makes the mouse act as one finger on a page. The page hears touch events, a drag scrolls it, and a flick keeps going. The page needs no code for it, so you can put any page of your own in the phone.
 
+If you only want a sideways drag to call your own code, for example to turn a page, take the [mouse swipe](/docs/mouse-swipe/) instead.
+
 ## Turn it on
 
 Give it an element, such as the phone frame:
@@ -12,7 +14,7 @@ const finger = attachFinger(document.querySelector("phone-sim"));
 
 Call `finger.stop()` to end a press, a drag or a flick now; the next move brings the finger back. `finger.destroy()` lets go of the element for good.
 
-The [mouse swipe](/docs/mouse-swipe/) is something else: it hands a sideways drag to your own code, for example to turn a page. The finger does what a touchscreen does, to everything under it. You can use both. When the swipe claims a drag, the finger doesn't scroll it.
+You can use the finger and the mouse swipe together. When the swipe claims a drag, the finger doesn't scroll it.
 
 ## Use it on a page in an iframe
 
