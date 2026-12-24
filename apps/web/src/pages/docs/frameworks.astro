@@ -4,14 +4,4 @@ import * as doc from "../../docs/frameworks.md";
 import Docs from "../../layouts/Docs.astro";
 ---
 
-<Docs path="/docs/frameworks/" doc={doc}>
-  <div class="demo"><FiveFrameworksDemo label="Framework" /></div>
-</Docs>
-
-<style>
-  .demo {
-    --demo-stage-height: 560px;
-
-    margin-bottom: 52px;
-  }
-</style>
+<Docs path="/docs/frameworks/" doc={doc} phone><FiveFrameworksDemo /></Docs>

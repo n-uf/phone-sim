@@ -1,0 +1,30 @@
+---
+// The app in plain HTML: `<phone-sim>` and a few lines of script. The server writes the element with its frame drawn already,
+// so it is there before the script.
+import PhoneSim from "@n-uf/phone-sim/astro";
+import { DEFAULT_FINISH } from "../../../lib/rooms.mjs";
+import { ACTION, APPS } from "./app.mjs";
+---
+
+<PhoneSim preset="iphone-18-pro" interactive={false} finish={DEFAULT_FINISH} surface="dark" viewportFit="cover" fit="none" overscroll="none">
+  <div class="dp-app fw-app">
+    <p class="fw-name">{APPS.html.name}</p>
+    <div class="fw-number">
+      <span class="fw-disc" data-fw-disc></span>
+      <output class="fw-count" data-fw-count>0</output>
+    </div>
+    <p class="fw-line">{APPS.html.line}</p>
+    <button type="button" class="fw-add" data-fw-add>{ACTION}</button>
+  </div>
+</PhoneSim>
+
+<script>
+  import { disc } from "./app.mjs";
+
+  const count = document.querySelector("[data-fw-count]") as HTMLOutputElement;
+  document.querySelector("[data-fw-add]")?.addEventListener("click", () => {
+    const next = Number(count.value) + 1;
+    count.value = String(next);
+    document.querySelector("[data-fw-disc]")?.setAttribute("style", disc(next));
+  });
+</script>

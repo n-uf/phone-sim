@@ -1,0 +1,84 @@
+/* The app of the frameworks page. Every class starts with `fw`; the colours are the finish's. */
+.fw-app {
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--top) + 18px) 28px calc(var(--low) + 18px);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.fw-app > * {
+  margin: 0;
+}
+
+.fw-name {
+  font-size: 54px;
+  font-weight: 720;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.fw-number {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+}
+
+/* Rings that grow with the number. */
+.fw-disc {
+  position: absolute;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--strong) 60%, var(--vivid));
+  box-shadow:
+    0 0 0 44px rgb(255 255 255 / 0.07),
+    0 0 0 100px rgb(255 255 255 / 0.045),
+    0 0 0 172px rgb(255 255 255 / 0.03);
+  scale: calc(1 + var(--n, 0) * 0.07);
+  transition: scale 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fw-count {
+  position: relative;
+  font-size: 128px;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.fw-line {
+  position: relative;
+  margin-bottom: 24px;
+  font-size: 20px;
+  font-weight: 550;
+  text-align: center;
+}
+
+.fw-add {
+  position: relative;
+  height: 66px;
+  padding: 0;
+  border: 0;
+  border-radius: 33px;
+  background: #fff;
+  color: var(--deep);
+  font: 650 22px/1 var(--site-sans);
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: scale 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fw-add:active {
+  scale: 0.97;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fw-disc,
+  .fw-add {
+    transition: none;
+  }
+}
