@@ -32,7 +32,7 @@
   width: 190px;
   height: 190px;
   border-radius: 50%;
-  background: color-mix(in oklab, var(--strong) 60%, var(--vivid));
+  background: color-mix(in oklab, var(--strong) 85%, var(--vivid));
   box-shadow:
     0 0 0 44px rgb(255 255 255 / 0.07),
     0 0 0 100px rgb(255 255 255 / 0.045),
