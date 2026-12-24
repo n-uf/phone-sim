@@ -36,7 +36,11 @@ const wrap = (degrees: number): number => ((((degrees + 180) % 360) + 360) % 360
 export function ringGrip(frame: HTMLElement, phone: ControlledPhone | null, options: RingGripOptions): Control<RingGripOptions> {
   const node = html(`<div><div data-phone-sim-part="near" role="slider" tabindex="0" aria-valuemin="-180" aria-valuemax="180"></div><i data-phone-sim-part="nub" aria-hidden="true"><svg viewBox="0 0 44 14"><path d="M7 2 2 7l5 5M37 2l5 5-5 5M14 7h16"/></svg></i>${`<button type="button" tabindex="-1"></button>`.repeat(4)}</div>`);
   const [near, nub, ...buttons] = node.children as unknown as HTMLElement[];
-  frame.after(node);
+  // The Tab key goes down the page: the phone, then its ring. `./3d` puts what it has right after the frame, so before a
+  // ring that is there already; one that comes later steps past it. So nobody moves, which would take the focus away.
+  let last: Element = frame;
+  while (last.nextElementSibling?.hasAttribute("data-phone-sim-3d")) last = last.nextElementSibling;
+  last.after(node);
 
   /** The ring, while it can be used. */
   const ring = (): ControlledPhone["state"]["ring"] | undefined => {

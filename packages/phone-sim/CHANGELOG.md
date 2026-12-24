@@ -18,6 +18,8 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
   browser's own trusted click.
 - Fixed: `./touch` sends no more events of a press once the page has called `destroy()` in the middle of it, no second
   `pointercancel` when the page calls `stop()` at the first, and no pointer events to elements outside its target.
+- Fixed: the Tab key goes from the phone of `./3d` down to its ring. With `ringGrip` called after `attachPhone3D` the ring
+  came first. Now the order is the frame, the body, the ring, whichever is made first.
 
 ## 26.12.3 — 2026-12-24
 

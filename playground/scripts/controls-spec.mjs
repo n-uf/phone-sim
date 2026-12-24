@@ -266,11 +266,51 @@ const sections = {
       stops.push(await page.evaluate(() => {
         const at = document.activeElement;
         const host = at?.closest("[data-phone-sim-control]");
-        return host ? host.id || "ring" : at?.dataset?.phoneSim3d ?? (at?.dataset?.preset ? "phones" : "other");
+        return host ? host.id || "ring" : at?.getAttribute("data-phone-sim-3d") ?? (at?.dataset?.preset ? "phones" : "other");
       }));
     }
     const pieces = stops.filter((stop) => ["ring", "postures", "fold", "tilt", "depth", "view"].includes(stop));
     ok("one tab stop for each piece", pieces.join() === "ring,postures,fold,tilt,depth,view", stops);
+
+    // From the page on the glass to the phone, to its ring, to what follows, and back, whichever of the two was made last.
+    const tab = engine === "webkit" ? "Alt+Tab" : "Tab";
+    const round = async () => {
+      const seen = [];
+      const look = async () => seen.push(await page.evaluate(() => {
+        const at = document.activeElement;
+        const host = at.closest("[data-phone-sim-control]");
+        return host ? host.id || "ring" : at.getAttribute("data-phone-sim-3d") ?? (at.id || at.localName);
+      }));
+      await page.evaluate(() => document.getElementById("count").focus());
+      await look();
+      for (const key of [tab, tab, tab, `Shift+${tab}`, `Shift+${tab}`, `Shift+${tab}`]) {
+        await page.keyboard.press(key);
+        await look();
+      }
+      return seen.join();
+    };
+    const both = "count,grip,ring,postures,ring,grip,count";
+    const bodyLast = await round();
+    ok("Tab: phone, then ring, and back, with the body made last", bodyLast === both, bodyLast);
+    await page.evaluate(() => {
+      const { pieces, kit, frame, phone } = window.controls;
+      pieces.ring.destroy();
+      pieces.ring = kit.ringGrip(frame, phone, { label: "Turn the phone", words: { front: "Front", side: "Side", back: "Back" } });
+    });
+    await settle(page);
+    const ringLast = await round();
+    ok("Tab: and with the ring made last", ringLast === both, ringLast);
+    // A new body while the ring has the focus.
+    await page.evaluate(() => window.look.slider("ring").focus());
+    const kept = await page.evaluate(() => {
+      window.controls.weigh("light");
+      window.controls.weigh("3d");
+      window.controls.hold("angle"); // the light one faces front, where the phone is no tab stop
+      return document.activeElement === window.look.slider("ring");
+    });
+    await settle(page);
+    const again = await round();
+    ok("Tab: and with a new body, which leaves the ring its focus", kept && again === both, [kept, again]);
 
     const focus = (id, i) => page.evaluate(([one, n]) => (n === undefined ? window.look.slider(one) : window.look.radio(one, n)).focus(), [id, i]);
     const press = async (...keys) => {
@@ -919,6 +959,7 @@ const FAULTS = [
   ["a host without its size", "size", "controls\\.css", "height:15.25em", "height:auto"],
   ["a button that grows under the pointer", "boxes", "controls\\.css", "user-select:none;-webkit-user-select:none}", "}[role=radio]:hover{margin-left:1px}"],
   ["an arc that gives way when it is held", "boxes", "controls\\.css", "cursor:grabbing}", "cursor:grabbing;top:2px}"],
+  ["a ring before its phone", "keys", "controls/ring\\.js", "last.after(node)", "frame.after(node)"],
   ["two tab stops in a group", "keys", "controls/radios\\.js", "i === stop ? 0 : -1", "0"],
   ["quick keys that don't add up", "keys", "controls/arcs\\.js", "places.goal() ?? rules.value()", "rules.value()"],
   ["a goal that is never forgotten", "keys", "controls/detent\\.js", "rests || v === mover", "false"],
