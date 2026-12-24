@@ -27,8 +27,9 @@ const near = (a, b, by) => Math.abs(a - b) <= by;
 const NO_3D = "(this browser gives no WebGL2 now)";
 
 /** Puts the page's own tools where the checks find them. */
-const open = async (query = "", { width = 1000, height = 960, touch = false, both = false, ...context } = {}) => {
-  const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: touch, ...context })).newPage();
+const open = async (query = "", { width = 1000, height = 960, touch = false, both = false, from: among = browser, pages = {}, ...context } = {}) => {
+  const page = await (await among.newContext({ viewport: { width, height }, hasTouch: touch, ...context })).newPage();
+  for (const [path, body] of Object.entries(pages)) await page.route(`**${path}`, (route) => route.fulfill({ contentType: "text/html", body }));
   page.on("pageerror", (error) => ok(`no page error (${query})`, false, String(error.stack).slice(0, 500)));
   if (both) {
     await page.addInitScript(() => {
@@ -321,6 +322,81 @@ const CHECKS = {
       else ok("so the bridge takes it for a link that leaves", at.startsWith(server.url) && (await log(get)).at(-1) === `leave ${far}`, [at, await log(get)]);
       await done(get);
     }
+  },
+
+  async "a page that fades"() {
+    // Two pages of a site whose browser fades from one to the other, and a script that fades within one.
+    const fades = (name, colour) => `<!doctype html><title>${name}</title><style>@view-transition{navigation:auto} body{background:${colour};font:24px sans-serif;height:1200px}</style>
+      <h1>${name}</h1><a id="go" href="/fade-2.html">On</a><script>addEventListener("pagereveal",(event)=>{parent.revealed=Boolean(event.viewTransition)})</script>`;
+    const pages = { "/fade-1.html": fades("One", "#fed"), "/fade-2.html": fades("Two", "#cde") };
+    const can = await browser.newPage().then(async (page) => {
+      const has = await page.evaluate(() => "onpageswap" in window && "startViewTransition" in document);
+      await page.context().close();
+      return has;
+    });
+    if (!can) return ok("(this browser has no fade between pages)", true);
+    const crashes = engine === "firefox";
+    /**
+     * In a browser of its own: Firefox goes down as a whole where this isn't seen to. Says what `act` left on the phone, or
+     * that there is no browser any more. Errors in the framed pages are failures by themselves.
+     */
+    const visit = async (query, act) => {
+      const mine = await launch(engine);
+      let gone = false;
+      mine.on("disconnected", () => (gone = true));
+      try {
+        const page = await open(`src=/fade-1.html&${query}`, { width: 1100, from: mine, pages });
+        page.on("crash", () => (gone = true));
+        await page.waitForFunction(() => window.lab.bridge.state === "ready");
+        await page.waitForTimeout(1800); // the body turns from the front to its angle
+        if (query.includes("3d") && (await page.evaluate(() => window.lab.body.state.weight)) !== "3d") return NO_3D;
+        await act(page);
+        await page.waitForTimeout(1500);
+        const at = await page.evaluate(() => [window.lab.iframe.contentDocument.querySelector("h1").textContent, window.revealed ?? null, window.told ?? null]);
+        return gone ? "the browser has crashed" : at;
+      } catch (error) {
+        return gone || !mine.isConnected() ? "the browser has crashed" : String(error.message).slice(0, 200);
+      } finally {
+        await mine.close().catch(() => {});
+      }
+    };
+    const follow = async (page) => {
+      await page.evaluate(() => (window.revealed = null));
+      await page.evaluate(() => window.lab.iframe.contentDocument.getElementById("go").click());
+    };
+    /** By the page's own script, as a router does it: what became of its call, and whether there was a picture. */
+    const start = (page) =>
+      page.evaluate(async () => {
+        const doc = window.lab.iframe.contentDocument;
+        const fade = doc.startViewTransition(() => (doc.querySelector("h1").textContent = "Three"));
+        const ready = fade.ready.then(() => "faded", () => "at once");
+        await fade.updateCallbackDone;
+        await fade.finished;
+        window.told = await ready;
+      });
+
+    const link = await visit("weight=3d", follow);
+    if (link === NO_3D) return ok(NO_3D, true);
+    ok("a link under the turned body: the next page is there, in Firefox without the fade", String(link) === `Two,${!crashes},`, link);
+    const light = await visit("", follow);
+    ok("in the light frame it fades in every browser", String(light) === "Two,true,", light);
+    const script = await visit("weight=3d", start);
+    ok("a fade by the page's own script: its change is made, in Firefox without the fade", String(script) === `Three,false,${crashes ? "at once" : "faded"}`, script);
+    const own = await visit("", start);
+    ok("in the light frame that fades too", String(own) === "Three,false,faded", own);
+    const middle = await visit("", (page) =>
+      page.evaluate(async () => {
+        const doc = window.lab.iframe.contentDocument;
+        const slow = doc.createElement("style");
+        slow.textContent = "::view-transition-old(root),::view-transition-new(root){animation-duration:3s}";
+        doc.head.append(slow);
+        const fade = doc.startViewTransition(() => (doc.querySelector("h1").textContent = "Four"));
+        await fade.ready;
+        window.lab.body = window.lab.attachPhone3D(window.lab.phone, { pose: "angle" });
+        await Promise.race([fade.finished.then(() => (window.told = "ended")), new Promise((next) => setTimeout(next, 700))]);
+      }),
+    );
+    ok("a body that comes in the middle of a fade ends it, in Firefox", String(middle) === `Four,false,${crashes ? "ended" : ""}`, middle);
   },
 
   async "a page the browser brings back"() {
