@@ -82,6 +82,15 @@ for (const engine of list("ENGINES", "chromium")) {
     window.addEventListener("DOMContentLoaded", () => (window.booted = `${location.pathname} ${document.documentElement.dataset.play === undefined ? "whole" : "play"}`), { once: true });
   };
 
+  /** How far the light phone reaches out of the place kept for it, and whether its button is what one meets where it is. */
+  const standsClear = (frame) => {
+    const w = frame === undefined ? window : document.querySelector(frame).contentWindow;
+    const [place, phone, turn] = [".light", "#light", "#turn"].map((q) => w.document.querySelector(q));
+    turn.scrollIntoView({ block: "center", behavior: "instant" });
+    const [a, b, t] = [place, phone, turn].map((e) => e.getBoundingClientRect());
+    return { over: Math.max(a.left - b.left, b.right - a.right, a.top - b.top, b.bottom - a.bottom), free: turn.contains(w.document.elementFromPoint(t.x + t.width / 2, t.y + t.height / 2)), place: [a.width, a.height], phone: [b.width, b.height] };
+  };
+
   /** A page with the helpers every part needs. */
   async function visit({ width = 1440, height = 900, ...options } = {}, before = () => {}) {
     const context = await browser.newContext({ viewport: { width, height }, colorScheme: "dark", ...options });
@@ -99,16 +108,30 @@ for (const engine of list("ENGINES", "chromium")) {
       if (wait) {
         await at(view);
         await pause(1300);
+        await quiet();
       }
     };
+    /** Until nothing asks for another picture, which a slow computer takes longer to come to. */
+    const quiet = async () => {
+      for (let i = 0; i < 40 && (await busy(250)).some((n) => n > 0); i += 1);
+    };
     const draw = (weight) => page.locator(`#depth [role="radio"]`).nth(weight === "3d" ? 1 : 0).click();
+    /** The same, and it is there. */
+    const drawn = async (weight) => {
+      await draw(weight);
+      await page.waitForFunction((w) => document.querySelector("#phone").dataset.phoneSimWeight === w, weight, { timeout: 20000 });
+      await pause(1700);
+      await quiet();
+    };
     const hold = async (word) => {
       await page.locator("#postures").getByText(word, { exact: true }).click();
       await pause(1700);
+      await quiet();
     };
     const model = async (id) => {
       await page.click(`[data-model="${id}"]`);
       await pause(1900);
+      await quiet();
     };
     const shot = (name) => (SHOTS ? page.screenshot({ path: join(SHOTS, `${engine}-${name}.png`) }) : undefined);
     /** The page in the phone is there, and the phone has its body. */
@@ -116,6 +139,7 @@ for (const engine of list("ENGINES", "chromium")) {
       await page.waitForSelector("#phone iframe[data-here]", { state: "attached", timeout: 20000 });
       await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "3d", undefined, { timeout: 20000 });
       await pause(1600);
+      await quiet();
     };
     /** What the page in the phone is, and how the phone is held. */
     const seen = () =>
@@ -149,17 +173,17 @@ for (const engine of list("ENGINES", "chromium")) {
     const slipped = () => page.evaluate(() => [document.querySelector("#stage"), ...document.querySelectorAll("#stage *")].filter((e) => e.scrollTop || e.scrollLeft).map((e) => `${e.tagName}#${e.id}.${e.className} ${e.scrollTop}`));
     /** How often a picture was asked for in `ms`, here and in the phone. */
     const busy = async (ms = 1000) => {
-      const count = () => page.evaluate(() => [window.asked, document.querySelector("#phone iframe")?.contentWindow.asked ?? 0]);
+      const count = () => page.evaluate(() => [window.asked, document.querySelector("#phone iframe")?.contentWindow?.asked ?? 0]);
       const from = await count();
       await pause(ms);
       return (await count()).map((n, i) => n - from[i]);
     };
-    return { context, page, errors, pause, inner, at, go, draw, hold, model, shot, ready, seen, boxes, cut, slipped, busy };
+    return { context, page, errors, pause, inner, at, go, draw, drawn, hold, model, shot, ready, seen, boxes, cut, slipped, busy, quiet };
   }
 
   /* ---------- the home page and the way into the phone ---------- */
   if (PARTS.includes("home")) {
-    const { context, page, errors, pause, inner, at, go, draw, hold, model, shot, ready, seen, boxes, slipped, busy } = await visit();
+    const { context, page, errors, pause, inner, at, go, draw, drawn, hold, model, shot, ready, seen, boxes, slipped, busy, quiet } = await visit();
     await page.goto(SITE);
     await ready();
     await shot("1-home");
@@ -188,12 +212,12 @@ for (const engine of list("ENGINES", "chromium")) {
         return { open: k.hasAttribute("data-open"), value: f.value, focused: d.activeElement === f, bottom: Math.round(r.bottom), sight: w.innerHeight - k.offsetHeight, y: Math.round(d.scrollingElement.scrollTop), room: d.documentElement.style.getPropertyValue("--phone-sim-keyboard-height") };
       });
     const key = (k) => page.locator(`[data-phone-sim-keyboard] [data-k="${k}"]`);
-    const quiet = await typing();
+    const untyped = await typing();
     await inner.locator("#mark").click();
     await pause(900);
     await shot("k-1-open");
     const typed = await typing();
-    say("a tapped field brings the keyboard, and the page moves up so that it stays in sight", !quiet.open && quiet.bottom > typed.sight && typed.open && typed.focused && typed.bottom < typed.sight && typed.y > 40, [quiet, typed]);
+    say("a tapped field brings the keyboard, and the page moves up so that it stays in sight", !untyped.open && untyped.bottom > typed.sight && typed.open && typed.focused && typed.bottom < typed.sight && typed.y > 40, [untyped, typed]);
     for (const k of ["back", "shift", "x", "y"]) {
       await key(k).click();
       await pause(40);
@@ -214,7 +238,7 @@ for (const engine of list("ENGINES", "chromium")) {
     await key("done").click();
     await pause(900);
     const shut = await typing();
-    say("done closes it, and the page comes back down", !shut.open && !shut.focused && shut.y === quiet.y && shut.room === "", shut);
+    say("done closes it, and the page comes back down", !shut.open && !shut.focused && shut.y === untyped.y && shut.room === "", shut);
     await inner.locator("#mark").click();
     await pause(700);
     await inner.locator(".play-title:visible").click();
@@ -277,6 +301,7 @@ for (const engine of list("ENGINES", "chromium")) {
     const yaw = async () => Number(await ring.getAttribute("aria-valuenow"));
     await inner.locator("#over").click();
     await pause(1700);
+    await quiet();
     await shot("5-back");
     say("Turn over shows the back", Math.abs(((await yaw()) % 360 + 360) % 360 - 207) < 4, await yaw());
     await hold("Upright");
@@ -302,19 +327,16 @@ for (const engine of list("ENGINES", "chromium")) {
     // 2D and back.
     const around = "#switches [role=radio], #postures [role=radio], .dots-bay, #models, #tilt [role=slider]";
     const still = await boxes(around);
-    await draw("light");
-    await pause(2600);
+    await drawn("light");
     await shot("6-2d");
     const plain = await seen();
     say("2D is the light frame around the same page", plain.weight === "light" && plain.held === "Front" && plain.waiting === "Upright,Layers" && (await page.evaluate(() => document.querySelectorAll("#place canvas").length)) === 0, plain);
     say("and no control moved", (await boxes(around)) === still, [still, await boxes(around)]);
-    await draw("3d");
-    await pause(2600);
+    await drawn("3d");
     say("3D comes back as it was", (await seen()).weight === "3d" && (await seen()).held === "Upright", await seen());
     await draw("light");
     await pause(150);
-    await draw("3d");
-    await pause(2600);
+    await drawn("3d");
     say("changing one's mind on the way ends in 3D", (await seen()).weight === "3d", await seen());
 
     // The light phone on the page, in the phone.
@@ -324,6 +346,8 @@ for (const engine of list("ENGINES", "chromium")) {
     await pause(500);
     say("what comes into view in the page moves neither the glass nor the stage", (await slipped()).length === 0, await slipped());
     const tall = await lite();
+    const stands = await page.evaluate(standsClear, "#phone iframe");
+    say("the light phone keeps to its place, and its button is free", stands.over <= 1 && stands.free, stands);
     await inner.locator("#turn").click();
     await pause(900);
     await bring();
@@ -370,7 +394,7 @@ for (const engine of list("ENGINES", "chromium")) {
 
   /* ---------- every phone, however held ---------- */
   if (PARTS.includes("phones")) {
-    const { context, page, errors, pause, inner, go, draw, hold, model, shot, ready, seen, cut, slipped } = await visit();
+    const { context, page, errors, pause, inner, go, drawn, hold, model, shot, ready, seen, cut, slipped } = await visit();
     await page.goto(SITE);
     await ready();
     await go("mobile");
@@ -407,12 +431,10 @@ for (const engine of list("ENGINES", "chromium")) {
     for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowUp");
     await pause(1200);
     say("the fold's arc folds it by keys", Number(await fold.getAttribute("aria-valuenow")) > 125, await fold.getAttribute("aria-valuenow"));
-    await draw("light");
-    await pause(2200);
+    await drawn("light");
     await shot("p-duo-2d");
     say("the foldable in 2D", (await seen()).weight === "light", await seen());
-    await draw("3d");
-    await pause(2200);
+    await drawn("3d");
     for (const id of ["iphone-18-pro-max", "iphone-air", "android", "iphone-18-pro"]) {
       await model(id);
       await hold("Upright");
@@ -429,13 +451,14 @@ for (const engine of list("ENGINES", "chromium")) {
   /* ---------- the torch on the back: a tap lights it, the pointer makes it blink, and it lights the wall ---------- */
   if (PARTS.includes("torch")) {
     for (const calm of [false, true]) {
-      const { context, page, errors, pause, inner, go, hold, shot, ready, draw } = await visit(calm ? { reducedMotion: "reduce" } : {});
+      const { context, page, errors, pause, inner, go, hold, shot, ready, drawn, quiet } = await visit(calm ? { reducedMotion: "reduce" } : {});
       await page.goto(SITE);
       await ready();
       await go("mobile");
       const back = async () => {
         await inner.locator("#over").evaluate((button) => button.click());
         await pause(1700);
+        await quiet();
       };
       const pool = () => page.evaluate(() => Number(document.querySelector(".pool").style.opacity || 0));
       /** Over the torch the library shows a hand. */
@@ -479,6 +502,8 @@ for (const engine of list("ENGINES", "chromium")) {
         await page.mouse.move(200, 800);
         await pause(1200);
         const dark = (await record(at, 50))[0];
+        // A blink is some 90 ms long: it takes a machine that draws more often than that to see three of them.
+        const rate = await page.evaluate(() => new Promise((ready) => { let n = 0; const from = performance.now(); const next = (now) => { n += 1; if (now - from < 1000) requestAnimationFrame(next); else ready((n * 1000) / (now - from)); }; requestAnimationFrame(next); }));
         const watch = record(at, 1600);
         await page.mouse.move(at[0], at[1]);
         await page.mouse.move(at[0] + 1, at[1]);
@@ -490,7 +515,9 @@ for (const engine of list("ENGINES", "chromium")) {
           if (!high && v > dark + rise * 0.66) [ups, high] = [ups + 1, true];
           else if (high && v < dark + rise * 0.33) high = false;
         }
+        await quiet();
         if (calm) say(`${name}: it doesn't blink`, rise < 2, rise);
+        else if (rate < 40) console.log(`     ${engine}: ${name}: ${Math.round(rate)} pictures a second are too few to count blinks`);
         else say(`${name}: under the pointer it blinks three times and is dark again`, rise > 4 && ups === 3 && Math.abs(seen.at(-1) - dark) < 2, { ups, rise, last: seen.at(-1) - dark });
         const again = await record(at, 500);
         say(`${name}: and not again while the pointer stays`, Math.max(...again) - dark < 2, Math.max(...again) - dark);
@@ -501,11 +528,9 @@ for (const engine of list("ENGINES", "chromium")) {
         await hold("Upright");
         await shot(`t${calm ? "-calm" : ""}-2-wall`);
         say(`${name}: turned round, it lights the wall behind the phone`, (await pool()) > 0.6, await pool());
-        await draw("light");
-        await pause(2600);
+        await drawn("light");
         const flat = await pool();
-        await draw("3d");
-        await pause(2600);
+        await drawn("3d");
         say(`${name}: in 2D its light is gone, and back with the body`, flat === 0 && (await pool()) > 0.6, [flat, await pool()]);
         await back();
         const there = await find();
@@ -601,9 +626,27 @@ for (const engine of list("ENGINES", "chromium")) {
     await page.emulateMedia({ colorScheme: "light" });
     await go("mobile");
     await shot("c-docs-light");
-    say("on a light page the status bar is dark", (await page.evaluate(() => document.querySelector("#phone").getAttribute("surface"))) === "light");
+    const ink = () => page.evaluate(() => [document.querySelector("#phone").getAttribute("surface"), document.querySelector("#phone iframe").contentWindow.sitePage.dark()].join());
+    say("on a light page the status bar is dark", (await ink()) === "light,false", await ink());
     say("no errors", errors.length === 0, errors.slice(0, 5));
     await context.close();
+
+    // From the home page, which is dark in any case: the pages in the phone are as the system wishes all the same.
+    {
+      const day = await visit({ colorScheme: "light" });
+      const said = () => day.page.evaluate(() => { const f = document.querySelector("#phone iframe"); return [f.contentWindow.location.pathname, f.contentWindow.sitePage.dark() ? "dark" : "light", document.querySelector("#phone").getAttribute("surface")].join(); });
+      await day.page.goto(SITE);
+      await day.ready();
+      await day.go("mobile");
+      const first = await said();
+      await day.shot("c-day-home");
+      await day.inner.locator('.site-nav a[href="/docs/"]').click();
+      await day.page.waitForFunction(() => document.querySelector("#phone iframe").contentWindow.sitePage?.home === false);
+      await day.pause(900);
+      await day.shot("c-day-docs");
+      say("from the dark home page a light system's pages come light in the phone", first === "/,dark,dark" && (await said()) === "/docs/,light,light", [first, await said()]);
+      await day.context.close();
+    }
 
     // By keys alone.
     const keys = await visit();
@@ -701,16 +744,17 @@ for (const engine of list("ENGINES", "chromium")) {
 
     // A page that is refused, and one that never answers.
     // Only Chromium tells of a refused one at once, by a page of its own; in the others it is the clock that runs out.
-    for (const [name, answer, time] of [["is refused", (route) => route.abort(), engine === "chromium" ? 4000 : 14500], ["never answers", () => {}, 14500]]) {
+    for (const [name, answer] of [["is refused", (route) => route.abort()], ["never answers", () => {}]]) {
       const { context, page, pause, go, at, seen } = await visit();
       const mine = inPhone(page);
       await page.route("**/*", (route) => (mine(route) ? answer(route) : route.continue()));
       await page.goto(SITE);
       await page.waitForSelector("#switches[data-ready]");
       await go("mobile", false);
-      await pause(time);
-      const state = await page.evaluate(() => [document.documentElement.dataset.view, document.documentElement.dataset.moving === undefined, document.querySelector("#site").inert, getComputedStyle(document.querySelector("#site")).visibility, document.querySelector('[role="status"].notice')?.dataset.on !== undefined && document.querySelector(".notice").textContent.length > 10].join());
-      say(`a page that ${name}: one is back on the Desktop, and a word says why`, state === "desktop,true,false,visible,true", state);
+      const word = await page.waitForFunction(() => (document.querySelector('[role="status"].notice[data-on]')?.textContent.length ?? 0) > 10, undefined, { timeout: 45000 }).then(() => true, () => false);
+      await at("desktop").catch(() => {});
+      const state = await page.evaluate(() => [document.documentElement.dataset.view, document.documentElement.dataset.moving === undefined, document.querySelector("#site").inert, getComputedStyle(document.querySelector("#site")).visibility].join());
+      say(`a page that ${name}: one is back on the Desktop, and a word says why`, word && state === "desktop,true,false,visible", [word, state]);
       await page.setViewportSize({ width: 700, height: 800 });
       const loose = await page.evaluate(() => document.querySelector(".notice").getClientRects().length);
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -723,9 +767,8 @@ for (const engine of list("ENGINES", "chromium")) {
       await go("mobile", false);
       const again = await at("mobile").then(() => page.waitForSelector("#phone iframe[data-here]", { state: "attached", timeout: 8000 })).then(async () => { await pause(600); return seen(); }).catch((error) => error.message.split("\n")[0]);
       say(`a page that ${name}: the next wish tries again`, again.view === "mobile" && again.path === "/", again);
-      await pause(4000);
-      const word = await page.evaluate(() => document.querySelector(".notice").textContent);
-      say(`a page that ${name}: the word goes when it has faded`, word === "", word);
+      const gone = await page.waitForFunction(() => document.querySelector(".notice").textContent === "", undefined, { timeout: 20000 }).then(() => true, () => false);
+      say(`a page that ${name}: the word goes when it has faded`, gone);
       await context.close();
     }
 
@@ -744,9 +787,42 @@ for (const engine of list("ENGINES", "chromium")) {
       await context.close();
     }
 
+    // A computer that draws two pictures a second: everything takes longer, and ends as it should.
+    {
+      const { context, page, pause, go, hold, draw, ready, seen, errors } = await visit({}, (p) =>
+        p.addInitScript(() => {
+          const ask = window.requestAnimationFrame.bind(window);
+          window.requestAnimationFrame = (run) => (window.slow ? setTimeout(() => ask(run), 400) : ask(run));
+          const fade = Document.prototype.startViewTransition;
+          // How the phone stood when the browser took its last picture of the body.
+          if (fade) Document.prototype.startViewTransition = function (change) {
+            const { width, height } = document.querySelector("#phone").getBoundingClientRect();
+            window.faded = width / height;
+            return fade.call(this, change);
+          };
+        }));
+      await page.goto(SITE);
+      await ready();
+      await go("mobile");
+      await page.evaluate(() => { window.slow = true; });
+      await hold("On its side");
+      await pause(9000);
+      const side = await seen();
+      say("on a slow computer too, the page on its side gets the insets of that side", side.width === 874 && side.left > 40 && side.top < 40, side);
+      await hold("Upright");
+      await pause(9000);
+      await draw("light");
+      await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "light", undefined, { timeout: 20000 });
+      await pause(1500);
+      const [last, front] = await page.evaluate(() => { const { width, height } = document.querySelector("#phone").getBoundingClientRect(); return [window.faded ?? null, width / height]; });
+      say("and the body turns to the front before it fades into the light frame", last === null || Math.abs(last - front) < 0.004, [last, front]);
+      say("a slow computer: no errors", errors.length === 0, errors.slice(0, 5));
+      await context.close();
+    }
+
     // 2D and 3D, faster than either comes: what was asked for last is there.
     {
-      const { context, page, pause, ready, draw } = await visit();
+      const { context, page, pause, ready, draw, quiet } = await visit();
       await page.goto(SITE);
       await ready();
       const wrong = [];
@@ -756,6 +832,7 @@ for (const engine of list("ENGINES", "chromium")) {
           await pause(ms);
           await draw(last);
           await pause(2300);
+          await quiet();
           const now = await page.evaluate(() => [document.querySelector("#phone").dataset.phoneSimWeight, document.querySelectorAll("#place canvas").length > 0 ? "body" : "none"].join());
           if (now !== (last === "3d" ? "3d,body" : "light,none")) wrong.push(`${last} after ${ms} ms: ${now}`);
         }
@@ -915,8 +992,7 @@ for (const engine of list("ENGINES", "chromium")) {
       const full = await visit({ width, height });
       await full.page.goto(SITE);
       await full.ready();
-      await full.draw("light");
-      await full.pause(2400);
+      await full.drawn("light");
       const light = await full.page.locator("#phone").boundingBox();
       const off = Math.max(...["x", "y", "width", "height"].map((side) => Math.abs(plain[side] - light[side])));
       say(`${width}×${height}: the first picture has the phone where the script puts it`, off <= 0.75, [plain, light]);
@@ -958,6 +1034,13 @@ for (const engine of list("ENGINES", "chromium")) {
     await phone.page.locator('.play-part .tile[data-finish="sage"]').tap();
     await phone.pause(900);
     say("a tap on a finish colours the site", (await phone.page.evaluate(() => document.documentElement.dataset.colour)) === "sage");
+    for (const width of [320, 390, 430]) {
+      await phone.page.setViewportSize({ width, height: 844 });
+      await phone.pause(300);
+      const stands = await phone.page.evaluate(standsClear);
+      say(`on a phone ${width} px wide the light phone keeps to its place, and its button is free`, stands.over <= 1 && stands.free && stands.phone[1] > 200, stands);
+    }
+    await phone.page.setViewportSize({ width: 390, height: 844 });
     for (const path of ROUTES) {
       await phone.page.goto(SITE + path);
       await phone.pause(300);
@@ -1022,7 +1105,7 @@ for (const engine of list("ENGINES", "chromium")) {
   /* ---------- sizes of windows, both views, and the contrast of what is written ---------- */
   if (PARTS.includes("sizes")) {
     for (const [width, height] of [[1440, 900], [1920, 1080], [1100, 760], [900, 800], [1280, 680]]) {
-      const { context, page, errors, pause, go, draw, hold, model, shot, ready } = await visit({ width, height });
+      const { context, page, errors, pause, go, drawn, hold, model, shot, ready } = await visit({ width, height });
       const name = `${width}x${height}`;
       await page.goto(SITE);
       await ready();
@@ -1041,11 +1124,9 @@ for (const engine of list("ENGINES", "chromium")) {
           return [...new Set(hits)];
         });
       say(`${name}: words and controls keep clear of each other`, (await clash()).length === 0, await clash());
-      await draw("light");
-      await pause(2400);
+      await drawn("light");
       await shot(`w-${name}-2-desktop-2d`);
-      await draw("3d");
-      await pause(2200);
+      await drawn("3d");
       for (const spot of ["sizes", "questions"]) {
         await page.evaluate((s) => document.querySelector(`[data-spot="${s}"]`).scrollIntoView({ block: "start", behavior: "instant" }), spot);
         await pause(500);
@@ -1064,8 +1145,7 @@ for (const engine of list("ENGINES", "chromium")) {
       await hold("Closed");
       await shot(`w-${name}-7-duo-closed`);
       await model("iphone-18-pro");
-      await draw("light");
-      await pause(2400);
+      await drawn("light");
       await shot(`w-${name}-8-mobile-2d`);
       say(`${name}: no errors`, errors.length === 0, errors.slice(0, 5));
       await context.close();
