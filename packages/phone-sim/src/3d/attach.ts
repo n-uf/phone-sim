@@ -242,12 +242,16 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     /** What the frame's renderer wrote last; the computed value may still be the one before. */
     const told = (name: string, other: number): number => Number.parseFloat(frame.style.getPropertyValue(name)) || px(name, other);
     const edge = told("--phone-sim-bezel", x);
+    const own = frameStateOf(frame)?.preset;
     return {
       preset, quarter, fold, part, edge,
       /** The preset itself, where the light frame knows it: one of the page's own says what its body is like. */
-      own: frameStateOf(frame)?.preset,
-      /** What decides the page's shape. */
-      shape: [preset, quarter, part, ...["-viewport-fit", "-status", "-home"].map(said)].join(),
+      own,
+      /** What decides the page's shape. A preset of the page's own may keep its name and be another in what the page has of it. */
+      shape: [
+        preset, quarter, part, ...["-viewport-fit", "-status", "-home"].map(said),
+        JSON.stringify(own && [own.width, own.height, own.statusBarHeight, own.insetPadding, own.cutout, own.homeIndicator, own.body?.cover]),
+      ].join(),
       colours: [colour("--phone-sim-metal", "#3a3a3d"), colour("--phone-sim-back", "#222224"), colour("--phone-sim-ring", "#fff"), clamp01(px("--phone-sim-ring-cover", 0.3))] as const,
       scale: px("--phone-sim-scale", 1),
       /** The frame's box and the glass in it, without the border, as they are laid out now. */
