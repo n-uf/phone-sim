@@ -5,15 +5,19 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
 
 ## Unreleased
 
-- `./3d`: the option `torch` lights the flash on the phone's back, and `state.torch` says how bright it is. The frame fires
-  `phone-sim-tap` with the part of the body that was tapped: `"torch"`, `"camera"`, `"back"` or `"side"`. A press that is no
-  drag leaves the phone as it was, and `onFrame` is also called when the body goes.
-- New entry `./controls`, with its stylesheet `controls.css`: postures as small models, a grip on the ring, arcs for tilt and
-  fold, and a switch of two models.
-- Fixed in `./3d`: the `ring` of a state one still held threw once the phone had no ring any more.
+- `./3d`: the option `torch` lights the flash on the phone's back, `true` or as bright as a number from 0 to 1 says, and
+  `state.torch` says how bright it is. The frame fires `phone-sim-tap` with the part of the body that was tapped: `"torch"`,
+  `"camera"`, `"back"` or `"side"`, and `phone-sim-hover` with the one under the mouse, or `null`. A press that is no drag
+  leaves the phone as it was, and `onFrame` is also called when the body goes.
+- `./3d`: `weight: "light"` goes over to the light frame around the same page, and `"3d"` back.
+- `./3d`: the frame fires `phone-sim-shape` with the page's new width, height and safe area once they are in the layout.
+- `./3d`: `subscribe()` for more than one listener, and `state.turnable`.
+- `./3d` may weigh 20 KB, script and styles together, for all of this.
 
 ### Fixed
 
+- `./3d`: no thin dark lines along the page and the sheets of a phone that is taken apart, and a clean edge around the flash
+  and the sensor at every size and angle.
 - The open `iphone-duo` is 951 × 669 instead of 890 × 626, and half of it 475 × 669 instead of 445 × 626. Closed it stays
   466 × 678. The phone is as large as before; its body, corners and buttons are measured in the new points. In a foldable
   of your own with an odd width, a folded page now has whole pixels too: the odd one is the hinge's.

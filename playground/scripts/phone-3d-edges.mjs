@@ -240,6 +240,7 @@ export async function edges({ open, ok, near, turn, done }) {
       const away = await watch(() => phone.set({ weight: "light" }));
       const light = away.findIndex(({ weight }) => weight === "light");
       const fading = away.slice(light).filter(({ there, opacity }) => there && opacity > 0 && opacity < 1);
+      const heard = [told.filter((weight) => weight === "light").length, told.at(-1)];
       told.length = 0;
       await wait(300);
       const to = {
@@ -250,6 +251,7 @@ export async function edges({ open, ok, near, turn, done }) {
       };
 
       const again = await watch(() => phone.set({ weight: "3d" }));
+      heard.push(told.includes("3d"), told.at(-1));
       const body = again.findIndex(({ weight }) => weight === "3d");
       const rising = again.slice(0, body).filter(({ there }) => there);
       const from = {
@@ -286,11 +288,12 @@ export async function edges({ open, ok, near, turn, done }) {
       phone.turn("yaw", 90); // there is nothing to turn
       const hand = [before, (await watch(() => phone.set({ weight: "3d" }))).at(-1).yaw];
       end();
-      return { to, from, wishes, hand, page: { moved, lost, top: app.scrollTop, focus: document.activeElement === mark } };
+      return { to, from, heard, wishes, hand, page: { moved, lost, top: app.scrollTop, focus: document.activeElement === mark } };
     });
     ok("on the way to the light frame the phone faces the viewer first, and then the body fades", out.to.faced && out.to.fades, out.to);
     ok("in the light frame nothing runs, no picture is kept and the frame is itself", out.to.nothing && out.to.frame === "light,none,none", out.to);
     ok("on the way back the body fades in, and only then turns to its pose, with its torch", out.from.fades && turn(out.from.last.yaw) === 328 && out.from.last.torch === 1, out.from);
+    ok("a listener hears once that the body is gone, and that it is back", out.heard.join() === "1,light,true,3d", out.heard);
     ok("another wish on the way is followed at once", out.wishes.never && turn(out.wishes.yaw) === 328 && out.wishes.light, out.wishes);
     ok("turned by hand, it comes back to where the hand had it", near(turn(out.hand[1]), turn(out.hand[0]), 0.1), out.hand);
     ok("the page is never moved, scrolled or left", out.page.moved === 0 && out.page.lost === 0 && out.page.top > 100 && out.page.focus, out.page);
