@@ -7,6 +7,7 @@ import vue from "@astrojs/vue";
 import { defineConfig } from "astro/config";
 import { CODE_THEMES } from "./src/lib/code-theme.mjs";
 import { buildLastmod, draftUrls, lastmodSerialize } from "./src/lib/lastmod.mjs";
+import { partAddress } from "./src/lib/part-address.mjs";
 import { SITE } from "./src/lib/site.mjs";
 import { librarySizes } from "./src/lib/sizes.mjs";
 
@@ -32,7 +33,7 @@ export default defineConfig({
     shikiConfig: { themes: CODE_THEMES, defaultColor: false },
   },
   // the sizes the pages state are measured, never typed
-  vite: { plugins: [librarySizes()] },
+  vite: { plugins: [librarySizes(), partAddress()] },
   build: { inlineStylesheets: "always" },
   devToolbar: { enabled: false },
 });
