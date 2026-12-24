@@ -3,7 +3,7 @@ Put a page of your own site into the phone with an `<iframe>`, and people can us
 ## Connect the page
 
 ```html
-<phone-sim preset="iphone-18-pro">
+<phone-sim preset="iphone-18-pro" viewport-fit="cover">
   <iframe src="/" title="Our site on a phone"></iframe>
 </phone-sim>
 ```
@@ -19,6 +19,8 @@ const iframe = phone.querySelector("iframe");
 const bridge = connectPage(iframe, phone);
 ```
 
+With `viewport-fit="cover"` the page fills the whole screen, as it can on a phone. Without it, the frame keeps the page clear of the camera and the home bar, and leaves no space for the page to mind.
+
 This works for a page on the same origin as yours. A browser doesn't let you reach into a page on another origin: it still shows in the phone if its site allows that, but nothing is passed on.
 
 `bridge.page` is the page's window, or `null` while there's none. `bridge.destroy()` takes back everything it wrote.
@@ -29,7 +31,7 @@ The page's `<html>` gets these, and they change when the phone turns or folds:
 
 | On `<html>` | What it says |
 |---|---|
-| `--phone-sim-safe-top`, `-right`, `-bottom`, `-left` | the space that the camera, the corners and the home bar take |
+| `--phone-sim-safe-top`, `-right`, `-bottom`, `-left` | the space that the camera, the corners and the home bar take, with `viewport-fit="cover"` |
 | `--phone-sim-fold` | the angle of a phone that folds |
 | `data-phone-sim-orientation` | `portrait`, `landscape` or `landscape-secondary` |
 | `data-phone-sim-posture`, `data-phone-sim-hinge` | how a phone that folds is held |
@@ -79,7 +81,7 @@ connectPage(iframe, phone, {
 });
 ```
 
-A link with a `target` of its own does what it always does.
+A link with a `target` of its own does what it always does. The links to other sites on this site have `target="_blank"`, so in the phone above they open a new tab by themselves, and `onLeave` isn't called.
 
 ## When a page doesn't come
 
