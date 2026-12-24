@@ -61,6 +61,11 @@ body::before {
   overflow-x: clip;
 }
 
+/* The name in running text (src/lib/keep-name.mjs). */
+no-break {
+  white-space: nowrap;
+}
+
 /* In the phone the glass has no scrollbar, and a keyboard that covers the page leaves it room to scroll. */
 html[data-framed] {
   scrollbar-width: none;
