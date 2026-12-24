@@ -407,8 +407,8 @@ modelSwitch(document.querySelector("#drawn"), {
 | `tiltArc(host, phone3d, …)`, `foldArc(host, phone, phone3d, …)` | a fine arc with a bead; a click goes to the nearest long mark. The fold works in the light frame too |
 | `modelSwitch(host, …)` | two small models on a line of light. `light` and `3d` are drawn; an item with an `element` brings its own |
 
-- Each returns `{ set(options), destroy() }`. `set` changes what it is given, `phone` and `disabled` too. After you scaled
-  the phone, `ring.set({})` gives the ring's words their size again.
+- Each returns `{ set(options), destroy() }`. `set` changes what it is given, `phone` and `disabled` too. After you moved
+  or scaled the phone, `ring.set({})` puts the grip in its place again.
 - What can't be used now is dimmed in its place, `aria-disabled`, and keeps the focus.
 - The picker and the switch are radio groups with one tab stop, the ring and the arcs are sliders: arrow keys, Home and End.
 - With `data-phone-sim-control` in the markup a host has its size before any script. Everything follows its `font-size`.
