@@ -20,8 +20,9 @@
 #     draws in software. The part `load` stays out: it measures time.
 #   - `browser-3d-firefox`, and `browser-3d-<engine>-edges`, `-lines`, `-hands` and `-torch` (19m each): the 3D body's spec
 #     (playground/scripts/phone-3d-spec.mjs) in Chromium or Firefox, in parts that run side by side, because such a machine
-#     draws in software. `--body` has no set in Chromium: a picture of the turning phone takes it 480 ms there, so nothing
-#     comes to rest in time and a red would say nothing. It runs in Firefox here, and in Chromium where there is a graphics card.
+#     draws in software. `browser-3d-chromium-life` is what the other engines do with their edges. `--body` has no set in
+#     Chromium: a picture of the turning phone takes it 480 ms there, so nothing comes to rest in time and a red would say
+#     nothing. It runs in Firefox here, and in Chromium where there is a graphics card.
 #   - `touch-chromium` (18m), `touch-firefox` (19m): the finger against real touch, in one engine each.
 #   - `controls-chromium-1`, `controls-chromium-2` (18m), `controls-firefox` (17m): the browser spec of ./controls, and with
 #     `controls-faults-1`, `controls-faults-2` (18m) the faults it has to notice.
@@ -70,7 +71,7 @@ checks:
     - webkit-libs
     - install
     - get-webkit
-    - { name: webkit-3d-edges, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && VERBOSE=1 xvfb-run -a -s "-screen 0 2560x1440x24" node scripts/phone-3d-spec.mjs --engine webkit --edges'], timeout: 10m, proving: true }
+    - { name: webkit-3d-edges, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && VERBOSE=1 xvfb-run -a -s "-screen 0 2560x1440x24" node scripts/phone-3d-spec.mjs --engine webkit --edges --life'], timeout: 10m, proving: true }
   webkit-3d-lines:
     - webkit-libs
     - install
@@ -235,6 +236,10 @@ checks:
     - install
     - { name: build, run: [pnpm, build], timeout: 2m, proving: true }
     - { name: 3d-chromium-edges, run: [sh, -c, "cd playground && VERBOSE=1 node scripts/phone-3d-spec.mjs --edges"], timeout: 14m, proving: true }
+  browser-3d-chromium-life:
+    - install
+    - build
+    - { name: 3d-chromium-life, run: [sh, -c, "cd playground && VERBOSE=1 node scripts/phone-3d-spec.mjs --life"], timeout: 14m, proving: true }
   browser-3d-chromium-lines:
     - install
     - build
@@ -259,7 +264,7 @@ checks:
     - install
     - build
     - get-firefox
-    - { name: 3d-firefox-edges, run: [sh, -c, 'cd playground && VERBOSE=1 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" xvfb-run -a -s "-screen 0 2560x1440x24" node scripts/phone-3d-spec.mjs --engine firefox --edges'], timeout: 12m, proving: true }
+    - { name: 3d-firefox-edges, run: [sh, -c, 'cd playground && VERBOSE=1 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" xvfb-run -a -s "-screen 0 2560x1440x24" node scripts/phone-3d-spec.mjs --engine firefox --edges --life'], timeout: 12m, proving: true }
   browser-3d-firefox-lines:
     - install
     - build
