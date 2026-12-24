@@ -1230,7 +1230,18 @@ for (const engine of list("ENGINES", "chromium")) {
   /** The phone is there, with its body where it has one, and nothing moves any more. */
   const there = async (page, solid) => {
     await page.waitForSelector(".dp[data-ready]");
-    if (solid) await page.waitForFunction(() => [...document.querySelectorAll(".dp [data-phone-sim]")].find((e) => e.closest("[hidden]") === null).dataset.phoneSimWeight === "3d", undefined, { timeout: 20000 });
+    if (!solid) return;
+    await page.waitForFunction(() => [...document.querySelectorAll(".dp [data-phone-sim]")].find((e) => e.closest("[hidden]") === null).dataset.phoneSimWeight === "3d", undefined, { timeout: 20000 }).catch(async () => {
+      // Which of them it is: no WebGL2 here, a browser that tells the page of nothing while it calls it hidden, or a fault of ours.
+      const why = await page.evaluate(async () => {
+        const told = (ask) => Promise.race([new Promise((next) => ask(() => next(true))), new Promise((next) => setTimeout(next, 5000, false))]);
+        const [pictures, sight, idle] = await Promise.all([told((next) => requestAnimationFrame(next)), told((next) => new IntersectionObserver(next).observe(document.body)), told((next) => (window.requestIdleCallback ?? setTimeout)(next))]);
+        const data = { ...document.querySelector(".dp").dataset };
+        const parts = performance.getEntriesByType("resource").map((e) => e.name.split("/").at(-1)).filter((name) => /^phone-3d\./.test(name));
+        return { path: location.pathname, hidden: document.hidden, loaded: document.readyState, webgl2: document.createElement("canvas").getContext("webgl2") !== null, pictures, sight, idle, parts, data };
+      });
+      throw new Error(`no 3D body: ${JSON.stringify(why)}`);
+    });
   };
   /** Adds up in `shifts` what the browser says jumped while the page loaded. */
   const countShifts = (page) =>
