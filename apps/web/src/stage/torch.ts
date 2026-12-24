@@ -1,12 +1,9 @@
 // The torch on the phone's back: a tap on the flash lights it, the pointer over it makes it blink softly three times, and its
-// light falls on the wall behind the phone. The library draws the torch and says what was tapped; what a tap does, and the
-// light on this room's wall, are the page's, and all of it is in this file.
-//
-// Two things wait for the library: `phone-sim-hover` will say what is under the pointer, which the hand over the torch tells
-// until then, and `torch` will take a brightness, so that a blink need not be cut off half way.
+// light falls on the wall behind the phone. The library draws the torch and says what was tapped and what is under the mouse;
+// what that does, and the light on this room's wall, are the page's, and all of it is in this file.
 import type { DevicePresetId } from "@n-uf/phone-sim";
 import { still } from "./page";
-import type { WeightedPhone } from "./parts";
+import type { Phone3D } from "./parts";
 import { addStyle } from "./style";
 import css from "./torch.css?inline";
 
@@ -20,18 +17,17 @@ const AT: Partial<Record<DevicePresetId, readonly [number, number]>> = { "iphone
 const [BACK, WALL, UNIT] = [27, 420, 0.873];
 
 /** `place` holds the frame; the pool of light lies behind everything in it. Give what this returns the phone, once it is there. */
-export function createTorch(frame: HTMLElement, place: HTMLElement): (phone: WeightedPhone) => void {
+export function createTorch(frame: HTMLElement, place: HTMLElement): (phone: Phone3D) => void {
   addStyle(css);
   const pool = document.createElement("i");
   pool.className = "pool";
   pool.ariaHidden = "true";
   place.prepend(pool);
 
-  let phone: WeightedPhone | null = null;
+  let phone: Phone3D | null = null;
   let lit = false;
   let blinks = 0;
   let rising = false;
-  let over = false;
   /** Not within the phone's own drawing, which is what tells how bright it is. */
   const shine = (on: boolean): void => queueMicrotask(() => phone?.set({ torch: on }));
 
@@ -42,7 +38,7 @@ export function createTorch(frame: HTMLElement, place: HTMLElement): (phone: Wei
     shine(lit);
   });
 
-  const blink = ({ torch, weight }: WeightedPhone["state"]): void => {
+  const blink = ({ torch, weight }: Phone3D["state"]): void => {
     if (blinks === 0) return;
     if (weight === "light") {
       // The body went in the middle of it, and comes back as it was before.
@@ -57,20 +53,16 @@ export function createTorch(frame: HTMLElement, place: HTMLElement): (phone: Wei
       if (rising) shine(true);
     }
   };
-  // Once for every time the pointer comes to it.
-  place.addEventListener("pointermove", (event) => {
-    const on = event.target instanceof HTMLElement && event.target.style.cursor === "pointer";
-    if (on === over) return;
-    over = on;
-    if (!on || lit || blinks > 0 || still.matches || event.pointerType !== "mouse") return;
+  // Once for every time the mouse comes to it.
+  frame.addEventListener("phone-sim-hover", ({ detail }) => {
+    if (detail.part !== "torch" || lit || blinks > 0 || still.matches) return;
     blinks = 3;
     rising = true;
     shine(true);
   });
-  place.addEventListener("pointerleave", () => (over = false));
 
   /** The pool its beam throws on the wall: where the beam meets it, drawn out the more it comes in at a slant. */
-  const glow = ({ yaw, pitch, fold, torch }: WeightedPhone["state"]): void => {
+  const glow = ({ yaw, pitch, fold, torch }: Phone3D["state"]): void => {
     const preset = frame.getAttribute("preset") as DevicePresetId;
     const at = AT[preset];
     let light = 0;

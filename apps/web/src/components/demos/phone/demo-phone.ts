@@ -8,7 +8,7 @@ import { STAGE } from "../../../lib/home.mjs";
 import { BODY_COMES } from "../../../lib/marks.mjs";
 import { fade } from "../../../stage/fade";
 import { model, PHONE_IDS, phoneTabs } from "../../../stage/models";
-import { loadPhone3D, modelSwitch, ringGrip, type WeightedPhone } from "../../../stage/parts";
+import { loadPhone3D, modelSwitch, ringGrip, type Phone3D } from "../../../stage/parts";
 import { ROOM, type Demo, type DemoOptions, type Shown } from "./boot";
 import { standAs, turning } from "./stand";
 import { untilLight } from "./until";
@@ -43,7 +43,7 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
   /** This browser draws no body, or its file didn't come: the light frame stays, which is a whole phone too. */
   let flat = false;
   let part: Awaited<ReturnType<typeof loadPhone3D>> | null = null;
-  let phone: WeightedPhone | null = null;
+  let phone: Phone3D | null = null;
   let ring: ReturnType<typeof ringGrip> | null = null;
   /** Whether it is on its way to another angle. */
   let turns = (): boolean => false;

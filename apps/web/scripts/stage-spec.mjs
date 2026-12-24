@@ -297,7 +297,7 @@ for (const engine of list("ENGINES", "chromium")) {
     await page.keyboard.type("z");
     await pause(60);
     say("the real keyboard goes on typing too", (await typing()).value.endsWith("z"), await typing());
-    await key("done").click();
+    await key("enter").click();
     await pause(900);
     const shut = await typing();
     say("done closes it, and the page comes back down", !shut.open && !shut.focused && shut.y === untyped.y && shut.room === "", shut);

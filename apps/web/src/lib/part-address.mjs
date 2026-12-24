@@ -3,7 +3,7 @@
 import { fileURLToPath } from "node:url";
 
 const ID = "virtual:phone-3d-address";
-const PART = fileURLToPath(new URL("../stage/parts/phone-3d.ts", import.meta.url));
+const PART = fileURLToPath(new URL("../stage/phone-3d.ts", import.meta.url));
 
 /** @returns {import("vite").Plugin} */
 export function partAddress() {
@@ -16,7 +16,7 @@ export function partAddress() {
     resolveId: (id) => (id === ID ? `\0${ID}` : undefined),
     load(id) {
       if (id !== `\0${ID}`) return undefined;
-      if (serves) return `export default new URL("/src/stage/parts/phone-3d.ts", import.meta.url).href;`;
+      if (serves) return `export default new URL("/src/stage/phone-3d.ts", import.meta.url).href;`;
       const file = this.emitFile({ type: "chunk", id: PART, name: "phone-3d" });
       return `export default import.meta.ROLLUP_FILE_URL_${file};`;
     },
