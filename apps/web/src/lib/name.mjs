@@ -5,7 +5,7 @@
 import { NAME } from "./site.mjs";
 
 /** The name alone: no address, no file, and not the package's `@n-uf/phone-sim`. */
-const ALONE = /(?<![\w@/.=#-])(phone-sim)(?![\w/&=-]|\.\w)/;
+const ALONE = /(?<![\w@/.=?#-])(phone-sim)(?![\w/&=-]|\.\w)/;
 
 /** A text cut into the name, each time it stands alone, and what is between. @param {string} text @returns {string[]} */
 export const nameParts = (text) => text.split(ALONE).filter((part) => part !== "");
