@@ -15,7 +15,7 @@
 #   - `webkit-<part>` (19m each): one part of the library in WebKit. Request them with `settings: "base"`: WebKit needs a root
 #     step, and nuf honours one only from the base branch's file. The scripts are those of the commit that is checked, so a
 #     set can name a part that only a branch has yet.
-#   - `site-<engine>-<parts>` (18m; Firefox 19m): the built site in a real browser (apps/web/scripts/stage-spec.mjs), a
+#   - `site-<engine>-<parts>` (18m; Firefox and WebKit 19m; WebKit with `settings: "base"` too): the built site in a real browser (apps/web/scripts/stage-spec.mjs), a
 #     few of its parts each, so that they run side by side. PACE stretches every wait of the check, because such a machine
 #     draws in software. The part `load` stays out: it measures time.
 version: 1
@@ -98,6 +98,26 @@ checks:
     - get-webkit
     - { name: webkit-keyboard, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && VERBOSE=1 xvfb-run -a -s "-screen 0 1280x1024x24" node scripts/keyboard-spec.mjs --engine webkit'], timeout: 10m, proving: true }
 
+  # The site in WebKit, in the same parts as below.
+  site-webkit-home:
+    - webkit-libs
+    - install
+    - web-build
+    - get-webkit
+    - { name: site-webkit-home, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=webkit PARTS=home xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 7m, proving: true }
+  site-webkit-routes:
+    - webkit-libs
+    - install
+    - web-build
+    - get-webkit
+    - { name: site-webkit-routes, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=webkit PARTS=routes xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 7m, proving: true }
+  site-webkit-demos:
+    - webkit-libs
+    - install
+    - web-build
+    - get-webkit
+    - { name: site-webkit-demos, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=webkit PARTS=demos xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 7m, proving: true }
+
   site-chromium-home:
     - install
     - web-build
@@ -114,6 +134,10 @@ checks:
     - install
     - web-build
     - { name: site-chromium-slow, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=slow node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-demos:
+    - install
+    - web-build
+    - { name: site-chromium-demos, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=demos node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
   site-chromium-feel:
     - install
     - web-build
@@ -153,6 +177,11 @@ checks:
     - web-build
     - get-firefox
     - { name: site-firefox-slow, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=slow xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-demos:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-demos, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=demos xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
   site-firefox-feel:
     - install
     - web-build
