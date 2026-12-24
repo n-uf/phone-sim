@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attachMouseSwipe } from "../src/dom.js";
 import { linkFrame } from "../src/internal/registry.js";
 import { attachFinger, type Finger } from "../src/touch.js";
-import { click, key, pointer, spyListeners, type PointerInit, type Win } from "./helpers/pointer.js";
+import { blurWindow, click, key, pointer, spyListeners, type PointerInit, type Win } from "./helpers/pointer.js";
 
 const win = window as unknown as Win;
 let surface: HTMLElement;
@@ -182,6 +182,80 @@ describe("attachFinger", () => {
     across();
     expect(calls).toEqual(["start", "end"]);
     detach();
+  });
+
+  it.each([
+    ["Escape", true],
+    ["Escape", false],
+    ["the way out of the window", true],
+    ["the way out of the window", false],
+  ])("cancels the page's touch at the moment %s gives the swipe up, not at the release (finger first: %s)", async (how, fingerFirst) => {
+    const calls: string[] = [];
+    const attachSwipe = (): (() => void) => attachMouseSwipe(surface, { sink: { onStart: () => calls.push("start"), onEnd: () => calls.push("end"), onCancel: (e) => calls.push(e.reason) } });
+    let detach = fingerFirst ? (): void => {} : attachSwipe();
+    finger = attachFinger(surface, { spot: false });
+    if (fingerFirst) detach = attachSwipe();
+    real("pointerdown", { x: 100, y: 10, t: 0 });
+    real("pointermove", { x: 40, y: 12, t: 16 });
+    // Escape is held down: its release comes after the button's, or never.
+    if (how === "Escape") key(button, "Escape", 20);
+    else real("pointermove", { x: -5, y: 12, t: 20 });
+    await Promise.resolve();
+    expect(calls).toEqual(["start", how === "Escape" ? "escape" : "leave-viewport"]);
+    expect(heard.slice(-2)).toEqual(["pointercancel touch", "touchcancel"]);
+    expect(finger.pressed).toBe(true);
+    real("pointerup", { x: 40, y: 12, t: 32 });
+    expect(heard.filter((type) => /touchend|pointerup/.test(type))).toEqual([]);
+    expect(finger.pressed).toBe(false);
+    expect(document.documentElement.hasAttribute("data-phone-sim-swiping")).toBe(false);
+    vi.advanceTimersByTime(1);
+    // And the next swipe is whole again, for both.
+    heard.length = calls.length = 0;
+    real("pointerdown", { x: 100, y: 10, t: 500 });
+    real("pointermove", { x: 40, y: 12, t: 516 });
+    await Promise.resolve();
+    real("pointerup", { x: 40, y: 12, t: 532 });
+    expect([calls, heard.at(-1)]).toEqual([["start", "end"], "touchend"]);
+    detach();
+  });
+
+  it.each([true, false])("lets go of everything when the window is left with a second button still down (the first let go of before: %s)", (first) => {
+    finger = attachFinger(surface, { spot: false });
+    real("pointerdown", { x: 10, y: 10, t: 0 });
+    real("pointermove", { x: 10, y: 10, t: 10, button: 2, buttons: 3 });
+    if (first) real("pointermove", { x: 10, y: 10, t: 20, button: 0, buttons: 2 });
+    vi.advanceTimersByTime(1);
+    expect(spy.active().length).toBeGreaterThan(0);
+    const focused = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    // The page's own window: here it is another object than the global one.
+    blurWindow(document.defaultView as unknown as Win, 30);
+    vi.advanceTimersByTime(5);
+    focused.mockRestore();
+    expect([finger.pressed, spy.active().length, vi.getTimerCount()]).toEqual([false, 0, 0]);
+    expect(real("pointerdown", { x: 1, y: 1, t: 100 }, document.body).defaultPrevented).toBe(false);
+  });
+
+  it("lets the first event through that says a second button's release was lost", () => {
+    finger = attachFinger(surface, { spot: false });
+    const beside: string[] = [];
+    for (const type of ["pointermove", "pointerdown", "mousedown"]) document.body.addEventListener(type, () => beside.push(type));
+    const lost = (): void => {
+      real("pointerdown", { x: 10, y: 10, t: 0 });
+      real("pointermove", { x: 10, y: 10, t: 10, button: 2, buttons: 3 });
+      real("pointermove", { x: 10, y: 10, t: 20, button: 0, buttons: 2 });
+      vi.advanceTimersByTime(1);
+      beside.length = 0;
+    };
+    lost();
+    real("pointermove", { x: 300, y: 300, t: 900, buttons: 0 }, document.body);
+    expect(beside).toEqual(["pointermove"]);
+    lost();
+    real("pointerdown", { x: 300, y: 300, t: 900 }, document.body);
+    const down = new win.MouseEvent("mousedown", { bubbles: true, cancelable: true, composed: true, button: 0, buttons: 1 });
+    Object.defineProperty(down, "isTrusted", { value: true });
+    document.body.dispatchEvent(down);
+    expect([beside, down.defaultPrevented]).toEqual([["pointerdown", "mousedown"], false]);
+    expect(spy.active()).toHaveLength(0);
   });
 
   it("gives a press up when another button goes down, and keeps that button and its menu from the page", () => {

@@ -308,6 +308,19 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
       await d.clear();
       await d.tap(await d.at("#swipe"));
       check(`swipe${query}: a tap on it is a tap`, types(await d.heard()).includes("click(touch)"), types(await d.heard()));
+      // Escape in a swipe, held down until after the button is up: the page's touch is given up with the swipe, there and then.
+      await swipes();
+      const s = await d.at("#swipe");
+      await d.clear();
+      await d.down(s);
+      for (const x of [-20, -60]) await d.move([s[0] + x, s[1]]);
+      await d.page.keyboard.down("Escape");
+      const given = types(await d.heard());
+      await d.up();
+      await wait(40);
+      await d.page.keyboard.up("Escape");
+      const whole = types(await d.heard());
+      check(`swipe${query}: Escape gives up the swipe and the page's touch together`, JSON.stringify(await swipes()) === '["start","cancel escape"]' && given.at(-1) === "touchcancel" && !whole.includes("touchend") && !whole.some((t) => t.startsWith("click")), { given: given.slice(-3), whole: whole.slice(-4) });
       // Escape before the swipe has decided: the finger gives the press up, and the swipe drops it too.
       for (const wander of [0, 4]) {
         await swipes();
@@ -707,6 +720,38 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
       });
     }
   }
+
+  await scene("list", "&at=chord-lost&spy", async (d) => {
+    // The first button is up, the second still down when the window is left: its release never comes here.
+    await d.page.addInitScript(SPY);
+    await d.page.reload();
+    await d.page.waitForFunction(() => window.touchLab?.ready === true);
+    const listeners = () => d.page.evaluate(() => window.windowListeners());
+    const p = await d.at("#list");
+    const before = await listeners();
+    await d.down(p);
+    await d.page.mouse.down({ button: "right" });
+    await d.up();
+    await wait(40);
+    const during = await listeners();
+    await d.page.evaluate(() => {
+      document.hasFocus = () => false;
+      window.dispatchEvent(new Event("blur"));
+    });
+    await wait(60);
+    check("a second button still down when the window is left keeps no listener", during > before && (await listeners()) === before, { before, during, now: await listeners() });
+    await d.page.evaluate(() => {
+      delete document.hasFocus;
+      window.outside = [];
+      for (const type of ["mousedown", "mouseup", "click"]) document.querySelector("#intro").addEventListener(type, () => window.outside.push(type));
+    });
+    await d.page.mouse.up({ button: "right" });
+    await d.tap(await d.at("#intro", 0.1));
+    check("and the page beside the phone has its mouse", (await d.page.evaluate(() => window.outside.join())) === "mousedown,mouseup,click", await d.page.evaluate(() => window.outside));
+    await d.clear();
+    await d.tap(p);
+    check("and the next tap clicks", clicks(await d.heard()) === 1, types(await d.heard()));
+  });
 
   if (engine === "chromium") {
     await scene(
