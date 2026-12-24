@@ -89,9 +89,11 @@ export function createStage(switches: Switches): Stage {
     frame.setAttribute("fold", String(posture?.fold ?? 180));
   };
   const mark = (id: Held): void => picker.set({ value: id === "back" ? null : id });
-  const pose = (id: Held): void => {
-    hold = shown(like(id));
-    put(hold);
+  /** `asIs`: a phone that is held so already keeps the angle it was folded to by hand, which isn't quite the posture's. */
+  const pose = (id: Held, asIs = false): void => {
+    const next = shown(like(id));
+    if (!asIs || next !== hold) put(next);
+    hold = next;
     const posture = postures().find((one) => one.id === hold);
     if (weight === "3d") phone?.set({ pose: posture?.pose ?? "back", exploded: posture?.exploded ?? false, turnable: hold !== "front" });
     mark(hold);
@@ -125,17 +127,23 @@ export function createStage(switches: Switches): Stage {
     picker.set({ items: items() });
     if (phone !== null) phone.set({ weight: next });
     else if (next === "3d") void bring3D();
-    pose(next === "light" ? hold : before === "front" && hold === "front" ? usual() : before);
+    pose(next === "light" ? hold : before === "front" && hold === "front" ? usual() : before, true);
     remember();
   };
+  /** How often the body was asked for: only the last time counts, whichever comes first. */
+  let asked = 0;
   const bring3D = async (): Promise<void> => {
+    const mine = ++asked;
     const part = await loadPhone3D().catch(() => null);
-    if (weight !== "3d" || phone !== null) return;
+    if (mine !== asked || weight !== "3d" || phone !== null) return;
     if (part === null) {
+      // Somebody only passed over the switch of a reading page: it is asked for again with the Mobile view.
+      if (!isHome && want === 0) return;
       say(STAGE.flat);
       draw("light"); // its switch is there for another try
       return;
     }
+    unsay(STAGE.flat);
     phone = part.attachPhone3D(frame, { pose: "front", turnable: false, ring: true, second: pages, mark: text });
     if (phone.state.webgl === "none") {
       phone.destroy();
@@ -149,7 +157,7 @@ export function createStage(switches: Switches): Stage {
     lightFrom(phone);
     for (const control of [tilt, fold, ring]) control.set({ phone });
     // On the way it stays as it is; it is held as it should be once it is there.
-    if (at === want) pose(want === 1 ? handy() : hold);
+    if (at === want) pose(want === 1 ? handy() : hold, true);
   };
 
   const notice = document.createElement("p");
@@ -162,10 +170,14 @@ export function createStage(switches: Switches): Stage {
     clearTimeout(noticed);
     notice.textContent = words;
     notice.dataset.on = "";
-    noticed = window.setTimeout(() => {
-      notice.removeAttribute("data-on");
-      noticed = window.setTimeout(() => (notice.textContent = ""), 400); // once it has faded
-    }, 7000);
+    noticed = window.setTimeout(unsay, 7000, words);
+  };
+  /** Takes a word away: its time is over, or it isn't true any more. */
+  const unsay = (words: string): void => {
+    if (notice.textContent !== words) return;
+    clearTimeout(noticed);
+    notice.removeAttribute("data-on");
+    noticed = window.setTimeout(() => (notice.textContent = ""), 400); // once it has faded
   };
 
   /* ---------- the page in it ---------- */
@@ -256,6 +268,7 @@ export function createStage(switches: Switches): Stage {
           setTimeout(lost, 0);
           return undefined;
         }
+        unsay(STAGE.lost);
         const finger = attachFinger(win);
         const quiet = keys.watch(win);
         win.addEventListener("hashchange", () => want === 1 && remember());
@@ -588,6 +601,7 @@ export function createStage(switches: Switches): Stage {
     site.inert = want === 1;
     if (weight === "3d") phone?.set({ pose: "front", turnable: false, exploded: false });
     if (want === 1) {
+      if (weight === "3d" && phone === null) void bring3D(); // it may have failed while nobody saw the phone
       hold = shown(handy());
       put(hold);
       mark(hold);
