@@ -542,6 +542,47 @@ export async function life({ open, ok, turn, done }) {
     await done(page);
   }
 
+  { // a mark that can't be drawn: a picture of another origin, without its leave
+    const page = await visit("clean&hold=back&ring=no", { reducedMotion: "reduce" });
+    await page.route("https://elsewhere.example/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20"/></svg>` }));
+    const out = await page.evaluate(async () => {
+      const { phone } = window.phone3d;
+      const { wait, pixels, canvas, differ } = window.edge;
+      const root = document.getElementById("phone");
+      const errors = [];
+      window.reportError = (error) => errors.push(error.name);
+      const mark = new Image();
+      mark.src = "https://elsewhere.example/mark.svg";
+      await new Promise((next) => (mark.onload = mark.onerror = next));
+      const picture = async (one) => {
+        phone.set({ mark: one });
+        await wait(150);
+        return pixels(canvas(root));
+      };
+      const [none, words] = [await picture(null), await picture("words")];
+      phone.set({ weight: "light" });
+      let heard = 0;
+      phone.subscribe(() => (heard += 1));
+      // It is given while there is no body, and is met in the middle of the change that brings one.
+      let threw = "";
+      try {
+        phone.set({ mark, weight: "3d" });
+      } catch (error) {
+        threw = error.name;
+      }
+      await wait(200);
+      const [after, first] = [pixels(canvas(root)), heard];
+      phone.set({ pose: "front" });
+      await wait(200);
+      const more = heard > first;
+      phone.set({ pose: "back" });
+      const again = await picture("words");
+      return { threw, weight: [phone.state.weight, root.dataset.phoneSimWeight].join(), none: differ(none, after) < 0.001, first: first > 0, more, again: differ(words, again) < 0.001 && differ(none, words) > 0.001, errors: errors.join() };
+    });
+    ok("a mark that can't be drawn is left out and told, and the phone goes on, also with another mark", JSON.stringify(out) === JSON.stringify({ threw: "", weight: "3d,3d", none: true, first: true, more: true, again: true, errors: "SecurityError" }), out);
+    await done(page);
+  }
+
   { // the fade in: where, over what, and whether the body is a handle by then
     const page = await visit("clean&light");
     const out = await page.evaluate(async () => {
