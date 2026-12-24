@@ -28,6 +28,10 @@ export function letLayout(frame: HTMLElement): void {
   for (let i = 0; i < 4; i++) for (const change of held(frame)) change.finish();
 }
 
+/** Resolves when an element's own transitions are over or taken back. The rim's doesn't count: it comes and goes with the body. */
+export const ended = (el: HTMLElement): Promise<unknown> =>
+  Promise.allSettled(el.getAnimations().map((one) => one instanceof CSSTransition && one.transitionProperty !== "outline-width" && one.finished));
+
 /** An empty copy of an element, with what the stylesheets and the 3D body need of its attributes. */
 export function copyOf(el: HTMLElement, name: string): HTMLElement {
   const copy = make("div", name);

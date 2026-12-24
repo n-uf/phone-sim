@@ -188,6 +188,24 @@
 [data-phone-sim-3d="over"] {
   z-index: 2;
 }
+/*
+ * Between the light frame and the body the phone faces the viewer, where both look alike: the body fades in and out over
+ * the light frame, which then stands between the two points as it does in 3D.
+ */
+:is([data-phone-sim-3d="under"], [data-phone-sim-3d="over"]) {
+  transition: opacity 220ms;
+}
+[data-phone-sim-away] {
+  opacity: 0;
+}
+[data-phone-sim="active"]:has(+ [data-phone-sim-3d="under"]:not([hidden])) {
+  z-index: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is([data-phone-sim-3d="under"], [data-phone-sim-3d="over"]) {
+    transition: none;
+  }
+}
 :is([data-phone-sim-3d="body"], [data-phone-sim-3d="shadow"], [data-phone-sim-3d="grip"]) {
   position: absolute;
   left: var(--phone-sim-3d-left);
@@ -216,6 +234,9 @@
 }
 [data-phone-sim-3d="grip"][tabindex="0"]:active {
   cursor: grabbing;
+}
+[data-phone-sim-away] > [data-phone-sim-3d="grip"] {
+  pointer-events: none;
 }
 
 /* Taken apart: the page, over it a copy of the frame's chrome, and a sheet of glass. The body lies under them all. */
