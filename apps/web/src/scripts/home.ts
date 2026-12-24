@@ -87,7 +87,7 @@ if (framed) {
   const play = (on: boolean): void => {
     if ((root.dataset.play !== undefined) === on) return;
     root.toggleAttribute("data-play", on);
-    if (on) instantly(0);
+    here.lookAt({ id: "", part: 0 }); // the top of either
   };
   here.play = play;
   here.wordsAt = (id) => {
