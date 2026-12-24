@@ -53,6 +53,7 @@
 
 .dp [data-phone-sim] {
   --phone-sim-ring: var(--site-ring);
+  --phone-sim-ring-cover: var(--site-ring-cover);
 }
 
 .dp-side {
