@@ -705,6 +705,10 @@ for (const engine of list("ENGINES", "chromium")) {
       await pause(time);
       const state = await page.evaluate(() => [document.documentElement.dataset.view, document.documentElement.dataset.moving === undefined, document.querySelector("#site").inert, getComputedStyle(document.querySelector("#site")).visibility, document.querySelector('[role="status"].notice')?.dataset.on !== undefined && document.querySelector(".notice").textContent.length > 10].join());
       say(`a page that ${name}: one is back on the Desktop, and a word says why`, state === "desktop,true,false,visible,true", state);
+      await page.setViewportSize({ width: 700, height: 800 });
+      const loose = await page.evaluate(() => document.querySelector(".notice").getClientRects().length);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      say(`a page that ${name}: the word is not left over in a small window`, loose === 0, loose);
       const timed = () => page.evaluate(() => window.timed);
       const from = await timed();
       await pause(1000);
@@ -713,6 +717,9 @@ for (const engine of list("ENGINES", "chromium")) {
       await go("mobile", false);
       const again = await at("mobile").then(() => page.waitForSelector("#phone iframe[data-here]", { state: "attached", timeout: 8000 })).then(async () => { await pause(600); return seen(); }).catch((error) => error.message.split("\n")[0]);
       say(`a page that ${name}: the next wish tries again`, again.view === "mobile" && again.path === "/", again);
+      await pause(4000);
+      const word = await page.evaluate(() => document.querySelector(".notice").textContent);
+      say(`a page that ${name}: the word goes when it has faded`, word === "", word);
       await context.close();
     }
 
@@ -760,18 +767,26 @@ for (const engine of list("ENGINES", "chromium")) {
       await go("mobile");
       await page.evaluate(() => { document.querySelector("#phone iframe").contentWindow.location.assign("/examples/media-demo/"); });
       await path("/examples/media-demo/");
-      await go("desktop");
-      await pause(800);
-      say("over a page that is none of the site's: the page to play with", (await plays(page)) === RIGHT, await plays(page));
+      const example = await page.evaluate(() => [location.pathname, document.title].join());
+      say("an example in the phone has its own address and title too", example === "/examples/media-demo/,Responsive demo page", example);
+      await go("desktop", false);
+      await page.waitForFunction(() => location.pathname === "/examples/media-demo/" && document.querySelector("#phone") === null, undefined, { timeout: 8000 }).catch(() => {});
+      await pause(400);
+      say("and Desktop leads to it", (await page.evaluate(() => location.pathname + (document.querySelector("#phone") === null))) === "/examples/media-demo/true", await page.evaluate(() => location.pathname));
+      await page.goBack();
+      await pause(2500);
+      say("back from there: the page to play with, and the switch on Desktop", (await plays(page)) === RIGHT && (await page.locator("#view [aria-checked=true]").textContent()) === "Desktop", await plays(page));
 
+      await page.goto(SITE);
+      await ready();
       await go("mobile");
       await inner.locator(".site-nav a").first().click();
       await path("/docs/");
-      await page.goBack();
+      await page.evaluate(() => history.back());
       await path("/");
       await go("desktop");
-      await page.goForward();
-      await pause(2200);
+      await page.evaluate(() => history.forward());
+      await pause(2500);
       say("over Back, Desktop, Forward: the page to play with", (await plays(page)) === RIGHT, await plays(page));
 
       await page.goto(SITE);
@@ -1093,7 +1108,7 @@ for (const engine of list("ENGINES", "chromium")) {
           window.tasks = [];
           window.shifts = 0;
           new PerformanceObserver((l) => l.getEntries().forEach((e) => window.tasks.push([Math.round(e.startTime), Math.round(e.duration)]))).observe({ type: "longtask", buffered: true });
-          new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.shifts += e.value; })).observe({ type: "layout-shift", buffered: true });
+          new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) { window.shifts += e.value; (window.movers ??= []).push(...e.sources.map((s) => `${Math.round(e.startTime)} ms ${s.node?.nodeName}#${s.node?.id ?? ""}.${s.node?.className ?? ""}`)); } })).observe({ type: "layout-shift", buffered: true });
         }));
       await page.goto(SITE + path);
       await pause(5000);
@@ -1107,7 +1122,7 @@ for (const engine of list("ENGINES", "chromium")) {
       console.log(`load ${name}: first paint ${load.paint} ms; page ${load.html} B; asked for before it ${load.before.length} (${sum(load.before)} B), after it ${load.after.length} (${sum(load.after)} B); long tasks ${JSON.stringify(load.tasks)}; layout shift ${load.shift}`);
       for (const [when, rows] of [["before", load.before], ["after", load.after]]) for (const r of rows) console.log(`     ${when} ${String(r.start).padStart(5)} ms ${String(r.bytes).padStart(6)} B ${r.name}`);
       say(`${name}: nothing of the stage is asked for before the first paint`, !load.before.some((r) => /\/(stage|switches|phone-3d|register)\./.test(r.name)), load.before);
-      say(`${name}: nothing jumps while it loads`, load.shift < 0.01, load.shift);
+      say(`${name}: nothing jumps while it loads`, load.shift < 0.01, [load.shift, await page.evaluate(() => window.movers)]);
       await context.close();
     }
   }
