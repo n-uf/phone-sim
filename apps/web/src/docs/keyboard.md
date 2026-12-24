@@ -61,7 +61,7 @@ The same height is in `--phone-sim-keyboard-height`, on the frame or on the `<ht
 }
 ```
 
-Room you make this way counts first: the page then moves up only as far as the field is still covered, and with `push: "none"` it doesn't move at all.
+The frame counts that room first. It moves the page up only if the field is still covered, and only as far as it has to.
 
 ## What your page hears
 
