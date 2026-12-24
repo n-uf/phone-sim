@@ -152,22 +152,84 @@ describe("attachFinger", () => {
       expect(own.defaultPrevented).toBe(true);
     });
 
-    it("sends no click where the element of the `mousedown` is gone by the `mouseup`, and one to what holds both where it is not", () => {
-      expect(tap("replaced", "mousedown").log).toEqual(["old mouseover", "old mousedown", "new mouseover", "new mouseup"]);
-      finger?.destroy();
-      document.body.innerHTML = `<div id="surface"><button type="button">Press</button><input id="field"></div>`;
-      surface = document.querySelector("#surface")!;
-      button = document.querySelector("button")!;
-      expect(tap("covered", "mousedown").log).toEqual(["old mouseover", "old mousedown", "old focus", "new mouseover", "new mouseup", "surface mouseover", "surface click"]);
+    it("asks once: what comes at the `mousedown` gets nothing of this tap", () => {
+      expect(tap("covered", "mousedown").log).toEqual(["old mouseover", "old mousedown", "old focus", "old mouseup", "old click"]);
     });
 
-    it("looks again after the `mousemove`, and clicks one that the `mouseup` has taken out", () => {
-      expect(tap("replaced", "mouseup").log).toEqual(["old mouseover", "old mousedown", "old focus", "old mouseup", "old click"]);
-      finger?.destroy();
-      document.body.innerHTML = `<div id="surface"><button type="button">Press</button><input id="field"></div>`;
-      surface = document.querySelector("#surface")!;
-      button = document.querySelector("button")!;
-      expect(tap("covered", "mousemove").log).toEqual(["old mouseover", "new mouseover", "new mousedown", "new focus", "new mouseup", "new click"]);
+    it.each(["beside the target", "a page of its own", "nothing", "the target gone"])("taps nothing where none of the target's is there any more: %s", (what) => {
+      const log: string[] = [];
+      const beside = document.createElement("button");
+      // Not a real one: happy-dom would try to load it.
+      const page = Object.defineProperty(document.createElement("div"), "localName", { value: "iframe" });
+      document.body.append(beside);
+      let under: Element | null = button;
+      vi.spyOn(document, "elementFromPoint").mockImplementation(() => under);
+      for (const [el, id] of [[button, "old"], [surface, "surface"], [beside, "beside"], [page, "page"]] as const) lines(el, id, log);
+      surface.addEventListener("touchend", () => {
+        if (what === "the target gone") surface.remove();
+        else if (what === "a page of its own") surface.append(page);
+        under = what === "nothing" ? null : what === "a page of its own" ? page : beside;
+      });
+      finger = attachFinger(surface, { spot: false });
+      field().focus();
+      const had = document.activeElement;
+      real("pointerdown", { x: 10, y: 10, t: 0 });
+      real("pointerup", { x: 10, y: 10, t: 40 });
+      if (what !== "the target gone") expect(document.activeElement === had).toBe(true);
+      expect(click(document.body, 1, 41, true).defaultPrevented).toBe(true);
+      expect(log).toEqual([]);
+    });
+
+    it.each(["mouseover", "mousemove", "mousedown", "focus", "mouseup", "click"])("is over at once when the page lets go of the finger at the `%s`", (when) => {
+      const all = ["mouseover", "mousemove", "mousedown", "focus", "mouseup", "click", "dblclick"];
+      const log: string[] = [];
+      const fresh = document.createElement("button");
+      let under: Element = button;
+      vi.spyOn(document, "elementFromPoint").mockImplementation(() => under);
+      for (const type of all) fresh.addEventListener(type, () => log.push(type));
+      fresh.addEventListener(when, () => finger?.destroy());
+      surface.addEventListener("touchend", () => {
+        button.replaceWith(fresh);
+        under = fresh;
+      });
+      finger = attachFinger(surface, { spot: false });
+      real("pointerdown", { x: 10, y: 10, t: 0 });
+      mouseDown(button, 2, 1, true);
+      real("pointerup", { x: 10, y: 10, t: 40 });
+      expect(log).toEqual(all.slice(0, all.indexOf(when) + 1));
+    });
+
+    it("says nothing more of a lift when the page lets go of the finger at the `pointerup`", () => {
+      const log: string[] = [];
+      for (const type of ["lostpointercapture", "pointerout", "pointerleave", "touchend", "mousedown"]) button.addEventListener(type, () => log.push(type));
+      button.addEventListener("pointerup", (event) => event.isTrusted || finger?.destroy());
+      finger = attachFinger(surface, { spot: false });
+      real("pointerdown", { x: 10, y: 10, t: 0 });
+      real("pointerup", { x: 10, y: 10, t: 40 });
+      expect(log).toEqual([]);
+    });
+
+    it("tells of a drag that scrolls once that the pointer was taken, though the page stops the finger there", () => {
+      const log: string[] = [];
+      for (const type of ["pointercancel", "pointerout", "touchcancel"]) button.addEventListener(type, () => log.push(type));
+      button.addEventListener("pointercancel", () => finger?.stop());
+      finger = attachFinger(surface, { spot: false });
+      real("pointerdown", { x: 10, y: 10, t: 0 });
+      real("pointermove", { x: 10, y: 60, t: 16 });
+      expect([...log].sort()).toEqual(["pointercancel", "pointerout", "touchcancel"]);
+    });
+
+    it("sends no pointer event of its own to what is beside the target", () => {
+      const beside = document.createElement("div");
+      document.body.append(beside);
+      const log: string[] = [];
+      for (const type of ["pointerover", "pointerenter", "pointermove", "pointerup", "pointerout", "pointerleave"]) for (const el of [beside, document.body]) el.addEventListener(type, (event) => event.isTrusted || event.target !== el || log.push(type));
+      finger = attachFinger(surface, { spot: false });
+      real("pointerdown", { x: 10, y: 10, t: 0 });
+      button.remove();
+      real("pointermove", { x: 14, y: 10, t: 16 }, beside);
+      real("pointerup", { x: 14, y: 10, t: 32 }, beside);
+      expect(log).toEqual([]);
     });
 
     it("leaves the focus where it is, when the page keeps it at a `mousedown` around the new element", () => {
@@ -204,6 +266,36 @@ describe("attachFinger", () => {
       surface.addEventListener("pointerleave", () => left.push("surface"));
       tap("removed", "pointerup");
       expect(left).toEqual(["surface"]);
+    });
+
+    it("goes by the point of the press, when the finger wanders onto the next element before it lifts", () => {
+      const log: string[] = [];
+      const fresh = document.createElement("button");
+      let here: Element = button;
+      vi.spyOn(document, "elementFromPoint").mockImplementation((_x, y) => (y < 15 ? here : field()));
+      for (const [el, id] of [[button, "old"], [fresh, "new"], [field(), "next"]] as const) lines(el, id, log);
+      finger = attachFinger(surface, { spot: false });
+      const wander = (): MouseEvent => {
+        real("pointerdown", { x: 10, y: 10, t: 0 }, here);
+        real("pointermove", { x: 10, y: 18, t: 16 }, here);
+        real("pointerup", { x: 10, y: 18, t: 32 }, here);
+        const own = click(here, 1, 33, true);
+        vi.advanceTimersByTime(1);
+        return own;
+      };
+      expect(wander().defaultPrevented).toBe(false);
+      expect(log).toEqual(["old mouseover", "old mousedown", "old focus", "old mouseup", "old click"]);
+      log.length = 0;
+      surface.addEventListener(
+        "touchend",
+        () => {
+          button.replaceWith(fresh);
+          here = fresh;
+        },
+        { once: true },
+      );
+      expect(wander().defaultPrevented).toBe(true);
+      expect(log).toEqual(["new mouseover", "new mousedown", "new focus", "new mouseup", "new click"]);
     });
 
     it("leaves the click to the browser where the same element is still there, whatever a hit test calls it", () => {

@@ -304,8 +304,8 @@ finger.destroy(); // for good
 ```
 
 - The page hears pointer events with `pointerType: "touch"`, touch events, and no hover. A tap ends with the browser's own
-  trusted click. If the page has put something else under the finger by then, that gets the tap, as on a phone, with a click
-  made by script (`isTrusted` is false).
+  trusted click. If the page has replaced, removed or covered the pressed element by the `touchend`, what is there now gets
+  the tap, as on a phone, with a click made by script (`isTrusted` is false).
 - A drag scrolls what `touch-action` and `overscroll-behavior` let it. A flick runs on, scroll snapping holds, and an end
   gives and springs back. A press that stops a flick is no click.
 - Fields keep the mouse, for the caret and the selection. So do scrollbars, the wheel, other buttons, pens and real fingers.

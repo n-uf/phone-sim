@@ -35,7 +35,7 @@ This works for pages on the same origin as yours. A browser doesn't let you reac
 ## What the page hears
 
 - Pointer events with `pointerType: "touch"`, touch events, and no hover.
-- After a tap, the browser's own click.
+- After a tap, the browser's own click. If your page has replaced, removed or covered the pressed element by the `touchend`, what is there now gets the tap, as on a phone, with a click made by a script.
 - A drag scrolls whatever `touch-action` and `overscroll-behavior` allow. Scroll snapping works, and the end of a list gives a little and springs back.
 - A press that stops a flick is not a click.
 
