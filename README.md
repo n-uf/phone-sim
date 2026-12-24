@@ -334,11 +334,16 @@ and is repainted. `PHONE_POSTURES` lists ways to hold a foldable, each a `fold` 
 | `second` | an element for the other half of a folded phone |
 | `mark` | text or a picture for the back |
 | `exploded` | takes the page, the frame's chrome and the glass apart |
+| `torch` | lights the flash on the back, on a phone that has one |
 | `onFrame` | gets `state` after every picture: the angles, the fold, and where a point of the ring appears |
 
 - `hold(axis)`, `turn(axis, degrees)` and `letGo(axis, speed, to)` are for a control of your own.
 - `toLocal` and `toScreen` map the window onto the glass and back. The mouse swipe uses that by itself; the finger is given
   it: `attachFinger(phone, { toLocal: phone3d.toLocal })`. Beside the glass a drag still turns the phone.
+- The frame fires `phone-sim-tap`, which bubbles, for a press on the body that was no drag: `detail.part` is `"torch"`,
+  `"camera"`, `"back"` or `"side"`. What it does is up to you: `if (detail.part === "torch") phone3d.set({ torch: true })`.
+  With the focus on the body, Enter taps the torch while the back faces the viewer. `state.torch`, 0 to 1, lets a page light
+  its room in `onFrame`.
 - When the page gets a new shape, its content fades into its own wallpaper, changes, and fades in again. So the frame's box
   has its new size a moment after you asked for it: watch it with a `ResizeObserver`. The wallpaper is the background of
   the frame and of the elements that fill it.
