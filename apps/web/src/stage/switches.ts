@@ -1,6 +1,7 @@
 // The two switches in the corner of every page that has room for the stage: Desktop or Mobile, and how the phone is drawn.
 // On a reading page they are all that loads; the stage comes when somebody reaches for them.
 import { STAGE } from "../lib/home.mjs";
+import { model } from "./models";
 import { modelSwitch, type Control, type ModelSwitchOptions } from "./parts";
 import css from "./stage-late.css?inline";
 import type { Stage } from "./stage";
@@ -12,14 +13,6 @@ export interface Switches {
   readonly view: Control<ModelSwitchOptions>;
   readonly depth: Control<ModelSwitchOptions>;
 }
-
-/** A small model of the thing itself, like those of the phone; stage.css draws it. */
-const model = (name: string): HTMLElement => {
-  const el = document.createElement("span");
-  el.className = name;
-  el.append(document.createElement("i"));
-  return el;
-};
 
 /** `now`: the phone is in sight, so its stage loads at once. */
 export function startSwitches(now: boolean): void {
