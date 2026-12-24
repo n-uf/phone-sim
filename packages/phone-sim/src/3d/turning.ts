@@ -95,10 +95,14 @@ export function attachTurning(
 
   grip.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || drag !== null) return;
+    try {
+      grip.setPointerCapture(event.pointerId);
+    } catch {
+      return; // a press by script, or one that is over already: nobody would tell of its end
+    }
     drag = { x: event.clientX, y: event.clientY, slop: springs.yaw.to === null ? 0 : event.pointerType === "mouse" ? 4 : 10 };
     speeds.yaw.start(event.timeStamp);
     speeds.pitch.start(event.timeStamp);
-    grip.setPointerCapture(event.pointerId);
     if (turnable()) hand.hold("yaw", "pitch");
   });
   // While it is captured every move is ours; a second finger has no capture and is not heard.
