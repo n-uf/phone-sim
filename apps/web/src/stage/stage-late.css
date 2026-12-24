@@ -281,9 +281,15 @@
     transition: opacity 0.4s ease;
   }
 
+  /* On a reading page the theme's button is where the first of them isn't: only what is there takes the pointer. */
+  #switches {
+    pointer-events: none;
+  }
+
   #switches > * {
     width: 156px;
     height: 80px;
+    pointer-events: auto;
   }
 
   :root[data-framed] #switches {
