@@ -193,9 +193,8 @@ describe("tiltArc", () => {
     phone.slow = true;
     for (let i = 0; i < 3; i += 1) press(slider(), "ArrowUp");
     expect(phone.log.filter((line) => line.startsWith("letGo"))).toEqual([5, 10, 15].map((to) => `letGo pitch 0 ${to}`));
-    phone.slow = false;
     press(slider(), "End");
-    phone.put({ moving: true, pitch: 0 });
+    phone.put({ moving: true, pitch: 2 });
     phone.log.length = 0;
     for (let i = 0; i < 3; i += 1) press(slider(), "ArrowUp");
     // Something else has moved it meanwhile and it has come to rest: the key counts from there.
@@ -213,12 +212,48 @@ describe("tiltArc", () => {
     pointer(slider(), "pointerdown", { x: 30, y: at(20) + 3, t: 0 });
     pointer(slider(), "pointermove", { x: 30, y: at(20) + 1, t: 16 });
     expect(phone.log).toEqual([]);
-    for (const [i, v] of [30, 40, 44, 10].entries()) {
+    for (const [i, v] of [30, 38, -20, 10].entries()) {
       pointer(slider(), "pointermove", { x: 30, y: at(v) + 3, t: 32 + i * 16 });
       expect(Math.abs(phone.state.pitch - v), String(v)).toBeLessThan(0.6);
     }
     pointer(slider(), "pointerup", { x: 30, y: at(10) + 3, t: 300 });
-    expect(phone.log).toEqual(["hold pitch", "letGo pitch 0 10.1"].map((line) => line.replace("10.1", String(Math.round(phone.state.pitch * 10) / 10))));
+    expect(phone.log).toEqual(["hold pitch", "letGo pitch 0 10"]);
+  });
+
+  it("holds the bead on a long mark for some px, ticks there once, and never where the page moves it", () => {
+    const ticks: number[] = [];
+    const snaps: number[] = [];
+    Object.assign(navigator, { vibrate: (ms: number) => ticks.push(ms), userActivation: { hasBeenActive: false } });
+    const tilt = keep(tiltArc(host, phone, { label: "Tilt", onSnap: (v) => snaps.push(v) }));
+    box(slider(), 0, 0, 54, 220);
+    phone.put({ pitch: 30 });
+    phone.put({ pitch: -10 });
+    expect([ticks, snaps]).toEqual([[], []]);
+    phone.put({ pitch: 12 });
+    const seen: number[] = [];
+    const y = 110 - 279 * Math.sin((12 / 45) * Math.asin(116 / 330));
+    pointer(slider(), "pointerdown", { x: 30, y, t: 0 });
+    for (let i = 1; i <= 140; i += 1) {
+      pointer(slider(), "pointermove", { x: 30, y: y + i, t: i * 10 });
+      seen.push(phone.state.pitch);
+    }
+    expect(snaps).toEqual([0, -45]);
+    expect(ticks, "nobody has used the page yet").toEqual([]);
+    expect(seen.filter((v) => Math.abs(v) < 0.06).length).toBeGreaterThanOrEqual(10);
+    expect(seen.filter((v) => Math.abs(v) < 0.06).length).toBeLessThanOrEqual(14);
+    // From the first move on, which makes up for the px it took to be a drag.
+    expect(Math.max(...seen.slice(4).map((v, i, all) => (i === 0 ? 0 : all[i - 1] - v)))).toBeLessThan(1.1);
+    pointer(slider(), "pointerup", { x: 30, y: y + 140, t: 1600 });
+    Object.assign(navigator, { userActivation: { hasBeenActive: true } });
+    press(slider(), "End");
+    press(slider(), "ArrowDown");
+    tilt.set({ haptic: false });
+    press(slider(), "ArrowUp");
+    expect([snaps.splice(0), ticks.splice(0)]).toEqual([[0, -45, 45, 45], [8]]);
+    Reflect.deleteProperty(navigator, "vibrate");
+    press(slider(), "Home");
+    expect(snaps).toEqual([-45]);
+    Reflect.deleteProperty(navigator, "userActivation");
   });
 
   it("flies on a little, clicks into level, and a rest before the release takes the speed away", () => {
@@ -318,13 +353,24 @@ describe("foldArc", () => {
 
   it("follows the hand, tells when it is let go, and closes or opens the last bit by itself", () => {
     make(phone);
-    drag(slider(), [[30, 14], [30, 20], [30, 60], [30, 120]], { wait: 200 });
+    drag(slider(), [[30, 14], [30, 20], [30, 60], [30, 105]], { wait: 200 });
     expect(phone.log).toEqual([`set {"exploded":false}`]);
     expect(heard.map(([, done]) => done)).toEqual([false, false, false, true]);
     expect(heard[3][0]).toBeGreaterThan(90);
     expect(Number.isInteger(heard[3][0])).toBe(true);
-    drag(slider(), [[30, 122], [30, 200], [30, 240]], { wait: 200 });
+    drag(slider(), [[30, 105], [30, 200], [30, 242]], { wait: 200 });
     expect(heard.at(-1)).toEqual([0, true]);
+  });
+
+  it("clicks in half open, and not for a posture", () => {
+    const snaps: number[] = [];
+    make(phone).set({ onSnap: (v) => snaps.push(v) });
+    drag(slider(), [[30, 14], [30, 40], [30, 90], [30, 131], [30, 133], [30, 170]], { wait: 200 });
+    expect(snaps).toEqual([90]);
+    for (const fold of [180, 122, 56, 180, 0]) put(fold);
+    expect(snaps).toEqual([90]);
+    press(slider(), "End");
+    expect(snaps).toEqual([90, 180]);
   });
 
   it("sets the fold of a <phone-sim> itself", () => {
@@ -433,6 +479,40 @@ describe("ringGrip", () => {
     press(slider(), "End");
     press(slider(), "Home");
     expect(phone.log.filter((line) => !line.startsWith("hold"))).toEqual(["letGo yaw 0 -30", "letGo yaw 0 -15", "letGo yaw 0 -30", `set {"pose":{"yaw":180,"pitch":6}}`, `set {"pose":{"yaw":0,"pitch":0}}`]);
+  });
+
+  it("clicks in at the front, the sides and the back: under the hand, by keys and words, and while it spins", () => {
+    const snaps: number[] = [];
+    make().set({ onSnap: (v) => snaps.push(v) });
+    const change = () => frame.dispatchEvent(new CustomEvent("phone-sim-change", { bubbles: true }));
+    phone.put({ yaw: -32 });
+    phone.put({ yaw: 20 });
+    phone.put({ yaw: -10 });
+    expect(snaps.splice(0)).toEqual([]);
+    const held: number[] = [];
+    pointer(slider(), "pointerdown", { x: 200, y: 930, t: 0 });
+    for (let i = 1; i <= 80; i += 1) {
+      pointer(slider(), "pointermove", { x: 200 + i, y: 930, t: i * 10 });
+      held.push(phone.state.yaw);
+    }
+    expect(snaps.splice(0)).toEqual([0]);
+    expect(held.filter((v) => Math.abs(v) < 0.06).length).toBeGreaterThan(15);
+    pointer(slider(), "pointerup", { x: 280, y: 930, t: 820 });
+    // Pushed, it spins on: once for each quarter, and once more where it rolls back into one.
+    for (const yaw of [30, 60, 88, 95, 140, 200, 262, 275, 272, 270]) phone.put({ yaw, moving: true });
+    expect(snaps.splice(0)).toEqual([90, 180, -90, -90]);
+    phone.put({ moving: false });
+    phone.put({ yaw: 0 });
+    expect(snaps.splice(0)).toEqual([]);
+    press(slider(), "End");
+    words()[1].click();
+    expect(snaps.splice(0)).toEqual([180, -90]);
+    // The page takes the spinning phone over: the frame says so.
+    drag(slider(), [[200, 930], [220, 930], [240, 930]]);
+    snaps.length = 0;
+    change();
+    for (const yaw of [-40, 20, 100]) phone.put({ yaw, moving: true });
+    expect(snaps).toEqual([]);
   });
 
   it("waits in its place while there is no ring, and keeps the focus", () => {

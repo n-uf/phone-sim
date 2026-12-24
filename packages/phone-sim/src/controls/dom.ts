@@ -51,7 +51,7 @@ export type On = <K extends keyof HTMLElementEventMap>(el: HTMLElement, type: K 
  * The life of a piece in `host`: `parts` are put there, `draw` runs after every change of an option and every picture of
  * the phone. The host is marked with its `kind` unless the page's own markup did so, which gives it its size early.
  */
-export function live<Options extends object>(host: Element, kind: string, parts: readonly Element[], options: Options, draw: () => void, end: () => void) {
+export function live<Options extends object>(host: Element, kind: string, parts: readonly Element[], options: Options, draw: (state?: ControlledPhoneState) => void, end: () => void) {
   const life = new AbortController();
   const { signal } = life;
   const ours = !host.hasAttribute(KIND);
@@ -94,31 +94,3 @@ export const wayOf = ({ key, altKey, ctrlKey, metaKey }: KeyboardEvent): number 
 
 /** The next multiple of `step` after `v` in the direction `way`. */
 export const nextStep = (v: number, step: number, way: number): number => (Math.floor((v * way) / step + 1e-3) + 1) * step * way;
-
-/** Sends one angle of the phone somewhere. A key pressed on the way counts from where the last one goes. */
-export function sender(phone: () => ControlledPhone | null | undefined, axis: "yaw" | "pitch") {
-  let goal: number | null = null;
-  let start = 0;
-  const value = (): number => phone()?.state[axis] ?? 0;
-  const aim = (to: number): void => {
-    goal = to;
-    start = value();
-  };
-  return {
-    from(): number {
-      // It says that it moves only from its next picture on.
-      return goal !== null && (phone()?.state.moving || value() === start) ? goal : value();
-    },
-    hold(): void {
-      goal = null;
-      phone()?.hold(axis);
-    },
-    /** Something else takes it there. */
-    aim,
-    /** A spring takes it there; of the hand's own speed it needs less than half. */
-    to(value: number, speed = 0): void {
-      aim(value);
-      phone()?.letGo(axis, speed * 0.4, value);
-    },
-  };
-}

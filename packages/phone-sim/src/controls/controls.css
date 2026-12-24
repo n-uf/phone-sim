@@ -77,6 +77,13 @@
 [data-phone-sim-part="ticks"] {
   opacity: 0.5;
 }
+/* A mark the bead clicks into lights up for a moment. */
+[data-phone-sim-part="flash"] {
+  opacity: 0;
+  stroke: var(--_ink);
+  stroke-width: 2.4px;
+  stroke-linecap: round;
+}
 /* The bead: a point of light in a thin ring. Its line is part of a wide circle, and it turns about that circle's middle. */
 [data-phone-sim-part="bead"] {
   position: absolute;

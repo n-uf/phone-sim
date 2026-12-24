@@ -334,7 +334,7 @@ function defineComponentUses(text) {
     ["the light frame", "react.js", "useMouseSwipe", "styles.css", 15_000],
     ["./touch", "touch.js", "attachFinger", null, 8 * 1024],
     ["./3d", "3d.js", "attachPhone3D", "3d.css", 18 * 1024],
-    ["./controls", "controls.js", "modelSwitch", "controls.css", 7680],
+    ["./controls", "controls.js", "modelSwitch", "controls.css", 8 * 1024],
   ];
   const zipped = (text) => gzipSync(text, { level: 9 }).length;
   for (const [part, entry, proof, sheet, limit] of parts) {
@@ -384,9 +384,9 @@ function defineComponentUses(text) {
     ["posturesFor", ["postures"]],
     ["posturePicker", ["dom", "radios", "picker"]],
     ["modelSwitch", ["dom", "radios", "switch"]],
-    ["ringGrip", ["dom", "drag", "ring"]],
-    ["tiltArc", ["dom", "drag", "arcs"]],
-    ["foldArc", ["dom", "drag", "arcs"]],
+    ["ringGrip", ["dom", "drag", "detent", "tick", "ring"]],
+    ["tiltArc", ["dom", "drag", "detent", "tick", "arcs"]],
+    ["foldArc", ["dom", "drag", "detent", "tick", "arcs"]],
   ];
   for (const [name, allowed] of pieces) {
     const { output } = await build({

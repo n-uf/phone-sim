@@ -1,7 +1,9 @@
 // Words and a grip on the ring of light round the 3D phone's foot. The body draws the ring; this lies over its near side,
 // in a node of its own beside the frame, and looks up on the ring what the pointer is over.
-import { clamp, cos, html, live, nextStep, say, sender, wayOf, type Control, type ControlledPhone } from "./dom.js";
+import { detents } from "./detent.js";
+import { clamp, cos, html, live, nextStep, say, wayOf, type Control, type ControlledPhone, type ControlledPhoneState } from "./dom.js";
 import { drag } from "./drag.js";
+import { flash, tick, type ClickOptions } from "./tick.js";
 
 /** What the phone shows of itself, written on the ring where it turns to the viewer. */
 export interface RingWords {
@@ -9,7 +11,8 @@ export interface RingWords {
   readonly side: string;
   readonly back: string;
 }
-export interface RingGripOptions {
+/** `onSnap` gets how far the phone is turned, in degrees: 0 the front, 180 the back, -90 and 90 the sides. */
+export interface RingGripOptions extends ClickOptions {
   /** Names the grip. */
   readonly label: string;
   readonly words: RingWords;
@@ -40,18 +43,31 @@ export function ringGrip(frame: HTMLElement, phone: ControlledPhone | null, opti
     const { disabled, phone: of } = now();
     return disabled || of?.state.weight !== "3d" ? null : of.state.ring;
   };
-  const yaw = sender(() => now().phone, "yaw");
+  const yaw = (): number => now().phone?.state.yaw ?? 0;
+  /** Front, side and back hold the ring for a moment. The words are written there. */
+  const places = detents(90, 3, (place) => {
+    const word = buttons[(((-place / 90) % 4) + 4) % 4];
+    flash(word, [{ textShadow: "0 0 0.3em currentColor, 0 0 1.4em currentColor" }, { textShadow: "0 0 1.4em transparent" }]);
+    flash(nub, [{ backgroundColor: "var(--_line)", boxShadow: "0 0 2em 0.3em var(--_line)" }, {}]);
+    flash(nub.firstChild as Element, [{ scale: "1" }, { scale: "1.22 1", offset: 0.3 }, { scale: "1" }], true);
+    const turned = wrap(place);
+    tick(now(), turned === -180 ? 180 : turned, turned === 0);
+  });
+  /** We turn the phone ourselves: the frame's word of it is no page's. */
+  let ours = false;
   const face = (to: number): void => {
-    const turned = now().phone?.state.yaw ?? 0;
-    yaw.aim(to + 360 * Math.round((turned - to) / 360)); // the phone goes the short way round
+    places.moves(to + 360 * Math.round((yaw() - to) / 360)); // the phone goes the short way round
+    ours = true;
     now().phone?.set({ pose: { yaw: to, pitch: to && 6 } });
+    ours = false;
   };
 
   /** Half the near side's width, and its top and its foot under the frame's box: the last ring's, or about any ring's. */
   let [half, top, low] = [240, 130, 188];
-  const draw = (): void => {
+  const draw = (state?: ControlledPhoneState): void => {
     const { label, words: says, phone: of } = now();
     const { yaw: turned = 0, ring: shown = null } = of?.state ?? {};
+    places.see(turned, state?.moving === false);
     const { offsetWidth: width, offsetHeight: height } = frame;
     if (shown) [half, top, low] = [shown(80, 0.5).x - shown(0, 1).x, shown(66, 0).y - height, shown(0, 1).y - height].map(Math.round);
     // The words keep the size of the page's own, however far the phone is scaled.
@@ -93,15 +109,24 @@ export function ringGrip(frame: HTMLElement, phone: ControlledPhone | null, opti
     drop();
     node.remove();
   });
+  /** How far the hand has turned it; the phone shows what the places make of that. */
+  let travel = 0;
   const drop = drag(on, node, "clientX", () => {
     if (!ring()) return false;
-    yaw.hold();
+    travel = places.travel(yaw());
+    places.moves("hand");
+    now().phone?.hold("yaw");
     return true;
   }, (from, to) => {
+    if (!ring()) return 0;
     const by = under(to) - under(from);
-    now().phone?.turn("yaw", by);
+    travel += by;
+    now().phone?.turn("yaw", places.shown(travel) - yaw());
     return by;
-  }, (speed) => now().phone?.letGo("yaw", speed));
+  }, (speed) => {
+    places.moves("free");
+    now().phone?.letGo("yaw", speed);
+  });
   on(node, "click", ({ target }) => {
     const i = buttons.indexOf(target as HTMLElement);
     if (i < 0 || !ring()) return;
@@ -113,12 +138,22 @@ export function ringGrip(frame: HTMLElement, phone: ControlledPhone | null, opti
     const end = { Home: 0, End: 180 }[event.key];
     if (!ring() || (!way && end === undefined)) return;
     event.preventDefault();
-    if (end === undefined) yaw.to(nextStep(yaw.from(), STEP, way));
-    else face(end);
+    if (end !== undefined) {
+      face(end);
+      return;
+    }
+    // The quarters are steps too, so a key never leaps over one.
+    const to = nextStep(places.goal() ?? yaw(), STEP, way);
+    places.moves(to);
+    now().phone?.letGo("yaw", 0, to);
   });
-  on(frame, "phone-sim-change", draw);
-  on(near, "pointerenter", draw);
-  on(near, "focus", draw);
+  on(frame, "phone-sim-change", () => {
+    // Somebody else may be turning it now.
+    if (!ours && places.by() !== "hand") places.moves(null);
+    draw();
+  });
+  on(near, "pointerenter", () => draw());
+  on(near, "focus", () => draw());
   control.set({});
   return control;
 }

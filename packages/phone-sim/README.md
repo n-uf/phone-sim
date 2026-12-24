@@ -414,6 +414,12 @@ modelSwitch(document.querySelector("#drawn"), {
 
 - Each returns `{ set(options), destroy() }`. `set` changes what it is given, `phone` and `disabled` too. After you moved
   or scaled the phone, `ring.set({})` puts the grip in its place again.
+- The ring and the arcs click in: at the front, the sides and the back, and at an arc's long marks. They hold for a moment
+  there, light up, and call `onSnap(value)`, on the ring with the degrees 0, 90, 180 or -90. A pushed ring does so at each
+  quarter while it spins. What your page or a posture moves doesn't.
+- One feels a tick there in Chrome on Android, through `navigator.vibrate`, once the page has been touched before. Not on an
+  iPhone, and no browser lets a page tick a laptop's touchpad: there one feels the hold and sees the light. `haptic: false`
+  turns the vibration off.
 - What can't be used now is dimmed in its place, `aria-disabled`, and keeps the focus.
 - The picker and the switch are radio groups with one tab stop, the ring and the arcs are sliders: arrow keys, Home and End.
 - With `data-phone-sim-control` in the markup a host has its size before any script. Everything follows its `font-size`.
