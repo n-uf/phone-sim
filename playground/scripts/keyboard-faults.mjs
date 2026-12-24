@@ -60,7 +60,7 @@ export const FAULTS = [
   ["the keys lie over both halves", "a folded phone", CSS, "right:var(--phone-sim-beside-right,0px)", "right:0"],
   ["the focus in a shadow root is missed", "a shadow root", ATTACH, 'node.addEventListener("focusin", soon, { signal: ends.signal });', ""],
   ["a made finger is taken for a real one", "the mouse as a finger", ATTACH, 'Reflect.get(view.PointerEvent.prototype, "pointerType", event)', "event.pointerType"],
-  ["a tap ends on a key that is gone", "the mouse as a finger", "touch/attach.js", "const now = hit(p.down);", "const now = hit(p.down); if (!p.on.isConnected) return focus(p, p.path), true;"],
+  ["a tap ends on a key that is gone", "the mouse as a finger", "touch/attach.js", "const stays =", "if (!p.on.isConnected) return focus(p, p.path), true; const stays ="],
   ["the keyboard stays behind", "attached late, and taken away", ATTACH, "root.remove();", ""],
   ["the turned glass is taken for a flat one", "in 3D", PUSH, "* field.offsetHeight", "* height"],
 ];
