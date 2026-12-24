@@ -25,6 +25,12 @@ frame.addEventListener("phone-sim-tap", ({ detail }) => {
   const part: PhoneTapPart = detail.part;
   if (part === "torch") phone.set({ torch: phone.state.torch === 0 });
 });
+frame.addEventListener("phone-sim-hover", ({ detail }) => {
+  const part: PhoneTapPart | null = detail.part;
+  phone.set({ torch: part === "torch" ? 0.65 : false, weight: phone.state.weight === "3d" ? "light" : "3d" });
+});
+// @ts-expect-error there are two weights
+phone.set({ weight: "heavy" });
 frame.addEventListener("phone-sim-shape", ({ detail: { width, height, safe } }) => console.log(width, height, safe.top, safe.right, safe.bottom, safe.left));
 phone.destroy();
 export { fold, local, orientation, there, webgl };

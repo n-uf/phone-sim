@@ -337,14 +337,31 @@ and is repainted. `PHONE_POSTURES` lists ways to hold a foldable, each a `fold` 
 | `second` | an element for the other half of a folded phone |
 | `mark` | text or a picture for the back |
 | `exploded` | takes the page, the frame's chrome and the glass apart |
+| `torch` | lights the flash on the back, on a phone that has one: `true`, or how bright from 0 to 1 |
+| `weight` | `"3d"`, the default, or `"light"` for the light frame around the same page |
 | `onFrame` | gets `state` after every picture: the angles, the fold, and where a point of the ring appears |
 
+- `subscribe(listener)` tells another listener all that `onFrame` hears, and returns what ends that. Both also hear when the
+  body goes and when `state.turnable` changes.
+- `set({ weight: "light" })` turns the phone to face the viewer, lays a folded one flat, and fades the body away; `"3d"` fades
+  it in again and turns it back to its pose. The page is never remounted, scrolled or left by it, and in `"light"` nothing
+  runs. `weight` is what you wish for, `state.weight` what is there; another wish on the way is followed at once.
 - `hold(axis)`, `turn(axis, degrees)` and `letGo(axis, speed, to)` are for a control of your own.
 - `toLocal` and `toScreen` map the window onto the glass and back. The mouse swipe uses that by itself; the finger is given
   it: `attachFinger(phone, { toLocal: phone3d.toLocal })`. Beside the glass a drag still turns the phone.
+- The frame fires `phone-sim-tap`, which bubbles, for a press on the body that was no drag: `detail.part` is `"torch"`,
+  `"camera"`, `"back"` or `"side"`. What it does is up to you: `if (detail.part === "torch") phone3d.set({ torch: true })`.
+  With the focus on the body, Enter taps the torch while the back faces the viewer. `state.torch`, 0 to 1, lets a page light
+  its room in `onFrame`.
+- `phone-sim-hover` bubbles too: `detail.part` is one of those parts, or `null`, once for every change of what is under a
+  mouse without a pressed button. A page can let the torch blink when the pointer comes onto it, to say that it can be
+  tapped: three times `set({ torch: 0.65 })` for about 90 ms. **Never let more than three flashes come within a second, all
+  phones of a page counted together**, wait a second before the next ones, and leave them out under
+  `prefers-reduced-motion: reduce`: flashes can set off a seizure.
 - When the page gets a new shape, its content fades into its own wallpaper, changes, and fades in again. So the frame's box
-  has its new size a moment after you asked for it: watch it with a `ResizeObserver`. The wallpaper is the background of
-  the frame and of the elements that fill it.
+  has its new size a moment after you asked for it. `phone-sim-shape`, which bubbles, says when: once for every change of the
+  box, the insets or the weight, with `{ width, height, safe: { top, right, bottom, left } }`. The wallpaper is the background
+  of the frame and of the elements that fill it.
 - Without WebGL2, and while the browser has taken the context away, the light frame is there: `state.weight` and
   `data-phone-sim-weight` say which. An inactive frame, and one without a size, has no body until it is on and has one. All
   phones of a page share one context. At rest and out of view nothing runs.
