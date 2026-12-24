@@ -167,7 +167,7 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
     win.addEventListener("pagehide", () => {
       leave();
       hide();
-      seek();
+      seek(later); // an iframe that is being taken out is still there now
     }, here);
     win.addEventListener("pageshow", (event) => event.persisted && enter(), here);
     win.addEventListener("keydown", onKey, { capture: true, ...here });
@@ -197,8 +197,8 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
     clearTimeout(looking);
     const next = iframe.contentDocument;
     closed = next === null;
-    if (iframe.contentWindow === null) {
-      // The iframe itself has left the document.
+    // WebKit takes the window away from an iframe whose address it refuses, so that isn't what tells of one that has left.
+    if (!iframe.isConnected) {
       if (page !== null) leave();
       rest();
       release();
@@ -217,7 +217,10 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
     return true;
   };
   const again = (): void => {
-    if (!signal.aborted && !look()) looking = setTimeout(again, LOOK);
+    if (!signal.aborted && !look()) later();
+  };
+  const later = (): void => {
+    looking = setTimeout(again, LOOK);
   };
   /** Waits for a page, but not for ever: also one that was found may never be ready. After that only its own events tell. */
   const seek = (first = again): void => {
@@ -245,10 +248,23 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
     if (!active()) release();
   });
   drawn.observe(frame, { attributes: true, attributeFilter: ["data-phone-sim"] });
+  /**
+   * The 3D body holds the frame's new insets back until the page can't be seen, on a slow computer for long. They are
+   * followed for as long as they wait, and not for a time.
+   */
+  let raf = 0;
+  const follow = (): void => {
+    cancelAnimationFrame(raf);
+    if (signal.aborted) return;
+    if (frame.getAnimations().some((change) => (change as Partial<CSSTransition>).transitionProperty?.startsWith("--phone-sim-safe"))) raf = requestAnimationFrame(follow);
+    else mirror();
+  };
   for (const type of EVENTS) {
     frame.addEventListener(type, (event) => {
-      if (event.target !== frame || page === null) return; // a phone in the phone has a bridge of its own
+      if (event.target !== frame) return; // a phone in the phone has a bridge of its own
       mirror();
+      follow();
+      if (page === null) return;
       doc?.documentElement.dispatchEvent(new page.CustomEvent(type, { bubbles: true, detail: (event as CustomEvent).detail }));
     }, { signal });
   }

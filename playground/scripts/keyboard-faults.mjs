@@ -7,6 +7,7 @@ const CSS = "keyboard.css";
 
 export const FAULTS = [
   ["no attributes in the page", "the mirror", CONNECT, "html.setAttribute(name, value);", "void 0;"],
+  ["insets that come late are missed", "a new shape that is held back", CONNECT, 'startsWith("--phone-sim-safe")', 'startsWith("--none")'],
   ["the empty first document counts", "each document once", CONNECT, 'next.URL === "about:blank"', "false"],
   ["pages only at load", "a page that never comes, and one still at its scripts", CONNECT, 'next.addEventListener("DOMContentLoaded", enter, here);', ""],
   ["module scripts are not waited for", "a page that never comes, and one still at its scripts", CONNECT, "&& win.performance.timing.domContentLoadedEventEnd > 0", ""],
@@ -32,6 +33,8 @@ export const FAULTS = [
   ["the scale of the frame is left out", "a page as the frame's children", PUSH, "* field.offsetHeight", "* height"],
   ["a real finger opens them", "a real touch opens nothing", ATTACH, 'finger = Reflect.get(view.PointerEvent.prototype, "pointerType", event) !== "mouse";', ""],
   ["it moves all the same", "without motion", PUSH, ".matches ? 0 : SLIDE", ".matches ? SLIDE : SLIDE"],
+  ["a movement stops short of its end", "on a slow machine", PUSH, "raf = t < 1 ?", "raf = t < 0.8 ?"],
+  ["a movement goes by pictures, not by time", "on a slow machine", PUSH, "clock?.getComputedTiming().progress ?? 1", "(clock.n = (clock.n ?? 0) + 1 / 25)"],
   ["the page is slower than the keys", "the slide", PUSH, "duration: 420", "duration: 900"],
   ["no word before the input", "typing", TYPING, 'send(field, "InputEvent", "beforeinput", says)', "true"],
   ["WebKit's own word is heard too (WebKit only)", "typing", TYPING, "if (running && event.isTrusted)", "if (false)", "webkit"],
