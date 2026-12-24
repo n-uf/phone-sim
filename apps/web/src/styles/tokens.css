@@ -1,7 +1,8 @@
 /*
- * The site's colours. Nine steps of one hue, burgundy, from src/lib/colour.mjs, two for comments in code, and the finish
- * of its phones, all as src/lib/rooms.mjs has them (scripts/colour.test.mjs compares them). A finish picked on the phone
- * sets `data-colour`, which brings the same eleven in its own hue. Everything else is one of these or pure white.
+ * The site's colours. Nine steps of one hue, burgundy, from src/lib/colour.mjs, two for comments in code, the finish of
+ * its phones and what tints their shadow on white, all as src/lib/rooms.mjs has them (scripts/colour.test.mjs compares
+ * them). A finish picked on the phone sets `data-colour`, which brings the same in its own hue. Everything else is one of
+ * these or pure white.
  */
 :root {
   --lit: #8f1b39;
@@ -16,6 +17,7 @@
   --comment-light: #955c63;
   --comment-dark: #c2858c;
   --metal: #7c3b49;
+  --shade: sepia(1) saturate(3.4) hue-rotate(-48deg);
 }
 
 /* What each step does, light and dark. The theme follows the system until the header's toggle sets `data-theme`. */
@@ -27,6 +29,9 @@
   --site-stage: #ffffff;
   /* the light that falls on the page's ground behind a phone */
   --site-lamp: color-mix(in oklab, var(--tint) 78%, transparent);
+  /* the shadow a phone in 3D throws on it, and the ring under it: that one is drawn as light, so on white a dark one shows best */
+  --site-shadow: brightness(0) invert(0.24) var(--shade) blur(40px) opacity(0.36);
+  --site-ring: var(--wall);
   --site-ink: var(--deep);
   --site-copy: var(--wall);
   --site-muted: var(--line);
@@ -39,7 +44,6 @@
   --site-phone-border: var(--metal);
   --site-scheme: light;
   --phone-sim-cutout-ring: transparent;
-  --demo-cutout-ring: transparent;
   --site-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --site-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -52,6 +56,8 @@
     --site-elev: var(--deep);
     --site-stage: radial-gradient(70% 80% at 50% 44%, var(--lit), color-mix(in oklab, var(--lit) 45%, var(--wall)) 40%, var(--wall) 72%, var(--panel));
     --site-lamp: var(--lit);
+    --site-shadow: brightness(0) blur(34px) opacity(0.55);
+    --site-ring: var(--vivid);
     --site-ink: var(--tint);
     --site-copy: var(--soft);
     --site-muted: var(--soft);
@@ -64,7 +70,6 @@
     --site-phone-border: var(--metal);
     --site-scheme: dark;
     --phone-sim-cutout-ring: var(--line);
-    --demo-cutout-ring: var(--line);
   }
 }
 
@@ -75,6 +80,8 @@
   --site-elev: var(--deep);
   --site-stage: radial-gradient(70% 80% at 50% 44%, var(--lit), color-mix(in oklab, var(--lit) 45%, var(--wall)) 40%, var(--wall) 72%, var(--panel));
   --site-lamp: var(--lit);
+  --site-shadow: brightness(0) blur(34px) opacity(0.55);
+  --site-ring: var(--vivid);
   --site-ink: var(--tint);
   --site-copy: var(--soft);
   --site-muted: var(--soft);
@@ -87,23 +94,8 @@
   --site-phone-border: var(--metal);
   --site-scheme: dark;
   --phone-sim-cutout-ring: var(--line);
-  --demo-cutout-ring: var(--line);
 }
 
 :root {
   color-scheme: var(--site-scheme);
-
-  /* What the live demos read (each demo.css names its own `--demo-*` properties). */
-  --demo-bg: var(--site-elev);
-  --demo-panel: var(--site-elev);
-  --demo-ink: var(--site-ink);
-  --demo-muted: var(--site-muted);
-  --demo-line: var(--site-border);
-  --demo-border: var(--site-border);
-  --demo-surface: var(--site-surface);
-  --demo-accent: var(--site-accent);
-  --demo-accent-ink: var(--site-on-accent);
-  --demo-frame-color: var(--site-phone-border);
-  --demo-radius: 12px;
-  --demo-color-scheme: var(--site-scheme);
 }
