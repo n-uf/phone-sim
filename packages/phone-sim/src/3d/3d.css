@@ -240,6 +240,7 @@
   top: 0;
   background: none;
   border-color: transparent;
+  border-image: none;
   pointer-events: none;
 }
 [data-phone-sim-3d="glass"][data-phone-sim-weight="3d"]::after {
