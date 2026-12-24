@@ -10,6 +10,7 @@ import { fade } from "../../../stage/fade";
 import { model, PHONE_IDS, phoneTabs, type PhoneId } from "../../../stage/models";
 import { loadPhone3D, modelSwitch, ringGrip, type WeightedPhone } from "../../../stage/parts";
 import { ROOM, type DemoOptions, type Shown } from "./boot";
+import { untilLight } from "./until";
 
 /** Where the phone stands beside the text; the same in demo-phone.css. */
 const BESIDE = "(min-width: 1100px) and (min-height: 600px)";
@@ -30,9 +31,9 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
   const [room, beside] = [ROOM, BESIDE].map((query) => matchMedia(query));
 
   let preset: PhoneId = "iphone-18-pro";
-  /** Whether one wants the frame, and whether it is there. */
+  /** Whether one wants the frame, and whether it is there: not known at first, since a window that was small took it away. */
   let framed = true;
-  let active = true;
+  let active: boolean | null = null;
   let seen = false;
   /** This browser draws no body, or its file didn't come: the light frame stays, which is a whole phone too. */
   let flat = false;
@@ -71,28 +72,31 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
   const paint = (): void => show({ finish: (root.dataset.colour ?? "burgundy") as PhoneFinishId });
 
   /* ---------- the body ---------- */
+  const ringNode = (): HTMLElement | null => host.querySelector('[data-phone-sim-control="ring"]');
+  /** The ring waits, or goes: nobody can reach what isn't to be seen, and who was on it is on what is there. */
+  const leaveRing = (): void => {
+    const node = ringNode();
+    if (node === null) return;
+    if (node.contains(document.activeElement)) (host.querySelector<HTMLElement>('.dp-switch [aria-checked="true"]') ?? host.querySelector<HTMLElement>(".dp-models button"))?.focus({ preventScroll: true });
+    node.inert = true;
+  };
   const drop = (): void => {
+    leaveRing();
     ring?.destroy();
     phone?.destroy();
     ring = phone = null;
   };
-  const isLight = (of: WeightedPhone): Promise<void> =>
-    new Promise((done) => {
-      if (of.state.weight === "light") return done();
-      const leave = of.subscribe(({ weight }) => {
-        if (weight !== "light") return;
-        leave();
-        done();
-      });
-    });
   /** The Mobile view is there, or on its way: the page's own phone is another one. */
   const away = (): boolean => root.dataset.view === "mobile" || root.dataset.moving !== undefined;
 
-  let turn = 0;
+  let wish = new AbortController();
   /** Brings the phone to what is wanted now. A newer wish takes over wherever this one is. */
   const follow = async (): Promise<void> => {
-    const mine = ++turn;
-    const old = (): boolean => mine !== turn || signal.aborted;
+    wish.abort();
+    if (signal.aborted) return;
+    wish = new AbortController();
+    const mine = wish.signal;
+    const old = (): boolean => mine.aborted;
     host.toggleAttribute("data-away", away());
     if (away()) {
       await pause(GOES);
@@ -106,14 +110,17 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
       if (!beside.matches) drop();
       else {
         // First it turns to the front, then the body fades, and only then the frame goes.
+        leaveRing();
         ring?.set({ disabled: true });
         phone.set({ weight: "light" });
-        await isLight(phone);
+        await untilLight(phone, mine);
+        if (old()) return;
         await pause(FADES);
         if (old()) return;
       }
     }
-    if (active !== wanted) {
+    if (active === null) show({ active: (active = wanted) });
+    else if (active !== wanted) {
       active = wanted;
       await fade(() => show({ active: wanted }));
       if (old()) return;
@@ -133,17 +140,26 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
     } else {
       phone.set({ weight: "3d", pose: "angle" });
       ring?.set({ disabled: false });
+      const node = ringNode();
+      if (node !== null) node.inert = false;
     }
   };
 
   /* ---------- start ---------- */
+  const loaded = document.readyState === "complete" ? Promise.resolve() : new Promise((done) => addEventListener("load", done, { once: true, signal }));
+  let inSight = false;
+  let waits = false;
   const view = new IntersectionObserver((entries) => {
-    if (!entries.some((entry) => entry.isIntersecting)) return;
-    view.disconnect();
-    const loaded = document.readyState === "complete" ? Promise.resolve() : new Promise((done) => addEventListener("load", done, { once: true }));
+    inSight = (entries.at(-1) as IntersectionObserverEntry).isIntersecting;
+    if (!inSight || waits) return;
+    waits = true;
     void loaded.then(idle).then(() => {
+      waits = false;
+      // One may have scrolled on meanwhile: then it waits until the phone is in sight again.
+      if (signal.aborted || !inSight) return;
+      view.disconnect();
       seen = true;
-      if (!signal.aborted) void follow();
+      void follow();
     });
   });
   const watch = new MutationObserver((changes) => {
@@ -162,6 +178,7 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
 
   return () => {
     life.abort();
+    wish.abort();
     watch.disconnect();
     view.disconnect();
     drop();

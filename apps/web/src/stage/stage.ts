@@ -717,7 +717,8 @@ export function createStage(switches: Switches): Stage {
     open(home.address, FRAME_NAME);
   } else if (isHome) scene(true);
   stage.dataset.ready = "";
-  // The page first, then the body around it: the light frame is there already.
+  // The page first, then the body around it: the light frame is there already. On a reading page the stage comes when a hand
+  // reaches for the view's switch, and it is meant that the body's file is asked for then too: Mobile is quick that way.
   if (weight === "3d") void Promise.race([firstPage, new Promise((late) => setTimeout(late, isHome || want === 1 ? 2500 : 0))]).then(bring3D);
 
   return { go, draw };
