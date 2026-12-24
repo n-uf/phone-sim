@@ -1,8 +1,11 @@
 // Stands in for what `@n-uf/phone-sim/3d` is getting (see ../parts.ts): `weight`, from the body to the light frame and back
 // around the same page, and `subscribe`. On the way to the light frame the phone turns to face the viewer, where both look
 // alike, and only then the one fades into the other; back the same way. A new wish on the way is followed at once.
-import "@n-uf/phone-sim/3d.css";
 import { attachPhone3D as attachBody, type Phone3D, type Phone3DOptions, type Phone3DState } from "@n-uf/phone-sim/3d";
+import css from "@n-uf/phone-sim/3d.css?inline";
+import { addStyle } from "../style";
+
+addStyle(css);
 
 export interface WeightedPhoneOptions extends Phone3DOptions {
   /** Default `"3d"`. */
@@ -39,7 +42,7 @@ export function attachPhone3D(frame: HTMLElement, options: WeightedPhoneOptions 
     body = null;
     tell({ ...state, weight: "light", moving: false, yaw: 0, pitch: 0, torch: 0, ring: null });
   };
-  /** One picture fades into the other. */
+  /** One picture fades into the other. The browser makes the change a moment later: `change` asks if it is still wanted. */
   const fade = async (change: () => void): Promise<void> => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches || typeof document.startViewTransition !== "function" || document.hidden) return change();
     await document.startViewTransition(change).finished.catch(() => {});
@@ -52,7 +55,7 @@ export function attachPhone3D(frame: HTMLElement, options: WeightedPhoneOptions 
   const go = async (weight: "light" | "3d"): Promise<void> => {
     const mine = ++asked;
     if (weight === "3d") {
-      if (body === null) await fade(put);
+      if (body === null) await fade(() => mine === asked && put());
       if (mine === asked) body?.set(wanted());
       return;
     }
@@ -63,7 +66,7 @@ export function attachPhone3D(frame: HTMLElement, options: WeightedPhoneOptions 
       if (mine !== asked) return;
       if (performance.now() - start > 90 && !state.moving) break;
     }
-    if (mine === asked && body !== null) await fade(drop);
+    if (mine === asked && body !== null) await fade(() => mine === asked && drop());
   };
 
   if (given.weight === "3d") {
