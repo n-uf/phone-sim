@@ -84,8 +84,6 @@ const HOVER = ["pointermove", "pointerrawupdate", "pointerover", "pointerout", "
 const PRESSING = ["pointerup", "pointercancel", "gotpointercapture", "lostpointercapture", "mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "dragstart", "selectstart"];
 const HEARD = [...HOVER, ...PRESSING];
 const STILL: Vec = { x: 0, y: 0 };
-/** The mouse swipe's mark on `<html>` while it has a press; with a value, it has given its swipe up. */
-const SWIPING = "data-phone-sim-swiping";
 const INERT: Finger = { pressed: false, stop() {}, destroy() {} };
 
 /** `read()`, or `undefined` where the browser refuses it (a window that has gone to another origin). */
@@ -112,6 +110,9 @@ function windowsAround(view: Window): Window[] {
   }
   return list;
 }
+
+/** Whether a mouse button that goes down is the only one: then no release of an earlier one is still to come. */
+const alone = ({ button, buttons }: PointerEvent): boolean => buttons === [1, 4, 2][button];
 
 /** Whether a press at `event` is on `el`'s scrollbar, in `el`'s own px at any angle. */
 function onScrollbar(el: Element, event: MouseEvent, view: Realm): boolean {
@@ -283,7 +284,8 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       chord = true;
       cancel(press);
     }
-    if (event.type.startsWith("pointer")) {
+    // Not the boundary events: WebKit's say that no button is down when the pointer only changes hands.
+    if (/^pointer(move|down|up|cancel)$/.test(event.type)) {
       if (press !== null && (event.buttons & 1) === 0) end(press, false);
       // The last button is up.
       if (event.buttons === 0) unwatchSoon();
@@ -320,6 +322,10 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
   const onDown = (event: PointerEvent): void => {
     if (!event.isTrusted) return;
     mouse = event.pointerType === "mouse";
+    if (mouse && event.button > 0 && alone(event)) {
+      lose();
+      unwatch();
+    }
     if (press !== null) {
       // Some browsers send another button's press as a `pointerdown`, others as a move.
       if (mouse && event.button > 0) return chorded(event);
@@ -410,7 +416,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     p.samples.push({ x: p.point.x, y: p.point.y, t: event.timeStamp });
     if (p.samples.length > 32) p.samples.shift();
     if (p.phase === "spent") return;
-    if (!p.claimed && doc.documentElement.hasAttribute(SWIPING)) {
+    if (!p.claimed && doc.documentElement.hasAttribute("data-phone-sim-swiping")) {
       p.claimed = true;
       letGo(p);
     }
@@ -580,12 +586,8 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       event.preventDefault();
       cancel(p);
     };
-    // A swipe that is given up keeps Escape to itself, but says so on the mark. It is heard before any further event.
-    const swipe = new view.MutationObserver(() => {
-      if (press === p && doc.documentElement.getAttribute(SWIPING)) cancel(p);
-    });
-    swipe.observe(doc.documentElement, { attributeFilter: [SWIPING] });
-    watch.signal.addEventListener("abort", () => swipe.disconnect());
+    // A swipe that is given up keeps Escape to itself, but says so on `<html>`, there and then.
+    doc.documentElement.addEventListener("phone-sim-swiping", () => press === p && cancel(p), once);
     // Beside the target. Another press there: a finger or a pen takes over, and one of the mouse says that the releases
     // before it were lost. Or the release itself, where the browser gives it to the page around the frame.
     const beside = (event: PointerEvent): void => {
@@ -593,9 +595,9 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       const pressing = event.type === "pointerdown";
       if (event.pointerType !== "mouse") {
         if (pressing && press === p) cancel(p);
-      } else if (pressing ? event.button === 0 : (event.buttons & 1) === 0) {
+      } else if (pressing ? alone(event) : (event.buttons & 1) === 0) {
         lose();
-        if (chord && event.buttons < 2) unwatch();
+        if (chord && (pressing || event.buttons === 0)) unwatch();
       }
     };
     const all = [view, ...around];

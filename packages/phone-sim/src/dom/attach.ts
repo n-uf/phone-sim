@@ -279,9 +279,8 @@ export function attachMouseSwipe(surface: HTMLElement, options: AttachMouseSwipe
     if (p === null) return;
     if (p.phase === "swiping") {
       p.phase = "spent";
-      // The mark stays until the button is up, and says from now on that the swipe is given up: a finger on the same press
-      // gives its touch up with it.
-      doc.documentElement.setAttribute("data-phone-sim-swiping", reason);
+      // A finger on the same press gives its touch up with the swipe. It hears so here, before the sink does anything.
+      doc.documentElement.dispatchEvent(new Event("phone-sim-swiping"));
       p.sink.onCancel?.(cancelEvent(p, reason));
     } else if (p.phase === "undecided") endPress();
   };
