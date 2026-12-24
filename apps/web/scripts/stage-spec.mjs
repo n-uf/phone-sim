@@ -79,13 +79,7 @@ for (const engine of list("ENGINES", "chromium")) {
       return later(...given);
     };
     // What each page in the phone was when it was there: the page to play with, or the whole one.
-    document.addEventListener("DOMContentLoaded", () => {
-      try {
-        if (window.parent !== window) (window.parent.booted ??= []).push(`${location.pathname} ${document.documentElement.dataset.play === undefined ? "whole" : "play"}`);
-      } catch {
-        // another site's
-      }
-    });
+    window.addEventListener("DOMContentLoaded", () => (window.booted = `${location.pathname} ${document.documentElement.dataset.play === undefined ? "whole" : "play"}`), { once: true });
   };
 
   /** A page with the helpers every part needs. */
@@ -857,7 +851,7 @@ for (const engine of list("ENGINES", "chromium")) {
       await at("mobile");
       await page.waitForSelector("#phone iframe[data-here]", { state: "attached", timeout: 10000 }).catch(() => {});
       await pause(500);
-      const booted = await page.evaluate(() => window.booted.at(-1));
+      const booted = await page.evaluate(() => document.querySelector("#phone iframe")?.contentWindow.booted ?? "no page");
       say("a page opened for the Mobile view is the whole one from its first picture", booted === "/ whole", booted);
       await context.close();
     }
