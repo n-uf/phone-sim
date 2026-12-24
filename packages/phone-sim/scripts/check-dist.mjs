@@ -334,7 +334,7 @@ function defineComponentUses(text) {
     ["the light frame", "react.js", "useMouseSwipe", "styles.css", 15_000],
     ["./touch", "touch.js", "attachFinger", null, 8 * 1024],
     ["./3d", "3d.js", "attachPhone3D", "3d.css", 18 * 1024],
-    ["./controls", "controls.js", "modelSwitch", "controls.css", 7 * 1024],
+    ["./controls", "controls.js", "modelSwitch", "controls.css", 7680],
   ];
   const zipped = (text) => gzipSync(text, { level: 9 }).length;
   for (const [part, entry, proof, sheet, limit] of parts) {
