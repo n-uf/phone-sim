@@ -199,15 +199,15 @@ checks:
     - install
     - web-build
     - { name: site-chromium-apps-3, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=apps-3 node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
-  # A share of the windows each: all of them take longer than a set may.
+  # A share of the windows each: all of them take longer than a set may. The large phones of /docs/phones/ take a set alone.
   site-chromium-docs-1:
     - install
     - web-build
-    - { name: site-chromium-docs-1, run: [sh, -c, "SHARE=1/6 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+    - { name: site-chromium-docs-1, run: [sh, -c, "SHARE=1/12 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
   site-chromium-docs-2:
     - install
     - web-build
-    - { name: site-chromium-docs-2, run: [sh, -c, "SHARE=2/6 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+    - { name: site-chromium-docs-2, run: [sh, -c, "SHARE=2/12 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
   site-chromium-docs-3:
     - install
     - web-build
@@ -224,6 +224,14 @@ checks:
     - install
     - web-build
     - { name: site-chromium-docs-6, run: [sh, -c, "SHARE=6/6 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-docs-7:
+    - install
+    - web-build
+    - { name: site-chromium-docs-7, run: [sh, -c, "SHARE=7/12 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-docs-8:
+    - install
+    - web-build
+    - { name: site-chromium-docs-8, run: [sh, -c, "SHARE=8/12 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
   site-chromium-room-1:
     - install
     - web-build
@@ -303,11 +311,16 @@ checks:
     - web-build
     - get-firefox
     - { name: site-firefox-phones, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=phones,plain xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
-  site-firefox-room:
+  site-firefox-room-1:
     - install
     - web-build
     - get-firefox
-    - { name: site-firefox-room, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=room xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+    - { name: site-firefox-room-1, run: [sh, -c, 'SHARE=1/2 PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=room xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-room-2:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-room-2, run: [sh, -c, 'SHARE=2/2 PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=room xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
   site-firefox-sizes:
     - install
     - web-build
