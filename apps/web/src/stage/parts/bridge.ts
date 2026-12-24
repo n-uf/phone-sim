@@ -21,8 +21,12 @@ export interface PageBridge {
 
 const EDGES = ["top", "right", "bottom", "left"].map((edge) => `--phone-sim-safe-${edge}`);
 const ATTRIBUTES = ["orientation", "posture", "hinge"].map((name) => `data-phone-sim-${name}`);
-/** How often to look for the next document while one is on its way, and how long the frame may take to a new shape (ms). */
+/**
+ * How often to look for the next document while one is on its way, for how long at most, and how long the frame may take to
+ * a new shape (ms). A page that hasn't come by then is `"foreign"`; if it comes later all the same, `load` tells.
+ */
 const LOOK = 20;
+const PATIENCE = 10_000;
 const SETTLES = 1000;
 
 export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, { onPage, onEscape, onLeave }: PageBridgeOptions = {}): PageBridge {
@@ -139,8 +143,10 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, { onP
     take(next);
     return true;
   };
-  const seek = (): void => {
-    if (!signal.aborted && !look()) looking = window.setTimeout(seek, LOOK);
+  const seek = (since = performance.now()): void => {
+    if (signal.aborted || look()) return;
+    if (performance.now() - since < PATIENCE) looking = window.setTimeout(seek, LOOK, since);
+    else state = "foreign";
   };
   iframe.addEventListener("load", () => void look(), { signal });
   seek();
