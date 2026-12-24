@@ -61,6 +61,10 @@ const open = async (query = "", { width = 1200, height = 860, init = spy, ...con
   page.on("pageerror", (error) => ok(`no page error (${query})`, false, String(error.stack)));
   page.on("console", (message) => message.type() === "error" && ok(`no console error (${query})`, false, message.text()));
   await page.addInitScript(init);
+  await page.addInitScript(() => {
+    // First of all, and on the window: the finger keeps what it has used to itself.
+    for (const type of ["pointermove", "pointerup"]) window.addEventListener(type, ({ clientX, clientY }) => (window.pointer = [type, clientX, clientY]), true);
+  });
   await page.goto(`${server.url}/3d.html?${query}`);
   // A new window in Firefox may take its size only now.
   await page.waitForFunction((tall) => window.phone3d !== undefined && window.innerHeight === tall, height);
@@ -78,6 +82,9 @@ const settle = async (page) => {
   }
   ok("comes to rest", false);
 };
+/** Until the page has heard of the mouse's last move or release: a slow one hears of it several pictures later. */
+const heard = (page, type, [x, y]) =>
+  page.waitForFunction(([name, a, b]) => window.pointer?.[0] === name && Math.hypot(window.pointer[1] - a, window.pointer[2] - b) < 1.5, [`pointer${type}`, x, y], { timeout: 10_000 }).catch(() => ok(`the page hears of the mouse's ${type}`, false));
 const middle = (page, selector) =>
   page.evaluate((s) => {
     const box = document.querySelector(s).getBoundingClientRect();
@@ -102,13 +109,22 @@ if (only in parts) await finish();
 { // the page is where the light frame had it
   const light = await open("light&clean&hold=front");
   const rects = (page) => page.evaluate(() => [...document.querySelectorAll("#phone, #phone button, #phone h3, #phone [data-phone-sim-cutout]")].map((el) => el.getBoundingClientRect()).map(({ x, y, width, height }) => [x, y, width, height]));
-  await light.waitForTimeout(900);
-  const before = await rects(light);
+  /** Where they are once they stay there: the page scales the frame first. */
+  const resting = async (page) => {
+    await page.waitForTimeout(900);
+    let [now, was] = [await rects(page), null];
+    for (let i = 0; i < 40 && now.join() !== was?.join(); i += 1) {
+      await page.waitForTimeout(200);
+      [was, now] = [now, await rects(page)];
+    }
+    return now;
+  };
+  const before = await resting(light);
   const heavy = await open("clean&hold=front&ring=no");
-  await heavy.waitForTimeout(900);
   await settle(heavy);
-  const after = await rects(heavy);
-  ok("seen from the front the page is where it was, to the pixel", Math.max(...before.flatMap((box, i) => box.map((v, k) => Math.abs(v - after[i][k])))) < 0.1);
+  const after = await resting(heavy);
+  const off = before.map((box, i) => Math.max(...box.map((v, k) => Math.abs(v - after[i][k]))));
+  ok("seen from the front the page is where it was, to the pixel", Math.max(...off) < 0.1, off.map((v) => Math.round(v * 1000) / 1000));
   await done(light);
   await done(heavy);
 }
@@ -553,9 +569,12 @@ for (const hold of HOLDS) {
       await page.waitForTimeout(16);
     }
     // Held still, so it is no flick. The first px tell a drag from a tap and scroll nothing.
+    const last = await at(x, y - far);
+    await heard(page, "move", last);
     await page.waitForTimeout(150);
     const [scrolled, { yaw }] = [await top(), await state(page)];
     await page.mouse.up();
+    await heard(page, "up", last);
     ok(`${name}: the list follows the finger over the glass, px for px`, scrolled < far && near(scrolled, far, 20) && near(yaw, look.yaw, 0.01), [scrolled, far, yaw]);
     await page.waitForTimeout(400);
     const [before, grip] = [await top(), await page.evaluate(() => {
@@ -569,8 +588,11 @@ for (const hold of HOLDS) {
       await page.mouse.move(grip[0] + i * 10, grip[1]);
       await page.waitForTimeout(16);
     }
+    const end = [grip[0] + 80, grip[1]];
+    await heard(page, "move", end);
     const turned = (await state(page)).yaw - look.yaw;
     await page.mouse.up();
+    await heard(page, "up", end);
     ok(`${name}: a drag on the body turns the phone and scrolls nothing`, near(turned, 80 * 0.36, 2) && (await top()) === before, [turned, before, await top()]);
     await settle(page);
   }

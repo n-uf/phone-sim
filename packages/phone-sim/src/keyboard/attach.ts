@@ -101,8 +101,9 @@ export function attachKeyboard(frame: HTMLElement, options: PhoneKeyboardOptions
   /** `""`, `"once"` or `"lock"`. */
   const shift = (next: string): void => void (dataset.caps = next);
   const draw = (page: string): void => {
-    const { enterKeyHint, form, localName, type } = field as Field;
-    const word = enterKeyHint || (localName !== "input" ? "enter" : type === "search" ? type : form ? "go" : "done");
+    const { form, localName, type } = field as Field;
+    // Not every browser has the property for it: WebKit on Linux hasn't.
+    const word = /^(enter|done|go|next|previous|search|send)$/.exec((field as Field).getAttribute("enterkeyhint")?.toLowerCase() ?? "")?.[0] ?? (localName !== "input" ? "enter" : type === "search" ? type : form ? "go" : "done");
     drawKeys(root, page, dataset.kind ?? "", (dataset.enter = word === "enter" ? "return" : word), words);
   };
   const capital = (): void => shift(dataset.page === "letters" && wantsCapital(field as Field) ? "once" : "");

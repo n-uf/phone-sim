@@ -914,8 +914,14 @@ const CHECKS = {
     await tap(page, "enter");
     const sent = await heard(page);
     ok("sends the form by its button, after change, and stays", sent.join("|") === "keydown Enter Enter 13|change|submit send|keyup Enter Enter 13" && (await look(page)).focus === "name" && (await look(page)).enter === "go", [sent, await look(page)]);
+    // Not every browser has the property: here none has.
+    const has = await (await inner(page)).evaluate(() => {
+      const before = "enterKeyHint" in document.body;
+      delete HTMLElement.prototype.enterKeyHint;
+      return [before, "enterKeyHint" in document.body];
+    });
     await focus(page, "last");
-    ok("the word of enterkeyhint", (await look(page)).enter === "done");
+    ok("the word of enterkeyhint", (await look(page)).enter === "done" && has[1] === false, [has, (await look(page)).enter]);
     await tap(page, "enter");
     await pause(page);
     ok('"done" sends and leaves', (await heard(page)).includes("submit send") && !(await look(page)).open, await look(page));
