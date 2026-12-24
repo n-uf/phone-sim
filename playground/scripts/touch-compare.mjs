@@ -37,6 +37,7 @@ const EXPECTED = {
   webkitLabels: "WebKit sends a label's field its click itself, uncounted and before the focus, and gives a checkbox no focus: its own way, also without the finger. What the field hears, and the focus of a checkbox, are not compared there.",
   gone: "Chromium tells an element that has the focus of its loss when a page takes it out; Firefox and WebKit say nothing, also without the finger. That one `blur` is not asked of them.",
   wanders: "A finger that moves a few px onto the next element and lifts there: real touch taps the next one in Chromium on a Mac, and the pressed one on Linux. The finger taps what is at the point of the press on both, so it is held to that rule and not to the system's real touch, which is printed.",
+  sinks: "A button that sinks or shrinks under the press (`:active`), pressed near the edge that moves away: in Chromium on a Mac real touch taps the button if it moves over some time, and what is behind it if it jumps. Under the finger the button keeps the tap, as it does under a mouse; what real touch did is printed.",
   between: "The finger asks once, after `touchend`, what is there to be tapped. Real touch asks again before each mouse event, so what a page changes at `mousemove`, `mousedown` or `mouseup` goes another way there: no case here.",
   frames: "A framed page that comes over the pressed element during the tap gets the tap and the focus under real touch. The finger can't tap in a page it isn't attached to, so nothing is tapped: neither side sends this page a click.",
   curves: "Real touch itself flicks differently from system to system: up to about 1 px/ms a flick runs equally far, but at 1.42 px/ms Chromium runs 291 px on a Mac and 391 on Linux. The finger runs as on the Mac (280). So no flick faster than 1.2 px/ms is compared; what a hard one does is checked on its own.",
@@ -310,30 +311,39 @@ const CASES = [
     ["enabled", "pointerup"],
     ["enabled", "touchend"],
     ["disabled", "pointerup"],
-    ["still there", "pointerup", "in a closed shadow root"],
-    ["replaced", "pointerup", "in a closed shadow root"],
+    ["hidden", "pointerup"],
+    ["made invisible", "pointerup"],
+    ["moved by :active", "pointerdown"],
+    ["moved by :active", "pointerdown", "over some time"],
+    ["still there", "touchend", "slotted into a closed shadow root"],
   ].map(([what, when, more]) => ({
     name: `tap on an element that is ${what} at ${when}${more ? `, ${more}` : ""}`,
     scene: "replaced",
-    // The page hears nothing of what is in a closed root but its host; there the finger is on what is in it alone.
-    skip: more === "in a closed shadow root" ? () => true : undefined,
+    // Pressed 2 px from the edge that moves 4 px away: see "sinks".
+    rule: what === "moved by :active" ? ["mouseover", "mousemove", "mousedown", "focus", "mouseup", "click"].map((type) => `old ${type}`) : undefined,
+    // There the finger is on what is in the closed root alone, and the page hears the mouse around it.
+    skip: what === "still there" ? () => true : undefined,
     expected: what === "covered by a frame" ? "frames" : undefined,
     label: what === "replaced by a label with a checkbox" ? "once" : undefined,
     async run(d) {
       await d.page.focus("#name");
       const p = await d.page.evaluate(
-        ([how, type, kept, twice, closed]) => {
+        ([how, type, kept, twice, slowly]) => {
           const tray = document.querySelector("#tray");
           const old = document.querySelector("#old");
-          if (closed) {
-            const host = Object.assign(document.createElement("div"), { id: "host" });
-            tray.replaceWith(host);
-            host.attachShadow({ mode: "closed" }).append(tray);
-            old.style.cssText = "width:100%;height:60px";
+          const moves = how === "moved by :active";
+          if (moves) document.head.append(Object.assign(document.createElement("style"), { textContent: `#old { ${slowly ? "transition: transform 80ms" : ""} } #old:active { transform: translateY(4px) }` }));
+          if (how === "still there") {
+            const host = document.createElement("div");
+            const inside = document.createElement("div");
+            old.replaceWith(host);
+            host.append(old);
+            inside.append(document.createElement("slot"));
+            host.attachShadow({ mode: "closed" }).append(inside);
             const { touchLab } = window;
             if (touchLab.finger() !== null) {
               touchLab.finger().destroy();
-              touchLab.attachFinger(tray);
+              touchLab.attachFinger(inside);
             }
           }
           old.disabled = how === "enabled";
@@ -383,8 +393,10 @@ const CASES = [
             type,
             () => {
               count += 1;
-              if (how === "still there") return;
-              if (how in kinds) old.replaceWith(kinds[how]());
+              if (moves || how === "still there") return;
+              if (how === "hidden") old.style.display = "none";
+              else if (how === "made invisible") old.style.visibility = "hidden";
+              else if (how in kinds) old.replaceWith(kinds[how]());
               else if (how === "enabled" || how === "disabled") old.disabled = how === "disabled";
               else if (how === "covered by a frame") {
                 const frame = Object.assign(document.createElement("iframe"), { id: "frame-over", title: "Over it" });
@@ -404,19 +416,22 @@ const CASES = [
             { once: !twice },
           );
           const r = old.getBoundingClientRect();
-          return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];
+          return [Math.round(r.left + r.width / 2), moves ? Math.ceil(r.top) + 2 : Math.round(r.top + r.height / 2)];
         },
-        [what, when, { "whose parent keeps the focus": "mousedown", "whose parent prevents pointerdown": "pointerdown" }[more], more === "each time of two", more === "in a closed shadow root"],
+        [what, when, { "whose parent keeps the focus": "mousedown", "whose parent prevents pointerdown": "pointerdown" }[more], more === "each time of two", more === "over some time"],
       );
       await d.clear();
       for (let i = 1; i <= (more === "each time of two" ? 2 : 1); i += 1) {
         await d.down(p, i);
-        await wait(30);
+        // Real touch shows `:active` only once the finger has rested for a moment.
+        await wait(what === "moved by :active" ? 250 : 30);
+        if (what === "moved by :active") d.note = await d.page.evaluate(([x, y]) => `:active is ${document.querySelector("#old").matches(":active") ? "on" : "off"}, at the point is #${document.elementFromPoint(x, y).id}`, p);
         await d.up(i);
         await wait(60);
       }
       await wait(260);
       d.got = await d.page.evaluate(() => window.got);
+      if (d.note !== undefined) d.note = `${d.got.join(", ")} (pressed: ${d.note})`;
     },
   })),
   // A label gives its field the focus with the browser's own click on it.
@@ -712,7 +727,7 @@ function compare(engine, item, real, mouse) {
   check(`${name}: no error in the page`, mouse.errors.length === 0, mouse.errors);
   if (item.rule !== undefined) {
     console.log(`     ${name}: real touch on ${process.platform}: ${real.note}`);
-    check(`${name}: the tap is for what is at the point of the press`, JSON.stringify(mouse.got) === JSON.stringify(item.rule), { rule: item.rule, mouse: mouse.got });
+    check(`${name}: the tap is for the pressed element, or what took its place`, JSON.stringify(mouse.got) === JSON.stringify(item.rule), { rule: item.rule, mouse: mouse.got });
     check(`${name}: clicks`, mouse.clicks === 1, mouse.clicks);
     return true;
   }
