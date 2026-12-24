@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>phone-sim's controls</title>
+  </head>
+  <body>
+    <main class="stage" id="stage">
+      <div class="place" id="place"><phone-sim id="phone" viewport-fit="cover" surface="dark" fit="none" overscroll="none"><div class="app"><h3>This is a live page</h3><p>The light around the phone holds, tips, folds and turns it.</p><button type="button" id="count">0</button></div></phone-sim></div>
+      <!-- Each host is marked here, so it has its size before any script. -->
+      <div class="bay postures"><div id="postures" data-phone-sim-control="postures" aria-label="How to hold the phone"></div></div>
+      <div class="bay fold"><div id="fold" data-phone-sim-control="fold"></div></div>
+      <div class="bay tilt"><div id="tilt" data-phone-sim-control="tilt"></div></div>
+      <div class="bay views"><div id="depth" data-phone-sim-control="switch"></div><div id="view" data-phone-sim-control="switch"></div></div>
+      <div class="bay phones" id="phones" role="group" aria-label="Phone"></div>
+    </main>
+    <p class="after" id="after">The page goes on here, so there is something to scroll to.</p>
+    <script type="module" src="./src/controls.ts"></script>
+  </body>
+</html>

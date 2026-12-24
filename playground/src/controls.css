@@ -1,0 +1,180 @@
+/* The controls' playground: a lit room, dark or light, in one hue. */
+:root {
+  color-scheme: dark;
+  --h: 12;
+  --lit: oklch(0.43 0.15 var(--h));
+  --wall: oklch(0.25 0.1 var(--h));
+  --deep: oklch(0.135 0.055 var(--h));
+  --phone-sim-control: oklch(0.74 0.15 var(--h));
+  --phone-sim-control-ink: oklch(0.92 0.045 var(--h));
+  --phone-sim-control-metal: #7c3b49;
+  --phone-sim-ring: var(--phone-sim-control);
+}
+:root[data-ground="light"] {
+  color-scheme: light;
+  --lit: #fff;
+  --wall: oklch(0.955 0.02 var(--h));
+  --deep: oklch(0.9 0.035 var(--h));
+  --phone-sim-control: oklch(0.55 0.2 var(--h));
+  --phone-sim-control-ink: oklch(0.27 0.08 var(--h));
+}
+/* Nothing said: the text's own colour. */
+:root[data-ground="plain"] {
+  --lit: #333;
+  --wall: #222;
+  --deep: #111;
+  --phone-sim-control: initial;
+  --phone-sim-control-ink: initial;
+  --phone-sim-control-metal: initial;
+}
+body {
+  margin: 0;
+  background: var(--deep);
+  color: var(--phone-sim-control-ink, #eee);
+  font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.stage {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 620px;
+  overflow: hidden;
+  font-size: var(--size, 16px);
+  background: radial-gradient(58% 74% at 50% 42%, var(--lit) 0%, color-mix(in oklab, var(--lit) 45%, var(--wall)) 34%, var(--wall) 60%, var(--deep) 100%);
+}
+.place {
+  position: absolute;
+  left: 50%;
+  top: 41%;
+  width: 0;
+  height: 0;
+  display: grid;
+  grid-template: 0 / 0;
+  place-items: center;
+}
+.bay {
+  position: absolute;
+  z-index: 5;
+}
+.postures,
+.fold,
+.tilt {
+  top: 43%;
+  translate: 0 -50%;
+}
+.postures {
+  left: max(14px, calc(50% - 600px));
+  /* Seven of them fit the height. */
+  font-size: min(1em, 2.05vh);
+}
+.fold {
+  left: max(118px, calc(50% - 470px));
+}
+.tilt {
+  right: max(24px, calc(50% - 470px));
+}
+.views {
+  top: 14px;
+  right: 24px;
+  display: flex;
+  gap: 1em;
+}
+.phones {
+  inset: auto 0 14px;
+  display: flex;
+  justify-content: center;
+}
+.phones button {
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 550;
+  opacity: 0.78;
+  cursor: pointer;
+}
+.phones button[aria-pressed="true"] {
+  opacity: 1;
+  text-decoration: underline 2px;
+  text-underline-offset: 8px;
+}
+.after {
+  height: 900px;
+  margin: 0;
+  padding: 40px;
+}
+.app {
+  flex: 1;
+  padding: calc(var(--phone-sim-safe-top) + 14px) calc(var(--phone-sim-safe-right) + 22px) 40px calc(var(--phone-sim-safe-left) + 22px);
+  background: radial-gradient(120% 60% at 18% 0%, oklch(0.5 0.19 var(--h)), transparent 70%), linear-gradient(170deg, oklch(0.25 0.1 var(--h)), oklch(0.135 0.055 var(--h)));
+  color: #fff;
+  font-size: 18px;
+}
+.app h3 {
+  margin: 0;
+  font-size: 30px;
+}
+.app button {
+  width: 92px;
+  height: 40px;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+}
+/* The page's own two models in the second switch. */
+.own {
+  display: block;
+  box-sizing: border-box;
+  border: 1.5px solid;
+  border-radius: 0.3em;
+}
+.own.wide {
+  width: 3em;
+  height: 1.9em;
+}
+.own.tall {
+  width: 1.2em;
+  height: 2.2em;
+}
+
+/* On a narrow page the postures lie under the phone, and the arcs at its sides. */
+@media (max-width: 820px) {
+  .place {
+    top: 38%;
+  }
+  .postures {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 58px;
+    translate: none;
+    display: grid;
+    justify-items: center;
+    font-size: min(1em, 13px);
+  }
+  .fold {
+    left: 6px;
+  }
+  .tilt {
+    right: 6px;
+  }
+  .fold,
+  .tilt {
+    top: 40%;
+    font-size: min(1em, 12px);
+  }
+  .views {
+    left: 0;
+    right: 0;
+    justify-content: center;
+    font-size: min(1em, 13px);
+  }
+  .phones button {
+    padding: 8px;
+    font-size: 13px;
+  }
+}
