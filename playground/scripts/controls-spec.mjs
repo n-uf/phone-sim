@@ -70,19 +70,20 @@ const tools = () => {
     says: (el) => Object.fromEntries(["valuenow", "valuetext", "checked", "disabled"].map((name) => [name, el.getAttribute(`aria-${name}`)])),
   };
 };
+/** Puts the fault into what `page` is going to load. */
+const breakIt = (page) =>
+  page.route(new RegExp(`dist/${fault.file}`), async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    const broken = body.split(fault.from).join(fault.to);
+    fault.in ||= broken !== body;
+    await route.fulfill({ response, body: broken });
+  });
 const open = async (query = "", { width = 1440, height = 900, ...context } = {}) => {
   const page = await (await browser.newContext({ viewport: { width, height }, ...context })).newPage();
   page.on("pageerror", (error) => ok(`no page error (${query})`, false, String(error.stack)));
   page.on("console", (message) => message.type() === "error" && ok(`no console error (${query})`, false, message.text()));
-  if (fault !== null) {
-    await page.route(new RegExp(`dist/${fault.file}`), async (route) => {
-      const response = await route.fetch();
-      const body = await response.text();
-      const broken = body.split(fault.from).join(fault.to);
-      fault.in ||= broken !== body;
-      await route.fulfill({ response, body: broken });
-    });
-  }
+  if (fault !== null) await breakIt(page);
   await page.addInitScript(spy);
   await page.addInitScript(tools);
   await page.goto(`${server.url}/controls.html?${query}`);
@@ -274,7 +275,8 @@ const sections = {
         await page.waitForTimeout(50);
         worst = Math.max(worst, Math.abs((await bead(id))[1] - y - to));
       }
-      ok(`${id}: the bead stays under the pointer`, worst < 1.5, worst.toFixed(2));
+      // All of the way, but for the 4 px it took to be a drag.
+      ok(`${id}: the bead stays under the pointer`, worst > 2.5 && worst < 5.5, worst.toFixed(2));
       await page.waitForTimeout(120);
       const held = await state(page);
       await page.mouse.up();
@@ -296,12 +298,12 @@ const sections = {
     await page.mouse.move(wx, wy);
     await page.mouse.down();
     let off = 0;
-    for (const to of [20, 60, 90, 40]) {
+    for (const to of [20, 45, 60, 35]) { // not as far as the front, which holds it
       await page.mouse.move(wx + to, wy, { steps: 4 });
       await page.waitForTimeout(60);
       off = Math.max(off, Math.abs((await word())[0] - wx - to));
     }
-    ok("ring: the word stays under the pointer", off < 3, off.toFixed(2));
+    ok("ring: the word stays under the pointer", off > 2 && off < 6, off.toFixed(2)); // but for the 4 px, as above
     await page.waitForTimeout(120);
     await page.mouse.up();
     await settle(page);
@@ -349,7 +351,7 @@ const sections = {
     await duo.mouse.up();
     await settle(duo);
     const { fold } = await state(duo);
-    ok("fold: the bead stays under the pointer and the phone follows", worst < 1.5 && fold > 90 && fold < 170 && (await says(duo, "postures", 3)).checked === "true", [worst, fold]);
+    ok("fold: the bead stays under the pointer and the phone follows", worst > 2.5 && worst < 5.5 && fold > 90 && fold < 170 && (await says(duo, "postures", 3)).checked === "true", [worst, fold]);
     ok("fold: the bead rests where the phone does", Number((await says(duo, "fold")).valuenow) === fold);
     await done(duo);
   },
@@ -360,7 +362,12 @@ const sections = {
         window.ticks = [];
         window.snaps = [];
         Object.defineProperty(Navigator.prototype, "vibrate", { configurable: true, value: (ms) => (window.ticks.push(ms), true) });
-        for (const name of ["tilt", "fold", "ring"]) window.controls.pieces[name].set({ onSnap: (value) => window.snaps.push(value) });
+        window.lit = 0;
+        const onSnap = (value) => {
+          window.snaps.push(value);
+          window.lit = document.getAnimations().length;
+        };
+        for (const name of ["tilt", "fold", "ring"]) window.controls.pieces[name].set({ onSnap });
       });
     };
     const told = (page) => page.evaluate(() => ({ ticks: window.ticks.splice(0), snaps: window.snaps.splice(0) }));
@@ -381,7 +388,7 @@ const sections = {
       }
       return values;
     };
-    const leap = (values) => Math.max(...values.slice(4).map((v, i, all) => (i === 0 ? 0 : Math.abs(v - all[i - 1]))));
+    const leap = (values) => Math.max(...values.map((v, i, all) => (i === 0 ? 0 : Math.abs(v - all[i - 1]))));
 
     const page = await open();
     await listen(page);
@@ -394,12 +401,13 @@ const sections = {
     let values = await slide(page, await bead(page, "tilt"), [0, 1], 92, "pitch");
     await page.waitForTimeout(100);
     heard = await told(page);
-    const lit = await page.evaluate(() => document.getAnimations().length);
+    const lit = await page.evaluate(() => window.lit);
     await page.mouse.up();
     const zero = values.filter((v) => Math.abs(v) < 0.06).length;
     ok("feel: the tilt holds level for about 12 px, ticks once, and never jumps", zero >= 9 && zero <= 16 && heard.snaps.join() === "0" && heard.ticks.join() === "14" && leap(values) < 2.2, { zero, heard, leap: leap(values) });
-    ok("feel: the light goes, and no box has moved", lit > 0 && moved(before, await boxes(page)).length === 0, [lit, moved(before, await boxes(page))]);
     await settle(page);
+    const left = await page.evaluate(() => document.getAnimations().length);
+    ok("feel: the light comes and goes, and no box has moved", lit > 0 && left === 0 && moved(before, await boxes(page)).length === 0, [lit, left, moved(before, await boxes(page))]);
 
     // Near a mark, and at an end, a drag begins without a jump; an end holds on its inner side.
     await set(page, { yaw: -26, pitch: 3 });
@@ -407,13 +415,14 @@ const sections = {
     values = await slide(page, await bead(page, "tilt"), [0, -1], 40, "pitch");
     await page.mouse.up();
     heard = await told(page);
-    ok("feel: a drag that begins near a mark doesn't jump and doesn't tick", Math.abs(values[0] - 3) < 0.1 && Math.abs(values[6] - 3) < 4 && leap(values) < 2.2 && heard.snaps.length === 0, { values: values.slice(0, 10), heard });
+    ok("feel: a drag that begins near a mark doesn't jump and doesn't tick", Math.abs(values[4] - 3) < 1.2 && leap(values) < 1.2 && heard.snaps.length === 0, { values: values.slice(0, 10), heard });
     await set(page, { yaw: -26, pitch: 45 });
     values = await slide(page, await bead(page, "tilt"), [0, 1], 30, "pitch");
     await page.mouse.up();
     heard = await told(page);
     const kept = values.filter((v) => v > 44.9).length;
-    ok("feel: an end holds on its inner side", kept >= 4 && kept <= 8 && leap(values) < 2.2 && heard.snaps.length === 0, { kept, heard });
+    // For 3 px it is no drag yet, and for 6 more the mark holds it.
+    ok("feel: an end holds on its inner side", kept >= 8 && kept <= 11 && leap(values) < 2.2 && heard.snaps.length === 0, { kept, heard });
 
     // However fast.
     await set(page, { yaw: -26, pitch: 20 });
@@ -509,17 +518,31 @@ const sections = {
     await done(calm);
 
     // Nobody has used the page yet: the hand is a script's. The browser's own `vibrate` must not even be asked.
-    const quiet = await open();
+    // A test tool's `evaluate` counts as a visitor's hand, so the page does it all by itself and is asked only afterwards.
+    const quiet = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     const said = [];
     quiet.on("console", (message) => said.push(message.text()));
-    await quiet.evaluate(() => {
-      window.snaps = [];
-      window.controls.pieces.tilt.set({ onSnap: (value) => window.snaps.push(value) });
-      window.look.slider("tilt").dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    if (fault !== null) await breakIt(quiet);
+    await quiet.addInitScript(() => {
+      window.own = { asked: 0, snaps: [], used: null };
+      const own = Navigator.prototype.vibrate;
+      if (own) Navigator.prototype.vibrate = function (ms) {
+        window.own.asked += 1;
+        return own.call(this, ms);
+      };
+      addEventListener("load", () => setTimeout(() => {
+        window.controls.pieces.tilt.set({ onSnap: (value) => window.own.snaps.push(value) });
+        document.querySelector("#tilt [role=slider]").dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+        setTimeout(() => {
+          window.own.used = navigator.userActivation?.hasBeenActive;
+        }, 1500);
+      }, 2000));
     });
-    await settle(quiet);
-    const snapped = await quiet.evaluate(() => [window.snaps, navigator.userActivation?.hasBeenActive]);
-    ok("feel: before anybody has used the page the console stays silent", snapped[0].join() === "45" && !snapped[1] && said.length === 0, [snapped, said]);
+    await quiet.goto(`${server.url}/controls.html`);
+    await quiet.waitForTimeout(5000);
+    said.splice(0, said.length, ...said.filter((text) => !text.startsWith("[vite]")));
+    const did = await quiet.evaluate(() => window.own);
+    ok("feel: before anybody has used the page nobody asks for a vibration, and the console stays silent", did.snaps.join() === "45" && did.used === false && did.asked === 0 && said.length === 0, [did, said]);
     await done(quiet);
   },
 
@@ -579,6 +602,12 @@ const sections = {
       const kept = await both.evaluate((one) => document.activeElement === window.look.slider(one), id);
       await both.keyboard.press("ArrowUp");
       ok(`light: ${id} keeps the focus and waits`, kept && (await says(both, id)).disabled === "true", await says(both, id));
+      // By itself, whatever the page says of it.
+      const own = await both.evaluate((one) => {
+        window.controls.pieces[one].set({ disabled: false });
+        return window.look.says(window.look.slider(one)).disabled;
+      }, id);
+      ok(`light: ${id} waits by itself`, own === "true", own);
       const list = moved(before, await boxes(both));
       ok(`light: ${id}: nothing has moved`, list.length === 0, list);
       await both.evaluate(() => window.controls.weigh("3d"));
@@ -601,7 +630,8 @@ const sections = {
     await done(page);
     const duo = await open(DUO);
     const wide = await duo.evaluate(() => [...document.querySelectorAll("#postures [role=radio]")].map((el) => [...el.querySelectorAll("i")].map((half) => half.getBoundingClientRect().width)));
-    ok("models: the halves of a foldable bend", wide[0][0] - wide[3][0] > 1.5 && wide[4][0] !== wide[4][1], wide);
+    // Together they are less wide; how the depth shows one by one depends on which comes nearer.
+    ok("models: the halves of a foldable bend", wide[0][0] + wide[0][1] - wide[3][0] - wide[3][1] > 2, wide);
     await done(duo);
   },
 
@@ -750,7 +780,7 @@ const sections = {
           piece.destroy();
         }
         const ids = ["postures", "fold", "tilt", "depth", "view"];
-        return { hosts: ids.map((id) => document.getElementById(id).childNodes.length), marks: ids.map((id) => document.getElementById(id).hasAttribute("data-phone-sim-control")), roles: ids.filter((id) => document.getElementById(id).hasAttribute("role")), beside: [...parent.children].filter((el) => el.hasAttribute("data-phone-sim-control")).length, weight: phone.state.weight };
+        return { hosts: ids.map((id) => document.getElementById(id).childNodes.length), marks: ids.map((id) => document.getElementById(id).hasAttribute("data-phone-sim-control")), roles: ids.filter((id) => document.getElementById(id).hasAttribute("role")), beside: document.querySelectorAll("[data-phone-sim-part]").length + [...parent.children].filter((el) => el.hasAttribute("data-phone-sim-control")).length, weight: phone.state.weight };
       });
       ok(`${query || "slab"}: destroy, twice, leaves the hosts as they were`, left.hosts.every((n) => n === 0) && left.marks.every(Boolean) && left.roles.length === 0 && left.beside === 0, left);
       const gone = await page.evaluate(() => {
@@ -776,7 +806,7 @@ const sections = {
 
 /** [what is broken, the section that must notice, file, from, to] */
 const FAULTS = [
-  ["a host without its size", "size", "controls\\.css", "width:9.75em", "width:auto"],
+  ["a host without its size", "size", "controls\\.css", "height:15.25em", "height:auto"],
   ["a button that grows under the pointer", "boxes", "controls\\.css", "user-select:none;-webkit-user-select:none}", "}[role=radio]:hover{margin-left:1px}"],
   ["an arc that gives way when it is held", "boxes", "controls\\.css", "cursor:grabbing}", "cursor:grabbing;top:2px}"],
   ["two tab stops in a group", "keys", "controls/radios\\.js", "i === stop ? 0 : -1", "0"],
@@ -792,7 +822,7 @@ const FAULTS = [
   ["what waits is not dimmed", "light", "controls\\.css", "opacity:.32", "opacity:1"],
   ["an arc that forgets the light frame", "light", "controls/arcs\\.js", '=== "3d"', "!== undefined"],
   ["models without depth", "models", "controls\\.css", "transform-style:preserve-3d", "transform-style:flat"],
-  ["a finger that loses the ring at once", "touch", "controls/drag\\.js", '|| target === el)', ")"],
+  ["a finger that loses the ring at once", "touch", "controls/drag\\.js", 'type !== "lostpointercapture" || target === el', "true"],
   ["a word that is held where it is", "drags", "controls/ring\\.js", "ours = true;", 'ours = true; now().phone?.hold("yaw");'],
   ["a bead sized in px", "fonts", "controls\\.css", "17.45em", "279px"],
   ["a switch that reads one way only", "rtl", "controls\\.css", "--_way:-1", "--_way:1"],
@@ -804,8 +834,10 @@ const FAULTS = [
 ].map(([name, section, file, from, to]) => ({ name, section, file, from, to }));
 
 let failed = 0;
+const only = flag("--only", "").split(",").filter(Boolean);
 if (process.argv.includes("--faults")) {
-  for (const one of FAULTS) {
+  const faults = FAULTS.filter(({ section }) => only.length === 0 || only.includes(section));
+  for (const one of faults) {
     results = [];
     fault = one;
     try {
@@ -819,9 +851,8 @@ if (process.argv.includes("--faults")) {
     console.log(`${caught.length > 0 ? "ok  " : "FAIL"}  fault: ${one.name}  →  ${caught[0] ?? "nobody noticed"}${caught.length > 1 ? ` (and ${caught.length - 1} more)` : ""}`);
     for (const context of browser.contexts()) await context.close();
   }
-  console.log(`${engine}: ${FAULTS.length - failed} of ${FAULTS.length} faults caught`);
+  console.log(`${engine}: ${faults.length - failed} of ${faults.length} faults caught`);
 } else {
-  const only = flag("--only", "").split(",").filter(Boolean);
   for (const [name, run] of Object.entries(sections)) if (only.length === 0 || only.includes(name)) await run();
   failed = results.filter(([, pass]) => !pass).length;
   console.log(`${engine}: ${results.length - failed} passed, ${failed} failed`);

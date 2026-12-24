@@ -34,6 +34,8 @@ export function drag(on: On, el: HTMLElement, axis: "clientX" | "clientY", start
     if (press?.id !== pointerId) return;
     if (!held) {
       if (Math.abs(to - press.at) < SLOP) return;
+      // It begins where it became one, or what it holds would leap by as much.
+      press.at += Math.sign(to - press.at) * SLOP;
       // Lifted where nobody told us, or nothing to hold.
       if (!buttons || !start(press.at)) {
         press = null;
