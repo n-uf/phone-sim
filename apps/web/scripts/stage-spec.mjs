@@ -2116,6 +2116,14 @@ for (const engine of list("ENGINES", "chromium")) {
       "mouse-as-finger": () => document.querySelector("phone-sim").dataset.phoneSim === "active",
       "whole-site": () => document.querySelector("iframe").contentDocument.documentElement.dataset.phoneSimOrientation === "portrait",
     };
+    /** What the reader gets that hasn't its size: a page in the phone fills its glass, a control and the keys can be used. */
+    const small = () => {
+      const phone = document.querySelector("phone-sim");
+      const css = getComputedStyle(phone);
+      const [wide, high] = [phone.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight), phone.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom)];
+      const least = [[phone, 300, 400], ...[...phone.querySelectorAll("iframe")].map((e) => [e, wide - 1, high - 1]), ...[...document.querySelectorAll("div[id][data-phone-sim-control]")].map((e) => [e, 24, 24]), ...[...document.querySelectorAll("[data-phone-sim-keyboard][data-open]")].map((e) => [e, wide - 1, 200])];
+      return least.filter(([e, w, h]) => e.offsetWidth < w || e.offsetHeight < h).map(([e, w, h]) => `${e.localName}#${e.id}: ${e.offsetWidth} × ${e.offsetHeight}, not ${w} × ${h}`);
+    };
     /** And that it does its work: by a hand on it, as far as one can lay it on. */
     const WORKS = {
       "3d": async (page) => {
@@ -2178,8 +2186,9 @@ for (const engine of list("ENGINES", "chromium")) {
       });
       await page.goto(`${SITE}/${name}`);
       const works = await page.waitForFunction(MADE[name], undefined, { timeout: 20000 }).then(() => true, () => false);
+      const tiny = await page.evaluate(small);
       const does = works && (await WORKS[name](page).catch((error) => error.message.split("\n")[0]));
-      say(`the code of /docs/${name}/ runs as it is printed, and does its work`, does === true && errors.length === 0, [works, does, errors.slice(0, 5)]);
+      say(`the code of /docs/${name}/ runs as it is printed, has its size and does its work`, does === true && tiny.length === 0 && errors.length === 0, [works, tiny, does, errors.slice(0, 5)]);
       await context.close();
     }
     rmSync(made, { recursive: true, force: true });

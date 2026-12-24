@@ -4,7 +4,7 @@ Put a page of your own site into the phone with an `<iframe>`, and people can us
 
 ```html
 <phone-sim preset="iphone-18-pro" viewport-fit="cover">
-  <iframe src="/" title="Our site on a phone"></iframe>
+  <iframe src="/" title="Our site on a phone" style="flex: 1; width: 100%; border: 0"></iframe>
 </phone-sim>
 ```
 
