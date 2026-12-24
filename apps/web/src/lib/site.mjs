@@ -76,4 +76,20 @@ export const DOCS = [
     h1: "How the mouse swipe works",
     useCase: "/use-cases/react-device-mockup/",
   },
+  {
+    path: "/docs/finger/",
+    label: "Mouse as a finger",
+    title: "Use the mouse as a finger: touch events on a desktop",
+    description: "Make a desktop mouse act like a finger on your page: touch events, scrolling by drag, flicks and taps, on an element or in a page in an iframe.",
+    h1: "Use the mouse as a finger",
+    useCase: "/use-cases/phone-preview-in-docs/",
+  },
+  {
+    path: "/docs/3d/",
+    label: "3D phone",
+    title: "A 3D phone around your live web page",
+    description: "Draw a 3D phone around a live web page with WebGL2 and no 3D library. Turn it, fold it, set a pose, and keep the page clickable at every angle.",
+    h1: "Put a 3D body around the frame",
+    useCase: "/use-cases/react-device-mockup/",
+  },
 ];

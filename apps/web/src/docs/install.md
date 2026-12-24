@@ -66,6 +66,8 @@ import { PhoneSim } from "@n-uf/phone-sim/react";
 | `@n-uf/phone-sim/motion` | `motionSwipeSink`, `connectPhoneSimMotion` | `@n-uf/motion` |
 | `@n-uf/phone-sim/3d` | `attachPhone3D`: a 3D phone around your live page | a browser with WebGL2; without it you see the flat frame |
 | `@n-uf/phone-sim/3d.css` | The 3D phone's CSS, after `styles.css` | nothing |
+| `@n-uf/phone-sim/controls` | `posturePicker`, `ringGrip`, `tiltArc`, `foldArc`, `modelSwitch`: controls to put around a 3D phone | a DOM |
+| `@n-uf/phone-sim/controls.css` | The look of those controls | nothing |
 | `@n-uf/phone-sim/element` | `PhoneSimElement` and `definePhoneSimElement` | a DOM |
 | `@n-uf/phone-sim/element/register` | Defines `<phone-sim>` for you | a DOM |
 | `@n-uf/phone-sim/react` | `<PhoneSim>`, `useMouseSwipe` | `react` 18 or 19 |
@@ -85,4 +87,6 @@ Media queries follow the browser window, not the frame. If your page depends on 
 - [Use phone-sim in your framework](/docs/frameworks/): the import, the header and the swipe, one section per framework.
 - [Phones, sizes and colors](/docs/phones/): the phones, landscape, colors and your own sizes.
 - [How the mouse swipe works](/docs/mouse-swipe/): the events your code gets, and what never swipes.
+- [Use the mouse as a finger](/docs/finger/): drags that scroll, flicks and taps, on any page of yours.
+- [Put a 3D body around the frame](/docs/3d/): turn and fold the phone around the live page.
 - [Build a React device mockup with live content](/use-cases/react-device-mockup/): a longer example.

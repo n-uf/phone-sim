@@ -1,6 +1,26 @@
 ---
+import MouseSwipeDemo from "../../components/demos/mouse-swipe/MouseSwipeDemo.astro";
 import * as doc from "../../docs/mouse-swipe.md";
 import Docs from "../../layouts/Docs.astro";
 ---
 
-<Docs path="/docs/mouse-swipe/" doc={doc} />
+<Docs path="/docs/mouse-swipe/" doc={doc}>
+  <div class="stage demo"><MouseSwipeDemo showPresetPicker /></div>
+</Docs>
+
+<style>
+  .demo {
+    --demo-bg: transparent;
+    --demo-padding: 20px 16px 12px;
+    --demo-frame-height: clamp(480px, 68vh, 640px);
+
+    max-width: 720px;
+    margin-bottom: 52px;
+  }
+
+  @media (max-width: 640px) {
+    .demo {
+      --demo-padding: 16px 10px 8px;
+    }
+  }
+</style>
