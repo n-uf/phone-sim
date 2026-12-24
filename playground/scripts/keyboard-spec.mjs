@@ -363,6 +363,8 @@ const CHECKS = {
     const follow = async (page) => {
       await page.evaluate(() => (window.revealed = null));
       await page.evaluate(() => window.lab.iframe.contentDocument.getElementById("go").click());
+      // A machine without a graphics card takes its time for the pictures of it.
+      await page.waitForFunction(() => window.revealed !== null, undefined, { timeout: 30_000 });
     };
     /** By the page's own script, as a router does it: what became of its call, and whether there was a picture. */
     const start = (page) =>
