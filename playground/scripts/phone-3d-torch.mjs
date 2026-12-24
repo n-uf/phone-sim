@@ -90,7 +90,7 @@ export async function torch({ open, ok, near, turn, done }) {
     });
     ok("the torch says how bright it is", out.states.join() === "0,1,0", out.states);
     const brighter = (i) => out.near !== null && out.near[i][0] - out.dark[i][0];
-    ok("it is white-hot, with a warm bloom around it, and leaves the rest alone", brighter(0) > 20 && Math.min(...(out.near?.[0].slice(0, 3) ?? [0])) > 245 && brighter(1) > brighter(2) && brighter(2) > 8 && out.near[2][0] > out.near[2][2] && out.near[3].join() === out.dark[3].join(), out);
+    ok("it is white-hot, with a warm bloom around it, and leaves the rest alone", brighter(0) > 20 && Math.min(...(out.near?.[0].slice(0, 3) ?? [0])) > 245 && brighter(1) > brighter(2) && brighter(2) > 8 && out.near[2][0] > out.near[2][2] && out.near[3].every((v, i) => near(v, out.dark[3][i], 2)), out); // but for the grain
     ok("on, nothing is drawn at rest", out.idle === 0, out.idle);
     ok("and off again, the picture is the one before, to the pixel", out.after === 0, out.after);
     await done(page);
