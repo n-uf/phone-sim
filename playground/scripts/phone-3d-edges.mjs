@@ -907,8 +907,9 @@ export async function hands({ open, ok, near, turn, done, heard }) {
       const out = [];
       for (const to of [1, 2, 1]) {
         if (window.dpr.now !== to) window.dpr.move(to);
-        await wait(150);
-        out.push(canvas(root).width / Number.parseFloat(getComputedStyle(canvas(root)).width));
+        const ratio = () => canvas(root).width / Number.parseFloat(getComputedStyle(canvas(root)).width);
+        for (let i = 0; i < 100 && Math.abs(ratio() - to) > 0.01; i += 1) await wait(50);
+        out.push(ratio());
       }
       phone.destroy();
       return [...out, window.dpr.asked.reduce((sum, { heard }) => sum + heard, 0)];

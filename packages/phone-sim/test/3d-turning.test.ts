@@ -19,6 +19,7 @@ function body() {
     grip.dispatchEvent(event);
   };
   return {
+    grip,
     /** 120 px to the right and 60 up in 130 ms, seen every `every` ms, from a press that rested for `rest` ms. */
     throw(every: number, rest = 0, still = 4) {
       captured = false;
@@ -29,6 +30,12 @@ function body() {
     },
   };
 }
+
+it("no browser drags the selection away instead of turning the phone", () => {
+  const event = new Event("dragstart", { bubbles: true, cancelable: true });
+  body().grip.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+});
 
 describe("a throw of the body", () => {
   it.each(["yaw", "pitch"] as const)("is as strong on a slow computer, where few moves arrive in it: %s", (axis) => {
