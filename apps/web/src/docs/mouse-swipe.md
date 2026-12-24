@@ -146,3 +146,5 @@ window.addEventListener("message", (event) => {
 ```
 
 This works for two pages on the same origin. For pages on different origins, name the other page's origin in both places.
+
+If the page should also know the phone's safe area and keep its links in the phone, [connect it to the frame](/docs/whole-site/).

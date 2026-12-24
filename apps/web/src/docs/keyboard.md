@@ -61,6 +61,8 @@ The same height is in `--phone-sim-keyboard-height`, on the frame or on the `<ht
 }
 ```
 
+Room you make this way counts first: the page then moves up only as far as the field is still covered, and with `push: "none"` it doesn't move at all.
+
 ## What your page hears
 
 A key types through the browser's own editing. Your page hears `keydown`, `beforeinput`, `input` and `keyup`, and `maxlength` and undo work as usual. Enter sends the form.

@@ -8,7 +8,7 @@ import Named from "../components/Named.astro";
 import Base from "../layouts/Base.astro";
 import { loadSite } from "../lib/content";
 import { FAQ_TITLE, HERO, HOME_DESCRIPTION, HOME_FAQ, HOME_H1, HOME_TITLE, SCENES, SIZES, USE } from "../lib/home.mjs";
-import { faqPage, inlineHtml, organization, sourceCode, website } from "../lib/jsonld.mjs";
+import { answerHtml, faqPage, inlineHtml, organization, sourceCode, website } from "../lib/jsonld.mjs";
 import { DEFAULT_FINISH } from "../lib/rooms.mjs";
 import { kilobytes } from "../lib/sizes.mjs";
 import "../styles/home.css";
@@ -85,7 +85,7 @@ const facts = [[kilobytes(sizes.frame, 0), HERO.facts.size], HERO.facts.dependen
           <div class="col">
             <h2 id="questions">{FAQ_TITLE}</h2>
             <div class="faq">
-              {HOME_FAQ.map(({ q, a }) => (<div><h3 set:html={inlineHtml(q)} /><p set:html={inlineHtml(a)} /></div>))}
+              {HOME_FAQ.map(({ q, a, guide }) => (<div><h3 set:html={inlineHtml(q)} /><p set:html={answerHtml(a, guide)} /></div>))}
             </div>
           </div>
         </div>

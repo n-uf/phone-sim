@@ -91,5 +91,8 @@ Media queries follow the browser window, not the frame. If your page depends on 
 - [Phones, sizes and colors](/docs/phones/): the phones, landscape, colors and your own sizes.
 - [How the mouse swipe works](/docs/mouse-swipe/): the events your code gets, and what never swipes.
 - [Use the mouse as a finger](/docs/mouse-as-finger/): drags that scroll, flicks and taps, on any page of yours.
+- [Put a whole site in the phone](/docs/whole-site/): a page in an iframe that knows about the phone around it.
+- [Add the phone's keyboard](/docs/keyboard/): keys that fit the field, and a page that moves up with them.
 - [Put a 3D body around the frame](/docs/3d/): turn and fold the phone around the live page.
+- [Controls around the phone](/docs/controls/): a grip, arcs and small models to turn, tilt and fold it.
 - [Build a React device mockup with live content](/use-cases/react-device-mockup/): a longer example.

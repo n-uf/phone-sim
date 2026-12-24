@@ -19,7 +19,7 @@ const iframe = phone.querySelector("iframe");
 const bridge = connectPage(iframe, phone);
 ```
 
-With `viewport-fit="cover"` the page fills the whole screen, as it can on a phone. Without it, the frame keeps the page clear of the camera and the home bar, and leaves no space for the page to mind.
+With `viewport-fit="cover"` the page fills the whole screen, as it can on a phone. Without it, the frame keeps the page clear of the camera and the home bar, so the page has nothing to keep clear of.
 
 This works for a page on the same origin as yours. A browser doesn't let you reach into a page on another origin: it still shows in the phone if its site allows that, but nothing is passed on.
 
@@ -43,6 +43,8 @@ header {
   padding-top: max(var(--phone-sim-safe-top, 0px), env(safe-area-inset-top));
 }
 ```
+
+On a real phone, `env()` gives values only if your page has `viewport-fit=cover` in its viewport meta tag.
 
 The frame's events, `phone-sim-change`, `phone-sim-shape` and `phone-sim-keyboard`, are fired on the page's `<html>` too.
 
@@ -81,7 +83,7 @@ connectPage(iframe, phone, {
 });
 ```
 
-A link with a `target` of its own does what it always does. The links to other sites on this site have `target="_blank"`, so in the phone above they open a new tab by themselves, and `onLeave` isn't called.
+A link with a `target` of its own does what it always does. In the phone above you see that too: this site's own links to other sites have `target="_blank"`.
 
 ## When a page doesn't come
 

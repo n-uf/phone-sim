@@ -57,7 +57,7 @@ Each position has an `id`, a `fold` and an `orientation` for the frame, and a `p
 |---|---|---|
 | `posturePicker` | Shows each way to hold the phone as a small model. | works; what needs 3D is dimmed |
 | `ringGrip` | Turns the phone by a grip and three words on its ring. | waits, dimmed |
-| `tiltArc` | Tips the phone up and down. | waits, dimmed |
+| `tiltArc` | Tilts the phone up and down. | waits, dimmed |
 | `foldArc` | Opens and closes a phone that folds. | works |
 | `modelSwitch` | Lets people choose one of two views, such as 2D and 3D. | works |
 
@@ -118,11 +118,11 @@ Each function returns an object with `set` and `destroy`. `set` changes the opti
 
 After you've moved or scaled the phone, call `set({})` on the ring's grip, and it finds its place again.
 
-## Where a control clicks in
+## Where a control snaps
 
 The grip holds for a moment at the front, the sides and the back, and the arcs do at their long marks. A control lights up there and calls `onSnap` with the value, in degrees.
 
-In Chrome on Android the phone in your hand also ticks. `haptic: false` turns that off. Safari on an iPhone can't do it.
+In Chrome on Android the phone in your hand also vibrates for a moment. `haptic: false` turns that off. Safari on an iPhone can't do it.
 
 ## Use the keyboard
 

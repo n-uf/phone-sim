@@ -54,6 +54,16 @@ export const inlineHtml = (/** @type {string} */ text) =>
     .map((part, i) => (i % 2 === 1 ? `<code>${escaped(part)}</code>` : nameParts(part).map((one) => (one === NAME ? `<no-break>${one}</no-break>` : escaped(one))).join("")))
     .join("");
 
+/**
+ * An answer as page HTML, with a sentence after its first one that leads to a guide. Only the page has that sentence.
+ * @param {string} text @param {{ href: string, label: string, rest: string }} [guide]
+ */
+export function answerHtml(text, guide) {
+  if (guide === undefined) return inlineHtml(text);
+  const end = text.indexOf(". ") + 1;
+  return `${inlineHtml(text.slice(0, end))} <a href="${guide.href}">${inlineHtml(guide.label)}</a>${inlineHtml(guide.rest)}${inlineHtml(text.slice(end))}`;
+}
+
 export const webPage = ({ path, name, description, type = "WebPage" }) => ({
   "@context": context,
   "@type": type,
