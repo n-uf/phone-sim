@@ -27,6 +27,13 @@ New:
 - `phone-sim-change` carries the new shape: `width`, `height` and `safe`. `--phone-sim-pan` on the root shifts the page up under
   the glass.
 
+The phones:
+
+- `iphone-air`: the island lies 6 px lower, 20 px from the top. The page keeps clear of 68 px instead of 62, at the top
+  upright and at both sides on its side.
+- `iphone-max` and `iphone-notch`: with `viewportFit="cover"` the page is told of 34 px at the home bar instead of 21,
+  upright. A contained page stays where it was. A home indicator of your own can say the same with `coverSpace`.
+
 The 3D body:
 
 - `./3d`: the option `torch` lights the flash on the phone's back, `true` or as bright as a number from 0 to 1 says, and
