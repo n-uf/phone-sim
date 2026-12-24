@@ -423,6 +423,24 @@ describe("tiltArc", () => {
     expect(phone.log).toEqual([]);
     expect(document.body.innerHTML).toBe(before);
   });
+
+  it("lets go at once of a press that can't be captured, and takes the next one", () => {
+    make();
+    const pull = (): void => {
+      pointer(slider(), "pointerdown", { x: 30, y: 130, t: 0 });
+      pointer(slider(), "pointermove", { x: 30, y: 100, t: 16 });
+    };
+    // A press by script, or one that is over already: the browser knows no such pointer, and nobody tells of its end.
+    const refuses = vi.spyOn(HTMLElement.prototype, "setPointerCapture").mockImplementation(() => {
+      throw new DOMException("no such pointer", "NotFoundError");
+    });
+    pull();
+    refuses.mockRestore();
+    expect([phone.log.splice(0), slider().hasAttribute("data-phone-sim-held")]).toEqual([["hold pitch", "letGo pitch 0 0"], false]);
+    pull();
+    expect(phone.log).toEqual(["hold pitch"]);
+    pointer(slider(), "pointerup", { x: 30, y: 100, t: 300 });
+  });
 });
 
 describe("foldArc", () => {
