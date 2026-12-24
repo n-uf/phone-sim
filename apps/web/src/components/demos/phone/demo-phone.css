@@ -342,9 +342,15 @@
   }
 }
 
-.dp button:focus-visible,
-.dp label:has(:focus-visible) {
+/* One ring round what has the focus: in the page's accent beside the phone, in the ink of the app on its glass. */
+.dp-side button:focus-visible,
+.dp-ways label:has(:focus-visible) {
   outline: 2px solid var(--site-accent);
+  outline-offset: 3px;
+}
+
+.dp :is(.dp-app, .dp-second) :is(button, input, pre, [tabindex]):focus-visible {
+  outline: 2px solid var(--phone-sim-ink, #fff);
   outline-offset: 3px;
 }
 
