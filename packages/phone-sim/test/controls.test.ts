@@ -246,8 +246,9 @@ describe("tiltArc", () => {
     phone.put({ pitch: 20 });
     const [half] = [Math.asin(116 / 330)];
     const at = (v: number) => 130 - 330 * Math.sin((v / 45) * half);
-    pointer(slider(), "pointerdown", { x: 30, y: at(20) + 3, t: 0 });
-    pointer(slider(), "pointermove", { x: 30, y: at(20) + 1, t: 16 });
+    // The first 4 px make it a drag, and it begins behind them.
+    pointer(slider(), "pointerdown", { x: 30, y: at(20) + 7, t: 0 });
+    pointer(slider(), "pointermove", { x: 30, y: at(20) + 5, t: 16 });
     expect(phone.log).toEqual([]);
     for (const [i, v] of [30, 38, -20, 10].entries()) {
       pointer(slider(), "pointermove", { x: 30, y: at(v) + 3, t: 32 + i * 16 });
@@ -278,8 +279,8 @@ describe("tiltArc", () => {
     expect(ticks, "nobody has used the page yet").toEqual([]);
     expect(seen.filter((v) => Math.abs(v) < 0.06).length).toBeGreaterThanOrEqual(10);
     expect(seen.filter((v) => Math.abs(v) < 0.06).length).toBeLessThanOrEqual(14);
-    // From the first move on, which makes up for the px it took to be a drag.
-    expect(Math.max(...seen.slice(4).map((v, i, all) => (i === 0 ? 0 : all[i - 1] - v)))).toBeLessThan(1.1);
+    // Nowhere a leap, not where the drag begins either.
+    expect(Math.max(...seen.map((v, i) => (i === 0 ? 12 : seen[i - 1]) - v))).toBeLessThan(1.1);
     pointer(slider(), "pointerup", { x: 30, y: y + 140, t: 1600 });
     Object.assign(navigator, { userActivation: { hasBeenActive: true } });
     press(slider(), "End");
@@ -395,7 +396,7 @@ describe("foldArc", () => {
     expect(heard.map(([, done]) => done)).toEqual([false, false, false, true]);
     expect(heard[3][0]).toBeGreaterThan(90);
     expect(Number.isInteger(heard[3][0])).toBe(true);
-    drag(slider(), [[30, 105], [30, 200], [30, 242]], { wait: 200 });
+    drag(slider(), [[30, 105], [30, 200], [30, 254]], { wait: 200 });
     expect(heard.at(-1)).toEqual([0, true]);
   });
 
@@ -471,7 +472,7 @@ describe("ringGrip", () => {
 
   it("turns the phone by what the pointer moved on the ring, and lets it fly", () => {
     make();
-    drag(slider(), [[200, 930], [220, 930], [300, 934]]);
+    drag(slider(), [[196, 930], [220, 930], [300, 934]]);
     expect(phone.state.yaw).toBeCloseTo(30, 1);
     expect(phone.log[0]).toBe("hold yaw");
     expect(phone.log[1]).toMatch(/^letGo yaw \d{3,} free$/);
@@ -480,7 +481,7 @@ describe("ringGrip", () => {
   it("goes on under a finger that what it touched has to give up first", () => {
     make();
     const lost = (on: Element): boolean => on.dispatchEvent(Object.assign(new Event("lostpointercapture", { bubbles: true }), { pointerId: 1 }));
-    pointer(slider(), "pointerdown", { x: 200, y: 930, t: 0 });
+    pointer(slider(), "pointerdown", { x: 196, y: 930, t: 0 });
     pointer(slider(), "pointermove", { x: 220, y: 930, t: 16 });
     lost(slider());
     pointer(slider(), "pointermove", { x: 300, y: 930, t: 32 });
