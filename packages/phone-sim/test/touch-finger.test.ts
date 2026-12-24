@@ -44,6 +44,32 @@ describe("attachFinger", () => {
     expect(heard).toEqual(["pointerdown touch", "touchstart", "pointerup touch", "touchend", "mousedown", "mouseup", "click touch"]);
   });
 
+  it("holds the press it makes after a tap back from the browser, and the page sees only what it prevents itself", () => {
+    finger = attachFinger(surface, { spot: false });
+    const seen: boolean[] = [];
+    const field = document.querySelector<HTMLInputElement>("#field")!;
+    const tap = (): void => {
+      field.focus();
+      real("pointerdown", { x: 10, y: 10, t: 0 });
+      real("pointerup", { x: 10, y: 10, t: 10 });
+      vi.advanceTimersByTime(1);
+    };
+    let refuse = false;
+    button.addEventListener("mousedown", (event) => {
+      seen.push(event.defaultPrevented);
+      if (refuse) event.preventDefault();
+      seen.push(event.defaultPrevented);
+    });
+    let held: boolean | undefined;
+    surface.addEventListener("mousedown", (event) => (held = Object.getOwnPropertyDescriptor(Event.prototype, "defaultPrevented")?.get?.call(event) as boolean));
+    tap();
+    expect([seen, held, document.activeElement === button]).toEqual([[false, false], true, true]);
+    refuse = true;
+    seen.length = 0;
+    tap();
+    expect([seen, document.activeElement === field]).toEqual([[false, true], true]);
+  });
+
   it("swallows the click of a drag in the same turn, and no other", () => {
     finger = attachFinger(surface, { spot: false });
     const drag = (): void => {

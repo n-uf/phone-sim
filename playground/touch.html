@@ -77,6 +77,10 @@
         transform: scale(0.5);
         transform-origin: 0 0;
       }
+      /* A phone's scrollbars take no room; those of Linux and Windows would, in some browsers and not in others. */
+      #phone * {
+        scrollbar-width: none;
+      }
       #page {
         height: 100%;
       }
@@ -287,6 +291,20 @@
           <button type="button" class="row" disabled><span id="off-inside">Text in a disabled button</span></button>
           <input id="off-check" type="checkbox" aria-label="Disabled checkbox" disabled style="width: 24px; height: 24px" />
           <input id="off-field" value="A disabled field" aria-label="Disabled field" disabled />
+        </div>
+        <div data-rows="20"></div>
+      </div>
+    </template>
+    <template data-scene="labels" data-title="Labels">
+      <div id="outer" class="scroll-y">
+        <div class="fields">
+          <input id="name" value="Another field" aria-label="Another field" />
+          <label id="around">A label around its field, <b id="around-inside">bold</b> <input id="around-field" value="Inside" /></label>
+          <label id="for" for="for-field">A label with for, <b id="for-inside">bold</b></label>
+          <input id="for-field" value="Named by for" />
+          <label id="box">A checkbox label, <b id="box-inside">bold</b> <input id="box-field" type="checkbox" style="width: 24px; height: 24px" /></label>
+          <label id="shut" for="shut-field">A label of a disabled field, <b id="shut-inside">bold</b></label>
+          <input id="shut-field" value="Disabled" disabled />
         </div>
         <div data-rows="20"></div>
       </div>

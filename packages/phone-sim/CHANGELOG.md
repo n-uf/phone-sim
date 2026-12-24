@@ -8,6 +8,7 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
 - `attachFinger` on the frame or an element inside it finds the glass of a 3D phone by itself, also when the body comes or
   goes later. `toLocal` is needed only for surfaces of your own, and is the stronger where both are there.
 - A surface whose CSS scale changes in the middle of a drag no longer moves its page by that.
+- In Firefox a tap of the finger on a `<label>` reaches its field: a text field gets the focus, a checkbox its tick.
 
 ## Unreleased
 

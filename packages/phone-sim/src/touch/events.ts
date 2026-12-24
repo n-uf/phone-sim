@@ -88,7 +88,13 @@ export function sendPointer(target: EventTarget, type: string, from: Source, vie
 
 /** Sends the mouse event `type` a browser makes up after a tap, the `detail`th in a row. Returns whether the page let it be. */
 export function sendMouse(target: EventTarget, type: string, from: Source, view: Realm, related: Element | null = null, detail = 0): boolean {
-  return target.dispatchEvent(new view.MouseEvent(type, { ...mouseInit(type, from, view, related), buttons: type === "mousedown" ? 1 : 0, detail }));
+  const down = type === "mousedown";
+  const event = new view.MouseEvent(type, { ...mouseInit(type, from, view, related), buttons: down ? 1 : 0, detail });
+  // Firefox takes a made press on a label for one somewhere else, and the click after it for the end of a drag: the label's
+  // field gets neither the click nor the focus. Held back, the press does not count for it.
+  if (down) holdBack(event);
+  target.dispatchEvent(event);
+  return !event.defaultPrevented;
 }
 
 /** Sends the touch event `type`, which stays with the element the press began on. Returns whether the page let it be. */
