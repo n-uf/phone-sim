@@ -63,6 +63,14 @@
       "types": "./dist/controls.d.ts",
       "default": "./dist/controls.js"
     },
+    "./bridge": {
+      "types": "./dist/bridge.d.ts",
+      "default": "./dist/bridge.js"
+    },
+    "./keyboard": {
+      "types": "./dist/keyboard.d.ts",
+      "default": "./dist/keyboard.js"
+    },
     "./element": {
       "types": "./dist/element.d.ts",
       "default": "./dist/element.js"
@@ -95,6 +103,7 @@
     "./styles.css": "./dist/styles.css",
     "./3d.css": "./dist/3d.css",
     "./controls.css": "./dist/controls.css",
+    "./keyboard.css": "./dist/keyboard.css",
     "./package.json": "./package.json"
   },
   "publishConfig": {

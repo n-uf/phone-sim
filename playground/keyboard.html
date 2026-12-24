@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>phone-sim: a page in the phone, and its keyboard</title>
+  </head>
+  <body>
+    <main>
+      <div class="row" id="views" role="group" aria-label="Page"></div>
+      <div class="place" id="place"><phone-sim id="phone" preset="iphone-18-pro" finish="black" viewport-fit="cover" surface="dark" fit="none" overscroll="none"></phone-sim></div>
+      <div class="row" id="holds" role="group" aria-label="Phone"></div>
+      <output id="says"></output>
+    </main>
+    <script type="module" src="./src/keyboard.ts"></script>
+  </body>
+</html>
