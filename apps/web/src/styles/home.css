@@ -159,8 +159,8 @@ h2 {
   opacity: 0;
 }
 
-/* Without a script these do nothing. */
-:root:not([data-js]) :is(.count, .turn) {
+/* Without a script these do nothing. The still picture in the phone keeps its finishes: nobody can press there anyway. */
+:root:not([data-js]) :is(.count, .turn, .play-part .tiles, .play-part .on-phone) {
   display: none;
 }
 
