@@ -9,8 +9,23 @@ const LIBRARY = resolve(dirname(fileURLToPath(import.meta.url)), "../../packages
 /** What every page here gets: waits, and what one can see of a phone. */
 const tools = () => {
   const wait = (ms) => new Promise((next) => setTimeout(next, ms));
+  /** Until that is so, for 40 s at most: some machines take half a second for a picture. Says whether it came to it. */
+  const until = async (there) => {
+    for (const end = performance.now() + 40_000; !there(); ) {
+      if (performance.now() > end) return false;
+      await wait(30);
+    }
+    return true;
+  };
   window.edge = {
     wait,
+    until,
+    /** So many pictures long: for what must not happen, and would in one of the next. */
+    pictures: async (count) => {
+      for (let i = 0; i < count; i += 1) await new Promise(requestAnimationFrame);
+    },
+    /** Until it rests at this angle, and not only before it sets out. */
+    stands: (phone, yaw) => until(() => phone.state.weight === "3d" && !phone.state.moving && (Math.round(phone.state.yaw) - yaw) % 360 === 0),
     /** Until it has come to rest. It starts to move in the next picture, and a busy browser takes its time for that one. */
     rest: async (phone) => {
       for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
@@ -396,20 +411,22 @@ export async function edges({ open, ok, near, turn, done }) {
 }
 
 /** What a page does to it that it shouldn't, and what comes in the middle of a change of weight. */
-export async function life({ open, ok, turn, done }) {
+export async function life({ open, ok, turn, done, heard }) {
   const visit = visiting(open);
 
   { // numbers that are none
     const page = await visit("clean&hold=angle&ring=no");
     const out = await page.evaluate(async () => {
       const { phone } = window.phone3d;
-      const { wait } = window.edge;
-      /** Not until it rests, which it once never did. */
+      const { until, pictures, stands } = window.edge;
+      await stands(phone, -32);
+      /** Whether it comes to rest, which it once never did, and how many pictures it still asks for then. */
       const calm = async () => {
-        await wait(2500);
+        await pictures(3); // by then it has set out, if it does
+        if (!(await until(() => !phone.state.moving))) return "never";
         const { frames } = window.spy;
-        await wait(300);
-        return window.spy.frames - frames;
+        await pictures(5);
+        return window.spy.frames - frames - 5; // ours
       };
       const seen = {};
       for (const [name, give] of Object.entries({
@@ -423,14 +440,15 @@ export async function life({ open, ok, turn, done }) {
         back: () => phone.set({ pose: "back" }),
       })) {
         give();
-        const pictures = await calm();
+        const more = await calm();
         const { yaw, pitch, torch, moving } = phone.state;
-        seen[name] = [pictures, moving, [yaw, pitch, torch].every(Number.isFinite), Math.round(yaw)].join();
+        seen[name] = [more, moving, [yaw, pitch, torch].every(Number.isFinite), Math.round(yaw)].join();
+        if (more === "never") break; // nor will it with the next
       }
       return seen;
     });
-    const rests = Object.entries(out).every(([, line]) => line.startsWith("0,false,true,"));
-    ok("a number that is none stops nothing and moves nothing, and a huge one comes to rest", rests && ["torch", "pose", "endless", "turn"].every((name) => out[name].endsWith(",-32")) && turn(Number(out.back.split(",")[3])) === 207, out);
+    const rests = Object.keys(out).length === 8 && Object.values(out).every((line) => line.startsWith("0,false,true,"));
+    ok("a number that is none stops nothing and moves nothing, and a huge one comes to rest", rests && ["torch", "pose", "endless", "turn", "let go", "thrown"].every((name) => out[name].endsWith(",-32")) && !out.huge.endsWith(",-32") && turn(Number(out.back.split(",")[3])) === 207, out);
     await done(page);
   }
 
@@ -438,29 +456,24 @@ export async function life({ open, ok, turn, done }) {
     const page = await visit("clean&hold=angle");
     const out = await page.evaluate(async () => {
       const { phone } = window.phone3d;
-      const { wait, traces } = window.edge;
+      const { until, stands, traces } = window.edge;
       const root = document.getElementById("phone");
       const errors = [];
       window.reportError = (error) => errors.push(error.message);
-      await wait(1500);
+      await stands(phone, -32);
       let heard = 0;
       phone.subscribe(() => {
         throw new Error("the page's own");
       });
       phone.subscribe(() => (heard += 1));
-      const until = async (there) => {
-        await wait(300); // it has begun by then
-        for (let i = 0; i < 100 && !there(); i += 1) await wait(50);
-        await wait(300);
-      };
       phone.set({ pose: "back" });
-      await until(() => !phone.state.moving);
+      await stands(phone, -153);
       const turned = [Math.round(phone.state.yaw), phone.state.moving, heard > 5];
       phone.set({ weight: "light" });
       await until(() => phone.state.weight === "light" && document.querySelector("#place > [data-phone-sim-3d=over]").hidden);
       const light = [phone.state.weight, ...traces(root).filter((one) => one !== "second"), getComputedStyle(root).transform]; // the second pane is the page's own
       phone.set({ weight: "3d" });
-      await until(() => phone.state.weight === "3d" && !phone.state.moving);
+      await stands(phone, -153);
       const grip = document.querySelector("[data-phone-sim-3d=grip]");
       return { turned, light, again: [phone.state.weight, Math.round(phone.state.yaw), grip.tabIndex], errors: [...new Set(errors)] };
     });
@@ -472,12 +485,12 @@ export async function life({ open, ok, turn, done }) {
     const page = await visit("clean&light");
     const out = await page.evaluate(async () => {
       const { attachPhone3D } = window.phone3d;
-      const { wait, traces } = window.edge;
+      const { until, pictures, traces } = window.edge;
       const root = document.getElementById("phone");
       const seen = {};
       for (const [name, act] of Object.entries({ destroyed: (phone) => phone.destroy(), "light again": (phone) => phone.set({ weight: "light" }) })) {
         const phone = attachPhone3D(root, { weight: "light" });
-        await wait(100);
+        await pictures(3);
         let once = false;
         phone.subscribe(() => {
           if (once) return;
@@ -485,20 +498,21 @@ export async function life({ open, ok, turn, done }) {
           act(phone);
         });
         phone.set({ weight: "3d" });
-        await wait(1200);
+        await until(() => once);
+        await pictures(30); // a fade that went on all the same would be through by then, and the body there
         seen[name] = [once, root.getAttribute("data-phone-sim-weight"), phone.state.weight, traces(root).length].join();
         phone.destroy();
       }
       // A frame that loses its size while it is waited for: nothing fades.
       const phone = attachPhone3D(root, { weight: "light" });
-      await wait(100);
+      await pictures(3);
       root.style.setProperty("display", "none", "important");
       phone.set({ weight: "3d" });
       const { frames } = window.spy;
-      await wait(500);
-      const gone = [phone.state.weight, window.spy.frames - frames < 4];
+      await until(() => phone.state.weight === "3d");
+      const gone = [phone.state.weight, window.spy.frames - frames < 4]; // a fade is five pictures at least
       root.style.removeProperty("display");
-      await wait(1500);
+      await until(() => traces(root).includes("body"));
       return { ...seen, "without a size": [...gone, phone.state.weight, traces(root).includes("body")].join() };
     });
     ok("what a listener wishes in the first picture counts, and a frame without a size waits for no fade", Object.values(out).join(" ") === "true,light,light,0 true,light,light,0 3d,true,3d,true", out);
@@ -508,14 +522,17 @@ export async function life({ open, ok, turn, done }) {
   { // a page that answers each change of weight with another, in the middle of it
     const page = await visit("clean&hold=back&ring=no", { reducedMotion: "reduce" });
     const at = await page.evaluate(async () => {
-      await window.edge.wait(1000);
+      await window.edge.stands(window.phone3d.phone, -153);
+      await window.edge.calm(document.body); // the page scales the frame
+      document.addEventListener("phone-sim-hover", ({ detail }) => (window.part = detail.part));
       const box = document.querySelector("[data-phone-sim-3d=grip]").getBoundingClientRect();
       return [box.x + box.width / 2, box.y + box.height * 0.7];
     });
     await page.mouse.move(...at);
     const out = await page.evaluate(async () => {
       const { phone } = window.phone3d;
-      const { wait, traces } = window.edge;
+      const { until, pictures, traces } = window.edge;
+      await until(() => window.part === "back");
       const root = document.getElementById("phone");
       const grip = document.querySelector("[data-phone-sim-3d=grip]");
       const seen = {};
@@ -527,18 +544,26 @@ export async function life({ open, ok, turn, done }) {
         if (detail.part === null) phone.set({ weight: "3d" });
       }, { once: true });
       phone.set({ weight: "light" });
-      await wait(200);
-      seen.back = [phone.state.weight, root.dataset.phoneSimWeight, getComputedStyle(root).transform.startsWith("matrix3d"), getComputedStyle(root).clipPath !== "none", heard.includes(null), heard.at(-1)].join();
+      // At once: with the next picture it would be right again, and out of view there is none.
+      const now = () => [phone.state.weight, root.dataset.phoneSimWeight, getComputedStyle(root).transform.startsWith("matrix3d"), getComputedStyle(root).clipPath !== "none"].join();
+      const first = now();
+      await pictures(5);
+      seen.back = [first, now(), heard.includes(null), heard.at(-1)].join();
       // And the end, from the shape of the body that has just come.
       phone.set({ weight: "light" });
-      await wait(200);
-      root.addEventListener("phone-sim-shape", () => phone.destroy(), { once: true });
+      await pictures(5);
+      let shaped = false;
+      root.addEventListener("phone-sim-shape", () => {
+        shaped = true;
+        phone.destroy();
+      }, { once: true });
       phone.set({ weight: "3d" });
-      await wait(200);
+      await until(() => shaped);
+      await pictures(5);
       seen.ended = [phone.state.weight, root.dataset.phoneSimWeight, traces(root).filter((one) => one !== "second").length, getComputedStyle(root).transform, grip.isConnected].join();
       return seen;
     });
-    ok("a change of weight that a page answers with another, or with the end, leaves neither half done", out.back === "3d,3d,true,true,true,3d" && out.ended === "light,light,0,none,false", out);
+    ok("a change of weight that a page answers with another, or with the end, leaves neither half done", out.back === "3d,3d,true,true,3d,3d,true,true,true,3d" && out.ended === "light,light,0,none,false", out);
     await done(page);
   }
 
@@ -546,16 +571,21 @@ export async function life({ open, ok, turn, done }) {
     const page = await visit("clean&hold=front");
     const out = await page.evaluate(async () => {
       const { phone } = window.phone3d;
-      const { rest, wait } = window.edge;
-      await rest(phone);
-      phone.subscribe(({ yaw, moving }) => moving && Math.abs(yaw) > 20 && phone.destroy());
+      const { until, pictures, stands } = window.edge;
+      await stands(phone, 0);
+      let ended = null;
+      phone.subscribe(({ yaw, moving }) => {
+        if (!moving || Math.abs(yaw) < 20) return;
+        ended = Math.abs(yaw) < 150; // well before the back
+        phone.destroy();
+      });
       phone.set({ pose: "back" });
-      await wait(700);
+      await until(() => ended !== null);
       const { frames } = window.spy;
-      await wait(200);
-      return [phone.state.weight, phone.state.moving, window.spy.frames - frames].join();
+      await pictures(5);
+      return [ended, phone.state.weight, phone.state.moving, window.spy.frames - frames - 5].join();
     });
-    ok("ended in the middle of a turn, it doesn't say that it moves", out === "light,false,0", out);
+    ok("ended in the middle of a turn, it doesn't say that it moves", out === "true,light,false,0", out);
     await done(page);
   }
 
@@ -564,7 +594,7 @@ export async function life({ open, ok, turn, done }) {
     await page.route("https://elsewhere.example/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20"/></svg>` }));
     const out = await page.evaluate(async () => {
       const { phone } = window.phone3d;
-      const { wait, pixels, canvas, differ } = window.edge;
+      const { until, pictures, stands, pixels, canvas, differ } = window.edge;
       const root = document.getElementById("phone");
       const errors = [];
       window.reportError = (error) => errors.push(error.name);
@@ -573,9 +603,11 @@ export async function life({ open, ok, turn, done }) {
       await new Promise((next) => (mark.onload = mark.onerror = next));
       const picture = async (one) => {
         phone.set({ mark: one });
-        await wait(150);
+        await pictures(3); // it is in the next one
+        await stands(phone, -153);
         return pixels(canvas(root));
       };
+      await stands(phone, -153);
       const [none, words] = [await picture(null), await picture("words")];
       phone.set({ weight: "light" });
       let heard = 0;
@@ -587,11 +619,11 @@ export async function life({ open, ok, turn, done }) {
       } catch (error) {
         threw = error.name;
       }
-      await wait(200);
+      await pictures(3);
+      await stands(phone, -153);
       const [after, first] = [pixels(canvas(root)), heard];
       phone.set({ pose: "front" });
-      await wait(200);
-      const more = heard > first;
+      const more = await until(() => heard > first);
       phone.set({ pose: "back" });
       const again = await picture("words");
       return { threw, weight: [phone.state.weight, root.dataset.phoneSimWeight].join(), none: differ(none, after) < 0.001, first: first > 0, more, again: differ(words, again) < 0.001 && differ(none, words) > 0.001, errors: errors.join() };
@@ -604,7 +636,7 @@ export async function life({ open, ok, turn, done }) {
     const page = await visit("clean&light");
     const out = await page.evaluate(async () => {
       const { attachPhone3D } = window.phone3d;
-      const { wait } = window.edge;
+      const { until, pictures, calm } = window.edge;
       const seen = {};
       for (const [name, fit, room] of [["none", "none", 500], ["scale", "scale", 217]]) {
         const box = document.createElement("div");
@@ -613,7 +645,7 @@ export async function life({ open, ok, turn, done }) {
         document.getElementById("stage").before(box);
         window.scrollTo(0, 0);
         const root = box.firstElementChild;
-        await wait(700);
+        await calm(box);
         const phone = attachPhone3D(root, { weight: "light" });
         root.after(document.createElement("span")); // as a framework puts something beside it later
         const grip = box.querySelector("[data-phone-sim-3d=grip]");
@@ -633,8 +665,8 @@ export async function life({ open, ok, turn, done }) {
         look();
         phone.set({ weight: "3d" });
         const early = grip.tabIndex;
-        for (let i = 0; i < 100 && phone.state.weight === "light"; i += 1) await wait(50);
-        await wait(100);
+        await until(() => phone.state.weight === "3d");
+        await pictures(3);
         on = false;
         seen[name] = { scale: Math.round((root.style.getPropertyValue("--phone-sim-scale") || 1) * 100) / 100, pictures: off.length, off: Math.round(Math.max(...off) * 10) / 10, above: [...above].join(), handles: [early, ...handles, grip.tabIndex].join() };
         phone.destroy();
@@ -651,8 +683,8 @@ export async function life({ open, ok, turn, done }) {
   { // the mouse goes away while the body is gone
     const page = await visit("clean&hold=back&ring=no");
     const at = await page.evaluate(async () => {
-      await window.edge.rest(window.phone3d.phone);
-      await window.edge.wait(700); // the page scales the frame
+      await window.edge.stands(window.phone3d.phone, -153);
+      await window.edge.calm(document.body); // the page scales the frame
       window.hovers = [];
       document.addEventListener("phone-sim-hover", ({ detail }) => window.hovers.push(detail.part));
       const box = document.querySelector("[data-phone-sim-3d=grip]").getBoundingClientRect();
@@ -662,20 +694,21 @@ export async function life({ open, ok, turn, done }) {
     for (const way of ["weight", "active", "display"]) {
       const there = (on) => page.evaluate(async ([how, back]) => {
         const { phone } = window.phone3d;
+        const { until, pictures, stands, traces } = window.edge;
         const root = document.getElementById("phone");
+        if (!back) await until(() => window.hovers.includes("back")); // the mouse has come
         if (how === "weight") phone.set({ weight: back ? "3d" : "light" });
         else if (how === "active") root.active = back;
         else document.getElementById("place").style.display = back ? "" : "none";
-        if (how === "weight") await window.edge.over(phone, back ? "3d" : "light");
-        else {
-          await window.edge.wait(700);
-          await window.edge.rest(phone);
-        }
+        await until(() => traces(root).includes("body") === back);
+        if (back) await stands(phone, -153);
+        await pictures(3);
         return window.hovers.splice(0);
       }, [way, on]);
       await page.mouse.move(...at);
       const gone = await there(false);
       await page.mouse.move(3, 3);
+      await heard(page, "move", [3, 3]);
       const back = await there(true);
       seen[way] = [gone[0], gone.at(-1), back.length, turn(Math.round((await page.evaluate(() => window.phone3d.phone.state.yaw))))].join();
     }
@@ -687,40 +720,45 @@ export async function life({ open, ok, turn, done }) {
     const page = await visit("clean&light");
     const out = await page.evaluate(async () => {
       const { attachPhone3D } = window.phone3d;
-      const { rest, wait } = window.edge;
+      const { rest, until, pictures, stands, calm } = window.edge;
       const root = document.getElementById("phone");
       const shape = { id: "mine", label: "Mine", width: 300, height: 600, cornerRadius: 33, bezelWidth: 1, insetPadding: 0, statusBarHeight: 40, trackWidth: 100, cutout: { kind: "none" }, homeIndicator: null, body: { width: 334, height: 634, cornerRadius: 50 } };
       root.preset = shape;
-      await wait(700);
+      await calm(root);
       const phone = attachPhone3D(root, { pose: "front" });
       const told = [];
-      root.addEventListener("phone-sim-shape", ({ detail: { width, height, safe } }) => told.push([width, height, safe.top].join("x")));
-      await rest(phone);
+      root.addEventListener("phone-sim-shape", ({ detail: { width, height, safe } }) => told.push([width, height, safe.top, safe.right].join("x")));
+      await pictures(3);
+      await stands(phone, 0);
+      const cutout = { kind: "island", width: 90, height: 30, offset: 12, radius: 15 };
       const seen = {};
-      for (const [name, change] of [["insets", { statusBarHeight: 80 }], ["size", { width: 340, body: { ...shape.body, width: 374 } }], ["a deeper body", { body3d: { depth: 90 } }]]) {
+      for (const [name, change] of [["insets", { statusBarHeight: 80 }], ["size", { width: 340, body: { ...shape.body, width: 374 } }], ["a deeper body", { body3d: { depth: 90 } }], ["rounder corners", { cornerRadius: 150 }], ["on its side", { cutout }], ["other sides", { cutout, landscape: { statusBar: true, insets: "both" } }]]) {
+        if (name === "on its side") root.orientation = "landscape";
         told.length = 0;
         const papers = [];
         const watch = new MutationObserver((list) => list.forEach(({ addedNodes }) => addedNodes.forEach((el) => papers.push(el.getAttribute("data-phone-sim-3d")))));
         watch.observe(document.querySelector("#place > [data-phone-sim-3d=over]"), { childList: true });
         root.preset = { ...shape, ...change };
-        await wait(500);
+        await until(() => told.length > 0);
+        await calm(root); // told once, and not once more when the light frame is through with it
         await rest(phone);
         watch.disconnect();
         seen[name] = `${told.join()} ${papers.includes("paper")}`;
       }
       phone.destroy();
+      root.orientation = "portrait";
       const folds = [];
       for (const fold of [0, 122, 180]) {
         root.preset = "iphone-duo";
         root.fold = fold;
-        await wait(700);
+        await calm(root);
         const light = attachPhone3D(root, { weight: "light" });
         folds.push(light.state.fold);
         light.destroy();
       }
       return { ...seen, folds: folds.join() };
     });
-    ok("a preset that keeps its name and has other insets or another size is told, once and under its wallpaper", /^334x634x80 true$/.test(out.insets) && /^374x634x40 true$/.test(out.size) && out["a deeper body"] === "334x634x40 true", out);
+    ok("a preset that keeps its name and has other insets or another size is told, once and under its wallpaper", [out.insets, out.size, out["a deeper body"], out["rounder corners"], out["on its side"], out["other sides"]].join() === ["334x634x80x0", "374x634x40x0", "334x634x40x0", "334x634x44x0", "634x334x32x10", "634x334x32x54"].map((shape) => `${shape} true`).join(), out);
     ok("in the light frame the fold is the light frame's from the start", out.folds === "0,180,180", out.folds);
     await done(page);
   }
