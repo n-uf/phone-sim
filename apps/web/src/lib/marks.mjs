@@ -7,5 +7,8 @@ export const PLAY_NAME = "phone-sim-play";
 /** Keys of the tab's own storage: the finish picked last, and where in which page one was reading. */
 export const KEYS = { colour: "phone-sim-colour", place: "phone-sim-place" };
 
+/** Said in the window just before the stage's phone gets its 3D body: a phone beside the text gives up its own by then. */
+export const BODY_COMES = "phone-sim-body-comes";
+
 /** From this size on there is room for the words and the phone beside them; below it the site stands alone. */
 export const WIDE = "(min-width: 860px) and (min-height: 640px)";

@@ -5,11 +5,12 @@
 //
 // One number, `at`, drives the way from Desktop (0) to Mobile (1), so it can turn back at any moment. Nothing runs at rest.
 import "@n-uf/phone-sim/element/register";
-import { DEVICE_PRESETS, PHONE_FINISHES, resolvePhoneGeometry, type DevicePresetId } from "@n-uf/phone-sim";
+import { PHONE_FINISHES, resolvePhoneGeometry, type DevicePresetId } from "@n-uf/phone-sim";
 import { attachFinger } from "@n-uf/phone-sim/touch";
 import { PLAY, STAGE } from "../lib/home.mjs";
-import { FRAME_NAME, KEYS, PLAY_NAME } from "../lib/marks.mjs";
+import { BODY_COMES, FRAME_NAME, KEYS, PLAY_NAME } from "../lib/marks.mjs";
 import { DOCS, SECTIONS } from "../lib/site.mjs";
+import { PHONE_IDS, phoneTabs } from "./models";
 import { here, isHome, setFinish, still, wide, type SitePage, type Spot } from "./page";
 import { attachKeyboard, connectPage, foldArc, loadPhone3D, postureAt, posturePicker, posturesFor, ringGrip, tiltArc, type PageBridge, type Posture, type PostureId, type WeightedPhone } from "./parts";
 import { between, mix, plan, smooth, type Place } from "./plan.mjs";
@@ -31,7 +32,6 @@ interface Saved {
   readonly held: PostureId | null;
 }
 
-const PHONES: Partial<Record<DevicePresetId, string>> = { "iphone-18-pro": "iPhone 18 Pro", "iphone-18-pro-max": "iPhone 18 Pro Max", "iphone-air": "iPhone Air", android: "Android", "iphone-duo": "iPhone Duo" };
 const FOLDABLE: DevicePresetId = "iphone-duo";
 /** From one view to the other (ms). */
 const FLIGHT = 1200;
@@ -106,7 +106,7 @@ export function createStage(switches: Switches): Stage {
     const another = (id === FOLDABLE) !== (preset === FOLDABLE);
     preset = id;
     frame.setAttribute("preset", id);
-    for (const tab of models.children) tab.setAttribute("aria-pressed", String((tab as HTMLElement).dataset.model === id));
+    markPhone(id);
     foldBay.inert = id !== FOLDABLE;
     if (another) {
       picker.set({ items: items() });
@@ -141,14 +141,15 @@ export function createStage(switches: Switches): Stage {
     const part = await mine.catch(() => null);
     if (mine !== coming) return;
     coming = null;
+    // Somebody only passed over the switch of a reading page: it is asked for again with the Mobile view.
+    if (!isHome && want === 0) return;
     if (part === null) {
-      // Somebody only passed over the switch of a reading page: it is asked for again with the Mobile view.
-      if (!isHome && want === 0) return;
       say(STAGE.flat);
       draw("light"); // its switch is there for another try
       return;
     }
     unsay(STAGE.flat);
+    dispatchEvent(new Event(BODY_COMES));
     phone = part.attachPhone3D(frame, { pose: "front", turnable: false, ring: true, second: pages, mark: text });
     if (phone.state.webgl === "none") {
       phone.destroy();
@@ -163,6 +164,12 @@ export function createStage(switches: Switches): Stage {
     for (const control of [tilt, fold, ring]) control.set({ phone });
     // On the way it stays as it is; it is held as it should be once it is there.
     if (at === want) pose(want === 1 ? handy() : hold, true);
+  };
+  /** A reading page's phone has no body while nobody sees it: the page may have a phone of its own beside its text. */
+  const drop3D = (): void => {
+    phone?.destroy();
+    phone = null;
+    for (const control of [tilt, fold, ring]) control.set({ phone: null });
   };
 
   const notice = document.createElement("p");
@@ -376,25 +383,14 @@ export function createStage(switches: Switches): Stage {
       remember();
     },
   });
-  const button = (className: string, name: string, value: string): HTMLButtonElement => {
-    const el = document.createElement("button");
-    el.type = "button";
-    el.className = className;
-    el.dataset[name] = value;
-    return el;
-  };
   models.setAttribute("aria-label", STAGE.phones);
-  for (const [id, name] of Object.entries(PHONES) as [DevicePresetId, string][]) {
-    const tab = button("tab", "model", id);
-    const small = document.createElement("small");
-    small.textContent = `${DEVICE_PRESETS[id].width} × ${DEVICE_PRESETS[id].height}`;
-    tab.append(name, small);
-    tab.addEventListener("click", () => choose(id));
-    models.append(tab);
-  }
+  const markPhone = phoneTabs(models, PHONE_IDS, (id) => choose(id));
   dots.setAttribute("aria-label", STAGE.finish);
   for (const { id, label, metal } of PHONE_FINISHES) {
-    const dot = button("dot", "finish", id);
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "dot";
+    dot.dataset.finish = id;
     dot.ariaLabel = dot.title = label;
     dot.style.setProperty("--m", metal);
     dot.append(document.createElement("i"));
@@ -537,6 +533,7 @@ export function createStage(switches: Switches): Stage {
     // The phone arrives ready to use, however the story held it; unless one had picked how to hold it.
     if (want === 1) pose(handy());
     else if (isHome) scene(true);
+    else drop3D();
   };
   const step = (time: number): void => {
     const dt = last === 0 ? 16 : Math.min(time - last, 40);
@@ -606,7 +603,7 @@ export function createStage(switches: Switches): Stage {
     site.inert = want === 1;
     if (weight === "3d") phone?.set({ pose: "front", turnable: false, exploded: false });
     if (want === 1) {
-      void bring3D(); // it may have failed while nobody saw the phone
+      void bring3D(); // a reading page's has none while nobody sees it
       hold = shown(handy());
       put(hold);
       mark(hold);
@@ -658,7 +655,7 @@ export function createStage(switches: Switches): Stage {
   if (root.dataset.colour !== undefined) here.finish(root.dataset.colour);
   paint(root.dataset.colour ?? "burgundy");
   frame.setAttribute("preset", preset);
-  for (const tab of models.children) tab.setAttribute("aria-pressed", String((tab as HTMLElement).dataset.model === preset));
+  markPhone(preset);
   foldBay.inert = preset !== FOLDABLE;
   root.dataset.depth = weight;
   root.dataset.view = want === 1 ? "mobile" : "desktop";
