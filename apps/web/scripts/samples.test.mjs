@@ -4,9 +4,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PAGES, WALKS, build, inOneModule, samplesOf, typeFaults } from "./samples.mjs";
 
-/** Right in JavaScript, and only the release's types don't know it yet. One that is fixed there has to go here. */
-const KNOWN = [/phone3d\.set\(\{ weight \}\).*Type 'string' is not assignable/, /"phone-sim-keyboard".*Property 'detail' does not exist on type 'Event'/];
-
 test("every piece of JavaScript on the pages builds with the release", async () => {
   const pieces = PAGES.flatMap((page) => samplesOf(page).map((sample, i) => ({ ...sample, name: `${page.replaceAll(/\W/g, "-")}-${i}` }))).filter(({ lang }) => /^(js|ts|jsx|tsx)$/.test(lang));
   assert.ok(pieces.length >= 25, String(pieces.length));
@@ -18,9 +15,7 @@ test("every piece of JavaScript on the pages builds with the release", async () 
 test("the pages of the library's parts can be followed from top to bottom, with the release and its types", async () => {
   const modules = Object.fromEntries(WALKS.map(({ name, code }) => [name, code]));
   assert.deepEqual(await build(modules), []);
-  const faults = await typeFaults(modules);
-  assert.deepEqual(faults.filter((fault) => !KNOWN.some((known) => known.test(fault))), []);
-  for (const known of KNOWN) assert.ok(faults.some((fault) => known.test(fault)), `${known} is no fault any more`);
+  assert.deepEqual(await typeFaults(modules), []);
   for (const { name, html } of WALKS) assert.match(html, /<phone-sim /, name);
 });
 

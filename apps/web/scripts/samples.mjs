@@ -112,8 +112,7 @@ export async function typeFaults(modules) {
   host.fileExists = (file) => files.has(file) || exists(file);
   host.readFile = (file) => files.get(file) ?? read(file);
   host.getSourceFile = (file, target) => { const text = host.readFile(file); return text === undefined ? undefined : ts.createSourceFile(file, text, target, true); };
-  // `element/register` doesn't bring the types of the element it defines.
-  const program = ts.createProgram([join(RELEASED, "dist/element.d.ts"), ...files.keys()], options, host);
+  const program = ts.createProgram([...files.keys()], options, host);
   return ts.getPreEmitDiagnostics(program).map(({ file, start, messageText }) => {
     const { line } = file?.getLineAndCharacterOfPosition(start ?? 0) ?? { line: 0 };
     return `${file?.fileName.split("/").at(-1)}: ${file?.text.split("\n")[line].trim()}: ${ts.flattenDiagnosticMessageText(messageText, " ")}`;
