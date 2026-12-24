@@ -8,8 +8,8 @@
 //   PW       a Playwright package (default: the playground's playwright-core, which finds its own Chromium)
 //   ENGINES  chromium, firefox, webkit; a list (default: chromium)
 //   PARTS    which parts to run, a list (default: all): home, phones, torch, feel, routes, faults, slow, demos, docs,
-//            guides, tools, samples, apps, plain, room, sizes, load; for a machine that has a time limit, slow, demos and apps come in pieces too:
-//            slow-1, slow-2, demos-1, demos-2, apps-1, apps-2, apps-3
+//            guides, tools, samples, apps, plain, room, sizes, load; for a machine that has a time limit, slow, demos, tools and apps
+//            come in pieces too: slow-1, slow-2, demos-1, demos-2, tools-1, tools-2, apps-1, apps-2, apps-3
 //   PACE     how much longer to wait everywhere (default: 1), for a machine that draws slowly
 //   SHARE    of the windows of `docs`, `guides`, `room` and `sizes` only every so many, for the same: 2/6 is the second of six shares
 //   HALF     1 or 2: the same as SHARE=1/2 or 2/2
@@ -27,7 +27,7 @@ const app = fileURLToPath(new URL("..", import.meta.url));
 const dist = resolve(process.env.DIST ?? join(app, "dist"));
 const pw = process.env.PW ? createRequire(import.meta.url)(process.env.PW) : createRequire(resolve(app, "../../playground/package.json"))("playwright-core");
 const list = (name, all) => (process.env[name] ?? all).split(",").filter(Boolean);
-const PIECES = { slow: 2, demos: 2, apps: 3 };
+const PIECES = { slow: 2, demos: 2, tools: 2, apps: 3 };
 const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,slow,demos,docs,guides,tools,samples,apps,plain,room,sizes,load").flatMap((part) => (part in PIECES ? Array.from({ length: PIECES[part] }, (_, i) => `${part}-${i + 1}`) : part));
 const PACE = Number(process.env.PACE ?? 1);
 const [NTH, SHARES] = (process.env.SHARE ?? (process.env.HALF ? `${process.env.HALF}/2` : "1/1")).split("/").map(Number);
@@ -1595,9 +1595,9 @@ for (const engine of list("ENGINES", "chromium")) {
     const CHOICES = [".dp-words :is(button, label)", ".dp-side :is(button, label):not(.dp-words *)"];
     /**
      * Where everything is that one chooses with or reads: nothing of it may move for a choice. On the controls' page (`.pieces`)
-     * one control takes another's place beside the phone, and the text glides along under a shorter or a longer code.
+     * one control takes another's place beside the phone.
      */
-    const placesOf = (page) => page.evaluate(() => [...document.querySelectorAll(`body:not(:has(.pieces)) :is(.dp-side :is(button, label), .prose:not(.lead)), .dp-words :is(button, label), .phone-choices legend, .markup, .fw-codes`)].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height]; }));
+    const placesOf = (page) => page.evaluate(() => [...document.querySelectorAll(`body:not(:has(.pieces)) .dp-side :is(button, label), .prose:not(.lead), .dp-words :is(button, label), .phone-choices legend, .markup, .fw-codes, .dp-codes`)].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height]; }));
     /** The furthest that one of them has moved or grown. */
     const farthest = (before, now) => Math.max(...now.flatMap((box, n) => box.map((v, k) => Math.abs(v - before[n][k]))));
     const tries = share(PAGES.flatMap((path) => [[1440, 900, true], [1320, 760, true], [1280, 680, false], [900, 800, false]].filter(([, , solid]) => solid || path !== SOLID).map((window) => [path, ...window])));
@@ -1673,10 +1673,9 @@ for (const engine of list("ENGINES", "chromium")) {
   }
 
   /* ---------- the pages about the library's parts: each does what its text says ---------- */
-  if (PARTS.includes("tools")) {
-    const words = (page, name) => page.locator(".dp-words :is(label, button)").getByText(name, { exact: true });
-    const attribute = (page, name) => page.evaluate((of) => document.querySelector(".dp [data-phone-sim]").getAttribute(of), name);
-
+  const words = (page, name) => page.locator(".dp-words :is(label, button)").getByText(name, { exact: true });
+  const attribute = (page, name) => page.evaluate((of) => document.querySelector(".dp [data-phone-sim]").getAttribute(of), name);
+  if (PARTS.includes("tools-1")) {
     // Each control, beside the phone it turns.
     {
       const { context, page, errors, pause, quiet } = await visit();
@@ -1790,7 +1789,7 @@ for (const engine of list("ENGINES", "chromium")) {
       await page.waitForFunction(() => document.querySelector("[data-heard]").textContent.endsWith("/docs/phones/"), undefined, { timeout: 15000 }).catch(() => {});
       const next = await text();
       const popup = context.waitForEvent("page", { timeout: 8000 }).catch(() => null);
-      await inside.locator('a[href^="https://github.com"]').first().evaluate((a) => { a.removeAttribute("target"); a.click(); });
+      await inside.locator('a[href^="https://github.com"]').first().evaluate((a) => a.click());
       const other = await popup;
       const left = await text();
       await other?.close();
@@ -1801,7 +1800,7 @@ for (const engine of list("ENGINES", "chromium")) {
       await page.waitForFunction(() => document.querySelector("[data-heard]").textContent.endsWith("/docs/"), undefined, { timeout: 15000 }).catch(() => {});
       const again = [...(await text()), await page.locator("[data-lost]").isVisible(), await page.evaluate(() => document.querySelector('[value="docs"]').checked)];
       say("the page in the phone has its safe area and its orientation, and they change with it", /orientation="portrait".*safe-top: 62px.*safe-bottom: 34px/.test(upright[0]) && /orientation="landscape".*safe-top: 0px.*safe-right: 62px.*safe-left: 62px/.test(side[0]), [upright, side]);
-      say("a link of the site opens in the phone, one to another site in a new tab", next[1] === "onPage   /docs/phones/" && other !== null && left[1].startsWith("onLeave  https://github.com/"), [next, left, other !== null]);
+      say("a link of the site opens in the phone, one to another site in a new tab", next[1] === "onPage   /docs/phones/" && other !== null && left[1] === next[1], [next, left, other !== null]);
       say("a page out of reach is told, and the way back leads to the docs", lost[1] === "onLost" && lost[0].startsWith("bridge.page is null") && lost[2] && again[1] === "onPage   /docs/" && !again[2] && again[3], [lost, again]);
       say("the whole site's page: no errors", errors.length === 0, errors.slice(0, 5));
       await context.close();
@@ -1836,6 +1835,228 @@ for (const engine of list("ENGINES", "chromium")) {
       await context.close();
     }
 
+  }
+  if (PARTS.includes("tools-2")) {
+    // No more than three flashes in any second, however long a key is held or how fast one presses; with less motion the light comes softly.
+    for (const reducedMotion of ["no-preference", "reduce"]) {
+      const { context, page, pause, beat, quiet } = await visit({ reducedMotion });
+      await page.goto(SITE + SOLID);
+      await there(page, true);
+      await words(page, "The back").click();
+      await pause(1200);
+      await quiet();
+      /** How bright the flash is, picture by picture, as the page has drawn it. */
+      await page.evaluate(() => {
+        window.lights = [];
+        const canvas = document.querySelector('[data-phone-sim-3d="body"]');
+        const around = (() => {
+          // Where it is in the window: the brightest place once it is on. The picture itself grows with the light. What is clear counts for nothing.
+          let spot = null;
+          return () => {
+            const { width, height } = canvas;
+            const box = canvas.getBoundingClientRect();
+            const k = width / box.width;
+            const g = canvas.getContext("2d");
+            const lit = (data, i) => ((data[i] + data[i + 1] + data[i + 2]) * data[i + 3]) / (765 * 255);
+            if (spot === null) {
+              const { data } = g.getImageData(0, 0, width, height >> 1);
+              let [most, where] = [0, 0];
+              for (let i = 0; i < data.length; i += 4 * 7) { const v = lit(data, i); if (v > most) [most, where] = [v, i / 4]; }
+              if (most < 0.97) return 0;
+              spot = [box.left + (where % width) / k, box.top + Math.floor(where / width) / k];
+            }
+            const { data } = g.getImageData((spot[0] - box.left) * k - 3, (spot[1] - box.top) * k - 3, 7, 7);
+            let sum = 0;
+            for (let i = 0; i < data.length; i += 4) sum += lit(data, i);
+            return sum / 49;
+          };
+        })();
+        const see = () => { window.lights.push([performance.now(), around(), Number(getComputedStyle(document.querySelector("[data-light]")).getPropertyValue("--light") || 0)]); requestAnimationFrame(see); };
+        requestAnimationFrame(see);
+      });
+      await words(page, "Full").click();
+      await pause(1600);
+      /** The most rises from dark to light within any second, of the flash and of the lamp on the glass, and the largest step between two pictures. */
+      const seen = async (act) => {
+        await pause(1300);
+        await page.evaluate(() => (window.lights = []));
+        await act();
+        await pause(1300);
+        return page.evaluate(() => [1, 2].map((n) => {
+          const all = window.lights;
+          const [low, high] = [Math.min(...all.map((one) => one[n])), Math.max(...all.map((one) => one[n]))];
+          const rises = [];
+          let up = all[0][n] > (low + high) / 2;
+          let step = 0;
+          all.forEach((one, i) => {
+            if (i > 0) step = Math.max(step, Math.abs(one[n] - all[i - 1][n]) / Math.max(0.2, high - low));
+            const now = one[n] > low + (high - low) * (up ? 0.35 : 0.65);
+            if (now && !up && high - low > 0.1) rises.push(one[0]);
+            up = now;
+          });
+          return { most: Math.max(0, ...rises.map((from) => rises.filter((at) => at >= from && at < from + 1000).length)), all: rises.length, step: Number(step.toFixed(2)) };
+        }));
+      };
+      const held = async (key, times = 45) => { for (let i = 0; i < times; i += 1) { await page.keyboard.down(key); await beat(30); } await page.keyboard.up(key); };
+      await page.locator('[name="torch"]:checked').focus();
+      const radios = await seen(() => held("ArrowRight"));
+      const quick = await seen(async () => { for (let i = 0; i < 24; i += 1) { await page.keyboard.press("ArrowRight"); await beat(30); } });
+      await page.locator("[data-light]").focus();
+      const lamp = await seen(() => held("Enter"));
+      const all = { radios, quick, lamp };
+      const calm = reducedMotion === "reduce" ? "with less motion" : "with motion";
+      say(`${calm}: never more than three flashes in a second`, Object.values(all).flat().every(({ most }) => most <= 3), all);
+      if (reducedMotion === "reduce") say("with less motion the light comes and goes softly", Object.values(all).flat().every(({ step }) => step < 0.34), all);
+      await context.close();
+    }
+
+    // Whatever one chose before, a control can be used; and the level reads the light frame too.
+    {
+      const { context, page, pause, quiet } = await visit();
+      await page.goto(SITE + CONTROLS);
+      await there(page, true);
+      await pause(1200);
+      await quiet();
+      const rest = async () => { await pause(900); await quiet(); };
+      const usable = (kind) => page.evaluate((of) => document.querySelector(`.dp [data-phone-sim-control="${of}"] [role="slider"]`).ariaDisabled !== "true", kind);
+      const level = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-says]")].map((e) => [e.dataset.says, parseInt(e.textContent)])));
+      const position = (name) => page.locator('[data-phone-sim-control="postures"]').getByText(name, { exact: true }).click();
+      const depth = (name) => page.locator('.dp [data-phone-sim-control="switch"]').getByText(name, { exact: true }).click();
+      const after = [];
+      for (const piece of ["Ring", "Tilt"]) {
+        await words(page, "Positions").click();
+        await position("Front");
+        await rest();
+        await words(page, piece).click();
+        await rest();
+        after.push(await usable(piece.toLowerCase()), (await level()).yaw);
+      }
+      await words(page, "Positions").click();
+      await position("Front");
+      await rest();
+      await words(page, "2D and 3D").click();
+      await depth("2D");
+      await rest();
+      await words(page, "Fold").click();
+      await rest();
+      await page.locator('[data-phone-sim-control="fold"] [role="slider"]').focus();
+      await page.keyboard.press("Home");
+      await rest();
+      const flat = [(await level()).fold, await page.evaluate(() => document.querySelector("[data-fold][data-now]")?.dataset.fold)];
+      await words(page, "2D and 3D").click();
+      await depth("3D");
+      await there(page, true);
+      await rest();
+      await words(page, "Ring").click();
+      await rest();
+      await page.locator('[data-phone-sim-control="ring"] [role="slider"]').focus();
+      await page.keyboard.press("End");
+      await rest();
+      const turned = Math.abs((await level()).yaw);
+      say("after Front, the ring and the tilt can be used", after.join() === "true,-32,true,-32", after);
+      say("in 2D the level reads the fold", flat.join() === "0,closed", flat);
+      say("back from 2D the phone can be turned", turned === 180, turned);
+      await context.close();
+    }
+
+    // Where the form stands without a phone, no keyboard is attached: in a narrow window with a mouse, and in the phone of the Mobile view.
+    for (const [name, options] of [["a narrow window", { width: 550, height: 800 }], ["the Mobile view", {}]]) {
+      const { context, page, pause } = await visit(options);
+      await page.goto(SITE + KEYBOARD);
+      let form = page;
+      if (name === "the Mobile view") {
+        await page.locator('#view [role="radio"]').nth(1).click();
+        await page.waitForSelector("#phone iframe[data-here]", { state: "attached", timeout: 20000 });
+        await pause(2500);
+        form = page.frameLocator("#phone iframe");
+      } else await pause(1200);
+      await form.locator('.tour [name="note"]').evaluate((e) => e.focus());
+      await pause(1200);
+      const pushed = await form.locator(".dp [data-phone-sim]").evaluate((e) => [e.style.getPropertyValue("--phone-sim-pan"), document.querySelectorAll(".dp [data-phone-sim-keyboard][data-open]").length]);
+      say(`the form alone in ${name}: nothing pushes it`, pushed.join() === ",0", pushed);
+      await context.close();
+    }
+
+    // Without WebGL2 there is no 3D phone to turn or to light, and the page says so.
+    {
+      const { context, page, errors, pause } = await visit({}, (p) => p.addInitScript(() => { const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /^webgl/.test(kind) ? null : real.call(this, kind, ...rest); }; if (window.OffscreenCanvas) OffscreenCanvas.prototype.getContext = () => null; }));
+      await page.goto(SITE + SOLID);
+      await page.waitForSelector(".dp[data-ready]");
+      await pause(3500);
+      const left = await page.evaluate(() => { const on = (q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length > 0); return { word: on(".no-3d").map((e) => e.textContent.includes("WebGL2")).join(), choices: on(".phone-choices input").length, lamp: on("[data-light]:not(:disabled)").length }; });
+      await page.goto(SITE + CONTROLS);
+      await page.waitForSelector(".dp[data-ready]");
+      await pause(3500);
+      await words(page, "Ring").click();
+      await pause(700);
+      const ring = await page.evaluate(() => [getComputedStyle(document.querySelector('.dp [data-phone-sim-control="ring"]')).visibility, document.querySelector(".no-ring").getClientRects().length > 0]);
+      say("without WebGL2 the 3D page says why there is nothing to try, and the ring's place says so too", left.word === "true" && left.choices === 0 && left.lamp === 0 && ring.join() === "hidden,true" && errors.length === 0, [left, ring, errors]);
+      await context.close();
+    }
+
+    // The whole site: there without a script too, not lost while nobody sees it, and one gets past it by one key.
+    {
+      const plain = await visit({ javaScriptEnabled: false });
+      await plain.page.goto(SITE + WHOLE);
+      await plain.pause(1500);
+      const shown = await plain.page.locator(".site iframe").evaluate((e) => getComputedStyle(e).visibility).catch(() => "none");
+      say("without a script the site stands in the phone too", shown === "visible", shown);
+      await plain.context.close();
+
+      const { context, page } = await visit({ width: 900, height: 800 });
+      await page.goto(`${SITE}${WHOLE}#escape`);
+      await page.waitForTimeout(11_500);
+      const away = await page.evaluate(() => [document.querySelector("[data-lost]").hidden, document.querySelector("[data-heard]").textContent]);
+      await page.evaluate(() => scrollTo({ top: document.querySelector(".dp-view").getBoundingClientRect().top + scrollY - 90, behavior: "instant" }));
+      await page.waitForFunction(() => document.querySelector("[data-heard]").textContent.endsWith("/docs/"), undefined, { timeout: 15000 }).catch(() => {});
+      const near = await page.evaluate(() => document.querySelector("[data-heard]").textContent);
+      say("a page that waits outside of the window is not called lost, and comes when one is there", away.join() === "true," && near === "onPage   /docs/", [away, near]);
+      const live = await page.evaluate(() => { const got = []; const e = document.querySelector("[data-heard]"); got.push(e.ariaLive); return got.join(); });
+      await context.close();
+
+      const wide = await visit();
+      await wide.page.goto(SITE + WHOLE);
+      await there(wide.page, true);
+      await wide.pause(1500);
+      await wide.page.locator(".toc a").last().focus();
+      await wide.page.keyboard.press("Tab");
+      const first = await wide.page.evaluate(() => document.activeElement.textContent.trim());
+      await wide.page.keyboard.press("Enter");
+      await wide.page.keyboard.press("Tab");
+      const then = await wide.page.evaluate(() => document.activeElement.name ?? document.activeElement.localName);
+      const inside = wide.page.frameLocator(".site iframe");
+      await inside.locator('main a[href="/docs/phones/"]').first().evaluate((a) => a.click());
+      await wide.page.waitForFunction(() => document.querySelector("[data-heard]").textContent.endsWith("/docs/phones/"), undefined, { timeout: 15000 }).catch(() => {});
+      const chosen = await wide.page.evaluate(() => document.querySelector('[name="place"]:checked')?.value ?? "none");
+      await words(wide.page, "Docs").click();
+      await wide.page.waitForFunction(() => document.querySelector("[data-heard]").textContent.endsWith("/docs/"), undefined, { timeout: 8000 }).catch(() => {});
+      const back = await wide.page.evaluate(() => document.querySelector("[data-heard]").textContent);
+      say("one key leads past the site in the phone, to the choices", /skip/i.test(first) && then === "place", [first, then]);
+      say("what was said while the page loaded isn't read out", live === "" || live === "off", live);
+      say("the choice of a page is the page that is there", chosen === "none" && back === "onPage   /docs/", [chosen, back]);
+      await wide.context.close();
+    }
+
+    // What the browser has chosen again, for one who comes back, is what the page shows from the start.
+    for (const [path, value, tells] of [[CONTROLS, "tilt", () => `${document.querySelector(".dp").dataset.piece} ${[...document.querySelectorAll("[data-code]")].filter((e) => getComputedStyle(e).visibility === "visible").map((e) => e.dataset.code)}`], [KEYBOARD, "none", () => String(document.querySelector("[data-snippet]").textContent.includes("none"))], [WHOLE, "landscape", () => document.querySelector(".dp [data-phone-sim]").getAttribute("orientation")], [SOLID, "back", () => document.querySelector("[data-snippet]").textContent]]) {
+      const { context, page, pause } = await visit({}, (p) => p.addInitScript((wanted) => { new MutationObserver((_, all) => { const one = document.querySelector(`[data-choices] input[value="${wanted}"]`); if (one) { all.disconnect(); one.checked = true; } }).observe(document, { subtree: true, childList: true }); }, value));
+      await page.goto(SITE + path);
+      await there(page, true);
+      await pause(1000);
+      const told = await page.evaluate(tells);
+      say(`${path}: what was chosen before is what it shows`, told === { [CONTROLS]: "tilt tilt", [KEYBOARD]: "true", [WHOLE]: "landscape", [SOLID]: 'phone3d.set({ pose: "back", torch: 0 });' }[path], told);
+      if (path === SOLID) {
+        await words(page, "The front").click();
+        await pause(1200);
+        await page.locator("[data-light]").focus();
+        await page.keyboard.press("Enter");
+        await pause(1500);
+        const on = await page.evaluate(() => [document.activeElement.name ?? document.activeElement.dataset.light, document.activeElement.closest(".dp-app") === null]);
+        say("the focus doesn't stay on what has turned away", on.join() === "torch,true", on);
+      }
+      await context.close();
+    }
+
     // Where no phone stands, a word says so, and nothing of it loads; the form is there by itself, and brings no drawn keys.
     for (const [path, width] of [[CONTROLS, 390], [WHOLE, 390], [SOLID, 390], [SOLID, 900], [KEYBOARD, 390]]) {
       const { context, page, errors, pause } = await visit({ width, height: 844, ...(width === 390 && { hasTouch: true, ...(engine !== "firefox" && { isMobile: true }) }) });
@@ -1865,6 +2086,39 @@ for (const engine of list("ENGINES", "chromium")) {
       "mouse-as-finger": () => document.querySelector("phone-sim").dataset.phoneSim === "active",
       "whole-site": () => document.querySelector("iframe").contentDocument.documentElement.dataset.phoneSimOrientation === "portrait",
     };
+    /** And that it does its work: by a hand on it, as far as one can lay it on. */
+    const WORKS = {
+      "3d": async (page) => {
+        // The page's last word was half a foldable on its side; the flash goes on with Enter once the back is there.
+        const is = await page.evaluate(() => { const e = document.querySelector("phone-sim"); return [e.getAttribute("finish"), e.fold]; });
+        return is.join() === "glacier,122" || is;
+      },
+      controls: async (page) => {
+        await page.locator('#fold [role="slider"]').first().focus();
+        await page.keyboard.press("Home");
+        await page.waitForTimeout(700);
+        const is = await page.evaluate(() => [document.querySelector("phone-sim").fold, document.querySelector('#postures [aria-checked="true"]').textContent]);
+        return is[0] === 0 || is;
+      },
+      keyboard: async (page) => {
+        for (const k of ["a", "b"]) await page.locator(`[data-phone-sim-keyboard][data-open] [data-k="${k}"]`).click();
+        const value = await page.evaluate(() => document.querySelector("input").value);
+        return value === "ab" || value;
+      },
+      "mouse-as-finger": async (page) => {
+        await page.evaluate(() => { window.touched = []; document.querySelector("phone-sim main").addEventListener("touchstart", () => window.touched.push("start")); document.querySelector(".map").addEventListener("touchend", () => window.touched.push("map")); });
+        await page.locator("phone-sim main").click();
+        await page.locator(".map").click();
+        const touched = await page.evaluate(() => window.touched);
+        return touched.join() === "start,map" || touched;
+      },
+      "whole-site": async (page) => {
+        await page.evaluate(() => (document.querySelector("phone-sim").orientation = "landscape"));
+        await page.waitForTimeout(500);
+        const is = await page.evaluate(() => { const { documentElement: html } = document.querySelector("iframe").contentDocument; return [html.dataset.phoneSimOrientation, html.style.getPropertyValue("--phone-sim-safe-left").trim()]; });
+        return is.join() === "landscape,62px" || is;
+      },
+    };
     for (const { name, html } of WALKS) {
       const { context, page, errors } = await visit();
       await context.route(`${SITE}/**`, (route) => {
@@ -1876,7 +2130,8 @@ for (const engine of list("ENGINES", "chromium")) {
       });
       await page.goto(`${SITE}/${name}`);
       const works = await page.waitForFunction(MADE[name], undefined, { timeout: 20000 }).then(() => true, () => false);
-      say(`the code of /docs/${name}/ runs as it is printed`, works && errors.length === 0, [works, errors.slice(0, 5)]);
+      const does = works && (await WORKS[name](page).catch((error) => error.message.split("\n")[0]));
+      say(`the code of /docs/${name}/ runs as it is printed, and does its work`, does === true && errors.length === 0, [works, does, errors.slice(0, 5)]);
       await context.close();
     }
     rmSync(made, { recursive: true, force: true });
@@ -2195,6 +2450,14 @@ for (const engine of list("ENGINES", "chromium")) {
               for (let p = e; p !== glass; p = p.parentElement) clear *= Number(getComputedStyle(p).opacity);
               got.push({ text: node.textContent.trim().slice(0, 24), box: [r.left, r.top, r.width, r.height], colour: getComputedStyle(e).color, clear });
             }
+            // What is typed may stand anywhere in its field.
+            for (const e of glass.querySelectorAll("input:not([type=checkbox]), textarea")) {
+              const [r, css] = [e.getBoundingClientRect(), getComputedStyle(e)];
+              if (e.value === "" || r.top < edge.top || r.bottom > edge.bottom) continue;
+              const k = r.width / e.offsetWidth;
+              const [x, y] = [parseFloat(css.paddingLeft) * k, parseFloat(css.paddingTop) * k];
+              got.push({ text: `typed: ${e.value.slice(0, 16)}`, box: [r.left + x, r.top + y, r.width - 2 * x, r.height - 2 * y], colour: css.color, clear: 1 });
+            }
           }
           return got;
         });
@@ -2218,9 +2481,13 @@ for (const engine of list("ENGINES", "chromium")) {
           });
         }, { texts, picture, name });
       };
-      for (const path of [PHONES, SWIPE, FRAMEWORKS, CONTROLS, KEYBOARD]) {
+      for (const path of [PHONES, SWIPE, FRAMEWORKS, CONTROLS, KEYBOARD, SOLID]) {
         await page.goto(SITE + path);
+        // That page has its phone only in a wide window; its app is the same in the light frame.
+        if (path === SOLID) await page.addStyleTag({ content: ".beside.beside.beside.only-3d { display: block !important; }" });
         await there(page, false);
+        if (path === CONTROLS) await page.locator('.dp-words input[value="fold"]').evaluate((e) => e.click()); // with its other half
+        if (path === KEYBOARD) await page.evaluate(() => { for (const e of document.querySelectorAll(".tour :is(input, textarea)")) e.value = "A window seat, please"; });
         await page.evaluate(() => scrollTo({ top: document.querySelector(".dp-view").getBoundingClientRect().top + scrollY - 90, behavior: "instant" }));
         if (path === PHONES) for (const value of ["iphone-duo", "half"]) await page.locator(`.dp-words input[value="${value}"]`).evaluate((e) => e.click());
         await page.evaluate(() => scrollTo({ top: document.querySelector(".dp-view").getBoundingClientRect().top + scrollY - 90, behavior: "instant" }));
@@ -2249,7 +2516,7 @@ for (const engine of list("ENGINES", "chromium")) {
         // What is round stays round with the focus on it.
         const round = await page.evaluate(() => [...document.querySelectorAll(".dp :is(button, input:not([type]), input[type=text])")].filter((e) => e.getClientRects().length > 0 && !e.closest("[inert]")).filter((e) => { document.activeElement?.blur(); const before = getComputedStyle(e).borderRadius; e.focus({ focusVisible: true, preventScroll: true }); return before !== "0px" && getComputedStyle(e).borderRadius !== before; }).map((e) => e.ariaLabel ?? e.textContent.trim()));
         for (const name of round) wrong.push([path, name, "loses its shape"]);
-        const rings = await page.evaluate(() => [...document.querySelectorAll(".dp :is(button, input, pre, [tabindex]), .phone-choices input")].filter((e) => e.getClientRects().length > 0 && !e.closest("[inert], [data-phone-sim-control], [data-of='folded']") && !e.matches("[data-phone-sim-3d]") && getComputedStyle(e).visibility === "visible").map((e) => {
+        const rings = await page.evaluate(() => [...document.querySelectorAll(".dp :is(button, input, textarea, pre, [tabindex]), .phone-choices :is(input, button:not(.copy))")].filter((e) => e.getClientRects().length > 0 && !e.closest("[inert], [data-phone-sim-control], [data-of='folded']") && !e.matches("[data-phone-sim-3d]") && getComputedStyle(e).visibility === "visible").map((e) => {
           e.focus({ focusVisible: true, preventScroll: true });
           // Not the rim of the phone, which is an outline too, nor what a radio button has that nobody sees.
           const seen = (one) => !one.matches("[data-phone-sim]") && getComputedStyle(one).opacity !== "0";
