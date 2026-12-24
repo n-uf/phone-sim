@@ -1,5 +1,5 @@
 // The 3D body around a light frame, with no framework or motion types installed.
-import { attachPhone3D, PHONE_POSTURES, type Phone3D, type Phone3DOptions, type Phone3DState, type PhoneAxis, type PhonePosture } from "@n-uf/phone-sim/3d";
+import { attachPhone3D, PHONE_POSTURES, type Phone3D, type Phone3DOptions, type Phone3DState, type PhoneAxis, type PhonePosture, type PhoneTapPart } from "@n-uf/phone-sim/3d";
 
 const frame: HTMLElement = document.createElement("div");
 const options: Phone3DOptions = { pose: { yaw: 20, pitch: 5 }, exploded: false, mark: "phone-sim", turnable: true, second: null, ring: true, onFrame: ({ yaw, weight, ring }: Phone3DState) => console.log(yaw, weight, ring?.(30, 0.5).light) };
@@ -19,5 +19,9 @@ const webgl: "ready" | "lost" | "none" = phone.state.webgl;
 phone.set({ pose: { yaw: 0, pitch: 0, roll: 90 } });
 // @ts-expect-error the frame owns the fold
 phone.set({ fold: 90 });
+frame.addEventListener("phone-sim-tap", ({ detail }) => {
+  const part: PhoneTapPart = detail.part;
+  if (part === "torch") phone.set({ torch: phone.state.torch === 0 });
+});
 phone.destroy();
 export { fold, local, orientation, there, webgl };

@@ -7,15 +7,21 @@ export interface Spring {
   v: number;
   /** Where it goes; `null` spins freely until friction stops it. */
   to: number | null;
-  /** Its stiffness; the damping follows from it, a little short of critical. */
-  readonly k: number;
+  /** Its stiffness, and how much of what stops it: at 2 it doesn't swing over its goal at all. */
+  k: number;
+  damping: number;
   /** Below this distance (and ten times this speed) it has arrived. */
   readonly rest: number;
   /** A hand holds it: it stays where it is put, and nothing runs for it. */
   held: boolean;
 }
 
-export const spring = (x: number, k: number, rest = 0.0004): Spring => ({ x, v: 0, to: x, k, rest, held: false });
+export const spring = (x: number, k: number, rest = 0.0004): Spring => ({ x, v: 0, to: x, k, damping: 1.85, rest, held: false });
+
+/** Sends a light on or off: up in about 90 ms and a little over it, down in about 220 ms. */
+export function shine(s: Spring, on: boolean): void {
+  [s.to, s.k, s.damping] = on ? [1, 1300, 1.4] : [0, 400, 1.85];
+}
 
 /** Puts a spring at `x`, at rest. */
 export function jump(s: Spring, x: number): void {
@@ -23,7 +29,6 @@ export function jump(s: Spring, x: number): void {
   s.v = 0;
 }
 
-const DAMPING = 1.85;
 /** The longest step that keeps every spring here stable. */
 const STEP = 1 / 240;
 /** How fast a free spin slows, per second, and the speed (degrees per second) at which it stops. */
@@ -44,7 +49,7 @@ function stepOne(s: Spring, dt: number): boolean {
     else if (Math.abs(s.v) < STOP) s.to = s.x;
     return true;
   }
-  s.v += (s.k * (s.to - s.x) - DAMPING * Math.sqrt(s.k) * s.v) * dt;
+  s.v += (s.k * (s.to - s.x) - s.damping * Math.sqrt(s.k) * s.v) * dt;
   s.x += s.v * dt;
   if (Math.abs(s.to - s.x) >= s.rest || Math.abs(s.v) >= s.rest * 10) return true;
   jump(s, s.to);

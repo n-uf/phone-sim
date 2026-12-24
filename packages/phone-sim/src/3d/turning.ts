@@ -64,29 +64,66 @@ export function createHand(springs: Readonly<Record<PhoneAxis, Spring>>, fixed: 
  * phone then goes on to its pose if it is `posed`, and stays where the drag had it if not. The focus stays on the grip,
  * from where the next Tab goes on: taken away, a keyboard's user would have lost the place, and the keys are the page's
  * again anyway.
+ *
+ * A press that doesn't become a drag is given to `tapped`, turnable or not, and leaves the phone as it was; one that
+ * stops a spin has done its work with that. `over` hears where a pointer without a press is, and `null` when a drag
+ * begins. `entered` runs for the Enter key and says whether it was of use.
  */
-export function attachTurning(grip: HTMLElement, springs: Readonly<Record<PhoneAxis, Spring>>, hand: Hand): (allowed: boolean, posed: boolean) => void {
-  let drag: { x: number; y: number; t: number; vx: number; vy: number } | null = null;
+export function attachTurning(
+  grip: HTMLElement,
+  springs: Readonly<Record<PhoneAxis, Spring>>,
+  hand: Hand,
+  tapped: (event: PointerEvent | null) => void,
+  over: (event: PointerEvent | null) => void,
+  entered: () => unknown,
+):(allowed: boolean, posed: boolean) => void {
+  /** `slop`: how far it may still go before it is a drag, which one that stops a spin is at once. */
+  let drag: { x: number; y: number; t: number; vx: number; vy: number; slop: number } | null = null;
+  const turnable = (): boolean => grip.tabIndex >= 0;
+  /** The end of a press that was no drag, or that may be none any more. */
+  const release = (event: PointerEvent | null): void => {
+    if (turnable()) springs.yaw.held = springs.pitch.held = false;
+    drag = null;
+    tapped(event);
+  };
 
   grip.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || drag !== null) return;
-    drag = { x: event.clientX, y: event.clientY, t: event.timeStamp, vx: 0, vy: 0 };
+    drag ={ x: event.clientX, y: event.clientY, t: event.timeStamp, vx: 0, vy: 0, slop: springs.yaw.to === null ? 0 : event.pointerType === "mouse" ? 4 : 10 };
     grip.setPointerCapture(event.pointerId);
-    hand.hold("yaw", "pitch");
+    if (turnable()) hand.hold("yaw", "pitch");
   });
   // While it is captured every move is ours; a second finger has no capture and is not heard.
   grip.addEventListener("pointermove", (event) => {
+    if (drag === null) over(event);
     if (drag === null || !grip.hasPointerCapture(event.pointerId)) return;
     const { clientX: x, clientY: y, timeStamp: t } = event;
+    if (drag.slop > 0) {
+      const far = Math.hypot(x - drag.x, y - drag.y);
+      if (far <= drag.slop) return;
+      // It turns from here on, by what is left.
+      drag.x += ((x - drag.x) * drag.slop) / far;
+      drag.y += ((y - drag.y) * drag.slop) / far;
+      drag.slop = 0;
+      over(null);
+    }
+    if (!turnable()) return;
     const dx = (x - drag.x) * TURN;
     const dy = (drag.y - y) * TURN;
     const dt = Math.max((t - drag.t) / 1000, 0.001);
     hand.turn("yaw", dx);
     hand.turn("pitch", dy);
-    drag = { x, y, t, vx: drag.vx * 0.7 + (dx / dt) * 0.3, vy: drag.vy * 0.7 + (dy / dt) * 0.3 };
+    drag = { ...drag, x, y, t, vx: drag.vx * 0.7 + (dx / dt) * 0.3, vy: drag.vy * 0.7 + (dy / dt) * 0.3 };
+  });
+  grip.addEventListener("pointerup", (event) => {
+    if (drag !== null && drag.slop > 0 && grip.hasPointerCapture(event.pointerId)) release(event);
   });
   grip.addEventListener("lostpointercapture", (event) => {
     if (drag === null) return;
+    if (drag.slop > 0 || !turnable()) {
+      release(null); // the browser took it, to scroll
+      return;
+    }
     const flick = event.timeStamp - drag.t < 80 ? 1 : 0;
     hand.letGo("pitch", drag.vy * flick, LEVEL);
     hand.letGo("yaw", drag.vx * flick);
@@ -94,7 +131,9 @@ export function attachTurning(grip: HTMLElement, springs: Readonly<Record<PhoneA
   });
   grip.addEventListener("keydown", (event) => {
     const key = KEYS[event.key];
-    if (key === undefined || grip.tabIndex < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Enter" && !event.repeat && entered()) event.preventDefault();
+    if (key === undefined || !turnable()) return;
     event.preventDefault();
     const s = springs[key[0]];
     const to = (s.to ?? s.x) + key[1];
@@ -102,14 +141,14 @@ export function attachTurning(grip: HTMLElement, springs: Readonly<Record<PhoneA
   });
 
   return (allowed, posed) => {
+    if (!allowed && turnable() && drag !== null) {
+      release(null);
+      if (!posed) {
+        hand.letGo("yaw", 0, springs.yaw.x);
+        hand.letGo("pitch", 0, LEVEL);
+      }
+    }
     grip.tabIndex = allowed ? 0 : -1;
     grip.ariaLabel = `3D phone${allowed ? ", turned by the arrow keys" : ""}`;
-    if (allowed || drag === null) return;
-    drag = null;
-    if (posed) springs.yaw.held = springs.pitch.held = false;
-    else {
-      hand.letGo("yaw", 0, springs.yaw.x);
-      hand.letGo("pitch", 0, LEVEL);
-    }
   };
 }

@@ -6,12 +6,13 @@ import { DEVICE_PRESETS, defineDevicePreset } from "../src/index.js";
 import { biasOf, hinge } from "../src/3d/hinge.js";
 import { add, apply, dot, mul, rotate, type Mat3, type Vec3 } from "../src/3d/matrix.js";
 import { buildMesh, STRIDE } from "../src/3d/mesh.js";
-import { mix, modelOf, type Glass, type PhoneModel } from "../src/3d/models.js";
+import { mix, modelOf, torchOf, type Glass, type PhoneModel } from "../src/3d/models.js";
 import { linear, paintOf } from "../src/3d/paint.js";
 import { faces, placePlane, project, toMatrix3d, unproject, type Face, type Plane } from "../src/3d/plane.js";
 import { anglesOf, PHONE_POSTURES } from "../src/3d/poses.js";
 import { ringOf } from "../src/3d/ring.js";
-import { advance, jump, spring } from "../src/3d/springs.js";
+import { advance, jump, shine, spring } from "../src/3d/springs.js";
+import { partAt, torchSeen, type Drawn } from "../src/3d/tap.js";
 
 const degrees = fc.double({ min: -360, max: 360, noNaN: true });
 const near = (a: readonly number[], b: readonly number[], digits = 9): void => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], digits));
@@ -31,8 +32,8 @@ const PHONES: Readonly<Record<string, PhoneModel>> = {
 const duo = PHONES["iphone-duo"];
 
 describe("matrices", () => {
-  it("turn without stretching, and in the order they are written", () => {
-    fc.assert(
+  it("turn without stretching, and in the order they are written", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(0, 1, 2), degrees, fc.constantFrom(0, 1, 2), degrees, fc.tuple(degrees, degrees, degrees), (i, a, j, b, v) => {
         const [A, B] = [rotate(i as 0, a), rotate(j as 0, b)];
         near(apply(mul(A, B), v), apply(A, apply(B, v)), 6);
@@ -66,8 +67,8 @@ const DEPTH = 2905 * 0.8;
 const POSTURES = Object.keys(PHONE_POSTURES) as (keyof typeof PHONE_POSTURES)[];
 
 describe("a pane in space", () => {
-  it.each(POSTURES)("%s: the way back from the window is the inverse of the projection, on every face", (id) => {
-    fc.assert(
+  it.each(POSTURES)("%s: the way back from the window is the inverse of the projection, on every face", async (id) => {
+    await fc.assert(
       fc.property(fc.double({ min: -180, max: 180, noNaN: true }), fc.double({ min: -45, max: 45, noNaN: true }), fc.double({ min: 0, max: 626, noNaN: true }), fc.double({ min: 0, max: 626, noNaN: true }), (yaw, pitch, x, y) => {
         for (const { plane } of faceOn(id, { yaw, pitch })) {
           // Not from a view along the glass, where a hair's breadth is the whole page.
@@ -126,8 +127,8 @@ describe("the hinge", () => {
       near(apply(turns[1], [0, 0, 1]), [0, 0, 1]); // the right one lies still
     }
   });
-  it("has the angle it is asked for between the halves", () => {
-    fc.assert(
+  it("has the angle it is asked for between the halves", async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 0, max: 180, noNaN: true }), fc.double({ min: 0, max: 1.5, noNaN: true }), (fold, bias) => {
         const { turns } = hinge(fold, bias, w);
         expect(dot(apply(turns[0], [-1, 0, 0]), apply(turns[1], [1, 0, 0]))).toBeCloseTo(Math.cos((fold * Math.PI) / 180), 9);
@@ -199,6 +200,27 @@ describe("springs", () => {
     s.to = 90;
     expect(settle(s)).toBeLessThan(2.5);
   });
+  it("light a torch in about 90 ms, a little over its goal, and put it out in about 220 ms without that", () => {
+    const run = (on: boolean): readonly [reached: number, most: number, least: number] => {
+      const s = spring(on ? 0 : 1, 400);
+      shine(s, on);
+      let [reached, most, least, t] = [0, 0, 1, 0];
+      while (advance([s], 1 / 240)) {
+        t += 1000 / 240;
+        if (reached === 0 && (on ? s.x >= 0.98 : s.x <= 0.04)) reached = t;
+        [most, least] = [Math.max(most, s.x), Math.min(least, s.x)];
+      }
+      expect(s.x).toBe(on ? 1 : 0);
+      return [reached, most, least];
+    };
+    const [up, over] = run(true);
+    expect(Math.abs(up - 90)).toBeLessThan(12);
+    expect(over).toBeGreaterThan(1.02);
+    expect(over).toBeLessThan(1.08);
+    const [down, , under] = run(false);
+    expect(Math.abs(down - 220)).toBeLessThan(30);
+    expect(under).toBeGreaterThan(-0.004);
+  });
   it("go the same way at any frame rate", () => {
     const at = (frame: number): number => {
       const s = spring(0, 80, 0.02);
@@ -229,8 +251,8 @@ describe("springs", () => {
     jump(s, 7);
     expect(advance([s], 1 / 60)).toBe(false);
   });
-  it("spin freely until friction stops them, and click into a quarter turn close by", () => {
-    fc.assert(
+  it("spin freely until friction stops them, and click into a quarter turn close by", async () => {
+    await fc.assert(
       fc.property(fc.double({ min: -360, max: 360, noNaN: true }), fc.double({ min: -900, max: 900, noNaN: true }), (x, v) => {
         const s = spring(x, 80, 0.02);
         s.to = null;
@@ -265,7 +287,8 @@ describe("meshes", () => {
     }
     expect(flat).toBe(0);
     expect(Math.max(...indices)).toBeLessThan(count);
-    expect(parts).toHaveLength(phone.folds ? 4 : 2); // the ring is the last
+    expect(parts).toHaveLength(phone.folds ? 5 : 3); // the ring and the torch's bloom are the last
+    expect(parts.at(-1)?.[1]).toBe(torchOf(phone) === null ? 0 : 6);
     expect(parts.reduce((sum, [start, length]) => (expect(start).toBe(sum), sum + length), 0)).toBe(indices.length);
     expect(indices.length / 3).toBeLessThan(20000);
   });
@@ -304,7 +327,8 @@ describe("phones", () => {
     const reach = (phone: PhoneModel): readonly [number, number] => {
       const { vertices } = buildMesh(phone);
       expect(vertices.every(Number.isFinite)).toBe(true);
-      return vertices.reduce<[number, number]>(([least, most], v, i) => (i % STRIDE === 1 ? [Math.min(least, v), Math.max(most, v)] : [least, most]), [0, 0]);
+      // Of what is solid: light may go further.
+      return vertices.reduce<[number, number]>(([least, most], v, i) => (i % STRIDE === 1 && vertices[i + 7] < 10 ? [Math.min(least, v), Math.max(most, v)] : [least, most]), [0, 0]);
     };
     // Its lower edge has a button, and nothing sticks out at the upper one.
     near(reach(mine), [-317, 317 + 2.8], 1);
@@ -345,6 +369,117 @@ describe("phones", () => {
     const { room } = paintOf([124, 59, 73], [77, 35, 44], black);
     expect(room[0]).toBeGreaterThan(room[1]);
     expect(paintOf(black, black, black).room.every(Number.isFinite)).toBe(true);
+  });
+});
+
+describe("taps", () => {
+  const held = (model: PhoneModel, yaw: number, pitch: number, roll: number, fold: number, unit = 0.8): Drawn => {
+    const root = mul(mul(rotate(0, pitch), rotate(1, yaw)), rotate(2, roll));
+    const bend = model.folds ? hinge(fold, biasOf(fold, 0), model.w) : null;
+    return { model, turns: bend === null ? [root] : bend.turns.map((R) => mul(root, R)), T: bend === null ? [0, 0, 0] : add([0, 0, 0], apply(root, bend.shift), unit), unit, depth: 2905 * unit };
+  };
+  const onScreen = ({ turns, T, unit, depth }: Drawn, part: number, p: Vec3): readonly [number, number] => {
+    const q = add(T, apply(turns[part], p), unit);
+    return [(q[0] * depth) / (depth - q[2]), (q[1] * depth) / (depth - q[2])];
+  };
+  /** What the drawn triangles have there: the material of the nearest one. */
+  const drawnAt = (X: number, Y: number, drawn: Drawn, mesh: ReturnType<typeof buildMesh>): number | null => {
+    const { turns, T, unit, depth } = drawn;
+    let [best, material]: [number, number | null] = [-Infinity, null];
+    turns.forEach((R, i) => {
+      const [start, length] = mesh.parts[i];
+      const at = (index: number): readonly [number, number, number, number] => {
+        const v = mesh.indices[index] * STRIDE;
+        const q = add(T, apply(R, [mesh.vertices[v], mesh.vertices[v + 1], mesh.vertices[v + 2]]), unit);
+        const k = depth / (depth - q[2]);
+        return [q[0] * k, q[1] * k, k, mesh.vertices[v + 8]];
+      };
+      for (let j = start; j < start + length; j += 3) {
+        const [a, b, c] = [at(j), at(j + 1), at(j + 2)];
+        const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        const u = ((X - a[0]) * (c[1] - a[1]) - (Y - a[1]) * (c[0] - a[0])) / area;
+        const w = ((b[0] - a[0]) * (Y - a[1]) - (b[1] - a[1]) * (X - a[0])) / area;
+        if (!(u >= 0 && w >= 0 && u + w <= 1)) continue;
+        const near = a[2] + u * (b[2] - a[2]) + w * (c[2] - a[2]); // 1 / distance runs straight over the screen
+        if (near > best) [best, material] = [near, a[3]];
+      }
+    });
+    return material;
+  };
+  const angle = fc.integer({ min: -180, max: 180 });
+
+  it.each(Object.entries(PHONES))("%s: are of the part that is drawn there, at every angle and fold", async (_, model) => {
+    const mesh = buildMesh(model);
+    let [asked, wrong, torches] = [0, 0, 0];
+    await fc.assert(
+      fc.property(angle, fc.integer({ min: -45, max: 45 }), fc.constantFrom(0, 90, -90), fc.integer({ min: 0, max: 180 }), fc.array(fc.tuple(fc.integer({ min: -420, max: 420 }), fc.integer({ min: -420, max: 420 })), { minLength: 6, maxLength: 6 }), (yaw, pitch, roll, fold, points) => {
+        const drawn = held(model, yaw, pitch, roll, fold);
+        for (const [X, Y] of points) {
+          const material = drawnAt(X, Y, drawn, mesh);
+          const part = partAt(X, Y, drawn);
+          if (part === "torch") {
+            const seen = torchSeen(drawn);
+            expect(seen).not.toBeNull();
+            expect(Math.hypot(X - (seen?.[0] ?? 0), Y - (seen?.[1] ?? 0))).toBeLessThan(Math.max(24, seen?.[2] ?? 0));
+            torches++;
+            continue;
+          }
+          asked++;
+          // Metal is the side, the rim of the plate and of the cameras; black is where two parts meet.
+          const right = material === null ? part === null : material === 1 ? part === null : material === 2 ? part === "back" : material === 3 ? part === "camera" : material === 0 ? part !== null : true;
+          if (!right) wrong++;
+        }
+      }),
+      { numRuns: 30 },
+    );
+    expect(asked).toBeGreaterThan(120);
+    expect(wrong / asked).toBeLessThan(0.03); // the very edges: here the body is a box, there it is rounded
+    if (torchOf(model) === null) expect(torches).toBe(0);
+  });
+  it("find the torch where it is drawn, with room around it, and only from behind", async () => {
+    for (const [name, model] of Object.entries(PHONES)) {
+      const torch = torchOf(model);
+      expect(torch === null).toBe(["one of my own"].includes(name));
+      if (torch === null) continue;
+      await fc.assert(
+        fc.property(angle, fc.integer({ min: -60, max: 60 }), fc.constantFrom(0, 90, -90), fc.constantFrom(0.25, 0.5, 0.8), fc.integer({ min: 0, max: 359 }), (yaw, pitch, roll, unit, way) => {
+          const drawn = held(model, yaw, pitch, roll, 180, unit);
+          const seen = torchSeen(drawn);
+          if (Math.abs(yaw) < 80) expect(seen).toBeNull();
+          if (Math.abs(yaw) > 100) expect(seen).not.toBeNull();
+          if (seen === null) return;
+          near(seen.slice(0, 2), onScreen(drawn, model.folds ? 1 : 0, torch[0]), 6);
+          // Nearly edge on, the other half of a foldable is as close as that, and may be in front.
+          if (model.folds && (Math.abs(yaw) < 125 || Math.abs(pitch) > 35)) return;
+          // 24 px of the screen across, however small the phone; here a page around it scales it by half.
+          for (const [px, far] of [[1, 11.9], [2, 23.8]] as const) {
+            expect(partAt(seen[0] + far * Math.cos(way), seen[1] + far * Math.sin(way), drawn, px)).toBe("torch");
+          }
+          expect(partAt(seen[0] + Math.max(24, seen[2]) * 1.01, seen[1], drawn)).not.toBe("torch");
+        }),
+      );
+    }
+  });
+  it("keep a camera beside the torch a camera", () => {
+    const model = PHONES["iphone-18-pro"];
+    const drawn = held(model, 180, 0, 0, 180, 0.3);
+    const [lx, ly] = model.lens[2];
+    const at = onScreen(drawn, 0, [model.w / 2 - lx - 40, ly - model.h / 2, -model.d / 2 - model.plate[5]]);
+    expect(partAt(...at, drawn)).toBe("camera");
+  });
+  it("tell the edge from the glass and from what is beside the phone", () => {
+    for (const model of Object.values(PHONES)) {
+      const { w, h } = model;
+      const across = model.folds ? w : w / 2;
+      const aside = held(model, 90, 0, 0, 180);
+      expect(partAt(...onScreen(aside, 0, [-across, 0, model.folds ? -model.d / 2 : 0]), aside)).toBe("side");
+      const front = held(model, 0, 0, 0, 180);
+      expect(partAt(...onScreen(front, model.folds ? 1 : 0, [across - 2, 0, 0]), front)).toBe("side");
+      expect(partAt(...onScreen(front, 0, [-across + 40, 0, 0]), front)).toBeNull();
+      expect(partAt(...onScreen(front, 0, [0, h / 2 + 30, 0]), front)).toBeNull();
+      // The corner is round.
+      expect(partAt(...onScreen(front, 0, [-across + 3, -h / 2 + 3, 0]), front)).toBeNull();
+    }
   });
 });
 

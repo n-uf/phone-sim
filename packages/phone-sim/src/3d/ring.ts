@@ -36,8 +36,7 @@ export function ringOf(wide: number, foot: number, yaw: number, unit: number, de
     T,
     reach: [r / Math.sqrt(1 - (r / depth) ** 2), edge],
     at(degrees, y) {
-      const a = (degrees * Math.PI) / 180;
-      const p = apply(lean, [r * Math.sin(a), y * tall, r * Math.cos(a)]);
+      const p = apply(lean, apply(rotate(1, degrees), [0, y * tall, r]));
       const k = depth / (depth - p[2]);
       return [p[0] * k, (p[1] + T[1]) * k];
     },

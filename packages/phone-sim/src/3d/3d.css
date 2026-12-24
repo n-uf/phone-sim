@@ -129,9 +129,9 @@
 }
 /* While the hinge under it bends, the home bar is away. */
 [data-phone-sim-weight="3d"][data-phone-sim-weight="3d"] > [data-phone-sim-home-indicator] {
-  transition-property: inset, width, height, margin, padding, border-radius, opacity, visibility, filter;
-  transition-duration: 0s, 0s, 0s, 0s, 0s, 0s, 0s, 0s, 100ms;
-  transition-delay: 130ms, 130ms, 130ms, 130ms, 130ms, 130ms, 130ms, 130ms, 0s;
+  transition-property: filter, inset, width, height, opacity, visibility;
+  transition-duration: 100ms, 0s, 0s, 0s, 0s, 0s;
+  transition-delay: 0s, 130ms, 130ms, 130ms, 130ms, 130ms;
 }
 [data-phone-sim-across] > [data-phone-sim-home-indicator] {
   filter: opacity(0);
@@ -196,14 +196,16 @@
 [data-phone-sim-3d="shadow"] {
   filter: var(--phone-sim-3d-shadow, brightness(0) blur(34px) opacity(0.55));
 }
-/* What a hand takes hold of: under the page, as large as the body looks. */
-[data-phone-sim-3d="grip"][tabindex="0"] {
+/* What a hand takes hold of or taps: under the page, as large as the body looks. */
+[data-phone-sim-3d="grip"] {
   border-radius: 48px;
-  cursor: grab;
   pointer-events: auto;
-  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
+}
+[data-phone-sim-3d="grip"][tabindex="0"] {
+  cursor: grab;
+  touch-action: pan-y;
 }
 [data-phone-sim-3d="grip"][tabindex="0"]:active {
   cursor: grabbing;
