@@ -11,7 +11,7 @@ import { PLAY, STAGE } from "../lib/home.mjs";
 import { FRAME_NAME, KEYS, PLAY_NAME } from "../lib/marks.mjs";
 import { DOCS, SECTIONS } from "../lib/site.mjs";
 import { here, isHome, setFinish, still, wide, type SitePage, type Spot } from "./page";
-import { attachKeyboard, connectPage, foldArc, loadPhone3D, postureAt, posturePicker, posturesFor, ringGrip, tiltArc, type Posture, type PostureId, type WeightedPhone } from "./parts";
+import { attachKeyboard, connectPage, foldArc, loadPhone3D, postureAt, posturePicker, posturesFor, ringGrip, tiltArc, type PageBridge, type Posture, type PostureId, type WeightedPhone } from "./parts";
 import { between, mix, plan, smooth, type Place } from "./plan.mjs";
 import type { Switches, View, Weight } from "./switches";
 import { createTorch } from "./torch";
@@ -35,6 +35,8 @@ const PHONES: Partial<Record<DevicePresetId, string>> = { "iphone-18-pro": "iPho
 const FOLDABLE: DevicePresetId = "iphone-duo";
 /** From one view to the other (ms). */
 const FLIGHT = 1200;
+/** How long a page may take to come into the phone (ms). */
+const PATIENCE = 12_000;
 /** On the way: until here the phone shows the page to play with, from here on the site. */
 const TURNS_PAGE = 0.19;
 
@@ -145,6 +147,11 @@ export function createStage(switches: Switches): Stage {
     if (at === want) pose(want === 1 ? handy() : hold);
   };
 
+  const notice = document.createElement("p");
+  notice.className = "notice";
+  notice.setAttribute("role", "status");
+  document.body.append(notice);
+
   /* ---------- the page in it ---------- */
   let page: HTMLIFrameElement | null = null;
   let inside: { readonly win: Window; readonly page: SitePage } | null = null;
@@ -171,23 +178,74 @@ export function createStage(switches: Switches): Stage {
     page.style.colorScheme = inside.page.dark() ? "dark" : "light";
   };
 
-  const open = (path: string): void => {
+  let bridge: PageBridge | null = null;
+  /** Runs out when a page doesn't come. */
+  let patience = 0;
+  const wait = (): void => {
+    clearTimeout(patience);
+    patience = window.setTimeout(lost, PATIENCE);
+  };
+  /** The page didn't come: a word says so, and one is on the Desktop, where nothing is missing. The next wish tries again. */
+  let refused = false;
+  const lost = (): void => {
+    close();
+    refused = true;
+    if (want === 0) return; // the still picture is there, and nobody asked for more
+    notice.textContent = STAGE.lost;
+    notice.dataset.on = "";
+    setTimeout(() => notice.removeAttribute("data-on"), 7000);
+    out();
+  };
+  const close = (): void => {
+    bridge?.destroy();
+    clearTimeout(patience);
+    page?.remove();
+    bridge = page = inside = null;
+  };
+  /** Another page in the phone, in the place of the one that is there: nothing for Back to stop at. */
+  const turnTo = (address: string, name: string): void => {
+    if (page === null || bridge?.state !== "ready" || bridge.page === null) {
+      close();
+      open(address, name);
+      return;
+    }
+    page.removeAttribute("data-here");
+    inside = null;
+    bridge.page.name = name;
+    bridge.page.location.replace(address);
+    wait();
+  };
+  /**
+   * On the Desktop the home page's phone holds the page to play with, whatever way one came: a link that was still loading,
+   * the browser's Back and Forward, a page that isn't one of the site's own.
+   */
+  const settle = (): void => {
+    if (isHome && page !== null && want === 0 && at === 0 && bridge?.state === "ready" && (inside === null || elsewhere())) turnTo(home.address, PLAY_NAME);
+  };
+
+  const open = (address: string, name: string): void => {
     if (page !== null) return;
     page = document.createElement("iframe");
     page.title = STAGE.page;
-    page.name = want === 0 && at === 0 ? PLAY_NAME : FRAME_NAME;
-    page.src = path;
+    page.name = name;
+    page.src = address;
+    // The browser's own page about an error is nobody's: the bridge says so once it is there.
+    page.addEventListener("load", () => setTimeout(() => bridge?.state === "foreign" && lost(), 0));
     glass.append(page);
-    connectPage(page, frame, {
-      onEscape: () => {
-        if (want === 0) return;
-        go("desktop");
-        $('#view [aria-checked="true"]').focus({ preventScroll: true });
-      },
+    wait();
+    bridge = connectPage(page, frame, {
+      onEscape: () => want === 1 && out(),
       onPage(win) {
+        clearTimeout(patience);
+        const { sitePage } = win;
+        if (sitePage === undefined && win.location.pathname === home.path) {
+          // An answer from the server, but not the page.
+          setTimeout(lost, 0);
+          return undefined;
+        }
         const finger = attachFinger(win);
         const quiet = keys.watch(win);
-        const { sitePage } = win;
+        win.addEventListener("hashchange", () => want === 1 && remember());
         if (sitePage !== undefined) {
           inside = { win, page: sitePage };
           sitePage.told = {
@@ -208,7 +266,8 @@ export function createStage(switches: Switches): Stage {
           if (root.dataset.colour !== undefined) sitePage.finish(root.dataset.colour);
           ground();
         }
-        (page as HTMLIFrameElement).dataset.here = "";
+        if (isHome && want === 0 && at === 0 && (inside === null || elsewhere())) setTimeout(settle, 0); // never shown
+        else (page as HTMLIFrameElement).dataset.here = "";
         if (want === 1) {
           follow();
           if (trip !== null && trip.to === null) trip.to = sitePage?.wordsAt?.(trip.id) ?? null;
@@ -221,6 +280,7 @@ export function createStage(switches: Switches): Stage {
           finger.destroy();
           quiet();
           inside = null;
+          if (page !== null) wait(); // the next one is on its way
         };
       },
     });
@@ -229,8 +289,9 @@ export function createStage(switches: Switches): Stage {
   const firstPage = new Promise<void>((done) => (pageIsHere = done));
 
   /** The address and the title are those of the page one reads, whichever view it is read in. */
+  const addressInside = (): string | null => (inside === null ? null : inside.win.location.pathname + inside.win.location.search + inside.win.location.hash);
   const remember = (): void => {
-    if (want === 1) history.replaceState({ view: "mobile", weight, preset, held: picked } satisfies Saved, "", inside?.win.location.pathname ?? location.href);
+    if (want === 1) history.replaceState({ view: "mobile", weight, preset, held: picked } satisfies Saved, "", addressInside() ?? location.href);
     else history.replaceState(null, "", home.address);
   };
   const follow = (): void => {
@@ -371,9 +432,11 @@ export function createStage(switches: Switches): Stage {
     if (el !== null) el.style.opacity = opacity;
   };
   /** Beside the words the phone shows the page to play with; on the way that one fades and the site takes its place. */
+  /** It was opened on the way to the Mobile view, as the whole page: it never was the page to play with. */
+  let straight = false;
   const swap = (): void => {
     if (inside === null || !inside.page.home) return;
-    const plays = isHome && at < TURNS_PAGE;
+    const plays = isHome && at < TURNS_PAGE && !straight;
     const box = inside.win.document.querySelector<HTMLElement>("#site");
     playing = inside.win.document.documentElement.dataset.play !== undefined;
     if (plays !== playing) {
@@ -429,8 +492,11 @@ export function createStage(switches: Switches): Stage {
   const arrive = (): void => {
     raf = last = 0;
     root.removeAttribute("data-moving");
+    if (at === 0) straight = false;
+    swap(); // while it is known which words flew: without motion this is the only picture
     land();
     picture();
+    settle();
     // The phone arrives ready to use, however the story held it; unless one had picked how to hold it.
     if (want === 1) pose(handy());
     else if (isHome) scene(true);
@@ -447,14 +513,20 @@ export function createStage(switches: Switches): Stage {
   /** Out of the phone on another page than this one: that page opens where one was reading. */
   let leaving = 0;
   const leave = (): void => {
-    const to = (inside as NonNullable<typeof inside>).win.location;
+    const address = addressInside() as string;
     keep();
     root.style.background = inside?.win.getComputedStyle(inside.win.document.documentElement).backgroundColor ?? "";
     root.dataset.leaving = "";
+    // A step of its own in the history: Back leads to the page one had come from.
     leaving = window.setTimeout(() => {
       history.replaceState(null, "", home.address);
-      location.replace(to.pathname);
-    }, still.matches ? 0 : 240);
+      location.assign(address);
+    }, still.matches || !wide.matches ? 0 : 240);
+  };
+  /** Back to the Desktop by a key or a fault, with the focus on what leads into the phone again: what had it may be gone. */
+  const out = (): void => {
+    go("desktop");
+    $('#view [aria-checked="true"]').focus({ preventScroll: true });
   };
   const stay = (): void => {
     clearTimeout(leaving);
@@ -470,10 +542,16 @@ export function createStage(switches: Switches): Stage {
     if (to === want) return;
     keys.hide();
     if (to === 0 && elsewhere()) return leave();
+    // The page of this address, also when the phone has lost it meanwhile, by the browser's Forward for example.
+    if (to === 1 && (page === null || (at === 0 && (inside === null || elsewhere())))) {
+      refused = false;
+      straight = isHome;
+      if (page === null) open(home.address, FRAME_NAME);
+      else turnTo(home.address, FRAME_NAME);
+    }
     if (at === want) {
       if (to === 1) {
         const spot = here.spot();
-        open(home.path);
         if (inside === null) goesOn = spot;
         else if (!isHome) inside.page.lookAt(spot);
         board(spot.id);
@@ -510,7 +588,7 @@ export function createStage(switches: Switches): Stage {
     if (want !== 0 || at !== 0) return;
     const id = sceneNow();
     if (id === undefined) return;
-    if (page === null) openWhenReady();
+    if (page === null && !refused) openWhenReady();
     if (id === live && !again) return;
     live = id;
     pose(id as Held);
@@ -529,8 +607,12 @@ export function createStage(switches: Switches): Stage {
   const openWhenReady = (): void => {
     if (waits) return;
     waits = true;
-    if (document.readyState === "complete") open(home.path);
-    else addEventListener("load", () => setTimeout(() => open(home.path)), { once: true });
+    const begin = (): void => {
+      waits = false;
+      if (want === 0) open(home.address, PLAY_NAME);
+    };
+    if (document.readyState === "complete") begin();
+    else addEventListener("load", () => setTimeout(begin), { once: true });
   };
 
   /* ---------- start ---------- */
@@ -547,13 +629,24 @@ export function createStage(switches: Switches): Stage {
   // Its place glides to a new size; the words on the ring keep theirs once it is there.
   $("#place").addEventListener("transitionend", (event) => event.target === event.currentTarget && ring.set({}));
   addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && want === 1 && !event.defaultPrevented && !event.repeat) go("desktop");
+    if (event.key === "Escape" && want === 1 && !event.defaultPrevented && !event.repeat) out();
+  });
+  // In the Mobile view the content is the one in the phone.
+  $(".skip").addEventListener("click", (event) => {
+    if (want === 0 || page === null) return;
+    event.preventDefault();
+    page.focus();
+    const content = inside?.win.document.querySelector<HTMLElement>("#content");
+    if (!content) return;
+    content.tabIndex = -1;
+    content.focus();
   });
   new ResizeObserver(() => (at === want ? rest() : picture())).observe(stage);
   wide.addEventListener("change", () => {
-    // Too small for a stage: the site stands alone, as it is. With room again it is the Desktop view.
+    // Too small for a stage: the site stands alone, with the page one was reading. With room again it is the Desktop view.
     if (wide.matches || (want === 0 && at === 0)) return;
     if (leaving !== 0) return;
+    if (want === 1 && elsewhere()) return leave();
     cancelAnimationFrame(raf);
     want = 0;
     at = 0;
@@ -588,7 +681,7 @@ export function createStage(switches: Switches): Stage {
     put(hold);
     mark(hold);
     rest();
-    open(home.path);
+    open(home.address, FRAME_NAME);
   } else if (isHome) scene(true);
   stage.dataset.ready = "";
   // The page first, then the body around it: the light frame is there already.
