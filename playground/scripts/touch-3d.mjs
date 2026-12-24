@@ -83,9 +83,17 @@ export async function turned({ engine, browser, check: report, wait, base }) {
     const near = (value, want) => Math.abs(value - want) <= 3;
     check(`${name}: the list goes as far as the finger on it`, near(across[0], 300 + LEFT) && near(across[1], 300) && near(down[1], 300 + LEFT) && near(down[0], 300), { across, down });
   };
+  /** Whether the browser gave the phone a body: a machine without a graphics card may refuse the 3D context now and then. */
+  const bodied = (page) => page.evaluate(() => window.phone3d.phone.state.webgl === "ready" && window.phone3d.phone.state.weight === "3d");
   const scene = async (name, query, run) => {
-    const d = await open(query);
+    let d = await open(query);
+    for (let i = 0; i < 4 && !(await bodied(d.page)); i += 1) {
+      await d.context.close();
+      await wait(500);
+      d = await open(query);
+    }
     try {
+      if (!(await bodied(d.page))) throw new Error("the browser gives no 3D context, five times over");
       await run(d.page);
       check(`${name}: no error in the page`, d.errors.length === 0, d.errors);
     } catch (error) {

@@ -12,7 +12,7 @@ Pick one of nine phones, turn it on its side, change its colors, or describe a p
 | `iphone-18-pro` | 402 × 874 | small island | on |
 | `iphone-18-pro-max` | 440 × 956 | small island | on |
 | `iphone-air` | 420 × 912 | island | on |
-| `iphone-duo` | 890 × 626 | none when open | on |
+| `iphone-duo` | 951 × 669 | none when open | on |
 
 These are the sizes of the screens: a browser on the phone gives a page less room, because its own bars take some of it, most of all on the closed foldable.
 
