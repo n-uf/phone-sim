@@ -129,6 +129,9 @@ const cornerAt = (radius: number, y: number): number => (radius <= y ? 0 : radiu
 
 const NO_SPACE: PhoneSafeArea = Object.freeze({ top: 0, right: 0, bottom: 0, left: 0 });
 
+/** What the page itself has to keep clear of: the insets where it covers the glass, nothing where the frame pads it. */
+export const safeOf = ({ viewportFit, insets }: PhoneGeometry): PhoneSafeArea => (viewportFit === "cover" ? insets : NO_SPACE);
+
 /**
  * A preset's frame in an orientation. Landscape swaps width and height and puts the cutout on the left edge (the right one
  * in the second landscape), rotated and centred there; the preset says whether it shows a (compact, 32 px) status bar and

@@ -1,5 +1,5 @@
 // The frame's geometry as CSS custom properties. A new name goes into style-var-names.ts too.
-import type { PhoneBand, PhoneGeometry } from "./geometry.js";
+import { safeOf, type PhoneBand, type PhoneGeometry } from "./geometry.js";
 
 /** A CSS custom property name of this package. */
 export type PhoneStyleVar = `--phone-sim-${string}`;
@@ -69,9 +69,10 @@ export function toPhoneStyleVars(geometry: PhoneGeometry): Record<PhoneStyleVar,
     inset: geometry.insetPadding,
     fold: geometry.fold === null ? undefined : String(round(geometry.fold)),
   });
+  const safe = safeOf(geometry);
   for (const edge of EDGES) {
     const room = beside[edge];
-    set("", { [`safe-${edge}`]: cover ? geometry.insets[edge] : 0, [`pad-${edge}`]: room + (cover ? 0 : geometry.safeArea[edge]), [`beside-${edge}`]: room > 0 ? room : undefined });
+    set("", { [`safe-${edge}`]: safe[edge], [`pad-${edge}`]: room + (cover ? 0 : geometry.safeArea[edge]), [`beside-${edge}`]: room > 0 ? room : undefined });
   }
   // The half of an open foldable's glass that is not the page's once it is folded, as an `inset`; so it fades in there.
   if (geometry.fold !== null) {

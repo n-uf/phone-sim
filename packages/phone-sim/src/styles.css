@@ -159,6 +159,14 @@
 }
 
 /*
+ * How far the page is shifted up under the glass, as a phone's visual viewport does it: `--phone-sim-pan` on the root. Only
+ * while the root has it: any `translate`, also one by 0px, holds the page's fixed elements.
+ */
+[style*="--phone-sim-pan"] > :not([data-phone-sim-status-bar], [data-phone-sim-home-indicator], [data-phone-sim-layer], [data-phone-sim-cutout]) {
+  translate: 0 calc(-1 * var(--phone-sim-pan));
+}
+
+/*
  * Chrome. From the bottom up: the page, the status bar and the home bar, the system layer, the cutout. In a contained
  * page without a finish the bars are above it by their place alone, as they always were.
  */
