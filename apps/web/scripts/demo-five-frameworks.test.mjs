@@ -133,6 +133,42 @@ test("an island that waits to be chosen starts once, and is asked for again if i
   assert.deepEqual([asked, started], [4, 2]);
 });
 
+test("an island has one try at a time, and a try that throws is no last one", async (t) => {
+  const said = t.mock.method(console, "error", () => {});
+  const around = Object.assign(new EventTarget(), { dataset: { starts: "" } });
+  const files = { "component-url": "/HtmlPhone.js" }; // it needs no framework's file
+  const island = Object.assign(new EventTarget(), { closest: () => around, getAttribute: (name) => files[name] ?? null, setAttribute: (name, value) => void (files[name] = value) });
+  const pause = () => new Promise((next) => setTimeout(next, 5));
+  const choose = () => around.dispatchEvent(new Event("starts"));
+  const tries = [];
+  startChosen(() => new Promise((come, fail) => tries.push({ come, fail })), {}, island);
+  choose();
+  // The word that it is lost comes while the try still runs: picked again now, there is no second one beside it.
+  island.dispatchEvent(new Event("astro:hydration-error"));
+  choose();
+  choose();
+  await pause();
+  assert.equal(tries.length, 1);
+  tries[0].come(() => {});
+  await pause();
+  choose();
+  assert.deepEqual([tries.length, files], [2, { "component-url": "/HtmlPhone.js?again=1" }], "and no file is made up that it doesn't have");
+  tries[1].fail(new Error("load"));
+  await pause();
+  choose();
+  assert.equal(tries.length, 3);
+  tries[2].come(() => Promise.reject(new Error("hydrate")));
+  await pause();
+  choose();
+  assert.equal(tries.length, 4);
+  let started = 0;
+  tries[3].come(async () => void (started += 1));
+  await pause();
+  choose();
+  await pause();
+  assert.deepEqual([tries.length, started, said.mock.callCount()], [4, 1, 2]);
+});
+
 test("the Astro config has its integrations and keeps the site's settings", () => {
   const names = config.integrations.map((integration) => integration.name);
   assert.deepEqual(names, ["@astrojs/react", "@astrojs/vue", "@astrojs/svelte", "client-chosen", "@astrojs/sitemap"]);
