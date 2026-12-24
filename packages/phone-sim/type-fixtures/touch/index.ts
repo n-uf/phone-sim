@@ -6,6 +6,10 @@ const options: AttachFingerOptions = { spot: false, toLocal };
 const onElement: Finger = attachFinger(document.body, options);
 const frame = document.querySelector("iframe")?.contentWindow;
 const onWindow: Finger | undefined = frame ? attachFinger(frame) : undefined;
+addEventListener("keydown", (event) => {
+  const free: boolean = event.key === "Escape" && !onElement.pressed;
+  if (free) document.querySelector("dialog")?.close();
+});
 onElement.stop();
 onElement.destroy();
 export { onWindow };

@@ -6,7 +6,7 @@
 // the clicks. What can't be compared (Escape, a release outside, the mouse swipe on the same press, the window at rest,
 // a real finger beside the mouse, …) is checked on its own after that.
 //
-//   pnpm build && node playground/scripts/touch-compare.mjs [--browser chromium,firefox,webkit] [--only <text>] [--verbose]
+//   pnpm build && node playground/scripts/touch-compare.mjs [--browser chromium,firefox,webkit] [--only "<text>|<text>"] [--verbose]
 //
 // The mouse runs in every browser named; real touch only in Chromium, which is then the measure for the others too. The
 // browsers come from playwright-core, or from the Playwright at PHONE_SIM_PLAYWRIGHT (a path to its package) with
@@ -19,7 +19,8 @@ import { createServer } from "vite";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const browsers = (option("--browser") ?? "chromium").split(",");
-const only = option("--only");
+/** Parts of the names of what to run, or `alone` and `motion` for the checks of their own; all of it without. */
+const only = option("--only")?.split("|") ?? null;
 const verbose = process.argv.includes("--verbose");
 const playwright = createRequire(import.meta.url)(process.env.PHONE_SIM_PLAYWRIGHT ?? "playwright-core");
 
@@ -206,6 +207,59 @@ const CASES = [
       await d.clear();
       await d.tap(await d.at("#outer", 0.97, 0.02));
     },
+  },
+  ...["off", "off-inside", "off-check", "off-field"].map((id) => ({
+    name: `tap on #${id}, a disabled control, beside a focused field`,
+    scene: "disabled",
+    field: id === "off-field",
+    async run(d) {
+      await d.page.focus("#name");
+      await d.clear();
+      await d.tap(await d.at(`#${id}`));
+    },
+  })),
+  {
+    name: "drag from a disabled control, beside a focused field",
+    scene: "disabled",
+    async run(d) {
+      await d.page.focus("#name");
+      await d.clear();
+      await d.drag(await d.at("#off"), [0, -60]);
+      await wait(200);
+      return [await d.scrolled()];
+    },
+  },
+  {
+    name: "tap on text in a line",
+    scene: "inline",
+    async run(d) {
+      await d.tap(await d.at("#i-span", 0.5, 0.25));
+    },
+  },
+  {
+    name: "touch-action on what is in a line",
+    scene: "inline",
+    async run(d) {
+      const moved = {};
+      for (const id of ["canvas", "img", "svg", "shape", "video", "object", "embed", "button", "span", "cell"]) {
+        const [x, y, from, hit] = await d.page.evaluate((name) => {
+          const el = document.querySelector(`#i-${name}`);
+          document.querySelector("#outer").scrollTo(0, 0);
+          // Its first line, where text wraps.
+          const r = el.getClientRects()[0];
+          const at = [Math.round(r.left + 40), Math.round(r.top + r.height / 2)];
+          return [...at, document.querySelector("#outer").scrollTop, el.contains(document.elementFromPoint(...at))];
+        }, id);
+        if (!hit) throw new Error(`#i-${id} is not under the finger`);
+        await wait(250);
+        await d.drag([x, y], [0, -60], { steps: 6, hold: 200 });
+        await wait(300);
+        moved[id] = [0, (await d.scrolled()).outer[1] - from];
+      }
+      return [moved];
+    },
+    // Each round starts with a scripted scroll, whose `scrollend` is no finger's.
+    skip: (e) => e.type === "scrollend",
   },
   ...["touchstart", "touchend", "pointerdown", "mousedown"].map((type) => ({
     name: `tap with ${type} prevented`,
@@ -447,7 +501,7 @@ function compare(engine, item, real, mouse) {
 }
 
 const chromium = await playwright.chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
-const cases = CASES.filter((item) => only === null || item.name.includes(only));
+const cases = CASES.filter((item) => only === null || only.some((part) => item.name.includes(part)));
 const real = new Map();
 for (const item of cases) real.set(item, await result(chromium, "touch", item));
 
@@ -461,11 +515,11 @@ for (const engine of browsers) {
     const show = (r) => r.positions.map((s) => Object.values(s).map(([x, y]) => (x !== 0 && y !== 0 ? `${x},${y}` : String(x || y))).join("/")).join("  ");
     table.push([engine, item.name, failures.length === before ? "same" : "DIFFERS", show(real.get(item)), show(mouse), `${real.get(item).clicks}/${mouse.clicks}`]);
   }
-  if (only === null || only === "alone") {
+  if (only === null || only.includes("alone")) {
     const { alone } = await import("./touch-alone.mjs");
     await alone({ engine, browser, open, check, wait, lines, base });
   }
-  if (only === null || only === "motion") {
+  if (only === null || only.includes("motion")) {
     const { pager } = await import("./touch-pager.mjs");
     await pager({ engine, browser, check, wait, base });
   }

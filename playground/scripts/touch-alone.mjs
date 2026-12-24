@@ -448,12 +448,183 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
       await d.drag(await d.at("#list", 0.5, 0.8), [0, -200], { steps: 5, hold: 0 });
       const first = await top(d);
       await wait(400);
-      check("with reduced motion a flick ends at once, and scrollend still comes", first > 220 && (await top(d)) === first && types(await d.heard()).filter((t) => t === "scrollend").length === (await d.page.evaluate(() => ("onscrollend" in window ? 1 : 0))), { first, now: await top(d), heard: types(await d.heard()).slice(-3) });
+      check("with reduced motion the page stays where it is let go of, and scrollend still comes", Math.abs(first - 185) <= 3 && (await top(d)) === first && types(await d.heard()).filter((t) => t === "scrollend").length === (await d.page.evaluate(() => ("onscrollend" in window ? 1 : 0))), { first, now: await top(d), heard: types(await d.heard()).slice(-3) });
+    },
+    { reducedMotion: "reduce" },
+  );
+  await scene(
+    "pager",
+    "&at=reduced",
+    async (d) => {
+      const left = () => d.page.evaluate(() => Math.round(document.querySelector("#pager").scrollLeft));
+      await d.drag(await d.at("#pager", 0.85), [-120, 0], { steps: 6, hold: 0 });
+      const first = await left();
+      await wait(400);
+      check("with reduced motion a pager is on its page at once", first === 360 && (await left()) === 360, [first, await left()]);
+      // Snapping that holds only close to a page: far from one, a flick is not carried on either.
+      await d.page.evaluate(() => {
+        const pager = document.querySelector("#pager");
+        pager.style.scrollSnapType = "x proximity";
+        for (const [i, el] of [...pager.children].entries()) if (i !== 0) el.style.scrollSnapAlign = "none";
+        pager.scrollTo({ left: 1080, behavior: "instant" });
+      });
+      await wait(100);
+      await d.drag(await d.at("#pager", 0.85), [-120, 0], { steps: 6, hold: 0 });
+      await wait(200);
+      check("and one that has no page near stays where it is let go of", Math.abs((await left()) - 1185) <= 3, await left());
     },
     { reducedMotion: "reduce" },
   );
 
+  // Escape gives up any press, moved or not, and `pressed` says what the button does.
+  const pressed = (d) => d.page.evaluate(() => window.touchLab.finger().pressed);
+  const clicks = (heard) => heard.filter((e) => /^(click|auxclick|contextmenu|dblclick)$/.test(e.type)).length;
+  for (const [name, travel] of [["still", null], ["moved a little", [5, 6]], ["dragged", [0, -80]]]) {
+    await scene("list", `&at=giveup-${name.replaceAll(" ", "-")}`, async (d) => {
+      const p = await d.at("#list");
+      await d.page.evaluate(() => {
+        window.keys = [];
+        window.addEventListener("keydown", (e) => window.keys.push([e.key, e.defaultPrevented, window.touchLab.finger().pressed]));
+        window.before = [];
+        document.addEventListener("keydown", () => window.before.push(window.touchLab.finger().pressed), true);
+      });
+      check(`a press ${name}: not pressed before`, (await pressed(d)) === false);
+      await d.down(p);
+      if (travel !== null) await d.move([p[0] + travel[0], p[1] + travel[1]]);
+      check(`a press ${name}: pressed`, (await pressed(d)) === true, await pressed(d));
+      await d.page.keyboard.press("Escape");
+      const heard = types(await d.heard()).filter((t) => t !== "scrollend");
+      check(`a press ${name}: Escape cancels it`, heard.filter((t) => t === "pointercancel(touch)").length === 1 && heard.at(-1) === "touchcancel", heard);
+      check(`a press ${name}: the key is marked as used, and the page can tell before and after`, JSON.stringify(await d.page.evaluate(() => [window.keys, window.before])) === '[[["Escape",true,true]],[true]]', await d.page.evaluate(() => [window.keys, window.before]));
+      check(`a press ${name}: still pressed after Escape`, (await pressed(d)) === true);
+      await d.up();
+      await wait(80);
+      check(`a press ${name}: not pressed after the lift, which is no click`, (await pressed(d)) === false && clicks(await d.heard()) === 0 && types(await d.heard()).at(-1) !== "touchend", types(await d.heard()));
+      await d.page.keyboard.press("Escape");
+      check(`a press ${name}: the next Escape is the page's`, JSON.stringify(await d.page.evaluate(() => window.keys[1])) === '["Escape",false,false]', await d.page.evaluate(() => window.keys));
+      await d.clear();
+      await d.tap(p);
+      check(`a press ${name}: the next tap clicks`, clicks(await d.heard()) === 1, types(await d.heard()));
+    });
+  }
+
+  await scene("list", "&at=pressed", async (d) => {
+    const p = await d.at("#list");
+    await d.down(p);
+    await d.page.evaluate(() => window.touchLab.finger().stop());
+    check("pressed after stop(), until the button is up", (await pressed(d)) === true, await pressed(d));
+    await d.up();
+    check("not pressed once it is", (await pressed(d)) === false, await pressed(d));
+    // The pressed element leaves the page, at rest and in a drag; the button comes up beside the target.
+    for (const travel of [0, -60]) {
+      await d.down(p);
+      if (travel !== 0) await d.move([p[0], p[1] + travel]);
+      await d.page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest(".row").remove(), p);
+      check("pressed though the pressed element is gone", (await pressed(d)) === true, await pressed(d));
+      await d.move([p[0] + 400, p[1]]);
+      check("and beside the target", (await pressed(d)) === true, await pressed(d));
+      await d.up();
+      await wait(60);
+      check("until the button is up there", (await pressed(d)) === false, await pressed(d));
+    }
+    await d.page.mouse.move(...p);
+    await d.page.mouse.down({ button: "right" });
+    check("another button is no press of the finger", (await pressed(d)) === false);
+    await d.page.mouse.up({ button: "right" });
+    await d.down(p);
+    await d.page.evaluate(() => window.touchLab.finger().destroy());
+    check("nor is anything after destroy()", (await pressed(d)) === false);
+    await d.up();
+  });
+
+  await scene("fields", "&at=field-out", async (d) => {
+    const p = await d.at("#name");
+    const row = await d.at("#outer", 0.5, 0.8);
+    const cursors = () => d.page.evaluate(() => ["#outer .row", "#name", "#outer"].map((s) => getComputedStyle(document.querySelector(s)).cursor));
+    await d.page.mouse.move(row[0], row[1]);
+    check("beside the field the arrow is gone", (await cursors())[0] === "none", await cursors());
+    await d.down(p);
+    check("a press in a field is not the finger's", (await pressed(d)) === false);
+    await d.move([p[0], p[1] + 20]);
+    await d.move(row);
+    await wait(200);
+    const out = await cursors();
+    check("dragged out of its field, the page's own cursor shows", !out.includes("none") && (await tip(d)).shown === false, { out, tip: await tip(d) });
+    await d.up();
+    await d.page.mouse.move(row[0] + 4, row[1]);
+    await wait(200);
+    check("and the fingertip again after the lift", (await cursors())[0] === "none" && (await tip(d)).shown === true, { cursors: await cursors(), tip: await tip(d) });
+  });
+
+  // Another button in the middle of a press, let go of before the first one and after it.
+  for (const button of ["right", "middle"]) {
+    for (const first of ["other", "left"]) {
+      await scene("list", `&at=${button}-${first}-up-first`, async (d) => {
+        const name = `the ${button} button in a press, ${first === "left" ? "let go of last" : "let go of first"}`;
+        const p = await d.at("#list");
+        await d.page.evaluate(() => {
+          window.others = [];
+          for (const type of ["contextmenu", "auxclick", "mousedown", "mouseup", "pointerdown", "click"]) window.addEventListener(type, (e) => e.isTrusted && window.others.push([type, e.button, e.defaultPrevented]));
+        });
+        const rest = await d.page.evaluate(() => window.others.length);
+        await d.down(p);
+        await d.move([p[0], p[1] - 60]);
+        const at = await top(d);
+        await d.clear();
+        await d.page.mouse.down({ button });
+        const heard = types(await d.heard()).filter((t) => t !== "scrollend");
+        check(`${name}: ends it`, JSON.stringify(heard) === '["touchcancel"]' && (await pressed(d)) === true, { heard, pressed: await pressed(d) });
+        await d.move([p[0], p[1] - 140]);
+        if (first === "left") {
+          await d.page.mouse.up();
+          await d.move([p[0], p[1] - 150]);
+          await d.page.mouse.up({ button });
+        } else {
+          await d.page.mouse.up({ button });
+          await d.move([p[0], p[1] - 150]);
+          await d.page.mouse.up();
+        }
+        await wait(120);
+        const after = types(await d.heard()).filter((t) => t !== "scrollend");
+        const others = await d.page.evaluate((n) => window.others.slice(n).filter(([type]) => type !== "pointerdown"), rest);
+        check(`${name}: the page hears nothing of it, and gets no menu`, JSON.stringify(after) === '["touchcancel"]' && others.length === 0 && (await top(d)) === at && (await pressed(d)) === false, { after, others, at, now: await top(d) });
+        await d.clear();
+        await d.tap(p);
+        check(`${name}: the next tap clicks`, clicks(await d.heard()) === 1, types(await d.heard()));
+        await d.clear();
+        await d.page.mouse.down({ button });
+        await d.page.mouse.up({ button });
+        check(`${name}: by itself it is the mouse's as before`, types(await d.heard()).includes("mousedown") && !types(await d.heard()).includes("touchstart"), types(await d.heard()));
+      });
+    }
+  }
+
   if (engine === "chromium") {
+    await scene(
+      "list",
+      "&at=finger-in-press",
+      async (d) => {
+        const p = await d.at("#list");
+        await d.down(p);
+        await d.move([p[0], p[1] - 60]);
+        const at = await top(d);
+        await d.clear();
+        const q = [p[0], p[1] + 60];
+        await d.touch("touchStart", [q]);
+        await wait(40);
+        const heard = types(await d.heard());
+        // The browser tells where the finger is before it tells that it is down.
+        check("a real finger that comes down ends the mouse's press", heard.includes("touchcancel") && heard.indexOf("touchcancel") < heard.indexOf("pointerdown(touch)") && heard.filter((t) => t === "touchstart").length === 1 && (await pressed(d)) === true, heard);
+        await d.touch("touchEnd", []);
+        await wait(200);
+        check("and clicks as ever", (await d.heard()).filter((e) => e.type === "click").length === 1, types(await d.heard()));
+        await d.move([p[0], p[1] - 140]);
+        await d.up();
+        await wait(100);
+        check("the mouse's own lift does not", (await top(d)) === at && (await d.heard()).filter((e) => e.type === "click").length === 1 && (await pressed(d)) === false, { at, now: await top(d), heard: types(await d.heard()) });
+      },
+      { hasTouch: true },
+    );
     await scene(
       "list",
       "&at=both",

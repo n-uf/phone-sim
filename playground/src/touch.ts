@@ -27,7 +27,7 @@ interface Heard {
 const HEARD = [
   ..."pointerover pointerenter pointerdown pointermove pointerup pointercancel pointerout pointerleave gotpointercapture lostpointercapture".split(" "),
   ..."touchstart touchmove touchend touchcancel".split(" "),
-  ..."mouseover mouseenter mousemove mousedown mouseup mouseout mouseleave click dblclick contextmenu".split(" "),
+  ..."mouseover mouseenter mousemove mousedown mouseup mouseout mouseleave click dblclick auxclick contextmenu".split(" "),
   ..."focusin focusout scrollend selectstart dragstart".split(" "),
 ];
 
