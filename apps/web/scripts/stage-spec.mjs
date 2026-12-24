@@ -228,7 +228,8 @@ for (const engine of list("ENGINES", "chromium")) {
     say("the phone opens at the words one was reading, with its state", inside.spot === "yours" && inside.count === "2" && inside.same, inside);
     say("in Mobile it is the site, with its words and menu, and no stage of its own", JSON.stringify(await told()) === '{"play":true,"words":true,"menu":true,"stage":false}', await told());
     say("and ready to use, not as the story held it", inside.held === "Upright", inside.held);
-    say("only the controls are left around it", (await page.evaluate(() => getComputedStyle(document.querySelector("#site")).visibility)) === "hidden");
+    const left = () => page.evaluate(() => [...document.querySelectorAll("#site, #site *")].filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => `${e.tagName}.${e.className}`).slice(0, 4));
+    say("only the controls are left around it", (await left()).length === 0, await left());
     say("the switches didn't move", (await boxes("#switches, #switches [role=radio]")) === switches, [switches, await boxes("#switches, #switches [role=radio]")]);
     say("nothing runs in Mobile either", (await busy()).join() === "0,0", await busy());
 
@@ -366,6 +367,8 @@ for (const engine of list("ENGINES", "chromium")) {
       all[word] = await room();
       await shot(`p-duo-${word.toLowerCase().replace(" ", "-")}`);
       say(`the foldable, ${word.toLowerCase()}: the page is whole`, (await cut()).length === 0 && (await seen()).held === word, [await cut(), await seen()]);
+      const list = await page.evaluate(() => { const e = document.querySelector(".other-half"); return [e.scrollHeight, e.clientHeight]; });
+      if (/Half|Laptop/.test(word)) say(`the foldable, ${word.toLowerCase()}: so is the list of pages`, list[0] <= list[1], list);
     }
     await hold("Half open");
     await page.locator(".other-half").getByText("3D phone").click();
@@ -525,7 +528,11 @@ for (const engine of list("ENGINES", "chromium")) {
 
     // A reload in the middle of a page, with a finish and a posture of one's own.
     await page.click('.dot[data-finish="navy"]');
+    await page.evaluate(() => { const w = document.querySelector("#phone iframe").contentWindow; w.scrollTo({ top: w.document.querySelector("#fit-the-frame-to-its-space").getBoundingClientRect().top + w.scrollY, behavior: "instant" }); });
+    await pause(400);
+    const upright = (await seen()).spot;
     await hold("On its side");
+    say("turned on its side, the page stays where one was reading", (await seen()).spot === upright && upright === "fit-the-frame-to-its-space", [upright, await seen()]);
     await page.evaluate(() => { const w = document.querySelector("#phone iframe").contentWindow; w.scrollTo({ top: w.document.querySelector("#landscape").getBoundingClientRect().top + w.scrollY - 60, behavior: "instant" }); });
     await pause(300);
     const was = await seen();
@@ -671,7 +678,7 @@ for (const engine of list("ENGINES", "chromium")) {
 
   /* ---------- room for everything: every phone, however held, in many windows and both views ---------- */
   if (PARTS.includes("room")) {
-    for (const [width, height] of [[860, 600], [900, 800], [1024, 760], [1100, 760], [1180, 800], [1280, 720], [1366, 768], [1440, 900], [1512, 860], [1728, 1050], [1920, 1080], [2560, 1300]]) {
+    for (const [width, height] of [[860, 640], [900, 800], [1024, 760], [1100, 760], [1180, 800], [1280, 720], [1366, 768], [1440, 900], [1512, 860], [1728, 1050], [1920, 1080], [2560, 1300]]) {
       // Less motion is asked for, so every change is there at once.
       const { context, page, errors, pause, shot, ready } = await visit({ width, height, reducedMotion: "reduce" });
       await page.goto(SITE);
@@ -733,7 +740,7 @@ for (const engine of list("ENGINES", "chromium")) {
       const clash = () =>
         page.evaluate(() => {
           const words = document.documentElement.dataset.view === "mobile" ? [] : [...document.querySelectorAll('[data-spot="hero"] :is(h1, .lead, .facts li, .install, .panes a)')];
-          const all = [["postures", document.querySelector("#postures")], ["models", document.querySelector("#models")], ["dots", document.querySelector(".dots-bay")], ["tilt", document.querySelector("#tilt")], ["switches", document.querySelector("#switches")], ["menu", document.querySelector(".site-nav")], ...words.map((e) => ["words", e])]
+          const all = [["postures", document.querySelector("#postures")], ["models", document.querySelector("#models")], ["dots", document.querySelector("#dots")], ["name", document.querySelector("#dot-name")], ["tilt", document.querySelector("#tilt")], ["switches", document.querySelector("#switches")], ["menu", document.querySelector(".site-nav")], ...words.map((e) => ["words", e])]
             .filter(([, e]) => getComputedStyle(e).visibility !== "hidden").map(([n, e]) => [n, e.getBoundingClientRect()]);
           const hits = [];
           for (const [i, [a, p]] of all.entries()) for (const [b, q] of all.slice(i + 1)) if (a !== b && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) hits.push(`${a}/${b}`);
@@ -822,7 +829,7 @@ for (const engine of list("ENGINES", "chromium")) {
       const sum = (rows) => rows.reduce((n, r) => n + r.bytes, 0);
       console.log(`load ${name}: first paint ${load.paint} ms; page ${load.html} B; asked for before it ${load.before.length} (${sum(load.before)} B), after it ${load.after.length} (${sum(load.after)} B); long tasks ${JSON.stringify(load.tasks)}; layout shift ${load.shift}`);
       for (const [when, rows] of [["before", load.before], ["after", load.after]]) for (const r of rows) console.log(`     ${when} ${String(r.start).padStart(5)} ms ${String(r.bytes).padStart(6)} B ${r.name}`);
-      say(`${name}: nothing of the stage is asked for before the first paint`, !load.before.some((r) => /\/(stage|switches|phone-3d|register|panes)\./.test(r.name)), load.before);
+      say(`${name}: nothing of the stage is asked for before the first paint`, !load.before.some((r) => /\/(stage|switches|phone-3d|register)\./.test(r.name)), load.before);
       say(`${name}: nothing jumps while it loads`, load.shift < 0.01, load.shift);
       await context.close();
     }

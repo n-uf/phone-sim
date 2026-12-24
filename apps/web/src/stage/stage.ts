@@ -246,7 +246,7 @@ export function createStage(switches: Switches): Stage {
   const keep = (): void => {
     if (inside === null) return;
     try {
-      sessionStorage.setItem(KEYS.place, JSON.stringify({ path: inside.win.location.pathname, spot: inside.page.spot() }));
+      sessionStorage.setItem(KEYS.place, JSON.stringify({ path: inside.win.location.pathname, spot: inside.page.exact() }));
     } catch {
       // storage is off: the next page starts at its top
     }
@@ -335,10 +335,9 @@ export function createStage(switches: Switches): Stage {
   const placeIn = (view: 0 | 1): Place => {
     const size = resolvePhoneGeometry(preset, { finish: "burgundy", orientation: (frame.getAttribute("orientation") ?? "portrait") as "portrait", fold: Number(frame.getAttribute("fold") ?? 180) });
     const room = { width: stage.clientWidth, height: stage.clientHeight };
-    const held = { layers: hold === "layers" };
-    if (view === 1 || isHome) return plan(view, room, size, held);
+    if (view === 1 || isHome) return plan(view, room, size, hold);
     // A reading page has no phone beside it: it comes from a little below, and goes there again.
-    const there = plan(1, room, size, held);
+    const there = plan(1, room, size, hold);
     return { ...there, k: there.k * 0.9, gy: there.gy + 56 };
   };
   let now: Place | null = null;
@@ -535,6 +534,7 @@ export function createStage(switches: Switches): Stage {
   };
 
   /* ---------- start ---------- */
+  here.told.count = (n) => inside?.page.count?.(n);
   if (root.dataset.colour !== undefined) here.finish(root.dataset.colour);
   paint(root.dataset.colour ?? "burgundy");
   frame.setAttribute("preset", preset);
