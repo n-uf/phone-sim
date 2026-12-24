@@ -10,7 +10,9 @@ const KNOWN = [/phone3d\.set\(\{ weight \}\).*Type 'string' is not assignable/, 
 test("every piece of JavaScript on the pages builds with the release", async () => {
   const pieces = PAGES.flatMap((page) => samplesOf(page).map((sample, i) => ({ ...sample, name: `${page.replaceAll(/\W/g, "-")}-${i}` }))).filter(({ lang }) => /^(js|ts|jsx|tsx)$/.test(lang));
   assert.ok(pieces.length >= 25, String(pieces.length));
-  await build(Object.fromEntries(pieces.map(({ name, code }) => [name, code])));
+  const warnings = await build(Object.fromEntries(pieces.map(({ name, code }) => [name, code])));
+  // React's entry says "use client", for frameworks that ask; a bundler always mentions that.
+  assert.deepEqual(warnings.filter((warning) => !warning.includes('"use client"')), []);
 });
 
 test("the pages of the library's parts can be followed from top to bottom, with the release and its types", async () => {
