@@ -169,6 +169,36 @@ describe("the body's picture", () => {
     expect([lines(40), lines(150), lines(150, "landscape"), lines(350)]).toEqual([[4, 4], [0, 4], [4, 0], [0, 4]]);
   });
 
+  it("a small phone's metal is about as bright as a large one's, wherever its pixels fall", () => {
+    // As a browser smooths: every line darkens a pixel by as much of it as it covers.
+    const { g, svg, size } = picture("iphone-18-pro", { finish: "burgundy" });
+    const metal = g.band?.metal ?? 0;
+    for (const side of [0, 1, 2, 3]) {
+      const lines = [...svg.matchAll(new RegExp(`<path d="([^"]*)" stroke="url\\(#s${side}\\)" stroke-width="(\\S+)" stroke-opacity="(\\S+)"`, "g"))].map((m) => {
+        const at = (m[1]?.match(/[\d.]+/g) ?? []).map(Number);
+        const middle = side < 2 ? Math.min(...at) : size - Math.max(...at);
+        return { from: middle - Number(m[2]) / 2, to: middle + Number(m[2]) / 2, dark: Number(m[3]) };
+      });
+      expect(lines.length, `${side}`).toBeGreaterThan(0);
+      /** The light of the whole band, with `scale` pixels per px, the first one beginning `shift` pixels outside it. */
+      const light = (scale: number, shift: number): number => {
+        let sum = 0;
+        for (let x = -shift; x < metal * scale; x++) {
+          const covered = (from: number, to: number) => Math.max(0, Math.min(x + 1, to * scale) - Math.max(x, from * scale));
+          sum += lines.reduce((left, { from, to, dark }) => left * (1 - dark * covered(from, to)), covered(0, metal));
+        }
+        return sum / scale;
+      };
+      const real = light(200, 0);
+      for (const scale of [0.5, 0.62, 0.8, 1, 1.24]) {
+        for (let shift = 0; shift < 1; shift += 0.1) {
+          expect(light(scale, shift) / real, `side ${side}, ${scale} pixels per px, ${shift.toFixed(1)} off`).toBeGreaterThan(0.9);
+          expect(light(scale, shift) / real, `side ${side}, ${scale} pixels per px, ${shift.toFixed(1)} off`).toBeLessThan(1.55);
+        }
+      }
+    }
+  });
+
   it("has nothing outside the body without buttons", () => {
     const { body, ...preset } = DEVICE_PRESETS["iphone-se"];
     const own = defineDevicePreset({ ...preset, id: "plain", body: { width: (body?.width ?? 0), height: (body?.height ?? 0), cornerRadius: body?.cornerRadius ?? 0 } });

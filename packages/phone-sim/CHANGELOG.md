@@ -3,6 +3,12 @@
 Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the release, and a counter that starts at
 `0` each month.
 
+## Unreleased
+
+- Fixed: with a `finish`, the metal of the light frame no longer breaks into dots at the bottom corners of a small phone in
+  Chrome on a screen with one pixel per px. Its bottom edge is now as dark in every browser as that of the body of `./3d`;
+  Firefox and Safari drew it brighter.
+
 ## 26.12.3 — 2026-12-24
 
 **The open `iphone-duo` has another size, because the old one was wrong:** 951 × 669 instead of 890 × 626, and half of it
