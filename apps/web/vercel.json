@@ -5,6 +5,7 @@
   "buildCommand": "cd ../.. && pnpm web:build",
   "outputDirectory": "dist",
   "trailingSlash": true,
+  "git": { "deploymentEnabled": { "**": false, "main": true, "t3/*site*": true } },
   "headers": [
     {
       "source": "/(.*)",
