@@ -96,7 +96,10 @@ describe("presets and orientation", () => {
     expect(DEVICE_PRESET_IDS).toEqual(["iphone", "iphone-max", "iphone-notch", "iphone-se", "android", "iphone-18-pro", "iphone-18-pro-max", "iphone-air", "iphone-duo"]);
     expect(DEVICE_PRESETS["iphone-18-pro"]).toMatchObject({ width: 402, height: 874, cutout: { kind: "island" } });
     expect(DEVICE_PRESETS["iphone-18-pro-max"]).toMatchObject({ width: 440, height: 956, cutout: { kind: "island" } });
-    expect(DEVICE_PRESETS["iphone-air"]).toMatchObject({ width: 420, height: 912, cutout: { kind: "island" } });
+    // Its island lies lower than the other phones': 68 px to keep clear, upright and at both sides.
+    expect(DEVICE_PRESETS["iphone-air"]).toMatchObject({ width: 420, height: 912, statusBarHeight: 68, cutout: { kind: "island", offset: 20 } });
+    for (const statusBar of [true, false]) expect(resolvePhoneGeometry("iphone-air", { statusBar, finish: "black" }).insets).toEqual({ top: 68, right: 0, bottom: 34, left: 0 });
+    expect(resolvePhoneGeometry("iphone-air", { orientation: "landscape" }).insets).toEqual({ top: 0, right: 68, bottom: 21, left: 68 });
     expect(DEVICE_PRESETS["iphone-duo"]).toMatchObject({ width: 951, height: 669, body: { cover: { width: 466, height: 678, cutout: { kind: "punch-hole" } } } });
     const iphone = DEVICE_PRESETS.iphone;
     expect(iphone).toMatchObject({ width: 390, height: 844, cornerRadius: 40, bezelWidth: 1, insetPadding: 2, statusBarHeight: 60, trackWidth: 119, homeIndicator: null });
