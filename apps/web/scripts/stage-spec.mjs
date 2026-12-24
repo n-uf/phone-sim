@@ -1777,7 +1777,10 @@ for (const engine of list("ENGINES", "chromium")) {
       faces.push(await turned());
       await slider.focus();
       await page.keyboard.press("End");
-      await beat(120); // still on its way
+      await beat(120); // still on its way, and once more while the first of two frames is only fading in
+      await choose("vue");
+      await shown("vue");
+      await there(page, true);
       faces.push(await change("html"));
       say("after another framework the phone stands as before and turns on: by End, Home and the words, and never stops halfway", faces.map((v, i) => (i === 0 || i === 6 ? v : Math.abs(v))).join() === "-32,180,180,0,0,90,-32", faces);
       await page.locator('#view [role="radio"]').nth(1).click();

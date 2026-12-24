@@ -129,8 +129,10 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
         if (phone === null) return;
         standAs(phone, held);
         phone.set({ second: second() }); // which draws it at once: the fade takes the first picture
-        stays = !turned; // one that was on its way goes on to its pose
         turns = turning(phone, turned);
+        // One that was on its way goes on, and now: the next frame may be wanted before this fade has ended.
+        if (turned) phone.set({ pose: "angle" });
+        stays = true;
       });
       if (old()) return;
     }
