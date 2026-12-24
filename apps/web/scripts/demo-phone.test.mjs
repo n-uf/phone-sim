@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHand } from "../../../packages/phone-sim/dist/3d/turning.js";
-import { standAs } from "../src/components/demos/phone/stand.ts";
+import { standAs, turning } from "../src/components/demos/phone/stand.ts";
 import { untilLight } from "../src/components/demos/phone/until.ts";
 
 const phoneOf = (weight) => {
@@ -39,6 +39,27 @@ test("a wish that is taken back ends the waiting at once", async () => {
   gone.abort();
   await untilLight(phone, gone.signal);
   assert.equal(phone.hearers.size, 0);
+});
+
+test("a phone turns while its angles change, and not while only its ring or its paint settles", () => {
+  const hearers = new Set();
+  const phone = { state: { yaw: 180, pitch: 0 }, subscribe: (fn) => (hearers.add(fn), () => hearers.delete(fn)) };
+  const picture = (yaw, pitch, moving) => { phone.state = { yaw, pitch, moving }; for (const hear of hearers) hear(phone.state); };
+  const turns = turning(phone, false);
+  assert.equal(turns(), false);
+  picture(180, 0, true); // the ring's light comes
+  assert.equal(turns(), false);
+  picture(171, 0, true);
+  assert.equal(turns(), true);
+  picture(168, 1, true);
+  assert.equal(turns(), true);
+  picture(167.9, 1, false); // the last one of a turn
+  assert.equal(turns(), false);
+  // One that was sent on its way and has drawn nothing yet turns already.
+  const sent = turning(phone, true);
+  assert.equal(sent(), true);
+  picture(167.9, 1, true);
+  assert.equal(sent(), false);
 });
 
 test("a phone in another one's place stands as that did at once, and is let go", () => {

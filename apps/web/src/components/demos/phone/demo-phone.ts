@@ -10,7 +10,7 @@ import { fade } from "../../../stage/fade";
 import { model, PHONE_IDS, phoneTabs } from "../../../stage/models";
 import { loadPhone3D, modelSwitch, ringGrip, type WeightedPhone } from "../../../stage/parts";
 import { ROOM, type Demo, type DemoOptions, type Shown } from "./boot";
-import { standAs } from "./stand";
+import { standAs, turning } from "./stand";
 import { untilLight } from "./until";
 
 /** The phones whose page is a phone's in any case: a foldable's is as wide as a small desktop's. */
@@ -45,6 +45,8 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
   let part: Awaited<ReturnType<typeof loadPhone3D>> | null = null;
   let phone: WeightedPhone | null = null;
   let ring: ReturnType<typeof ringGrip> | null = null;
+  /** Whether it is on its way to another angle. */
+  let turns = (): boolean => false;
   /** What puts another frame of the page's into this one's place, until it has. */
   let change: (() => void) | null = null;
 
@@ -117,7 +119,7 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
     let stays = false;
     if (change !== null) {
       // Another frame takes this one's place, and the phone stays as it is held: only what is on its glass fades into the other.
-      const held = phone?.state;
+      const [held, turned] = [phone?.state, turns()];
       await fade(() => {
         change?.();
         change = null;
@@ -127,7 +129,8 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
         if (phone === null) return;
         standAs(phone, held);
         phone.set({ second: second() }); // which draws it at once: the fade takes the first picture
-        stays = !held.moving; // one that was on its way goes on to its pose
+        stays = !turned; // one that was on its way goes on to its pose
+        turns = turning(phone, turned);
       });
       if (old()) return;
     }
@@ -158,6 +161,7 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
       if (old()) return;
       flat = part === null;
       attach();
+      if (phone !== null) turns = turning(phone, true);
     }
     phone?.set({ weight: "3d", ...(!stays && { pose: "angle" }) });
     ring?.set({ disabled: false });
