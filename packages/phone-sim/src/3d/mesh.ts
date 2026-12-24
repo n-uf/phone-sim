@@ -100,7 +100,8 @@ export function buildMesh(model: PhoneModel): MeshData {
         let at: Vec3 = [px * k + x, py * k + y, z];
         let n: Vec3 = face > 0 ? [0, 0, nz] : [(nx / l) * out, (ny / l) * out, nz];
         if (place !== undefined) [at, n] = place(at, n);
-        vertices.push(...at, ...n.map((v) => v / Math.hypot(...n)), px * k, py * k, material);
+        const size = material === flash ? sw : 1; // of the flash the shader wants to know how near the edge it is
+        vertices.push(...at, ...n.map((v) => v / Math.hypot(...n)), (px * k) / size, (py * k) / size, material);
       }
       for (let j = 0; before >= 0 && j < AROUND; j++) {
         const k = (j + 1) % AROUND;
@@ -148,7 +149,7 @@ export function buildMesh(model: PhoneModel): MeshData {
     }
     for (const [[sx, sy, r], material] of [[lamp, flash], [lidar, black]] as const) {
       const z = Math.abs(sy - ply) > plh || Math.abs(sx - plx) > plw ? base - 0.5 : deck;
-      disc(right - sx, sy - hh, r, [[-0.8, z - 0.15, 0, -1, black], [0, z - 0.25, 0, -1, material]]);
+      disc(right - sx, sy - hh, r, [[-0.8, z - 0.25, 0, -1, material]]); // the shader draws the flash's dark edge
     }
 
     const middle = front - ef[1] - (d - ef[1] - eb[1]) / 2;
