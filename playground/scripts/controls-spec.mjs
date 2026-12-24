@@ -226,6 +226,20 @@ const sections = {
     await press("Home");
     ok("ring: Home is the front, End the back", back.valuetext === "Back" && (await says(page, "ring")).valuetext === "Front", back);
 
+    // What something else has brought back goes one step from where it is.
+    for (const [id, axis, step] of [["ring", "yaw", 15], ["tilt", "pitch", 5]]) {
+      const back = async () => {
+        await page.evaluate(() => window.controls.phone.set({ pose: { yaw: 0, pitch: 0 } }));
+        await settle(page);
+      };
+      await back();
+      await focus(id);
+      await press("ArrowRight");
+      await back();
+      await press("ArrowRight");
+      ok(`${id}: one step after a posture has brought it back`, near((await state(page))[axis], step, 0.1), await state(page));
+    }
+
     await focus("postures", 1);
     await press("ArrowDown");
     ok("postures: an arrow holds the phone the next way", (await state(page)).orientation === "landscape" && (await says(page, "postures", 2)).checked === "true", await state(page));
@@ -767,6 +781,7 @@ const FAULTS = [
   ["an arc that gives way when it is held", "boxes", "controls\\.css", "cursor:grabbing}", "cursor:grabbing;top:2px}"],
   ["two tab stops in a group", "keys", "controls/radios\\.js", "i === stop ? 0 : -1", "0"],
   ["quick keys that don't add up", "keys", "controls/arcs\\.js", "places.goal() ?? rules.value()", "rules.value()"],
+  ["a goal that is never forgotten", "keys", "controls/detent\\.js", "rests || v === mover", "false"],
   ["a mark that doesn't hold", "feel", "controls/detent\\.js", "2 * (far - zone)", "far"],
   ["a tick for what the page moves", "feel", "controls/detent\\.js", 'mover === "hand" ||', "true ||"],
   ["a vibration before anybody has used the page", "feel", "controls/tick\\.js", "navigator.userActivation?.hasBeenActive", "true"],
