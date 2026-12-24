@@ -3,6 +3,12 @@
 Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the release, and a counter that starts at
 `0` each month.
 
+## Unreleased
+
+- `./3d`: the option `torch` lights the flash on the phone's back, and `state.torch` says how bright it is. The frame fires
+  `phone-sim-tap` with the part of the body that was tapped: `"torch"`, `"camera"`, `"back"` or `"side"`. A press that is no
+  drag leaves the phone as it was, and `onFrame` is also called when the body goes.
+
 ## 26.12.2 — 2026-12-23
 
 **Landscape on the built-in presets looks different, because it was wrong.** It left a blank band on the cutout's side
