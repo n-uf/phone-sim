@@ -57,6 +57,8 @@
   border-style: solid;
   border-width: var(--phone-sim-bezel, 1px);
   border-color: var(--phone-sim-border-color, rgba(128, 128, 128, 0.25));
+  /* A length, for a body's buttons to come out from. */
+  border-image-outset: 0px;
   border-radius: var(--phone-sim-radius, 40px);
   padding: var(--phone-sim-pad-top) var(--phone-sim-pad-right) var(--phone-sim-pad-bottom) var(--phone-sim-pad-left);
   --phone-sim-screen: var(--phone-sim-bg, transparent);
@@ -380,7 +382,8 @@
       width var(--_move), height var(--_move), margin var(--_move), padding calc(var(--_time) * 2 / 3) var(--_ease) calc(var(--_time) / 3), transform var(--_move),
       border-width var(--_move), border-radius var(--_move), corner-shape var(--_move), border-color var(--_edge);
     transition:
-      var(--_frame), background var(--_hold), background-color var(--_metal, 0s), border-image var(--_dark), outline-width var(--_dark), outline-offset var(--_dark), outline-color calc(var(--_time) / 3) linear;
+      var(--_frame), background var(--_hold), background-color var(--_metal, 0s), border-image var(--_dark), border-image-outset calc(var(--_time) / 5) linear calc(var(--_time) / 5),
+      outline-width var(--_dark), outline-offset var(--_dark), outline-color calc(var(--_time) / 3) linear;
     transition-behavior: allow-discrete;
   }
 
@@ -399,11 +402,14 @@
     animation: phone-sim-undress var(--_time) linear;
   }
 
-  /* A new one, the other way round: the glass turns opaque and a black band opens, half-way it gets its picture, and the metal lights up. */
+  /*
+   * A new one, the other way round: the glass turns opaque and a black band opens, half-way it gets its picture, the buttons
+   * come out, and the metal lights up.
+   */
   [data-phone-sim-drawn]:where([data-phone-sim-finish]) {
     transition:
       var(--_frame), color var(--_move), background-color var(--_time) linear, border-image var(--_time) linear,
-      outline-width var(--_dark), outline-color calc(var(--_time) / 2) linear calc(var(--_time) / 2), --phone-sim-screen calc(var(--_time) / 4) linear,
+      border-image-outset calc(var(--_time) / 5) linear calc(var(--_time) / 2), outline-width var(--_dark), outline-color calc(var(--_time) / 2) linear calc(var(--_time) / 2), --phone-sim-screen calc(var(--_time) / 4) linear,
       --phone-sim-presence calc(var(--_time) / 4) linear calc(var(--_time) / 4);
     transition-behavior: allow-discrete;
   }
