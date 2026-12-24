@@ -64,16 +64,23 @@ A soft round spot replaces the arrow. `attachFinger(phone, { spot: false })` kee
 
 ## On a phone in 3D
 
-A phone in 3D is seen at an angle, so a point in the window isn't the same point on the glass. Pass the 3D phone's `toLocal` and the finger is measured on the glass:
+A phone in 3D is seen at an angle, so a point in the window isn't the same point on the glass. The finger finds the glass of a [3D phone](/docs/3d/) by itself, whether you attach it to the frame or to something inside it, and also when the 3D body comes or goes later.
+
+Only a surface of your own that you turn or tilt needs your help. Pass `toLocal`, a function that takes a point in the window and returns the point on your surface, or `null` beside it. Here the surface is turned upside down:
 
 ```js
-import { attachPhone3D } from "@n-uf/phone-sim/3d";
+const map = document.querySelector(".map");
 
-const phone3d = attachPhone3D(phone);
-attachFinger(phone, { toLocal: phone3d.toLocal });
+attachFinger(map, {
+  toLocal(x, y) {
+    const { right, bottom, width, height } = map.getBoundingClientRect();
+    const point = { x: right - x, y: bottom - y };
+    return point.x < 0 || point.y < 0 || point.x > width || point.y > height ? null : point;
+  },
+});
 ```
 
-A page in an iframe doesn't need this, because the browser already gives it points on its own surface. [Put a 3D body around the frame](/docs/3d/) has the rest.
+A page in an iframe doesn't need this, because the browser already gives it points on its own surface.
 
 ## Test on a real phone too
 
