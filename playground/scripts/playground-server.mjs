@@ -1,4 +1,5 @@
-// What the 3D scripts share: the playground's Vite dev server, on a free port or one that runs already, and a Chromium.
+// What the 3D scripts share: the playground's Vite dev server, on a free port or one that runs already, a Chromium, and
+// how each engine is started.
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
@@ -12,6 +13,13 @@ export async function startPlayground(url) {
   await server.listen();
   return { url: `http://127.0.0.1:${server.httpServer.address().port}`, stop: () => server.close() };
 }
+
+/**
+ * What an engine is launched with, so that it draws in 3D; `chromium` are a script's own options for that one. Firefox
+ * tries the machine's drawing first, and now and then takes one without a graphics card for one that can't: it may not
+ * say no here.
+ */
+export const startOptions = (engine, chromium = {}) => ({ chromium, firefox: { firefoxUserPrefs: { "webgl.force-enabled": true } } })[engine] ?? {};
 
 /** The newest headless Chromium in a Mac's Playwright cache, or `undefined` for the one Playwright itself looks for. */
 export function findChromium() {

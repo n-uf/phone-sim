@@ -14,28 +14,23 @@
 // `--faults` breaks the library in one place at a time, as the browser loads it, and expects the check that is there for
 // it to fail.
 import { createRequire } from "node:module";
-import { findChromium, startPlayground } from "./playground-server.mjs";
+import { findChromium, startOptions, startPlayground } from "./playground-server.mjs";
 
 const flag = (name, other) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : other);
 const engine = flag("--engine", "chromium");
 const playwright = createRequire(import.meta.url)(process.env.PW ?? "playwright-core");
 const gpu = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 const server = await startPlayground(flag("--url", null));
-const launch = () => playwright[engine].launch(engine === "chromium" ? { args: gpu, executablePath: findChromium() } : {});
-let browser = await launch();
-/** Without WebGL2 there is no 3D phone to control. Firefox on a machine without a graphics card refuses it now and then. */
-for (let tries = 1; ; tries += 1) {
+const browser = await playwright[engine].launch(startOptions(engine, { args: gpu, executablePath: findChromium() }));
+{ // without WebGL2 there is no 3D phone to control
   const page = await browser.newPage();
   const draws = await page.evaluate(() => document.createElement("canvas").getContext("webgl2") !== null);
   await page.close();
-  if (draws) break;
-  console.log(`      ${engine} gives no WebGL2, start ${tries}`);
-  await browser.close();
-  if (tries === 5) {
-    console.log("FAIL  no WebGL2 on this machine: nothing was checked");
+  if (!draws) {
+    console.log("FAIL  this browser was refused WebGL2, so nothing is checked: run it again");
+    await browser.close();
     process.exit(1);
   }
-  browser = await launch();
 }
 
 /** A runner without a graphics card draws the phone in software: a quarter of the pixels, and more patience. */

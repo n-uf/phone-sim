@@ -19,7 +19,7 @@
 import { createRequire } from "node:module";
 import { edges, hands, life, lines } from "./phone-3d-edges.mjs";
 import { torch } from "./phone-3d-torch.mjs";
-import { findChromium, startPlayground } from "./playground-server.mjs";
+import { findChromium, startOptions, startPlayground } from "./playground-server.mjs";
 
 const flag = (name, other) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : other);
 const engine = flag("--engine", "chromium");
@@ -27,7 +27,7 @@ const playwright = createRequire(import.meta.url)(process.env.PW ?? "playwright-
 const slow = engine === "chromium" ? Number(flag("--slow", 0)) : 0;
 const gpu = process.platform === "darwin" && !slow ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 const server = await startPlayground(flag("--url", null));
-const browser = await playwright[engine].launch(engine === "chromium" ? { args: gpu, executablePath: findChromium() } : {});
+const browser = await playwright[engine].launch(startOptions(engine, { args: gpu, executablePath: findChromium() }));
 
 let failed = 0;
 let passed = 0;
@@ -121,7 +121,7 @@ const finish = async () => {
   process.exit(failed === 0 ? 0 : 1);
 };
 
-{ // Firefox without a graphics card is refused WebGL2 now and then: then every check would look at the light frame
+{ // a browser that is refused WebGL2: every check would look at the light frame
   const page = await open("clean");
   const { webgl } = await state(page);
   await done(page);

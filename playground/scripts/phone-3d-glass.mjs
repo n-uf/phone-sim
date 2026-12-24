@@ -12,7 +12,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { startPlayground } from "./playground-server.mjs";
+import { startOptions, startPlayground } from "./playground-server.mjs";
 
 const playwright = createRequire(import.meta.url)(process.env.PW ?? "playwright-core");
 const shift = process.argv.includes("--shift");
@@ -29,7 +29,7 @@ let bad = 0;
 
 for (const engine of (process.env.ENGINES ?? "chromium").split(",")) {
   const mac = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : [];
-  const browser = await playwright[engine].launch(engine === "chromium" ? { args: mac } : {});
+  const browser = await playwright[engine].launch(startOptions(engine, { args: mac }));
   for (const hold of shift ? HOLDS.slice(0, 1) : HOLDS) {
     const drag = hold.endsWith("drag");
     const film = engine === "webkit" || drag;

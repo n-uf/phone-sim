@@ -15,6 +15,7 @@ import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
+import { startOptions } from "./playground-server.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
@@ -563,7 +564,7 @@ for (const item of cases) real.set(item, await result(chromium, "touch", item));
 
 const table = [];
 for (const engine of browsers) {
-  const browser = engine === "chromium" ? chromium : await playwright[engine].launch();
+  const browser = engine === "chromium" ? chromium : await playwright[engine].launch(startOptions(engine));
   for (const item of cases) {
     const before = failures.length;
     const mouse = await result(browser, "mouse", item);
@@ -581,7 +582,7 @@ for (const engine of browsers) {
   }
   if (only === null || only.includes("3d")) {
     const { turned } = await import("./touch-3d.mjs");
-    await turned({ engine, browser, launch: () => playwright[engine].launch(), check, wait, base });
+    await turned({ engine, browser, check, wait, base });
   }
   if (browser !== chromium) await browser.close();
 }
