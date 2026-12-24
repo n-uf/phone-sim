@@ -17,7 +17,7 @@
   --_soft: color-mix(in oklab, var(--_ink) 80%, transparent);
   --_dim: color-mix(in oklab, var(--_line) 24%, transparent);
   --_glow: color-mix(in oklab, var(--_line) 52%, transparent);
-  --_quick: 0.25s ease;
+  --_quick: 0.25s;
   --_slow: 0.55s cubic-bezier(0.22, 1, 0.36, 1);
   color: var(--_soft);
   font-weight: 550;
@@ -80,9 +80,12 @@
   background: radial-gradient(circle, var(--_ink) 0 24%, var(--_dim) 30%);
   box-shadow: 0 0 0.7em var(--_line);
   font-style: normal;
+}
+[data-phone-sim-part="bead"],
+[data-phone-sim-part="nub"] {
   pointer-events: none;
   transition: var(--_quick);
-  transition-property: background-color, box-shadow;
+  transition-property: background-color, box-shadow, opacity;
 }
 /* The light grows under the pointer. */
 button:not([aria-disabled="true"]):hover ~ [data-phone-sim-part="bead"],
@@ -380,8 +383,6 @@ button:not([aria-disabled="true"]):hover ~ [data-phone-sim-part="bead"],
   border-radius: 1em;
   background: var(--_dim);
   box-shadow: 0 0 1.25em var(--_glow);
-  pointer-events: none;
-  transition: var(--_quick);
 }
 [data-phone-sim-part="nub"] svg {
   position: static;
@@ -398,7 +399,7 @@ button:not([aria-disabled="true"]):hover ~ [data-phone-sim-part="bead"],
 }
 [data-phone-sim-part="near"]:focus-visible ~ [data-phone-sim-part="nub"] {
   outline: 2px solid var(--_line);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 [data-phone-sim-held],
 [data-phone-sim-held] * {

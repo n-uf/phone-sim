@@ -152,9 +152,20 @@ body {
     top: auto;
     bottom: 58px;
     translate: none;
-    display: grid;
-    justify-items: center;
     font-size: min(1em, 13px);
+  }
+  /* A row that shares the width: the models may stand a little closer than they would like. */
+  #postures {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 5.1em);
+    justify-content: center;
+    gap: 0;
+    width: 100%;
+    height: 5em;
+  }
+  #postures > * {
+    justify-items: center;
+    min-width: 0;
   }
   .fold {
     left: 6px;
