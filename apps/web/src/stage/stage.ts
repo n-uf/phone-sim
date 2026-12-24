@@ -129,9 +129,14 @@ export function createStage(switches: Switches): Stage {
     remember();
   };
   const bring3D = async (): Promise<void> => {
-    const { attachPhone3D } = await loadPhone3D();
+    const part = await loadPhone3D().catch(() => null);
     if (weight !== "3d" || phone !== null) return;
-    phone = attachPhone3D(frame, { pose: "front", turnable: false, ring: true, second: pages, mark: text });
+    if (part === null) {
+      say(STAGE.flat);
+      draw("light"); // its switch is there for another try
+      return;
+    }
+    phone = part.attachPhone3D(frame, { pose: "front", turnable: false, ring: true, second: pages, mark: text });
     if (phone.state.webgl === "none") {
       phone.destroy();
       phone = null;
@@ -151,6 +156,17 @@ export function createStage(switches: Switches): Stage {
   notice.className = "notice";
   notice.setAttribute("role", "status");
   document.body.append(notice);
+  /** The clock of the word that is shown. */
+  let noticed = 0;
+  const say = (words: string): void => {
+    clearTimeout(noticed);
+    notice.textContent = words;
+    notice.dataset.on = "";
+    noticed = window.setTimeout(() => {
+      notice.removeAttribute("data-on");
+      noticed = window.setTimeout(() => (notice.textContent = ""), 400); // once it has faded
+    }, 7000);
+  };
 
   /* ---------- the page in it ---------- */
   let page: HTMLIFrameElement | null = null;
@@ -190,17 +206,9 @@ export function createStage(switches: Switches): Stage {
     close();
     refused = true;
     if (want === 0) return; // the still picture is there, and nobody asked for more
-    clearTimeout(noticed);
-    notice.textContent = STAGE.lost;
-    notice.dataset.on = "";
-    noticed = window.setTimeout(() => {
-      notice.removeAttribute("data-on");
-      noticed = window.setTimeout(() => (notice.textContent = ""), 400); // once it has faded
-    }, 7000);
+    say(STAGE.lost);
     out();
   };
-  /** The clock of the word that is shown. */
-  let noticed = 0;
   const close = (): void => {
     bridge?.destroy();
     clearTimeout(patience);

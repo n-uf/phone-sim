@@ -99,6 +99,7 @@ export const STAGE = {
   label: "The phone and its controls",
   page: "This site on a phone",
   lost: "The page didn't load in the phone. Try Mobile again in a moment.",
+  flat: "The 3D phone didn't load. Try 3D again in a moment.",
   view: { label: "View", desktop: "Desktop", mobile: "Mobile" },
   depth: { label: "How the phone is drawn", light: "2D", body: "3D", none: "3D needs WebGL2, which this browser doesn't offer" },
   postures: {
