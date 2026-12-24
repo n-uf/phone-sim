@@ -851,6 +851,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   const enter = async (): Promise<void> => {
     const mine = (changes += 1);
     entering = true;
+    allowTurning(); // not yet: the keys are the page's for as long
     if (!under.hidden) fade(0, hide);
     await ended(frame);
     if (mine !== changes) return;
@@ -885,9 +886,9 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     wall = null;
     if (next === "3d") {
       stand();
+      entering = false;
+      allowTurning();
       if (entered) {
-        entering = false;
-        allowTurning();
         go(true);
         wake();
       }
