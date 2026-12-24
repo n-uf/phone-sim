@@ -79,7 +79,7 @@ export function exact(): Spot {
   if (scrollY < 2) return { id: nameOf(all[0]), part: 0 };
   const line = head() + 24;
   const tops = [...all.map((el) => el.getBoundingClientRect().top), root.getBoundingClientRect().bottom];
-  const at = Math.max(0, tops.findLastIndex((top, i) => i < all.length && top <= line));
+  const at = Math.max(0, tops.findLastIndex((top, i) => i < all.length && top <= line + 1)); // scrolling lands on whole px
   const part = (line - tops[at]) / Math.max(1, tops[at + 1] - tops[at]);
   return { id: nameOf(all[at]), part: Math.min(1, Math.max(0, part)) };
 }
@@ -121,20 +121,21 @@ export const here: SitePage = window.sitePage;
 
 /* When the phone is turned, folded or changed, its page gets another width, and one stays at the line one was reading. */
 if (framed) {
+  /** What the line was read in: the page's width, and the header, whose height follows the insets a moment later. */
+  const shape = (): string => `${innerWidth} ${head()}`;
   let line = exact();
-  let turned = -Infinity;
-  const again = (): void => {
-    if (root.dataset.play === undefined) lookAt(line);
+  let read = shape();
+  const follow = (): void => {
+    const now = shape();
+    if (now === read) line = exact();
+    else {
+      // Another shape: what scrolled was the browser, not the reader.
+      read = now;
+      if (root.dataset.play === undefined) lookAt(line);
+    }
   };
-  addEventListener("scroll", () => {
-    // Not what the browser itself scrolls for the new width.
-    if (performance.now() - turned > 300) line = exact();
-  }, { passive: true });
-  addEventListener("resize", () => {
-    turned = performance.now();
-    again();
-  });
-  // The insets follow the width, and the header's height the insets.
+  addEventListener("scroll", follow, { passive: true });
+  addEventListener("resize", follow);
   const header = document.querySelector(".site-head");
-  if (header !== null) new ResizeObserver(() => performance.now() - turned < 1000 && again()).observe(header);
+  if (header !== null) new ResizeObserver(() => shape() !== read && follow()).observe(header);
 }
