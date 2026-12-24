@@ -20,7 +20,7 @@ const LANGUAGES = { html: "html", react: "tsx", vue: "vue", svelte: "svelte", as
 
 <div class="fw">
   <div class="beside">
-    <div class="dp" data-demo="frameworks">
+    <div class="dp dp-own" data-demo="frameworks">
       <div class="dp-view">
         <div class="dp-place">
           <div class="fw-one" data-fw="html"><HtmlPhone /></div>
@@ -82,6 +82,10 @@ const LANGUAGES = { html: "html", react: "tsx", vue: "vue", svelte: "svelte", as
     });
   };
   host.addEventListener("change", ({ target }) => target instanceof HTMLInputElement && choose(target.value));
+  // Picked once more while it still isn't there: its script may have been lost on the way, and is asked for again.
+  host.addEventListener("click", ({ target }) => {
+    if (target instanceof HTMLInputElement && target.value === wanted && ones.some((one) => one.dataset.fw === wanted && one.hidden)) choose(wanted);
+  });
 </script>
 
 <style>

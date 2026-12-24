@@ -36,6 +36,12 @@
   font: 16px/1.6 var(--site-sans);
 }
 
+/* Where a page has choices of its own, each phone takes the room there is (`own`, demo-phone.ts): the first one from the start. */
+.dp-own {
+  --most-w: 434px;
+  --most-h: 934px;
+}
+
 .beside {
   margin: 34px 0 40px;
 }

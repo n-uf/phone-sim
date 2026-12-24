@@ -1800,13 +1800,60 @@ for (const engine of list("ENGINES", "chromium")) {
       await context.close();
     }
 
-    // The name doesn't break after its hyphen, and is copied with a plain one.
+    // A framework whose script is lost on the way, and Astro's second try with it: picked once more, it comes.
+    {
+      const { context, page, pause } = await visit({ width: 900, height: 800, cuts: /VuePhone/ });
+      let lost = true;
+      await page.route(/VuePhone/, (route) => (lost ? route.abort() : route.continue()));
+      await page.goto(SITE + FRAMEWORKS);
+      await there(page, false);
+      const word = page.locator(".fw-words label").filter({ hasText: "Vue" });
+      const shown = () => page.evaluate(() => document.querySelector("[data-fw]:not([hidden])").dataset.fw);
+      await word.click();
+      await pause(3000);
+      const without = await shown();
+      lost = false;
+      await word.click();
+      await page.waitForFunction(() => document.querySelector("[data-fw]:not([hidden])").dataset.fw === "vue", undefined, { timeout: 8000 }).catch(() => {});
+      say("a framework that was lost on its way comes when one picks it once more", without === "html" && (await shown()) === "vue", [without, await shown()]);
+      await context.close();
+    }
+
+    // The first picture, before any script, has the phone at the size it keeps.
+    for (const path of [PHONES, SWIPE, FRAMEWORKS]) {
+      const sizes = [];
+      for (const javaScriptEnabled of [false, true]) {
+        const { context, page, pause } = await visit({ width: 900, height: 800, javaScriptEnabled });
+        await page.goto(SITE + path);
+        if (javaScriptEnabled) await there(page, false);
+        await pause(1200);
+        sizes.push(await page.locator(".dp [data-phone-sim]:visible").first().boundingBox());
+        await context.close();
+      }
+      say(`${path}: the phone doesn't grow when the script starts`, Math.abs(sizes[0].width - sizes[1].width) < 0.5 && Math.abs(sizes[0].height - sizes[1].height) < 0.5, sizes);
+    }
+
+    // With less motion asked for, nothing of the pages' own glides.
+    {
+      const { context, page, pause } = await visit({ reducedMotion: "reduce" });
+      const gliding = [];
+      for (const path of [PHONES, SWIPE, FRAMEWORKS]) {
+        await page.goto(SITE + path);
+        await there(page, true);
+        await pause(700);
+        gliding.push(...(await page.evaluate(() => [...document.querySelectorAll(".dp *, .phone-choices *, .fw-codes > *")].filter((e) => e.closest("[data-phone-sim-control]") === null && !e.matches("[data-phone-sim], [data-phone-sim] > [data-phone-sim-status-bar], [data-phone-sim-3d]")).filter((e) => Math.max(...getComputedStyle(e).transitionDuration.split(",").map(parseFloat)) > 0.01).map((e) => `${e.tagName}.${e.className}`))));
+      }
+      say("with less motion asked for, nothing of the pages' own glides", gliding.length === 0, [...new Set(gliding)].slice(0, 8));
+      await context.close();
+    }
+
+    // The name stays on one line even where there is no room for it, and is copied with a plain hyphen.
     {
       const { context, page } = await visit({ width: 390, height: 844 });
       const broken = [];
       for (const path of ["/", SWIPE, "/docs/", "/use-cases/react-device-mockup/"]) {
         await page.goto(SITE + path);
-        const [all, bad] = await page.evaluate(() => { const names = [...document.querySelectorAll("#site no-break")].filter((e) => e.getClientRects().length > 0); return [names.length, names.filter((e) => e.getClientRects().length > 1 || e.textContent !== "phone-sim").length]; });
+        const [all, bad] = await page.evaluate(() => { const names = [...document.querySelectorAll("#site no-break")].filter((e) => e.getClientRects().length > 0); for (const e of names) Object.assign(e.parentElement.style, { width: "3ch", display: "block" }); return [names.length, names.filter((e) => e.getClientRects().length !== 1 || e.textContent !== "phone-sim").length]; });
         if (all === 0 || bad > 0) broken.push([path, all, bad]);
       }
       say("the name stays on one line, on every kind of page", broken.length === 0, broken);
