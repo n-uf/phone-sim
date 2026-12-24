@@ -1548,11 +1548,13 @@ for (const engine of list("ENGINES", "chromium")) {
         say(`${name}: the phone stands whole in the window, ${solid ? "one body beside a text of 560 px" : "the light frame in the text"}`, whole(at) && at.bodies === (solid ? 1 : 0) && at.text >= 560, at);
         say(`${name}: nothing jumps while it loads`, (await page.evaluate(() => window.shifts)) < 0.01, await page.evaluate(() => window.shifts));
         const before = await placesOf(page);
-        const [broken, moved] = [[], []];
+        const [broken, moved, wide] = [[], [], []];
         /** Picks something, and looks at what has moved for it and whether the phone still stands whole. */
         const pick = async (one) => {
           await one.evaluate((e) => e.click());
           await pause(700);
+          if ((await look(page)).over > 0) wide.push(await one.evaluate((e) => e.value ?? e.textContent.trim())); // also on the way to another phone
+          await quiet(); // a slow computer still draws the phone on its way
           await toPhone(); // the browser goes to what has the focus now
           const [far, now] = [farthest(before, await placesOf(page)), await look(page)];
           const word = await one.evaluate((e) => e.textContent.trim() || e.title || e.ariaLabel || e.value);
@@ -1567,7 +1569,7 @@ for (const engine of list("ENGINES", "chromium")) {
           for (const value of ["iphone-18-pro-max", "landscape", "graphite"]) await pick(page.locator(`.dp-words input[value="${value}"]`));
           for (const name of ["statusBar", "homeIndicator", "active"]) await pick(page.locator(`.dp-words input[name="${name}"][value="off"]`));
         }
-        say(`${name}: no control and no text moves for a choice, and every phone stands whole`, moved.length === 0 && broken.length === 0, [moved.slice(0, 6), broken.slice(0, 3)]);
+        say(`${name}: no control and no text moves for a choice, and every phone stands whole`, moved.length === 0 && broken.length === 0 && wide.length === 0, [moved.slice(0, 6), wide, broken.slice(0, 3)]);
         say(`${name}: no errors`, errors.length === 0, errors.slice(0, 5));
         await context.close();
       }

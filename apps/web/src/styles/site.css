@@ -56,6 +56,11 @@ body::before {
   min-height: 100svh;
 }
 
+/* A phone beside the text may reach past the window's edge while it turns into another one; the page must not follow. */
+:root[data-page="reading"] #site {
+  overflow-x: clip;
+}
+
 /* In the phone the glass has no scrollbar, and a keyboard that covers the page leaves it room to scroll. */
 html[data-framed] {
   scrollbar-width: none;
