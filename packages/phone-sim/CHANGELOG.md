@@ -3,7 +3,7 @@
 Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the release, and a counter that starts at
 `0` each month.
 
-## Unreleased
+## 26.12.3 — 2026-12-24
 
 **The open `iphone-duo` has another size, because the old one was wrong:** 951 × 669 instead of 890 × 626, and half of it
 475 × 669 instead of 445 × 626. Closed it stays 466 × 678. A page laid out for the old width gets 61 px more. The phone is
