@@ -6,7 +6,7 @@
 // Without --url it starts the playground's Vite dev server on a free port and stops it at the end. PW names another
 // Playwright package folder. What it checks: each host has its size before any script; no hit box moves or changes size
 // when anything is hovered, pressed, dragged or switched; one tab stop for each piece, and every piece by keys; drags
-// that keep what they hold under the pointer; the light frame without the 3D body; what waits keeps the focus; font
+// that keep what they hold under the pointer; words that lie on the ring's band; the light frame without the 3D body; what waits keeps the focus; font
 // sizes; right to left; touch scrolls the page past the ring; nothing runs at rest and nothing listens on the window;
 // forced colours and reduced motion; destroy, twice.
 //
@@ -339,6 +339,31 @@ const sections = {
     await done(duo);
   },
 
+  async slant() {
+    for (const [query, tilts] of [["", [0, 25, -25]], ["hold=landscape", [0]], [`${DUO}&hold=half`, [0]]]) {
+      const page = await open(query);
+      for (const pitch of tilts) {
+        for (const yaw of [-40, 0, 38]) {
+          await page.evaluate((pose) => window.controls.phone.set({ pose }), { yaw, pitch });
+          await settle(page);
+          const words = await page.evaluate(() => {
+            const { ring, yaw: now } = window.controls.phone.state;
+            const degrees = (y, x) => (Math.atan2(y, x) * 180) / Math.PI;
+            return [...document.querySelectorAll("[data-phone-sim-control=ring] button")].flatMap((el, i) => {
+              if (el.style.visibility === "hidden" || Number(el.style.opacity) < 0.05) return [];
+              const at = ((((now + i * 90 + 180) % 360) + 360) % 360) - 180;
+              const [a, b] = [ring(at - 4, 0.46), ring(at + 4, 0.46)];
+              const m = new DOMMatrix(getComputedStyle(el).transform);
+              return [{ word: el.textContent, band: degrees(b.y - a.y, b.x - a.x), slant: degrees(m.b, m.a), lean: m.c }];
+            });
+          });
+          ok(`${query || "slab"}, pitch ${pitch}, yaw ${yaw}: the words lie on the band`, words.length > 0 && words.every(({ band, slant, lean }) => near(band, slant, 1.5) && Math.abs(lean) < 0.001) && (yaw === 0 || words.some(({ band }) => Math.abs(band) > 5)), words);
+        }
+      }
+      await done(page);
+    }
+  },
+
   async light() {
     const page = await open("weight=light");
     const waits = await page.evaluate(() => [...document.querySelectorAll("#postures [role=radio]")].map((el) => el.getAttribute("aria-disabled")));
@@ -557,6 +582,7 @@ const FAULTS = [
   ["quick keys that don't add up", "keys", "controls/dom\\.js", "goal = value;", ""],
   ["a bead that lags behind the hand", "drags", "controls/arcs\\.js", "i < 8", "i < 1"],
   ["words that shrink with the phone", "drags", "controls/ring\\.js", "|| RULER)", "* 0 + RULER)"],
+  ["words that stay level on a sloping band", "slant", "controls/ring\\.js", "piece(degrees).map((v) => v / piece(0)[0])", "[1, 0]"],
   ["a grip over the page's foot", "drags", "controls/ring\\.js", "- 1em)", "- 12em)"],
   ["what waits is not dimmed", "light", "controls\\.css", "opacity:.32", "opacity:1"],
   ["an arc that forgets the light frame", "light", "controls/arcs\\.js", '=== "3d"', "!== undefined"],

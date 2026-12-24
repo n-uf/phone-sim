@@ -4,7 +4,7 @@
 // `playground/scripts/controls-spec.mjs`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { foldArc, modelSwitch, posturePicker, posturesFor, ringGrip, tiltArc, type Control, type PostureItem } from "../src/controls.js";
-import { phoneHandle, type Handle } from "./helpers/phone-handle.js";
+import { phoneHandle, RING, type Handle } from "./helpers/phone-handle.js";
 import { click, pointer, spyListeners, type Win } from "./helpers/pointer.js";
 
 let host: HTMLElement;
@@ -360,6 +360,22 @@ describe("ringGrip", () => {
     expect([seen(), attr(slider(), "valuetext"), attr(slider(), "valuenow")]).toEqual([["Back"], "Back", "-180"]);
     phone.put({ yaw: 380 });
     expect([attr(slider(), "valuetext"), attr(slider(), "valuenow")]).toEqual(["20°", "20"]);
+  });
+
+  it("lays the words on the band: as slanted as it is under them, and shorter to the sides", () => {
+    make();
+    const matrix = (): number[] => (/matrix\((.*)\)/.exec(words()[0].style.transform)?.[1] ?? "").split(",").map(Number);
+    const slants: number[] = [];
+    for (const yaw of [-60, -30, 0, 30, 60]) {
+      phone.put({ yaw });
+      const [a, b, c, d] = matrix();
+      const [from, to] = [RING(yaw - 1, 0.46), RING(yaw + 1, 0.46)];
+      expect((Math.atan2(b, a) * 180) / Math.PI, String(yaw)).toBeCloseTo((Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI, 1);
+      expect([a, c, d]).toEqual([expect.closeTo(Math.cos((yaw * Math.PI) / 180), 6), 0, 1]);
+      slants.push(Math.sign(Math.round(b * 1e6)));
+    }
+    // Down on the way to the front, up on the way from it.
+    expect(slants).toEqual([1, 1, 0, -1, -1]);
   });
 
   it("turns the phone by what the pointer moved on the ring, and lets it fly", () => {
