@@ -571,19 +571,27 @@ h2 {
   font-size: 14.5px;
 }
 
-/* A square, so the phone turns about its middle, fits both ways and moves nothing around it. The library scales it there. */
+/*
+ * A square, so the phone turns about its middle, fits both ways and moves nothing around it. The library scales it there.
+ * Both sides are lengths: with `aspect-ratio`, WebKit doesn't keep the phone, which is higher, from stretching it.
+ */
+.light-room {
+  container-type: inline-size;
+}
+
 .light {
+  --side: min(590px, 100cqw, 82svh);
+
   display: grid;
   place-content: center;
-  width: min(590px, 100%, 82svh);
-  aspect-ratio: 1;
+  width: var(--side);
+  height: var(--side);
   margin-inline: auto;
-  container-type: size;
 }
 
 /* The same scale as the library's, before its script runs or without it: the body is 434 × 906. */
 #light {
-  --phone-sim-scale: min(1, tan(atan2(100cqh, 906px)));
+  --phone-sim-scale: min(1, tan(atan2(var(--side), 906px)));
   transform-origin: center;
 }
 
