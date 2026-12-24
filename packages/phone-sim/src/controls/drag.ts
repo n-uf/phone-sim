@@ -46,7 +46,11 @@ export function drag(on: On, el: HTMLElement, axis: "clientX" | "clientY", start
       }
       held = dragged = true;
       el.setAttribute(HELD, "");
-      el.setPointerCapture(pointerId);
+      try {
+        el.setPointerCapture(pointerId);
+      } catch {
+        return drop(); // a press by script, or one that is over already: nobody would tell of its end
+      }
     }
     hand.add(move(press.at, to), timeStamp);
     press.at = to;
