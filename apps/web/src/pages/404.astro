@@ -1,0 +1,40 @@
+---
+// What the host shows at an address that isn't there. In no list: not in the sitemap, llms.txt or search.
+import Base from "../layouts/Base.astro";
+import { DOCS, SECTIONS } from "../lib/site.mjs";
+
+const docs = DOCS[0];
+const useCases = SECTIONS.find(({ dir }) => dir === "use-cases");
+const links = [
+  { href: "/", title: "The phone, and what it can do", note: "Home" },
+  { href: docs.path, title: docs.h1, note: "Docs" },
+  ...(useCases === undefined ? [] : [{ href: "/use-cases/", title: useCases.pageTitle, note: useCases.title }]),
+];
+---
+
+<Base title="Page not found | phone-sim" description="There is no page at this address." noindex>
+  <main id="content" class="wrap page">
+    <h1 class="title">There's no page here</h1>
+    <p class="words">The address may have a typo, or the page has moved. These are a good start:</p>
+    <div class="links">
+      {links.map(({ href, title, note }) => <a class="row-link" href={href}><small>{note}</small><strong>{title}</strong></a>)}
+    </div>
+  </main>
+</Base>
+
+<style>
+  .words {
+    max-width: 34em;
+    margin: 20px 0 0;
+    color: var(--site-copy);
+    font-size: 19px;
+    line-height: 1.6;
+    text-wrap: balance;
+  }
+
+  .links {
+    max-width: 720px;
+    margin-top: 40px;
+    border-bottom: 1px solid var(--site-border);
+  }
+</style>
