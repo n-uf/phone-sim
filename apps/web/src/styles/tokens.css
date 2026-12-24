@@ -25,6 +25,8 @@
   --site-sky: none;
   --site-elev: #ffffff;
   --site-stage: #ffffff;
+  /* the light that falls on the page's ground behind a phone */
+  --site-lamp: color-mix(in oklab, var(--tint) 78%, transparent);
   --site-ink: var(--deep);
   --site-copy: var(--wall);
   --site-muted: var(--line);
@@ -49,6 +51,7 @@
     --site-sky: linear-gradient(var(--deep), var(--panel) 560px);
     --site-elev: var(--deep);
     --site-stage: radial-gradient(70% 80% at 50% 44%, var(--lit), color-mix(in oklab, var(--lit) 45%, var(--wall)) 40%, var(--wall) 72%, var(--panel));
+    --site-lamp: var(--lit);
     --site-ink: var(--tint);
     --site-copy: var(--soft);
     --site-muted: var(--soft);
@@ -71,6 +74,7 @@
   --site-sky: linear-gradient(var(--deep), var(--panel) 560px);
   --site-elev: var(--deep);
   --site-stage: radial-gradient(70% 80% at 50% 44%, var(--lit), color-mix(in oklab, var(--lit) 45%, var(--wall)) 40%, var(--wall) 72%, var(--panel));
+  --site-lamp: var(--lit);
   --site-ink: var(--tint);
   --site-copy: var(--soft);
   --site-muted: var(--soft);

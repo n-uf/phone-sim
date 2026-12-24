@@ -1,0 +1,314 @@
+/*
+ * A phone with a page's own demo on its glass. Three ways, by the room there is:
+ *
+ *   beside the text   the phone of the home page, whole, in sight while one reads (`--beside`, demo-phone.ts)
+ *   in the text       the light frame between two paragraphs
+ *   bare              on a real phone, and in the phone of the Mobile view: the app alone, a phone in a phone helps nobody
+ *
+ * The light frame is in the HTML in its place, at its size, before any script. Every phone has the same scale, so a larger one
+ * is larger and nothing else moves. Around the frame:
+ *
+ *   .with-phone > .beside > .dp > .dp-view > .dp-place > the frame      .dp > .dp-side > the controls
+ */
+.dp {
+  /* The frame's box and its border: the script says another phone's. */
+  --pw: 434px;
+  --ph: 906px;
+  --edge: 16px;
+  --phone-sim-control: var(--site-accent);
+  --phone-sim-control-ink: var(--site-ink);
+  --phone-sim-control-metal: var(--metal);
+  --tab: var(--site-copy);
+  --tab-on: var(--site-ink);
+
+  position: relative;
+  isolation: isolate;
+  font: 16px/1.6 var(--site-sans);
+}
+
+.beside {
+  margin: 34px 0 40px;
+}
+
+/* The metal of the finish that was picked before, also while the frame is still the server's. */
+:root[data-colour] .dp [data-phone-sim-finish] {
+  --phone-sim-metal: var(--metal) !important;
+}
+
+.dp [data-phone-sim] {
+  --phone-sim-ring: var(--site-accent);
+}
+
+.dp-side {
+  display: none;
+}
+
+.dp-note {
+  margin: 14px 0 0;
+  color: var(--site-copy);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+/* ---------- the app on the glass ---------- */
+.dp-app {
+  /* What the clock and the camera take, and the home bar; the card has its own edges. */
+  --top: var(--phone-sim-safe-top, 26px);
+  --low: var(--phone-sim-safe-bottom, 22px);
+
+  position: relative;
+  flex: 1;
+  box-sizing: border-box;
+  min-height: 0;
+  overflow: clip;
+  background:
+    radial-gradient(120% 60% at 18% 0%, var(--strong), transparent 70%),
+    radial-gradient(90% 50% at 100% 100%, color-mix(in oklab, var(--strong) 70%, var(--vivid)), transparent 75%), linear-gradient(170deg, var(--wall), var(--deep));
+  color: #fff;
+  font: 18px/1.4 var(--site-sans);
+  text-align: left;
+}
+
+/* Without the frame it keeps the place it had, and its room above. */
+.dp [data-phone-sim="inactive"] {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: var(--dp-card, 620px);
+  overflow: clip;
+  border-radius: 30px;
+}
+
+/* ---------- bare: also before the script has said so ---------- */
+@media (max-width: 600px), (max-height: 480px) {
+  .dp [data-phone-sim="active"] {
+    width: 100%;
+    max-width: 100%;
+    height: var(--dp-card, 620px);
+    max-height: none;
+    padding: 0;
+    border: 0;
+    border-radius: 30px;
+    outline: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .dp [data-phone-sim="active"] > :is([data-phone-sim-status-bar], [data-phone-sim-cutout], [data-phone-sim-home-indicator], [data-phone-sim-layer]) {
+    display: none;
+  }
+
+  .dp-app {
+    --top: 26px;
+    --low: 22px;
+  }
+}
+
+:root[data-framed] {
+  & .dp [data-phone-sim="active"] {
+    width: 100%;
+    max-width: 100%;
+    height: var(--dp-card, 620px);
+    max-height: none;
+    padding: 0;
+    border: 0;
+    border-radius: 30px;
+    outline: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  & .dp [data-phone-sim="active"] > :is([data-phone-sim-status-bar], [data-phone-sim-cutout], [data-phone-sim-home-indicator], [data-phone-sim-layer]) {
+    display: none;
+  }
+
+  & .dp-app {
+    --top: 26px;
+    --low: 22px;
+  }
+}
+
+/* ---------- in the text ---------- */
+@media (min-width: 601px) and (min-height: 481px) {
+  :root:not([data-framed]) {
+    & .dp-note {
+      display: none;
+    }
+
+    & .dp-view {
+      position: relative;
+      width: 100%;
+      height: clamp(420px, 100svh - 200px, 720px);
+      container-type: size;
+    }
+
+    /* A point in the middle, on which the phone is centred and scaled. */
+    & .dp-place {
+      --_k: tan(atan2(100cqh, 996px));
+
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      display: grid;
+      place-content: center;
+      width: 0;
+      height: 0;
+      scale: var(--_k);
+    }
+
+    & .dp [data-phone-sim="inactive"] {
+      width: calc(var(--pw) - 2 * var(--edge));
+      height: calc(var(--ph) - 2 * var(--edge));
+      margin: var(--edge);
+      border-radius: 54px;
+    }
+
+    & .dp [data-phone-sim="inactive"] .dp-app {
+      --top: 62px;
+      --low: 34px;
+    }
+
+    /* It has its room from the start; what is in it comes with the script. */
+    & .dp-side {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px 26px;
+      min-height: 62px;
+      margin-top: 16px;
+    }
+
+    & .dp :is(.dp-models, .dp-switch) {
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+
+    & .dp[data-ready] :is(.dp-models, .dp-switch) {
+      opacity: 1;
+    }
+
+    & .dp-models {
+      display: flex;
+      gap: 2px;
+    }
+
+    & .dp-switch {
+      width: 9.75em;
+      height: 5em;
+      font-size: 13px;
+    }
+  }
+}
+
+/* ---------- beside the text ---------- */
+@media (min-width: 1100px) and (min-height: 600px) {
+  :root:not([data-framed]) {
+    & .with-phone {
+      --beside: min(590px, 100% - 560px - 52px);
+
+      position: relative;
+      max-width: none;
+      padding-right: calc(var(--beside) + 52px);
+    }
+
+    /* From the header down to the end of the text. */
+    & .beside {
+      position: absolute;
+      inset: -40px 0 0 auto;
+      width: var(--beside);
+      margin: 0;
+    }
+
+    & .dp {
+      position: sticky;
+      top: var(--head);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 124px;
+      align-items: center;
+      height: calc(100vh - var(--head));
+      height: calc(100svh - var(--head));
+    }
+
+    /* The lamp of the home page, on this page's ground. */
+    & .dp::before {
+      content: "";
+      position: absolute;
+      inset: calc(-1 * var(--head)) -32px 0 -110px;
+      z-index: -1;
+      background: radial-gradient(closest-side at 47% 48%, var(--site-lamp), transparent);
+      pointer-events: none;
+    }
+
+    & .dp-view {
+      height: 100%;
+    }
+
+    /* Around the phone the ring needs a part of the phone's own size, most of it below. */
+    & .dp-place {
+      --_k: min(0.86, tan(atan2(100cqw, 560px)), tan(atan2(100cqh, 1252px)));
+
+      top: calc(50% - 108px * var(--_k));
+    }
+
+    & .dp-side {
+      display: grid;
+      gap: 30px;
+      justify-items: start;
+      margin: 0;
+    }
+
+    & .dp-models {
+      display: grid;
+      gap: 6px;
+    }
+
+    & .dp-models .tab {
+      justify-items: start;
+      padding-inline: 0;
+      text-align: left;
+    }
+
+    & .dp-models .tab::after {
+      left: 0;
+      right: 0;
+    }
+
+    & .dp-switch {
+      margin-left: -12px;
+    }
+  }
+}
+
+.dp button:focus-visible,
+.dp label:has(:focus-visible) {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 3px;
+}
+
+/* On the way into the Mobile view the page fades, and this phone goes first. */
+.dp .dp-place {
+  transition: opacity 0.18s ease;
+}
+
+.dp[data-away] .dp-place {
+  opacity: 0;
+}
+
+.dp [data-phone-sim-control="ring"] {
+  transition: opacity 0.3s ease;
+}
+
+.dp[data-frame="off"] [data-phone-sim-control="ring"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp .dp-place,
+  .dp :is(.dp-models, .dp-switch),
+  .dp [data-phone-sim-control="ring"] {
+    transition: none !important;
+  }
+}

@@ -111,6 +111,8 @@ export const STAGE = {
   fold: "Fold",
   finish: "Finish",
   phones: "Phone",
+  /** Beside an article, where the phone holds the article's own demo. */
+  demo: { frame: "Phone frame", on: "Frame", off: "No frame" },
   /** The other half of a folded phone lists the site's pages. */
   pages: { title: "Pages", home: "Home" },
 };
