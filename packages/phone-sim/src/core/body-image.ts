@@ -73,27 +73,36 @@ export function bodyImage(geometry: PhoneGeometry, band: PhoneBand): readonly [i
         return `M${at(start, -more)}L${at(end, more)}`;
       })
       .join("");
-  const path = (d: string, stroke: string, width: number, more = ""): string => `<path d='${d}' stroke='${stroke}' stroke-width='${short(width)}'${more}/>`;
+  const path = (d: string, stroke: string, width: number, alpha = 1): string => `<path d='${d}' stroke='${stroke}' stroke-width='${short(width)}' stroke-opacity='${alpha}'/>`;
 
   const mark = radius + 6;
   const marks = [mark, size - mark].map((a) => [0, size - metal].map((b) => `M${a} ${b}v${metal}M${b} ${a}h${metal}`).join("")).join("");
   const svg =
     `<svg xmlns='http://www.w3.org/2000/svg' width='${size + 6}' height='${size + 6}' viewBox='-3 -3 ${size + 6} ${size + 6}' fill='none'>` +
-    SIDES.map(([, fade, line], i) => `<linearGradient id='s${i}' ${line}><stop/><stop offset='${Math.round((radius * fade * 1000) / size) / 1000}' stop-opacity='0'/></linearGradient>`).join("") +
+    SIDES.map(([, fade, line], i) => `<linearGradient id='s${i}' gradientUnits='userSpaceOnUse' ${line.replace("1'", `${size}'`)}>${[metal, metal / 2 + radius * fade].map((at, k) => `<stop offset='${Math.round((at * 1000) / size) / 1000}' stop-opacity='${1 - k}'/>`).join("")}</linearGradient>`).join("") +
     // The light and the shadow in the corners, strongest in their middle.
     corners.map((_, i) => `<linearGradient id='c${i}' ${i % 2 ? "y2" : "y1"}='1'>${[0, 1, 0].map((o, k) => `<stop offset='${k / 2}' stop-color='${i > 1 ? "#000" : shineOf(band.finish.metal, 0.2)}' stop-opacity='${o}'/>`).join("")}</linearGradient>`).join("") +
     (band.buttons.length === 0
       ? ""
-      : path(buttons(1.4, 1), "#000", 2.8) + path(buttons(1.4, 0), shine, 2.8) + path(buttons(1.4, 0), "#000", 2.8, ` opacity='${shade(0.45)}'`) + path(buttons(2.4, 0), shine, 0.8)) +
-    SIDES[0][0].map((_, i) => `<path id='r${i}' d='${outline((i + 0.5) * ring)}'/>`).join("") +
-    SIDES.map(([dark], i) => `<g stroke='url(#s${i})' stroke-width='${short(ring * 1.02)}'>${dark.map((a, k) => `<use href='#r${k}' opacity='${shade(a)}'/>`).join("")}</g>`).join("") +
+      : path(buttons(1.4, 1), "#000", 2.8) + path(buttons(1.4, 0), shine, 2.8) + path(buttons(1.4, 0), "#000", 2.8, shade(0.45)) + path(buttons(2.4, 0), shine, 0.8)) +
+    // Each side's shades along that side and its two corners only: without a graphics card a browser goes through every line
+    // that comes near what it paints, with every picture.
+    SIDES.map(([dark], i) =>
+      dark.map((a, k) => {
+        const inset = (k + 0.5) * ring;
+        const [from, to] = [(i + 3) % 4, i].map((c) => corner(inset)(corners[c] as number, c));
+        // The bottom's reach further up than a small corner does, at a foldable's hinge.
+        const up = size - radius;
+        return path(i > 2 ? `M${short(size - inset)} ${up}L${from}L${to}V${up}` : `M${from}L${to}`, `url(#s${i})`, ring * 1.02, shade(a));
+      }).join(""),
+    ).join("") +
     corners.map((r, i) => {
-      const curve = (inset: number, light: number, width: number, opacity: number): string => path(`M${corner(inset * metal)(r, i)}`, `url(#c${light})`, width, ` opacity='${opacity}'`);
+      const curve = (inset: number, light: number, width: number, alpha: number): string => path(`M${corner(inset * metal)(r, i)}`, `url(#c${light})`, width, alpha);
       return i > 1 ? curve(0.5, i, metal, 0.35) + curve(0.42, i - 2, ring * 0.7, 0.55) : curve(0.62, i, ring, 0.75);
     }).join("") +
-    path(marks, "#777", 5, " opacity='.25'") +
+    path(marks, "#777", 5, 0.25) +
     // A thin dark edge: without it the metal, which lies under the picture, shines out where the two are smoothed.
-    path(outline(0), "#000", 0.8, " opacity='.45'") +
+    path(outline(0), "#000", 0.8, 0.45) +
     // The rim reaches a little under the glass, and catches a little light where it meets the metal.
     path(outline((metal + bezelWidth + 1.5) / 2), "#0d0d0d", bezelWidth - metal + 1.5) +
     path(outline(metal + 0.45), "#1f1f1f", 0.9) +
