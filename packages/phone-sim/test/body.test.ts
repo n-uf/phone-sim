@@ -162,6 +162,18 @@ describe("contain and cover", () => {
     expect(["top", "right", "bottom", "left"].map((side) => v[`--phone-sim-safe-${side}`])).toEqual(["0px", "0px", "0px", "0px"]);
   });
 
+  it("the older phones tell a covering page of 34 px at the home bar, and move no contained one", () => {
+    for (const id of ["iphone-max", "iphone-notch"] as const) {
+      const bottoms = (viewportFit: "contain" | "cover", options: PhoneGeometryOptions = {}) => {
+        const v = toPhoneStyleVars(resolvePhoneGeometry(id, { viewportFit, ...options })) as Record<string, string>;
+        return [v["--phone-sim-pad-bottom"], v["--phone-sim-safe-bottom"]];
+      };
+      expect([id, bottoms("contain"), bottoms("cover")]).toEqual([id, ["21px", "0px"], ["0px", "34px"]]);
+      expect(bottoms("cover", { orientation: "landscape" })).toEqual(["0px", "21px"]);
+      expect(resolvePhoneGeometry(id, { viewportFit: "cover", homeIndicator: false }).insets.bottom).toBeLessThan(21);
+    }
+  });
+
   it("a shown status bar counts in what a covering page keeps clear of, in every orientation", () => {
     const top = (id: "iphone" | "iphone-se" | "android" | "iphone-18-pro", options: PhoneGeometryOptions) => resolvePhoneGeometry(id, { viewportFit: "cover", ...options }).insets.top;
     expect([top("iphone-se", {}), top("iphone-se", { statusBar: false })]).toEqual([28, 9]);
