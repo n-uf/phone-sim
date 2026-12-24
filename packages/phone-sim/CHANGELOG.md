@@ -16,6 +16,7 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
 
 ### Fixed
 
+- `./3d`: `ring()` of a state one still holds no longer throws when the ring has gone.
 - `./3d`: no thin dark lines along the page and the sheets of a phone that is taken apart, and a clean edge around the flash
   and the sensor at every size and angle.
 - The open `iphone-duo` is 951 × 669 instead of 890 × 626, and half of it 475 × 669 instead of 445 × 626. Closed it stays

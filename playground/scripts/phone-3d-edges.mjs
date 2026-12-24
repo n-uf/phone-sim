@@ -156,6 +156,32 @@ export async function edges({ open, ok, near, turn, done }) {
     await done(page);
   }
 
+  { // a state one still holds when its ring has gone
+    const page = await visit("clean&hold=angle");
+    const out = await page.evaluate(async () => {
+      const { phone } = window.phone3d;
+      const { rest, wait } = window.edge;
+      const asked = {};
+      for (const [name, change] of [["fixed", { pose: "front", turnable: false }], ["light", { weight: "light" }], ["destroyed", null]]) {
+        phone.set({ pose: "angle", turnable: true, weight: "3d" });
+        for (let i = 0; i < 100 && (phone.state.moving || phone.state.weight !== "3d" || phone.state.ring === null); i += 1) await wait(50);
+        await rest(phone);
+        const held = phone.state;
+        if (change === null) phone.destroy();
+        else phone.set(change);
+        for (let i = 0; i < 100 && phone.state.ring !== null; i += 1) await wait(50);
+        try {
+          asked[name] = [held.ring !== null, phone.state.ring === null, Object.values(held.ring(20, 0.5)).every(Number.isFinite)].join();
+        } catch (error) {
+          asked[name] = String(error);
+        }
+      }
+      return asked;
+    });
+    ok("a state one still holds answers for its ring after that has gone", Object.values(out).join(" ") === "true,true,true true,true,true true,true,true", out);
+    await done(page);
+  }
+
   { // the page's shape, told once it is there
     const page = await visit("clean&light");
     const out = await page.evaluate(async () => {
