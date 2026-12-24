@@ -153,7 +153,8 @@ const BENT = 166;
 const SHOWN = "data-phone-sim-shown";
 const GROUND = "data-phone-sim-ground";
 const ACROSS = "data-phone-sim-across";
-const AWAY = "data-phone-sim-away";
+/** How long the body fades over the light frame, ms. */
+const FADE = 220;
 /** A display that lets less than this through is dark, and one that hides more than the rest hides everything. */
 const DARK = 0.03;
 
@@ -769,13 +770,35 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     drawMark(markCanvas, of);
     if (!gl.lost) gl.paint(markCanvas);
   };
-  /** Fades what is ours, over the light frame. */
-  const away = (gone: boolean): void => [under, over].forEach((el) => el.toggleAttribute(AWAY, gone));
+  /** How much of what is ours is there, over the light frame, and the next picture of a fade. */
+  let shown = 0;
+  let fading = 0;
+  const reveal = (part: number): void => {
+    shown = clamp01(part);
+    under.style.opacity = over.style.opacity = String(shown);
+  };
+  /**
+   * Fades it there or away, from where it is, and then runs `then`. Counted in pictures, as the springs are: a transition's
+   * time also runs while a slow computer draws one, and nothing would be seen of it.
+   */
+  const fade = (there: 0 | 1, then: () => void): void => {
+    cancelAnimationFrame(fading);
+    reveal(shown);
+    let before = Infinity;
+    const step = (time: number): void => {
+      reveal(shown + ((there ? 1 : -1) * Math.min(Math.max(time - before, 0), 50)) / FADE);
+      before = time;
+      if (shown === there) then();
+      else fading = requestAnimationFrame(step);
+    };
+    fading = requestAnimationFrame(step);
+  };
   /** Out of sight it costs nothing: no picture is kept. */
   const hide = (): void => {
+    cancelAnimationFrame(fading);
     under.hidden = over.hidden = true;
     canvas.width = shade.width = 0;
-    away(false);
+    reveal(0);
   };
   const sized = (): boolean => now.glass.w > 0 && now.glass.h > 0;
   /**
@@ -786,12 +809,9 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     const hidden = (weight === "light" && !entering) || !sized();
     if (!hidden) {
       under.hidden = over.hidden = false;
-      if (!entering) away(false);
-    } else if (fades && !under.hidden) {
-      const mine = changes;
-      away(true);
-      void ended(over).then(() => mine === changes && hide());
-    } else hide();
+      if (!entering) reveal(1);
+    } else if (fades && !under.hidden) fade(0, hide);
+    else hide();
     if (hidden) {
       panes = {};
       ring = null;
@@ -815,13 +835,11 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   const enter = async (): Promise<void> => {
     const mine = (changes += 1);
     entering = true;
-    away(true);
+    if (!under.hidden) fade(0, hide);
     await ended(frame);
     if (mine !== changes) return;
     if (shows()) stand();
-    away(false);
-    await ended(over);
-    if (mine === changes) become("3d");
+    fade(1, () => become("3d"));
   };
   /** Goes over to 3D, or back to the light frame, and says so. */
   const settle = (): void => {
@@ -830,11 +848,12 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       if (weight === "3d" || entering) return;
       if (faced && visible && sized() && !still()) void enter();
       else become("3d");
-    } else if (entering || (weight === "3d" && (!able || faced))) become("light", able); // else it is on its way
+    } else if (entering || (weight === "3d" && (!able || faced))) become("light", able && visible && !still()); // else it is on its way
   };
   const become = (next: Phone3DState["weight"], fades = false): void => {
     const [changed, entered] = [next !== weight, entering];
     changes += 1;
+    cancelAnimationFrame(fading);
     weight = next;
     letLayout(frame);
     // Before the frame's own word, for the picture that is drawn first; a frame turned off has no weight.
@@ -1062,6 +1081,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       settle();
       say();
       takeSecond(null);
+      hide();
       under.remove();
       over.remove();
       if (ground !== null) markGround(ground, -1);

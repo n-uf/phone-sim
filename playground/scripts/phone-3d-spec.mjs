@@ -180,7 +180,8 @@ for (const hold of HOLDS) {
   await settle(page);
   const held = await page.evaluate(() => ({ yaw: window.held.yaw, pitch: window.held.pitch }));
   const spun = await state(page);
-  ok("a drag beside the page turns the phone", near(held.yaw, -50.4, 3) && held.pitch < -5, held);
+  // 136 px are 49°; in Chromium the release may overtake the last move, which is 5° of them.
+  ok("a drag beside the page turns the phone", held.yaw < -42 && held.yaw > -52 && held.pitch < -5, held);
   ok("a flick runs on", spun.yaw < held.yaw - 5, [held.yaw, spun.yaw]);
   ok("and it comes to rest, level", near((await state(page)).pitch, 4, 0.05), await state(page));
   await page.focus("[data-phone-sim-3d=grip]");

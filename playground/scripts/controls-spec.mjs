@@ -30,6 +30,9 @@ const fresh = async ({ width = 1440, height = 900, ...context } = {}) => (await 
 let results = [];
 /** While a fault is in: what the browser loads is changed on its way. */
 let fault = null;
+/** The section that runs, and the pages that are being closed. */
+let section = "";
+const closing = new WeakSet();
 /** Ends a section: the fault that is in was noticed. */
 class Caught extends Error {}
 const RESTS = "comes to rest";
@@ -92,7 +95,14 @@ const open = async (query = "", context = {}) => {
   const page = await fresh(context);
   if (fault === null) {
     page.on("pageerror", (error) => ok(`no page error (${query})`, false, String(error.stack)));
-    page.on("console", (message) => message.type() === "error" && ok(`no console error (${query})`, false, message.text()));
+    const [where, opened] = [section, performance.now()];
+    page.on("console", (message) => {
+      if (message.type() !== "error") return;
+      const says = `${message.text()} (${where}, ${Math.round(performance.now() - opened)} ms after it was opened${closing.has(page) ? ", while it is closed" : ""})`;
+      // A page that goes takes its drawing context with it, and WebKit may say so.
+      if (closing.has(page) && /context lost/i.test(says)) console.log(`      ${says}`);
+      else ok(`no console error (${query})`, false, says);
+    });
   }
   if (fault !== null) await breakIt(page);
   await page.addInitScript(spy);
@@ -124,7 +134,10 @@ const pictures = (page, count = 3) => page.evaluate((n) => new Promise((tell) =>
   const next = (left) => (left === 0 ? tell() : requestAnimationFrame(() => next(left - 1)));
   next(n);
 }), count);
-const done = (page) => page.context().close();
+const done = (page) => {
+  closing.add(page);
+  return page.context().close();
+};
 const state = (page) => page.evaluate(() => {
   const { yaw, pitch, weight, ring } = window.controls.phone.state;
   return { yaw, pitch, weight, ring: ring !== null, fold: window.controls.frame.fold, orientation: window.controls.frame.orientation };
@@ -937,7 +950,11 @@ if (process.argv.includes("--faults")) {
   }
   console.log(`${engine}: ${faults.length - failed} of ${faults.length} faults caught`);
 } else {
-  for (const [name, run] of Object.entries(sections)) if (only.length === 0 || only.includes(name)) await run();
+  for (const [name, run] of Object.entries(sections)) {
+    if (only.length > 0 && !only.includes(name)) continue;
+    section = name;
+    await run();
+  }
   failed = results.filter(([, pass]) => !pass).length;
   console.log(`${engine}: ${results.length - failed} passed, ${failed} failed`);
 }
