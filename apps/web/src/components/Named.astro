@@ -1,0 +1,11 @@
+---
+// A text of the site's own with its name kept on one line (src/lib/name.mjs).
+import { nameParts } from "../lib/name.mjs";
+import { NAME } from "../lib/site.mjs";
+
+interface Props {
+  text: string;
+}
+---
+
+{nameParts(Astro.props.text).map((part) => (part === NAME ? <no-break>{part}</no-break> : part))}

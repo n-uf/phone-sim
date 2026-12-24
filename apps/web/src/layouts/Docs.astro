@@ -1,6 +1,7 @@
 ---
 // A docs page: the menu of all docs pages beside the text, links to its own sections, then the next page and a use case.
 import type { MarkdownInstance } from "astro";
+import Named from "../components/Named.astro";
 import { loadSite } from "../lib/content";
 import { pageHtml, splitLead } from "../lib/html.mjs";
 import { breadcrumbs, organization, webPage, website } from "../lib/jsonld.mjs";
@@ -42,7 +43,7 @@ const jsonLd = [organization, website, webPage({ path, name: page.title, descrip
       <nav class="crumbs" aria-label="Breadcrumb">
         {crumbs.map(({ name, path: href }, i) => (i < crumbs.length - 1 ? <><a href={href}>{name}</a> / </> : <span aria-current="page">{name}</span>))}
       </nav>
-      <h1 class="title">{page.h1}</h1>
+      <h1 class="title"><Named text={page.h1} /></h1>
       <div class="prose lead" set:html={lead} />
       <nav class="toc" aria-label="On this page">
         {sections.map(({ slug, text }) => <a href={`#${slug}`}>{text}</a>)}
@@ -50,7 +51,7 @@ const jsonLd = [organization, website, webPage({ path, name: page.title, descrip
       <slot />
       <div class="prose" set:html={rest} />
       <div class="more">
-        <a class="row-link" href={next.path}><small>{index + 1 < DOCS.length ? "Next page" : "Back to the start"}</small><strong>{next.h1}</strong></a>
+        <a class="row-link" href={next.path}><small>{index + 1 < DOCS.length ? "Next page" : "Back to the start"}</small><strong><Named text={next.h1} /></strong></a>
         <a class="row-link" href={page.useCase}><small>Use case</small><strong>{useCase.title}</strong></a>
       </div>
     </div></main>

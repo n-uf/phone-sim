@@ -1,5 +1,6 @@
 ---
 // A section's list page. It is built only while the section has a page in this build.
+import Named from "../components/Named.astro";
 import { day, drafts, pathOf, type Section } from "../lib/content";
 import { breadcrumbs, organization, webPage, website } from "../lib/jsonld.mjs";
 import { isLive } from "../lib/live.mjs";
@@ -29,8 +30,8 @@ const jsonLd = [
         <li>
           <a class="row-link"href={pathOf(section, entry)}>
             {drafts && !isLive(entry) && <small data-scheduled>Scheduled for {day(entry.data.published)}</small>}
-            <strong>{entry.data.h1}</strong>
-            <span>{entry.data.description}</span>
+            <strong><Named text={entry.data.h1} /></strong>
+            <span><Named text={entry.data.description} /></span>
           </a>
         </li>
       ))}

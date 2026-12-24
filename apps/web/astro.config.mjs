@@ -1,5 +1,6 @@
 // @ts-check
 import { fileURLToPath } from "node:url";
+import { satteri } from "@astrojs/markdown-satteri";
 import react from "@astrojs/react";
 import sitemap from "@astrojs/sitemap";
 import svelte from "@astrojs/svelte";
@@ -8,6 +9,7 @@ import { defineConfig } from "astro/config";
 import { clientChosen } from "./src/lib/client-chosen.mjs";
 import { CODE_THEMES } from "./src/lib/code-theme.mjs";
 import { buildLastmod, draftUrls, lastmodSerialize } from "./src/lib/lastmod.mjs";
+import { keepName } from "./src/lib/name.mjs";
 import { partAddress } from "./src/lib/part-address.mjs";
 import { SITE } from "./src/lib/site.mjs";
 import { librarySizes } from "./src/lib/sizes.mjs";
@@ -29,9 +31,10 @@ export default defineConfig({
     // the pages under /examples/ are shown inside the demos' iframes, not found by search
     sitemap({ filter: (page) => !drafts.has(page) && !page.startsWith(`${SITE}/examples/`), serialize: lastmodSerialize(lastmod) }),
   ],
-  // straight quotes stay as written, and code carries the colours of both themes (src/styles/site.css picks one)
+  // straight quotes stay as written, the site's name stays on one line, and code carries the colours of both themes
+  // (src/styles/site.css picks one)
   markdown: {
-    smartypants: false,
+    processor: satteri({ features: { smartPunctuation: false }, hastPlugins: [keepName] }),
     shikiConfig: { themes: CODE_THEMES, defaultColor: false },
   },
   // the sizes the pages state are measured, never typed

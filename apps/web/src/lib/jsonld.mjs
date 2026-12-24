@@ -1,4 +1,5 @@
 // Structured data (JSON-LD). The Organization node is the one every n-uf site uses. Plain JS with no Astro imports.
+import { nameParts } from "./name.mjs";
 import { NAME, OG_IMAGE, PACKAGE, REPO, SITE } from "./site.mjs";
 
 const context = "https://schema.org";
@@ -44,13 +45,14 @@ const day = (/** @type {Date} */ date) => date.toISOString().slice(0, 10);
 export const plainText = (/** @type {string} */ text) =>
   text.replace(/<\/?code>/gi, "").replace(/\u00a0/g, " ").replace(/\u2011/g, "-");
 
-/** The same string as page HTML: everything escaped, except <code>. */
+const escaped = (/** @type {string} */ text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** The same string as page HTML: everything escaped, except <code>; the site's name outside of code stays on one line. */
 export const inlineHtml = (/** @type {string} */ text) =>
   text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/&lt;(\/?)code&gt;/gi, "<$1code>");
+    .split(/<code>([\s\S]*?)<\/code>/i)
+    .map((part, i) => (i % 2 === 1 ? `<code>${escaped(part)}</code>` : nameParts(part).map((one) => (one === NAME ? `<no-break>${one}</no-break>` : escaped(one))).join("")))
+    .join("");
 
 export const webPage = ({ path, name, description, type = "WebPage" }) => ({
   "@context": context,

@@ -5,6 +5,7 @@
 import { render } from "astro:content";
 import DocsPreviewDemo from "../components/demos/use-cases/DocsPreviewDemo.astro";
 import ReactMockupDemo from "../components/demos/use-cases/ReactMockupDemo";
+import Named from "../components/Named.astro";
 import { day, drafts, loadSite, pathOf, type Article, type Section } from "../lib/content";
 import { pageHtml, splitLead } from "../lib/html.mjs";
 import { article, breadcrumbs, faqPage, inlineHtml, organization, webPage, website } from "../lib/jsonld.mjs";
@@ -47,7 +48,7 @@ const jsonLd = [
         <a href="/">Home</a> / <a href={section.path}>{section.title}</a> / <span aria-current="page">{data.h1}</span>
       </nav>
       {drafts && !isLive(entry) && <p class="scheduled" data-scheduled>Scheduled for <time datetime={day(data.published)}>{day(data.published)}</time></p>}
-      <h1 class="title">{data.h1}</h1>
+      <h1 class="title"><Named text={data.h1} /></h1>
       <p class="date">Updated <time datetime={day(data.updated)}>{day(data.updated)}</time></p>
       {lead !== "" && <div class="prose lead" set:html={lead} />}
       {demo === "react-device-mockup" && <div class="beside"><ReactMockupDemo client:visible /></div>}
@@ -61,13 +62,13 @@ const jsonLd = [
         <h2>Questions</h2>
         {data.faq.map(({ q, a }) => (<><h3 set:html={inlineHtml(q)} /><p set:html={inlineHtml(a)} /></>))}
         {data.sources.length > 0 && (
-          <><h2>Sources</h2><ul>{data.sources.map((s) => <li><a href={s.url} target="_blank" rel="noopener">{s.title}</a> (checked {day(s.checked)})</li>)}</ul></>
+          <><h2>Sources</h2><ul>{data.sources.map((s) => <li><a href={s.url} target="_blank" rel="noopener"><Named text={s.title} /></a> (checked {day(s.checked)})</li>)}</ul></>
         )}
       </div>
       {related.length > 0 && (
         <div class="related">
           <h2>Related</h2>
-          {related.map((r) => <a class="row-link" href={r.path}><strong>{r.title}</strong><span>{r.description}</span></a>)}
+          {related.map((r) => <a class="row-link" href={r.path}><strong><Named text={r.title} /></strong><span><Named text={r.description} /></span></a>)}
         </div>
       )}
     </article>
