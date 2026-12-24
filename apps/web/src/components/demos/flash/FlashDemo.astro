@@ -28,6 +28,8 @@ import { FLASHES, POSES, START, setSnippet } from "./logic.mjs";
 
 <p class="phone-note not-3d">In a wide window a 3D phone stands beside this text, to turn and to light.</p>
 
+<p class="phone-note no-3d" data-no-3d hidden>No 3D phone stands here: this browser doesn't offer WebGL2, or the phone didn't load. So there is nothing to turn or to light.</p>
+
 <form class="phone-choices only-3d" data-choices autocomplete="off">
   {
     ([["pose", "Seen from", POSES], ["torch", "Flash", FLASHES]] as const).map(([name, legend, all]) => (
@@ -59,8 +61,12 @@ import { FLASHES, POSES, START, setSnippet } from "./logic.mjs";
     display: none;
   }
 
-  :root:not(#_) .not-3d {
+  :root:not(#_) :is(.not-3d, .no-3d:not([hidden])) {
     display: block;
+  }
+
+  .phone-choices[hidden]:not(#_, #_) {
+    display: none;
   }
 
   @media (min-height: 600px) {
@@ -113,30 +119,22 @@ import { FLASHES, POSES, START, setSnippet } from "./logic.mjs";
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: rgb(255 255 255 / 0.14);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
-    color: #fff;
+    /* It goes by the flash itself (--light), which the page never lets flicker. */
+    background: rgb(255 255 255 / calc(0.14 + 0.86 * var(--light, 0)));
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.3),
+      0 0 70px rgb(255 255 255 / calc(0.55 * var(--light, 0)));
+    color: color-mix(in oklab, #fff, var(--strong) calc(var(--light, 0) * 100%));
     cursor: pointer;
-    transition:
-      background-color 0.3s ease,
-      box-shadow 0.3s ease,
-      color 0.3s ease;
   }
 
-  .lamp button[aria-pressed="true"] {
-    background: #fff;
-    box-shadow: 0 0 70px rgb(255 255 255 / 0.55);
-    color: var(--strong);
+  .lamp button:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
 
   .lamp svg {
     width: 84px;
     fill: currentColor;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .lamp button {
-      transition: none;
-    }
   }
 </style>
