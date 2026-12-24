@@ -4,7 +4,7 @@ import type { DevicePreset, DevicePresetId, MouseSwipeThresholds, PhoneFinish, P
 import type { MouseSwipeSink } from "../dom/attach.js";
 import type { MouseSwipeExclusions } from "../dom/exclusions.js";
 import { createFrameController, type FrameController } from "../internal/frame.js";
-import { HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTRS, resolvePhoneView, type PhoneSimChangeDetail, type PhoneSimOptions, type PhoneSimOverscroll } from "../internal/view.js";
+import { HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTRS, resolvePhoneView, statusBarHtml, type PhoneSimChangeDetail, type PhoneSimOptions, type PhoneSimOverscroll } from "../internal/view.js";
 
 /** On a server there is no `HTMLElement`: the module still loads, and defines nothing. */
 const Base: typeof HTMLElement = typeof HTMLElement === "undefined" ? (class {} as unknown as typeof HTMLElement) : HTMLElement;
@@ -385,7 +385,8 @@ export class PhoneSimElement extends Base {
     const { cutout } = view;
     const bar = this.#part("data-phone-sim-status-bar", cutout && STATUS_BAR_ATTRS, true);
     // A server-rendered bar with the same content is kept as it is.
-    if (bar !== null && bar.innerHTML !== view.statusBarHtml) bar.innerHTML = view.statusBarHtml;
+    const html = statusBarHtml(view);
+    if (bar !== null && bar.innerHTML !== html) bar.innerHTML = html;
     this.#part("data-phone-sim-home-indicator", cutout && HOME_INDICATOR_ATTRS);
     this.#part("data-phone-sim-layer", cutout && SYSTEM_LAYER_ATTRS);
     // One element through every change of phone and orientation: only its kind changes.
