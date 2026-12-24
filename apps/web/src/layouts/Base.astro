@@ -87,7 +87,7 @@ const current = (href: string) => (path === href ? "page" : path.startsWith(href
       <slot />
       <footer class="site-foot">
         <div class="wrap">
-          <span>phone-sim is an independent project. It isn't affiliated with Apple or Google.</span>
+          <span><no-break>phone-sim</no-break> is an independent project. It isn't affiliated with Apple or Google.</span>
           <nav class="foot-links" aria-label="Footer">
             {nav.map(({ href, label }) => <a href={href}>{label}</a>)}
             <a href={ORG_URL} target="_blank" rel="noopener">n-uf</a>

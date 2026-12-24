@@ -4,6 +4,7 @@
 import PhoneSim from "@n-uf/phone-sim/astro";
 import { sizes } from "virtual:library-sizes";
 import Play from "../components/home/Play.astro";
+import Named from "../components/Named.astro";
 import Base from "../layouts/Base.astro";
 import { loadSite } from "../lib/content";
 import { FAQ_TITLE, HERO, HOME_DESCRIPTION, HOME_FAQ, HOME_H1, HOME_TITLE, SCENES, SIZES, USE } from "../lib/home.mjs";
@@ -26,7 +27,7 @@ const facts = [[kilobytes(sizes.frame, 0), HERO.facts.size], HERO.facts.dependen
         <div class="wrap">
           <div class="col">
             <h1>{HOME_H1}</h1>
-            <p class="lead">{HERO.text}</p>
+            <p class="lead"><Named text={HERO.text} /></p>
             <ul class="facts">{facts.map(([figure, words]) => <li><b>{figure}</b> {words}</li>)}</ul>
             <div class="install"><code>{HERO.command}</code><button class="copy" type="button" data-copy={HERO.command}>Copy</button></div>
             <div class="panes">{HERO.links.map(({ href, label }) => <a href={href} {...outside(href)}><span>{label}</span></a>)}</div>
@@ -39,7 +40,7 @@ const facts = [[kilobytes(sizes.frame, 0), HERO.facts.size], HERO.facts.dependen
           <div class="wrap">
             <div class="col">
               <h2>{title}</h2>
-              <p>{text}</p>
+              <p><Named text={text} /></p>
               {count && <p class="count"><button type="button" class="pill" id="count">{count.label} <span>0</span></button><span class="hint">{count.hint}</span></p>}
             </div>
           </div>
