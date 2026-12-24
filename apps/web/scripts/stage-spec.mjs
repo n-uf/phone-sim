@@ -2001,6 +2001,13 @@ for (const engine of list("ENGINES", "chromium")) {
       await plain.pause(1500);
       const shown = await plain.page.locator(".site iframe").evaluate((e) => getComputedStyle(e).visibility).catch(() => "none");
       say("without a script the site stands in the phone too", shown === "visible", shown);
+      const clear = await plain.page.evaluate(() => { const [site, page] = [".site", ".site iframe"].map((q) => document.querySelector(q)); return [page.offsetTop - site.offsetTop, site.offsetHeight - page.offsetHeight]; });
+      say("without a script the page keeps clear of the camera and the home bar", clear.join() === "62,96", clear);
+      await plain.page.locator(".skip-site").focus();
+      await plain.page.keyboard.press("Enter");
+      await plain.page.keyboard.press("Tab");
+      const past = await plain.page.evaluate(() => { const [phone, e] = [document.querySelector(".beside"), document.activeElement]; return [e.localName, (phone.compareDocumentPosition(e) & 4) > 0 && !phone.contains(e), document.querySelector(document.querySelector(".skip-site").hash).getClientRects().length > 0]; });
+      say("without a script the key leads past the phone too, to a place that is there", past[1] && past[2] && past[0] !== "body", past);
       await plain.context.close();
 
       const { context, page } = await visit({ width: 900, height: 800 });
