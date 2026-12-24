@@ -565,7 +565,35 @@ await scene("nothing crosses the page", "/frame.html?bare&preset=iphone-18-pro&f
   check("finish off: the metal is gone before the glass clears", off.every((s) => !s.layered || s.glass === 1), true);
 });
 
-// 6e. An island that asks for room: the time and the icons keep clear of it, and leave when there is none.
+// 6e. High contrast: the glass and its ink in the reader's colours, a band in the text's, and focus as a ring around it. On
+// paper the metal and the glass are printed, though they are backgrounds.
+await scene("high contrast and print", "/frame.html?bare&preset=iphone-18-pro&finish=silver&fit=none", async (page) => {
+  for (const colorScheme of ["dark", "light"]) {
+    await page.emulateMedia({ forcedColors: "active", colorScheme });
+    const [ground, text] = colorScheme === "dark" ? ["rgb(0, 0, 0)", "rgb(255, 255, 255)"] : ["rgb(255, 255, 255)", "rgb(0, 0, 0)"];
+    const seen = () =>
+      page.evaluate(() => {
+        const cs = getComputedStyle(document.getElementById("phone"));
+        return { glass: cs.backgroundImage.match(/rgba?\([^)]*\)/)?.[0], ink: getComputedStyle(document.querySelector("[data-phone-sim-indicators]")).color, picture: cs.borderImageSource, band: [cs.outlineColor, cs.outlineOffset, cs.outlineWidth].join(" "), border: cs.borderTopColor };
+      });
+    await page.waitForTimeout(600);
+    const rest = await seen();
+    check(`high contrast, ${colorScheme}: glass, ink and band`, [rest.glass, rest.ink, rest.border, rest.picture === "none"], [ground, text, text, true]);
+    await page.keyboard.press("Tab");
+    await page.evaluate(() => {
+      const phone = document.getElementById("phone");
+      phone.tabIndex = 0;
+      phone.focus({ focusVisible: true });
+    });
+    const focused = await seen();
+    check(`high contrast, ${colorScheme}: focus is a ring outside the band`, focused.band.endsWith(" 2px 4px") && !focused.band.startsWith(text) && focused.border === text, true);
+    await page.evaluate(() => document.getElementById("phone").blur());
+  }
+  await page.emulateMedia({ forcedColors: null, colorScheme: null, media: "print" });
+  check("print: the backgrounds are printed", await page.evaluate(() => getComputedStyle(document.getElementById("phone")).printColorAdjust), "exact");
+});
+
+// 6f. An island that asks for room: the time and the icons keep clear of it, and leave when there is none.
 await scene("room for the island", "/frame.html?bare&preset=iphone&finish=black&fit=none", async (page) => {
   await page.addStyleTag({ content: "#phone { --phone-sim-duration: 0s }" });
   for (const [width, shown] of [[122, true], [200, true], [330, false]]) {
