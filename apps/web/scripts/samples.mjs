@@ -59,14 +59,14 @@ const OWN = {
 const ELEMENT = 'import "@n-uf/phone-sim/styles.css";\nimport "@n-uf/phone-sim/element/register";\n';
 
 /**
- * The pages that can be followed from top to bottom: what they say to put into the page, and their code. The controls' page
- * begins with the text's own and goes on with the pieces beside the phone.
+ * The pages that can be followed from top to bottom: what they say to put into the page, and their code. The code of the
+ * pieces beside the phone on the controls' page uses what the first two of its text make, so it comes after them.
  * @type {readonly { readonly name: string, readonly page: string, readonly html: string, readonly code: string }[]}
  */
 export const WALKS = ["docs/3d.md", "docs/controls.md", "docs/keyboard.md", "docs/mouse-as-finger.md", "docs/whole-site.md"].map((page) => {
   const samples = samplesOf(page);
   const js = samples.filter(({ lang }) => lang === "js").map(({ code }) => code);
-  if (page === "docs/controls.md") js.splice(1, 0, ...PIECES.map(({ snippet }) => `${snippet}\n`));
+  if (page === "docs/controls.md") js.splice(2, 0, ...PIECES.map(({ snippet }) => `${snippet}\n`));
   return { name: page.slice(5, -3), page, html: OWN[page] ?? samples.find(({ lang }) => lang === "html")?.code ?? "", code: inOneModule([ELEMENT, ...js]) };
 });
 

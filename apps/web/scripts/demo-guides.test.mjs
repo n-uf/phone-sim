@@ -1,6 +1,7 @@
 // The demos of the pages about the library's parts: what their lines of code say. The pages themselves are in
 // ./stage-spec.mjs, parts `guides` and `tools`, and their code is run there too, part `samples`.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { posturesFor } from "@n-uf/phone-sim/controls";
 import { PIECES, plain } from "../src/components/demos/controls/pieces.mjs";
@@ -12,8 +13,11 @@ import { STAGE } from "../src/lib/home.mjs";
 test("the code of a control fits beside the phone, and its words are the demo's", () => {
   // 560 px of text have room for 66 letters of code.
   for (const { id, snippet } of PIECES) for (const line of snippet.split("\n")) assert.ok(line.length <= 66, `${id}: ${line}`);
-  const [postures] = PIECES;
-  for (const { id } of posturesFor("iphone-18-pro", "3d")) assert.ok(postures.snippet.includes(`${id}: "${STAGE.postures.words[id]}"`), id);
+  const text = readFileSync(new URL("../src/docs/controls.md", import.meta.url), "utf8");
+  for (const { id } of posturesFor("iphone-18-pro", "3d")) assert.ok(text.includes(`${id}: "${STAGE.postures.words[id]}"`), id);
+  // All stand in one place, as high as the longest: a much longer one would leave the others alone in a large room.
+  const lines = PIECES.map(({ snippet }) => snippet.split("\n").length);
+  assert.ok(Math.max(...lines) <= 14, lines.join());
 });
 
 test("an angle is said as one says it", () => {

@@ -30,7 +30,8 @@ export function startControls(host: HTMLElement, form: HTMLFormElement): void {
     return { weight, pose, exploded, turnable: pose !== "front" };
   };
 
-  const read = (state?: Phone3DState): void => {
+  /** What the level says: the body's angles, or a light frame that faces the viewer, folded as it is or as `fold` says. */
+  const read = (state?: Partial<Phone3DState>): void => {
     const [yaw, pitch] = [plain(state?.yaw ?? 0), plain(state?.pitch ?? 0)];
     const fold = Math.round(state?.fold ?? Number(frame.getAttribute("fold") ?? 180));
     for (const [name, value] of Object.entries({ yaw, pitch, fold })) (level.querySelector(`[data-says="${name}"]`) as HTMLElement).textContent = `${value}°`;
@@ -44,14 +45,14 @@ export function startControls(host: HTMLElement, form: HTMLFormElement): void {
 
   const demo = startDemo(host, (shown) => {
     for (const [name, value] of Object.entries(shown)) frame.setAttribute(name, String(value));
-    if (phone === null) read();
+    if (drawn() === "light") read();
   }, {
     own: true,
     ownGrip: true,
     look,
     onPhone(next) {
       phone = next;
-      phone?.subscribe(read);
+      phone?.subscribe((state) => read(state.weight === "light" ? undefined : state));
       for (const control of [ring, tilt, fold]) control.set({ phone });
       mark();
     },
@@ -73,6 +74,7 @@ export function startControls(host: HTMLElement, form: HTMLFormElement): void {
   const fold = foldArc(at("fold"), frame, null, {
     label: STAGE.fold,
     onFold(degrees, done) {
+      if (drawn() === "light") read({ fold: degrees });
       if (!done) return;
       posture = postureAt(preset, degrees);
       folds = true;
@@ -86,7 +88,9 @@ export function startControls(host: HTMLElement, form: HTMLFormElement): void {
     value: weight,
     onPick(id) {
       weight = id as typeof weight;
-      phone?.set({ weight });
+      // As it is held now: while the light frame was there that may have changed.
+      phone?.set(look());
+      if (weight === "light") read();
       mark();
     },
   });
@@ -108,25 +112,20 @@ export function startControls(host: HTMLElement, form: HTMLFormElement): void {
   new ResizeObserver(() => ring.set({})).observe(host);
   mark();
 
-  const codes = form.querySelector(".dp-codes") as HTMLElement;
-  const showCode = (piece: PieceId): void => {
-    for (const code of codes.querySelectorAll<HTMLElement>("[data-code]")) {
-      code.toggleAttribute("data-on", code.dataset.code === piece);
-      if (code.dataset.code === piece) codes.style.height = `${code.offsetHeight + codes.offsetHeight - codes.clientHeight}px`;
-    }
-  };
-  showCode(new FormData(form).get("piece") as PieceId);
-  form.addEventListener("change", () => {
+  const choose = (): void => {
     const piece = new FormData(form).get("piece") as PieceId;
     host.dataset.piece = piece;
-    showCode(piece);
     const next = piece === "fold" ? FOLDABLE : SLAB;
-    if (next !== preset) {
-      preset = next;
-      posture = next === FOLDABLE ? "half" : "angle";
-      demo.hold({ preset, orientation: "portrait", fold: way().fold });
-      mark();
-    }
-  });
+    // A phone that faces the viewer is fixed: there is nothing to turn or to tilt then.
+    const fixed = posture === "front" && (piece === "ring" || piece === "tilt");
+    if (next === preset && !fixed) return;
+    preset = next;
+    posture = next === FOLDABLE ? "half" : "angle";
+    demo.hold({ preset, orientation: "portrait", fold: way().fold });
+    phone?.set(look());
+    mark();
+  };
+  choose(); // the browser may have kept another choice
+  form.addEventListener("change", choose);
   form.addEventListener("submit", (event) => event.preventDefault());
 }

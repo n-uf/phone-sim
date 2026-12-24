@@ -55,8 +55,8 @@ import { PIECES } from "./pieces.mjs";
   </fieldset>
   <div class="dp-codes">
     {
-      PIECES.map(({ id, label, snippet }, i) => (
-        <div data-code={id} data-on={i === 0 ? "" : undefined} role="group" aria-label={`${label}: the code`}><Code code={snippet} lang="js" themes={CODE_THEMES} defaultColor={false} /></div>
+      PIECES.map(({ id, label, snippet }) => (
+        <div data-code={id} role="group" aria-label={`${label}: the code`}><Code code={snippet} lang="js" themes={CODE_THEMES} defaultColor={false} /></div>
       ))
     }
   </div>
@@ -97,11 +97,13 @@ import { PIECES } from "./pieces.mjs";
     display: none;
   }
 
-  /* As high as the code that is shown; what follows glides along. */
-  .dp-codes {
-    align-items: start;
-    overflow: clip;
-    transition: height 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  .pieces:has([value="postures"]:checked) [data-code="postures"],
+  .pieces:has([value="ring"]:checked) [data-code="ring"],
+  .pieces:has([value="tilt"]:checked) [data-code="tilt"],
+  .pieces:has([value="fold"]:checked) [data-code="fold"],
+  .pieces:has([value="switch"]:checked) [data-code="switch"] {
+    opacity: 1;
+    visibility: visible;
   }
 
   /* ---------- the level ---------- */
@@ -347,7 +349,6 @@ import { PIECES } from "./pieces.mjs";
   @media (prefers-reduced-motion: reduce) {
     .dp-side > div,
     .folds li,
-    .dp-codes,
     .dp :global([data-phone-sim-control="ring"]) {
       transition: none;
     }
