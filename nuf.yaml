@@ -117,6 +117,24 @@ checks:
     - web-build
     - get-webkit
     - { name: site-webkit-demos, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=webkit PARTS=demos xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 7m, proving: true }
+  site-webkit-docs-1:
+    - webkit-libs
+    - install
+    - web-build
+    - get-webkit
+    - { name: site-webkit-docs-1, run: [sh, -c, 'HALF=1 PACE=2 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=webkit PARTS=docs xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 7m, proving: true }
+  site-webkit-docs-2:
+    - webkit-libs
+    - install
+    - web-build
+    - get-webkit
+    - { name: site-webkit-docs-2, run: [sh, -c, 'HALF=2 PACE=2 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=webkit PARTS=docs xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 7m, proving: true }
+  site-webkit-apps:
+    - webkit-libs
+    - install
+    - web-build
+    - get-webkit
+    - { name: site-webkit-apps, run: [sh, -c, 'PACE=2 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=webkit PARTS=apps xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 7m, proving: true }
 
   site-chromium-home:
     - install
