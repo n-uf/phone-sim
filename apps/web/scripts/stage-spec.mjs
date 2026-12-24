@@ -1689,6 +1689,15 @@ for (const engine of list("ENGINES", "chromium")) {
       await page.keyboard.press("ArrowLeft");
       await pause(700);
       say(`${name}: an arrow key turns back, and nothing is wrong`, (await now()) === "2: Page 2 of 3" && errors.length === 0, [await now(), errors]);
+      // A press whose end the window never hears of is forgotten: what one does elsewhere on the page is none of the phone's.
+      const text = await page.locator('[data-demo-page="1"] .ms-title').boundingBox();
+      await page.mouse.move(text.x + 10, text.y + 10);
+      await page.mouse.down();
+      await page.evaluate(() => dispatchEvent(new Event("blur")));
+      await page.locator("h1").hover();
+      await page.mouse.up();
+      await pause(200);
+      say(`${name}: a press let go outside of the window is forgotten`, (await now()) === "2: Page 2 of 3", await now());
       await context.close();
     }
 
@@ -1777,6 +1786,17 @@ for (const engine of list("ENGINES", "chromium")) {
       await pause(900);
       const on = await page.evaluate(() => [[...document.querySelectorAll("[data-demo-dot]")].findIndex((e) => e.ariaPressed === "true"), document.querySelector('[data-demo-page="0"]').inert, document.querySelector(".dp [data-phone-sim-status-bar]").getClientRects().length]);
       say("a finger on a real phone turns the pages too", on.join() === "1,true,0" && errors.length === 0, [on, errors]);
+      // The slider keeps a finger's drag too.
+      const slider = await page.locator("[data-demo-keep]").boundingBox();
+      box.y = slider.y;
+      box.height = slider.height;
+      await touch("touchStart", slider.x + slider.width * 0.8);
+      const shift = [];
+      for (let i = 1; i <= 10; i += 1) { await touch("touchMove", slider.x + slider.width * (0.8 - i * 0.06)); await beat(16); shift.push(await page.evaluate(() => Math.round(new DOMMatrix(getComputedStyle(document.querySelector("[data-demo-track]")).transform).e))); }
+      await touch("touchEnd");
+      await pause(900);
+      const kept = await page.evaluate(() => [[...document.querySelectorAll("[data-demo-dot]")].findIndex((e) => e.ariaPressed === "true"), Number(document.querySelector("[data-demo-keep]").ariaValueNow)]);
+      say("a finger on the slider moves the slider, and the page stays", kept[0] === 1 && kept[1] < 30 && new Set(shift).size === 1, [kept, shift]);
       await context.close();
     }
 

@@ -63,6 +63,7 @@ export function startMouseSwipe(host: HTMLElement): void {
   const go = (to: number): void => {
     const target = clampPage(to);
     if (target === index) return;
+    window.clearTimeout(settle);
     pager.swipe.send({ type: "cancel" });
     index = target;
     place(0, true);
@@ -107,6 +108,8 @@ export function startMouseSwipe(host: HTMLElement): void {
   // The HTML says no, since it needs no script then; here is one.
   frame.setAttribute("interactive", "true");
 
+  /** Ends the listening for the last press's end. */
+  let over = new AbortController();
   frame.addEventListener(
     "pointerdown",
     (event) => {
@@ -115,11 +118,14 @@ export function startMouseSwipe(host: HTMLElement): void {
       if (dots.includes(event.target as HTMLButtonElement)) return void (press = null);
       const mine = { kind: pressKind(event.target instanceof Element ? event.target : null), x: event.clientX, y: event.clientY, swiped: false };
       press = mine;
-      const done = new AbortController();
+      // One that was let go outside the window never told: it ends here at the latest.
+      over.abort();
+      const done = (over = new AbortController());
       const last = { capture: true, signal: done.signal };
       addEventListener(
         "pointerup",
         (up) => {
+          if (up.pointerId !== event.pointerId) return;
           done.abort();
           // After the release's click and selection have happened.
           setTimeout(() => {
@@ -134,6 +140,9 @@ export function startMouseSwipe(host: HTMLElement): void {
         last,
       );
       addEventListener("pointercancel", () => done.abort(), last);
+      // The next press of all, wherever it is: this one's end was missed.
+      addEventListener("pointerdown", () => done.abort(), last);
+      addEventListener("blur", () => done.abort(), { signal: done.signal });
     },
     { capture: true },
   );
