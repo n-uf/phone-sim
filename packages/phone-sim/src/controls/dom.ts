@@ -92,5 +92,35 @@ export function live<Options extends object>(host: Element, kind: string, parts:
 export const wayOf = ({ key, altKey, ctrlKey, metaKey }: KeyboardEvent): number =>
   altKey || ctrlKey || metaKey || !key.startsWith("Arrow") ? 0 : /[RU]/.test(key) ? 1 : -1;
 
+/**
+ * Turns the phone under a hand. Its state may be the present one or that of its last picture, and a browser may send
+ * several moves in one picture: so it is remembered where the phone was sent since.
+ */
+export function puller(state: () => number, turn: (by: number) => void) {
+  let seen = NaN;
+  let sent = 0;
+  const at = (): number => {
+    const v = state();
+    return v === seen ? sent : v;
+  };
+  return {
+    /** Where the phone is, as far as one can know. */
+    at,
+    /** The phone may have a weight of its own and follow only in part: asked for the rest again, it is under the hand. */
+    to(v: number): void {
+      for (let i = 0; i < 8 && at() !== v; i += 1) {
+        const was = state();
+        turn(v - at());
+        seen = was;
+        sent = v;
+      }
+    },
+    /** A new picture: its state counts. */
+    drawn(): void {
+      seen = NaN;
+    },
+  };
+}
+
 /** The next multiple of `step` after `v` in the direction `way`. */
 export const nextStep = (v: number, step: number, way: number): number => (Math.floor((v * way) / step + 1e-3) + 1) * step * way;

@@ -1,7 +1,7 @@
 // Two fine arcs beside the phone, each a slider with a bead: how far it is tipped, and how far a foldable is open. The arc
 // is part of a wide circle, so the bead is placed by one turn about that circle's middle; controls.css has its measures.
 import { detents } from "./detent.js";
-import { clamp, html, live, nextStep, say, wayOf, type Control, type ControlledPhone, type ControlledPhoneState } from "./dom.js";
+import { clamp, html, live, nextStep, puller, say, wayOf, type Control, type ControlledPhone, type ControlledPhoneState } from "./dom.js";
 import { drag } from "./drag.js";
 import { flash, tick, type ClickOptions } from "./tick.js";
 
@@ -34,6 +34,8 @@ export interface FoldArcOptions extends TiltArcOptions {
 interface Rules {
   /** Where the bead is. */
   value(): number;
+  /** The phone has drawn a new picture. */
+  drawn?(): void;
   usable(): boolean;
   hold(): void;
   /** Follows the hand. */
@@ -55,7 +57,7 @@ function arc<Options extends TiltArcOptions>(host: HTMLElement, kind: string, op
   const places = detents(half, half * 0.06, (place) => {
     const light = slider.querySelector("[data-phone-sim-part=flash]") as Element;
     light.setAttribute("transform", `rotate(${turnOf(place)} -300 130)`);
-    flash(light, [{ opacity: 1 }, { opacity: 0 }]);
+    flash(light, [{ opacity: 1 }, {}]);
     flash(bead, [{ outline: "2px solid currentColor", outlineOffset: "0px" }, { outline: "2px solid transparent", outlineOffset: "0.5em" }], true);
     tick(now(), place, place === middle);
   });
@@ -69,6 +71,7 @@ function arc<Options extends TiltArcOptions>(host: HTMLElement, kind: string, op
   const usable = (): boolean => !now().disabled && rules.usable();
   const value = (): number => clamp(held ?? rules.value(), lo, hi);
   const draw = (state?: ControlledPhoneState): void => {
+    if (state) rules.drawn?.();
     places.see(value(), state?.moving === false);
     const { label } = now();
     const n = Math.round(value());
@@ -145,17 +148,15 @@ function arc<Options extends TiltArcOptions>(host: HTMLElement, kind: string, op
  */
 export function tiltArc(host: HTMLElement, phone: ControlledPhone | null, options: TiltArcOptions): Control<TiltArcOptions> {
   return arc<TiltArcOptions>(host, "tilt", { phone, ...options }, [-45, 0, 45], (now) => {
-    const value = (): number => now().phone?.state.pitch ?? 0;
+    const pitch = puller(() => now().phone?.state.pitch ?? 0, (by) => now().phone?.turn("pitch", by));
     return {
-      value,
+      value: pitch.at,
+      drawn: pitch.drawn,
+      follow: pitch.to,
       usable: () => now().phone?.state.weight === "3d",
       hold: () => now().phone?.hold("pitch"),
       // A spring takes it there; of the hand's own speed it needs less than half.
       to: (v, speed) => now().phone?.letGo("pitch", speed * 0.4, v),
-      follow(v) {
-        // The phone gets heavier the further it tips, by a rule of its own: asked for the rest again, it is under the hand.
-        for (let i = 0; i < 8; i += 1) now().phone?.turn("pitch", v - value());
-      },
     };
   }).control;
 }

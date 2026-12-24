@@ -373,7 +373,6 @@ button:not([aria-disabled="true"]):hover ~ [data-phone-sim-part="bead"],
 [data-phone-sim-control~="ring"] > button {
   padding: 0.4em 0.7em;
   font-size: 0.875em;
-  font-weight: 600;
   line-height: 1;
   cursor: inherit;
   transition: var(--_quick);
