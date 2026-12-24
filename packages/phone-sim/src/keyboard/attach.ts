@@ -92,8 +92,8 @@ export function attachKeyboard(frame: HTMLElement, options: PhoneKeyboardOptions
     const height = Math.round(Math.max(0, Math.min(238 + band, half * 0.47, half - 120)));
     root.style.cssText = `--_height:${height}px;--_band:${band}px`;
     tells.style.setProperty(HEIGHT, `${height}px`);
-    // The page may go up until its own end is 26 px above the keys, as any field is.
-    if (options.push !== "none") push.make(field, iframe, px("safe-top") + px("pad-top"), glass - bottom - height, height + 26 + bottom - px("pad-bottom"), anew);
+    // The page may go up until its own end lies on the keys, however near to that its field is.
+    if (options.push !== "none") push.make(field, iframe, px("safe-top") + px("pad-top"), glass - bottom - height, height + bottom - px("pad-bottom"), anew);
     tell(true, height);
   };
 
