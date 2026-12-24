@@ -437,6 +437,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     moving = advance(Object.values(s), last === 0 ? 1 / 60 : Math.min((time - last) / 1000, 0.05));
     if (s.show.to === 0 && (s.show.x < DARK || still())) swap();
     draw();
+    if (weight !== "3d") return; // whoever heard of the picture has sent the body away
     // Drawing may have sent a display somewhere.
     moving ||= Object.values(s).some((one) => one.x !== one.to && !one.held);
     last = moving ? time : 0;
