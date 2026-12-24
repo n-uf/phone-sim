@@ -175,7 +175,6 @@ export function createStage(switches: Switches): Stage {
     page.toggleAttribute("data-ground", !inside.page.home);
     const { documentElement } = inside.win.document;
     page.style.setProperty("--ground", inside.win.getComputedStyle(documentElement).backgroundColor);
-    page.style.colorScheme = inside.page.dark() ? "dark" : "light";
   };
 
   let bridge: PageBridge | null = null;
