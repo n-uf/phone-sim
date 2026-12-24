@@ -34,7 +34,8 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
   /** Whether one wants the frame, and whether it is there: not known at first, since a window that was small took it away. */
   let framed = true;
   let active: boolean | null = null;
-  let seen = false;
+  /** Whether the phone is in sight, the page has nothing else to do, and the body's file was asked for. */
+  let [inSight, idles, asked] = [false, false, false];
   /** This browser draws no body, or its file didn't come: the light frame stays, which is a whole phone too. */
   let flat = false;
   let phone: WeightedPhone | null = null;
@@ -104,7 +105,7 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
       return;
     }
     const wanted = framed && room.matches;
-    const solid = wanted && beside.matches && seen && !flat;
+    const solid = wanted && beside.matches && !flat && (asked || (idles && inSight));
     host.dataset.frame = framed ? "on" : "off";
     if (phone !== null && !solid) {
       if (!beside.matches) drop();
@@ -127,6 +128,8 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
     }
     if (!solid) return;
     if (phone === null) {
+      asked = true;
+      view.disconnect();
       const part = await loadPhone3D().catch(() => null);
       if (old()) return;
       const made = part?.attachPhone3D(frame, { pose: "angle", ring: true }) ?? null;
@@ -147,19 +150,17 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
 
   /* ---------- start ---------- */
   const loaded = document.readyState === "complete" ? Promise.resolve() : new Promise((done) => addEventListener("load", done, { once: true, signal }));
-  let inSight = false;
   let waits = false;
+  // It watches until the body is really asked for: one may scroll on meanwhile, or make the window wide enough only later.
   const view = new IntersectionObserver((entries) => {
     inSight = (entries.at(-1) as IntersectionObserverEntry).isIntersecting;
-    if (!inSight || waits) return;
+    if (!inSight) return;
+    if (idles) void follow();
+    if (idles || waits) return;
     waits = true;
     void loaded.then(idle).then(() => {
-      waits = false;
-      // One may have scrolled on meanwhile: then it waits until the phone is in sight again.
-      if (signal.aborted || !inSight) return;
-      view.disconnect();
-      seen = true;
-      void follow();
+      idles = true;
+      if (inSight && !signal.aborted) void follow();
     });
   });
   const watch = new MutationObserver((changes) => {
