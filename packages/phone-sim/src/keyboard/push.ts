@@ -19,7 +19,7 @@ export interface Push {
   back(gone: boolean, done: () => void): void;
   /** Somebody else scrolls now. */
   yield(): void;
-  /** Everything where it belongs, at once. */
+  /** Everything at once where it is on its way to: after `back()`, where it belongs. */
   end(): void;
 }
 
@@ -167,6 +167,8 @@ export function createPush(frame: HTMLElement, root: HTMLElement): Push {
     },
     end() {
       cancelAnimationFrame(raf);
+      read();
+      for (const [el, { from, to }] of scrollers) if (from !== to) scrollTo(el, to);
       raf = pan.to = 0;
       setPan(0);
       after();

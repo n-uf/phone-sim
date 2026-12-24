@@ -1,8 +1,8 @@
 // Typing into a field as its page hears it from a browser: `keydown`, one `beforeinput` the page can cancel, `input`,
 // `keyup`. The text goes in by the browser's own editing, so the selection, `maxlength` and undo are the browser's.
-import { focusedIn, type Field } from "./fields.js";
+import { focusedIn, takesText, type Field } from "./fields.js";
 
-const send = (el: Element, kind: "Event" | "InputEvent" | "KeyboardEvent", type: string, init?: EventInit & Record<string, unknown>): boolean => {
+export const send =(el: Element, kind: "Event" | "InputEvent" | "KeyboardEvent", type: string, init?: EventInit & Record<string, unknown>): boolean => {
   const view = el.ownerDocument.defaultView as Window & typeof globalThis;
   return el.dispatchEvent(new view[kind](type, { bubbles: true, composed: true, cancelable: type !== "input", ...init }));
 };
@@ -15,20 +15,20 @@ export const hushOwn = (event: Event): void => {
 
 /** Puts `text` in at the caret, or takes the letter before it away. */
 function edit(field: Field, inputType: string, text = ""): void {
-  const { maxLength = -1, ownerDocument: doc, value } = field;
+  const doc = field.ownerDocument;
   const says = { inputType, data: inputType === "insertText" ? text : null };
-  if (!send(field, "InputEvent", "beforeinput", says) || focusedIn(doc) !== field) return;
-  // Fields for numbers and addresses don't tell where their caret is: there it is taken to be at the end.
-  const long = value?.length ?? 0;
-  let start = field.selectionStart ?? long;
-  const end = field.selectionEnd ?? long;
-  if (text && maxLength >= 0 && long - end + start >= maxLength) return;
+  // The page may have closed the field, or gone elsewhere, when it heard of the key.
+  if (!send(field, "InputEvent", "beforeinput", says) || focusedIn(doc) !== field || !takesText(field)) return;
   running = true;
   const done = doc.execCommand(inputType.startsWith("delete") ? "delete" : inputType, false, text);
   running = false;
+  const { maxLength = -1, value } = field;
   if (done || value === undefined) return;
-  // The browser refuses: by the field's own means, without undo.
-  if (text === "" && start === end && start-- === 0) return;
+  // The browser refuses: by the field's own means, without undo. Fields for numbers and addresses don't tell where their
+  // caret is: there it is taken to be at the end.
+  let start = field.selectionStart ?? value.length;
+  const end = field.selectionEnd ?? value.length;
+  if (text ? maxLength >= 0 && value.length - end + start >= maxLength : start === end && start-- === 0) return;
   try {
     field.setRangeText?.(text, start, end, "end");
   } catch {
@@ -38,16 +38,16 @@ function edit(field: Field, inputType: string, text = ""): void {
   send(field, "InputEvent", "input", says);
 }
 
-/** Enter: a new line, or the form of a field of one line is sent as a browser does. `was`: what the field held at first. */
-function enter(field: Field, leaves: boolean, was: string | undefined): void {
+/** Enter: a new line, or the form of a field of one line is sent as a browser does, which first tells of a change. */
+function enter(field: Field, leaves: boolean, change: () => void): void {
   const { form, localName, value } = field;
   if (localName !== "input") return value === undefined ? edit(field, "insertParagraph") : edit(field, "insertLineBreak", "\n");
   const parts = [...(form?.elements ?? [])] as HTMLInputElement[];
   const button = parts.find(({ type }) => type === "submit");
-  // Without a button a form is only sent from its one and only line.
-  const sends = button ? !button.disabled : form && parts.filter((el) => el.localName === "input" && el.readOnly === false && el.type !== "hidden").length === 1;
+  // Without a button a form is only sent from its one and only line; boxes, sliders and the like are none.
+  const sends = button ? !button.disabled : form && parts.filter((el) => el.localName === "input" && !/^(hidden|checkbox|radio|range|color|file|reset|button)$/.test(el.type)).length === 1;
   if (sends) {
-    if (value !== was) send(field, "Event", "change");
+    change();
     if (button) button.click();
     else form?.requestSubmit();
   }
@@ -55,7 +55,7 @@ function enter(field: Field, leaves: boolean, was: string | undefined): void {
 }
 
 /** Presses a key and lets it go: a character, `"back"` or `"enter"`. It does what it does unless the page prevents that. */
-export function strike(field: Field, name: string, leaves: boolean, was: string | undefined): void {
+export function strike(field: Field, name: string, leaves: boolean, change: () => void): void {
   const doc = field.ownerDocument;
   const upper = name.toUpperCase();
   const [key, code, keyCode] =
@@ -66,7 +66,7 @@ export function strike(field: Field, name: string, leaves: boolean, was: string 
     : [name, "", 0];
   const init = { key, code, keyCode, which: keyCode };
   if (send(field, "KeyboardEvent", "keydown", init)) {
-    if (name === "enter") enter(field, leaves, was);
+    if (name === "enter") enter(field, leaves, change);
     else if (name === "back") edit(field, "deleteContentBackward");
     else edit(field, "insertText", name);
   }

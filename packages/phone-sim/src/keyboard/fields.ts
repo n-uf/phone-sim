@@ -34,13 +34,16 @@ export const wantsCapital = (field: Field): boolean => {
   return (asked === "characters" ? /$/ : asked === "words" ? /(^|\s)$/ : /(^|[.!?]\s+|\n)$/).test(textBefore(field));
 };
 
-/** The top and the bottom of the caret's line, in the px of the field's window. `room` is where a copy can be laid out. */
+/**
+ * The top and the bottom of the caret's line, in the px of the field's window. `room` is where a copy can be laid out. A
+ * field of one line is its own line, and what is in it, a password too, is copied nowhere.
+ */
 export function caretLine(field: Field, room: Element): readonly [number, number] {
   const box = field.getBoundingClientRect();
   let line: { readonly top: number; readonly bottom: number } = box;
-  const caret = caretIn(field);
-  if (field.value !== undefined) {
-    // A textarea doesn't tell. The same text, as wide and in the same type, does.
+  const caret = field.value === undefined ? caretIn(field) : undefined;
+  if (field.localName === "textarea") {
+    // It doesn't tell. The same text, as wide and in the same type, does.
     const { font, letterSpacing, lineHeight, padding, whiteSpace } = getComputedStyle(field);
     const copy = room.appendChild(document.createElement("div"));
     copy.style.cssText = `position:absolute;visibility:hidden;box-sizing:border-box;overflow-wrap:break-word;width:${field.clientWidth}px;font:${font};letter-spacing:${letterSpacing};line-height:${lineHeight};padding:${padding};white-space:${whiteSpace}`;
