@@ -79,7 +79,7 @@
   text-align: left;
 }
 
-/* What a folded phone has on its other half: only the 3D body shows it. */
+/* What a folded phone has on its other half: the 3D body places it itself; for the light frame see below. */
 .dp .dp-second:not([data-phone-sim-3d]) {
   display: none;
 }
@@ -170,6 +170,24 @@
       width: 0;
       height: 0;
       scale: var(--_k);
+    }
+
+    /* The light frame leaves the right half of a folded phone empty: this lies on it, up to the hinge. */
+    & .dp-place > :is([data-phone-sim], .dp-second) {
+      grid-area: 1 / 1;
+    }
+
+    & .dp-place > [data-phone-sim="active"][data-phone-sim-posture="folded"] ~ .dp-second:not([data-phone-sim-3d]) {
+      display: grid;
+      z-index: 1;
+      justify-self: end;
+      box-sizing: border-box;
+      width: calc(var(--pw) / 2 - var(--edge));
+      margin: var(--edge) var(--edge) var(--edge) 0;
+      overflow: clip;
+      border-radius: 0 54px 54px 0;
+      box-shadow: inset 26px 0 26px -26px rgb(0 0 0 / 0.55);
+      animation: dp-second 0.35s ease 0.2s backwards;
     }
 
     & .dp [data-phone-sim="inactive"] {
@@ -300,10 +318,34 @@
   }
 }
 
+/*
+ * There the phone stands under the switch, where no text comes, and reaches up to the header: it keeps the header's lower
+ * ground. The header can't ask the room of the text, so this is the window at which it has 1015px, with a docs menu or without.
+ */
+@media (min-width: 1079px) and (min-height: 640px) {
+  :root[data-page="reading"]:not([data-framed]):has(.wrap.phone-room .with-phone) .site-head::before {
+    inset: 0 0 -16px;
+    background: linear-gradient(var(--site-top) 76%, transparent);
+  }
+}
+
+@media (min-width: 1295px) and (min-height: 640px) {
+  :root[data-page="reading"]:not([data-framed]):has(.with-phone) .site-head::before {
+    inset: 0 0 -16px;
+    background: linear-gradient(var(--site-top) 76%, transparent);
+  }
+}
+
 .dp button:focus-visible,
 .dp label:has(:focus-visible) {
   outline: 2px solid var(--site-accent);
   outline-offset: 3px;
+}
+
+@keyframes dp-second {
+  from {
+    opacity: 0;
+  }
 }
 
 /* On the way into the Mobile view the page fades, and this phone goes first. */
@@ -333,6 +375,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .dp .dp-second {
+    animation: none !important;
+  }
+
   .dp .dp-place,
   .dp :is(.dp-models, .dp-switch),
   .dp [data-phone-sim-control="ring"] {

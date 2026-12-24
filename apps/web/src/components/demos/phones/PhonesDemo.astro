@@ -145,7 +145,7 @@ const packing = ["Raincoat", "Good shoes", "Swimsuit", "Small change", "Camera"]
     color: var(--phone-sim-ink, #fff);
   }
 
-  /* The other half of a folded phone in the light frame, which has no page for it: the wallpaper goes on, and no black. */
+  /* The other half of a folded phone in the light frame, until "To pack" lies on it: no black. */
   .dp :global([data-phone-sim-hinge]::after) {
     background: linear-gradient(170deg, var(--wall), var(--deep));
   }
