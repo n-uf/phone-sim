@@ -54,7 +54,10 @@ The same height is in `--phone-sim-keyboard-height`, on the frame or on the `<ht
 
 ```css
 .save-bar {
-  padding-bottom: max(var(--phone-sim-safe-bottom), var(--phone-sim-keyboard-height, 0px));
+  padding-bottom: max(
+    var(--phone-sim-safe-bottom, 0px),
+    var(--phone-sim-keyboard-height, 0px)
+  );
 }
 ```
 
