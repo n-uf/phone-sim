@@ -3,14 +3,25 @@
 Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the release, and a counter that starts at
 `0` each month.
 
-## Unreleased, for the release after 26.12.3
-
-- `attachFinger` on the frame or an element inside it finds the glass of a 3D phone by itself, also when the body comes or
-  goes later. `toLocal` is needed only for surfaces of your own, and is the stronger where both are there.
-- A surface whose CSS scale changes in the middle of a drag no longer moves its page by that.
-- In Firefox a tap of the finger on a `<label>` reaches its field: a text field gets the focus, a checkbox its tick.
-
 ## Unreleased
+
+**The open `iphone-duo` has another size, because the old one was wrong:** 951 × 669 instead of 890 × 626, and half of it
+475 × 669 instead of 445 × 626. Closed it stays 466 × 678. A page laid out for the old width gets 61 px more. The phone is
+drawn as large as before; its body, corners and buttons are measured in the new points. In a foldable of your own with an
+odd width, a folded page now has whole pixels too: the odd one is the hinge's.
+
+New:
+
+- Entry `./controls`, with `controls.css`: postures as small models, a grip on the ring, arcs for tilt and fold, and a switch
+  of two models. The ring and the arcs click in at their marks. Each piece stands alone.
+- Entry `./bridge`: `connectPage(iframe, phone)` tells a page of the same origin in an iframe what the phone around it says,
+  and takes care of Escape, of links that leave, and of pages that never come.
+- Entry `./keyboard`, with `keyboard.css`: `attachKeyboard(phone)` draws the phone's keyboard when a field takes the focus,
+  types with it, and moves the page up as a phone does.
+- `phone-sim-change` carries the new shape: `width`, `height` and `safe`. `--phone-sim-pan` on the root shifts the page up under
+  the glass.
+
+The 3D body:
 
 - `./3d`: the option `torch` lights the flash on the phone's back, `true` or as bright as a number from 0 to 1 says, and
   `state.torch` says how bright it is. The frame fires `phone-sim-tap` with the part of the body that was tapped: `"torch"`,
@@ -20,18 +31,17 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
 - `./3d`: the frame fires `phone-sim-shape` with the page's new width, height and safe area once they are in the layout.
 - `./3d`: `subscribe()` for more than one listener, and `state.turnable`.
 - `./3d` may weigh 20 KB, script and styles together, for all of this.
-
-### Fixed
-
-- `./3d`: a throw of the phone keeps its speed on a slow computer, where few moves arrive in it.
-- `./3d`: `ring()` of a state one still holds no longer throws when the ring has gone.
-- `./3d`: no thin dark lines along the page and the sheets of a phone that is taken apart, and a clean edge around the flash
+- Fixed: a throw of the phone keeps its speed on a slow computer, where few moves arrive in it.
+- Fixed: `ring()` of a state one still holds no longer throws when the ring has gone.
+- Fixed: no thin dark lines along the page and the sheets of a phone that is taken apart, and a clean edge around the flash
   and the sensor at every size and angle.
-- The open `iphone-duo` is 951 × 669 instead of 890 × 626, and half of it 475 × 669 instead of 445 × 626. Closed it stays
-  466 × 678. The phone is as large as before; its body, corners and buttons are measured in the new points. In a foldable
-  of your own with an odd width, a folded page now has whole pixels too: the odd one is the hinge's.
+
 The finger of `./touch`, after a first use of it in drawing:
 
+- `attachFinger` on the frame or an element inside it finds the glass of a 3D phone by itself, also when the body comes or
+  goes later. `toLocal` is needed only for surfaces of your own, and is the stronger where both are there.
+- A surface whose CSS scale changes in the middle of a drag no longer moves its page by that.
+- In Firefox a tap of the finger on a `<label>` reaches its field: a text field gets the focus, a checkbox its tick.
 - `touch-action` counts on a canvas, an image and an SVG that sit in a line. A drag on `<canvas style="touch-action: none">`
   draws, and no longer scrolls the page.
 - Escape gives up any press under way, also one that has not moved: `pointercancel` and `touchcancel`, the key marked as
