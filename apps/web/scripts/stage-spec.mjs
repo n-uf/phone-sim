@@ -1433,8 +1433,9 @@ for (const engine of list("ENGINES", "chromium")) {
       const slider = page.locator('.dp [data-phone-sim-control="ring"] [role="slider"]');
       const radio = (n) => page.locator('.dp-switch [role="radio"]').nth(n);
       await radio(0).focus();
-      await page.keyboard.press(back);
-      const reached = (await on())[0];
+      // The phone and its ring are both turned by keys. From the switch one comes back to the ring first, then up to the phone.
+      const reached = [];
+      for (let i = 0; i < 2; i += 1) { await page.keyboard.press(back); reached.push(await on()); }
       // The frame goes while the ring has the focus.
       await slider.focus();
       await radio(1).evaluate((e) => e.click());
@@ -1443,7 +1444,7 @@ for (const engine of list("ENGINES", "chromium")) {
       const kept = await on();
       const ways = [];
       for (const key of [back, back, tab, tab, tab]) { await page.keyboard.press(key); await pause(60); ways.push(await on()); }
-      say("the ring is reached by keys while it is there, and never while it isn't", reached === "Turn the phone" && kept[1] && kept[0] === "No frame" && ways.every(([name, clear]) => clear && name !== "Turn the phone"), [reached, kept, ways]);
+      say("the ring is reached by keys while it is there, and never while it isn't", reached[0][0] === "Turn the phone" && reached[1][0].startsWith("3D phone") && reached.every(([, clear]) => clear) && kept[1] && kept[0] === "No frame" && ways.every(([name, clear]) => clear && name !== "Turn the phone" && !name.startsWith("3D phone")), [reached, kept, ways]);
       await context.close();
     }
 
