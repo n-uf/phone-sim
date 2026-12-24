@@ -1,21 +1,27 @@
 // The stage: the phone with a page of this site in it, the controls around it, and the way from one view to the other. On the
 // home page the phone stands beside the words and shows the page to play with; on the way to the Mobile view the words fly
 // into the phone, which glides to the middle, and the whole site goes on in there. On a reading page the phone comes in for
-// the Mobile view only. What a phone can do is the library's (./parts.ts); this file says where it stands and what for.
+// the Mobile view only. What a phone can do is the library's; this file says where it stands and what for.
 //
 // One number, `at`, drives the way from Desktop (0) to Mobile (1), so it can turn back at any moment. Nothing runs at rest.
 import "@n-uf/phone-sim/element/register";
 import { PHONE_FINISHES, resolvePhoneGeometry, type DevicePresetId } from "@n-uf/phone-sim";
+import { connectPage, type PageBridge } from "@n-uf/phone-sim/bridge";
+import { attachKeyboard } from "@n-uf/phone-sim/keyboard";
+import keyboard from "@n-uf/phone-sim/keyboard.css?inline";
 import { attachFinger } from "@n-uf/phone-sim/touch";
 import { PLAY, STAGE } from "../lib/home.mjs";
 import { BODY_COMES, FRAME_NAME, KEYS, PLAY_NAME } from "../lib/marks.mjs";
 import { DOCS, SECTIONS } from "../lib/site.mjs";
 import { PHONE_IDS, phoneTabs } from "./models";
 import { here, isHome, setFinish, still, wide, type SitePage, type Spot } from "./page";
-import { attachKeyboard, connectPage, foldArc, loadPhone3D, postureAt, posturePicker, posturesFor, ringGrip, tiltArc, type PageBridge, type Posture, type PostureId, type WeightedPhone } from "./parts";
+import { foldArc, loadPhone3D, postureAt, posturePicker, posturesFor, ringGrip, tiltArc, type Phone3D, type Posture, type PostureId } from "./parts";
 import { between, mix, plan, smooth, type Place } from "./plan.mjs";
+import { addStyle } from "./style";
 import type { Switches, View, Weight } from "./switches";
 import { createTorch } from "./torch";
+
+addStyle(keyboard);
 
 export interface Stage {
   go(view: View): void;
@@ -63,7 +69,7 @@ export function createStage(switches: Switches): Stage {
   let picked: PostureId | null = saved?.held ?? null;
   /** How the body was held before the light frame took its place. */
   let before: Held = "front";
-  let phone: WeightedPhone | null = null;
+  let phone: Phone3D | null = null;
 
   const postures = (): Posture[] => posturesFor(preset, weight);
   /** The same way to hold it, or what comes closest on this kind of phone. */
@@ -266,11 +272,11 @@ export function createStage(switches: Switches): Stage {
     page.title = STAGE.page;
     page.name = name;
     page.src = address;
-    // The browser's own page about an error is nobody's: the bridge says so once it is there.
-    page.addEventListener("load", () => setTimeout(() => bridge?.state === "foreign" && lost(), 0));
     glass.append(page);
     wait();
     bridge = connectPage(page, frame, {
+      // The browser's own page about an error, for example. A moment later, since the bridge may say so before it is here.
+      onLost: () => setTimeout(() => bridge?.state === "foreign" && lost(), 0),
       onEscape: () => want === 1 && out(),
       onPage(win) {
         clearTimeout(patience);

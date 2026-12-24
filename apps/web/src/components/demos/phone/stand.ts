@@ -1,4 +1,4 @@
-import type { WeightedPhone } from "../../../stage/parts";
+import type { Phone3D } from "../../../stage/parts";
 
 /** Where the library's pitch gets so heavy that it goes no further (degrees), and as far as it comes to rest. */
 const [MOST, REST] = [80, 45];
@@ -10,7 +10,7 @@ const STANDS = 4;
  * Says whether a phone turns. Its own `moving` is true as well while only the light of its ring comes or its paint changes, so
  * this goes by the angles of its last pictures. `sent`: it was just sent on its way, and turns before it draws the first.
  */
-export function turning(phone: Pick<WeightedPhone, "state" | "subscribe">, sent: boolean): () => boolean {
+export function turning(phone: Pick<Phone3D, "state" | "subscribe">, sent: boolean): () => boolean {
   let last = phone.state;
   let same = sent ? 0 : STANDS;
   phone.subscribe((now) => {
@@ -26,7 +26,7 @@ export function turning(phone: Pick<WeightedPhone, "state" | "subscribe">, sent:
  * would swing there from it. By hand a pitch gets heavier the further it tips, `x += by * (1 - |x + by| / MOST)`, so this
  * asks for as much more as that takes away; a large one needs some steps.
  */
-export function standAs(phone: Pick<WeightedPhone, "state" | "hold" | "turn" | "letGo">, { yaw, pitch }: { readonly yaw: number; readonly pitch: number }): void {
+export function standAs(phone: Pick<Phone3D, "state" | "hold" | "turn" | "letGo">, { yaw, pitch }: { readonly yaw: number; readonly pitch: number }): void {
   const to = Math.max(-REST, Math.min(REST, pitch));
   phone.hold("yaw", "pitch");
   phone.turn("yaw", yaw - phone.state.yaw);
