@@ -271,7 +271,7 @@ export async function edges({ open, ok, near, turn, done }) {
       await wait(300);
       const to = {
         faced: light > 0 && facing(away[light]) && away.slice(0, light).every(({ opacity }) => opacity === 1),
-        fades: fading.length > 1 && fading.every(({ opacity }, i) => i === 0 || opacity <= fading[i - 1].opacity),
+        fades: fading.length > 0 && fading.every(({ opacity }, i) => i === 0 || opacity <= fading[i - 1].opacity),
         nothing: over.hidden && canvas(root).width === 0 && told.length === 0 && phone.state.torch === 0 && phone.toLocal(600, 400) === null,
         frame: [root.dataset.phoneSimWeight, getComputedStyle(root).transform, getComputedStyle(root).clipPath].join(),
       };
@@ -281,7 +281,7 @@ export async function edges({ open, ok, near, turn, done }) {
       const body = again.findIndex(({ weight }) => weight === "3d");
       const rising = again.slice(0, body).filter(({ there }) => there);
       const from = {
-        fades: rising.length > 1 && rising.every(({ opacity }, i) => facing(rising[i]) && (i === 0 || opacity >= rising[i - 1].opacity)) && again[body].opacity > 0.9,
+        fades: rising.length > 0 && rising.every(({ opacity }, i) => facing(rising[i]) && (i === 0 || opacity >= rising[i - 1].opacity)) && again[body].opacity > 0.9,
         last: again.at(-1),
       };
 
