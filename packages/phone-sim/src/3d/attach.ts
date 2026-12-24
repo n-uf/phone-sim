@@ -304,14 +304,17 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   let ring: Ring | null = null;
   /** The body as it was drawn last; `null` while there is none. */
   let body: Drawn | null = null;
-  const state = (): Phone3DState => ({
-    weight, webgl: gl === null ? "none" : gl.lost ? "lost" : "ready", moving, turnable: given.turnable !== false, yaw: s.yaw.x, pitch: s.pitch.x, fold: s.fold.x,
-    torch: body === null ? 0 : clamp01(s.torch.x),
-    ring: ring === null ? null : (degrees, y) => {
-      const [px, py] = (ring as Ring).at(degrees, y);
-      return { x: px + s.x.x + (now.width * laid.scale) / 2, y: py + s.y.x + (now.height * laid.scale) / 2, light: s.halo.x };
-    },
-  });
+  const state = (): Phone3DState => {
+    const shown = ring; // a page may ask a state it still holds when the ring has gone
+    return {
+      weight, webgl: gl === null ? "none" : gl.lost ? "lost" : "ready", moving, turnable: given.turnable !== false, yaw: s.yaw.x, pitch: s.pitch.x, fold: s.fold.x,
+      torch: body === null ? 0 : clamp01(s.torch.x),
+      ring: shown && ((degrees, y) => {
+        const [px, py] = shown.at(degrees, y);
+        return { x: px + s.x.x + (now.width * laid.scale) / 2, y: py + s.y.x + (now.height * laid.scale) / 2, light: s.halo.x };
+      }),
+    };
+  };
 
   const listeners = new Set<{ readonly run: (state: Phone3DState) => void }>();
   /** Tells whoever listens how the phone is now. */
