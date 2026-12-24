@@ -98,18 +98,26 @@ export const nextStep = (v: number, step: number, way: number): number => (Math.
 /** Sends one angle of the phone somewhere. A key pressed on the way counts from where the last one goes. */
 export function sender(phone: () => ControlledPhone | null | undefined, axis: "yaw" | "pitch") {
   let goal: number | null = null;
+  let start = 0;
+  const value = (): number => phone()?.state[axis] ?? 0;
+  const aim = (to: number): void => {
+    goal = to;
+    start = value();
+  };
   return {
     from(): number {
-      const state = phone()?.state;
-      return (state?.moving ? goal : null) ?? state?.[axis] ?? 0;
+      // It says that it moves only from its next picture on.
+      return goal !== null && (phone()?.state.moving || value() === start) ? goal : value();
     },
     hold(): void {
       goal = null;
       phone()?.hold(axis);
     },
+    /** Something else takes it there. */
+    aim,
     /** A spring takes it there; of the hand's own speed it needs less than half. */
     to(value: number, speed = 0): void {
-      goal = value;
+      aim(value);
       phone()?.letGo(axis, speed * 0.4, value);
     },
   };

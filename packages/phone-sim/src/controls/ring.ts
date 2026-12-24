@@ -42,7 +42,8 @@ export function ringGrip(frame: HTMLElement, phone: ControlledPhone | null, opti
   };
   const yaw = sender(() => now().phone, "yaw");
   const face = (to: number): void => {
-    yaw.hold();
+    const turned = now().phone?.state.yaw ?? 0;
+    yaw.aim(to + 360 * Math.round((turned - to) / 360)); // the phone goes the short way round
     now().phone?.set({ pose: { yaw: to, pitch: to && 6 } });
   };
 

@@ -48,8 +48,9 @@ export function drag(on: On, el: HTMLElement, axis: "clientX" | "clientY", start
     press.time = timeStamp;
   });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
-    on(el, type, ({ pointerId, timeStamp }) => {
-      if (press?.id === pointerId) drop(type === "pointerup" ? timeStamp : Infinity);
+    on(el, type, ({ pointerId, timeStamp, target }) => {
+      // A finger is captured by what it touched, which loses it to `el` when the drag begins.
+      if (press?.id === pointerId && (type !== "lostpointercapture" || target === el)) drop(type === "pointerup" ? timeStamp : Infinity);
     });
   }
   // The click after a drag is none. One made by a key has no `detail` and always counts.

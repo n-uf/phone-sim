@@ -74,11 +74,11 @@ const open = async (query = "", { width = 1440, height = 900, ...context } = {})
   page.on("pageerror", (error) => ok(`no page error (${query})`, false, String(error.stack)));
   page.on("console", (message) => message.type() === "error" && ok(`no console error (${query})`, false, message.text()));
   if (fault !== null) {
-    await page.route(new RegExp(fault.file), async (route) => {
+    await page.route(new RegExp(`dist/${fault.file}`), async (route) => {
       const response = await route.fetch();
       const body = await response.text();
       const broken = body.split(fault.from).join(fault.to);
-      if (broken === body) throw new Error(`fault "${fault.name}" changes nothing`);
+      fault.in ||= broken !== body;
       await route.fulfill({ response, body: broken });
     });
   }
@@ -409,6 +409,18 @@ const sections = {
     await done(both);
   },
 
+  async models() {
+    const page = await open();
+    // The pictures of one engine leave the depth out; its boxes don't.
+    const lefts = await page.evaluate(() => ["#postures [role=radio]:nth-child(4) i", "#depth [role=radio]:nth-child(2) i"].map((q) => [...document.querySelectorAll(q)].map((el) => el.getBoundingClientRect().x)));
+    ok("models: the sheets of a phone taken apart, and the sides of a deep one, lie behind each other", lefts.every((x) => x.length === 3 && Math.abs(x[2] - x[0]) > 3 && Math.sign(x[1] - x[0]) === Math.sign(x[2] - x[1])), lefts);
+    await done(page);
+    const duo = await open(DUO);
+    const wide = await duo.evaluate(() => [...document.querySelectorAll("#postures [role=radio]")].map((el) => [...el.querySelectorAll("i")].map((half) => half.getBoundingClientRect().width)));
+    ok("models: the halves of a foldable bend", wide[0][0] - wide[3][0] > 1.5 && wide[4][0] !== wide[4][1], wide);
+    await done(duo);
+  },
+
   async fonts() {
     const sizes = {};
     for (const size of [10, 16, 26]) {
@@ -484,13 +496,18 @@ const sections = {
       await swipe(ring, [0, -200]);
       const scrolled = await page.evaluate(() => scrollY);
       ok("touch: a swipe up on the ring scrolls the page and leaves the phone alone", scrolled > 100 && near((await state(page)).yaw, yaw, 0.1), [scrolled, yaw, (await state(page)).yaw]);
-      await page.evaluate(() => scrollTo(0, 0));
-      await page.waitForTimeout(100);
-      await swipe(ring, [120, 0]);
-      ok("touch: a swipe along the ring turns the phone", (await state(page)).yaw - yaw > 20 && (await page.evaluate(() => scrollY)) === 0, await state(page));
+      // The page may still glide.
+      for (let i = 0; i < 6; i += 1) {
+        await page.evaluate(() => scrollTo(0, 0));
+        await page.waitForTimeout(150);
+      }
+      const top = () => page.evaluate(() => scrollY);
+      const box = await page.evaluate(() => window.look.slider("ring").getBoundingClientRect().toJSON());
+      await swipe([box.x + box.width / 2 - 60, box.y + box.height / 2], [120, 0]);
+      ok("touch: a swipe along the ring turns the phone", (await state(page)).yaw - yaw > 20 && (await top()) === 0, [await state(page), await top()]);
       await settle(page);
       await swipe(await page.evaluate(() => window.look.middle(document.querySelector("#tilt [data-phone-sim-part=bead]"))), [0, -60]);
-      ok("touch: a swipe up on an arc moves its bead, not the page", (await state(page)).pitch > 15 && (await page.evaluate(() => scrollY)) === 0, await state(page));
+      ok("touch: a swipe up on an arc moves its bead, not the page", (await state(page)).pitch > 15 && (await top()) === 0, [await state(page), await top()]);
     }
     await done(page);
   },
@@ -586,6 +603,9 @@ const FAULTS = [
   ["a grip over the page's foot", "drags", "controls/ring\\.js", "- 1em)", "- 12em)"],
   ["what waits is not dimmed", "light", "controls\\.css", "opacity:.32", "opacity:1"],
   ["an arc that forgets the light frame", "light", "controls/arcs\\.js", '=== "3d"', "!== undefined"],
+  ["models without depth", "models", "controls\\.css", "transform-style:preserve-3d", "transform-style:flat"],
+  ["a finger that loses the ring at once", "touch", "controls/drag\\.js", '|| target === el)', ")"],
+  ["a word that is held where it is", "drags", "controls/ring\\.js", "yaw.aim(to", "yaw.hold(); yaw.aim(to"],
   ["a bead sized in px", "fonts", "controls\\.css", "17.45em", "279px"],
   ["a switch that reads one way only", "rtl", "controls\\.css", "--_way:-1", "--_way:1"],
   ["a ring that keeps every touch", "touch", "controls\\.css", "pan-y pinch-zoom", "none"],
@@ -603,9 +623,10 @@ if (process.argv.includes("--faults")) {
     try {
       await sections[one.section]();
     } catch (error) {
-      results.push([`threw: ${String(error).slice(0, 160)}`, /changes nothing/.test(String(error))]);
+      results.push([`threw: ${String(error).slice(0, 160)}`, false]);
     }
-    const caught = results.filter(([, pass]) => !pass).map(([name]) => name);
+    const caught = one.in ? results.filter(([, pass]) => !pass).map(([name]) => name) : [];
+    if (!one.in) console.log(`      the library has no "${one.from}" any more`);
     if (caught.length === 0) failed += 1;
     console.log(`${caught.length > 0 ? "ok  " : "FAIL"}  fault: ${one.name}  →  ${caught[0] ?? "nobody noticed"}${caught.length > 1 ? ` (and ${caught.length - 1} more)` : ""}`);
     for (const context of browser.contexts()) await context.close();
