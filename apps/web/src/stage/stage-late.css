@@ -68,9 +68,13 @@
     display: block;
     max-width: 330px;
     margin: 0;
+    /* A ground of its own: in a small window it lies over the phone's corner. */
+    padding: 11px 15px;
+    border-radius: 14px;
+    background: var(--panel);
     color: var(--tint);
     font: 550 15px/1.5 var(--site-sans);
-    text-align: right;
+    text-wrap: balance;
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.3s ease;
@@ -81,6 +85,7 @@
   }
 
   :root[data-page="reading"] .notice {
+    background: var(--site-bg);
     color: var(--site-ink);
   }
 
