@@ -268,6 +268,7 @@ export async function torch({ open, ok, near, turn, done }) {
 
     // Off again and on it within a second there are none, and later there are.
     const again = async (ms) => {
+      await page.mouse.move(...away);
       await page.evaluate(() => window.torch.wait(1700));
       await page.mouse.move(...at);
       await page.evaluate((time) => window.torch.wait(time), ms);

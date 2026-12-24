@@ -20,6 +20,9 @@
 #     draws in software. The part `load` stays out: it measures time.
 #   - `browser-3d-<engine>`, `-edges` and `-torch` (19m each): the 3D body's spec (playground/scripts/phone-3d-spec.mjs) in
 #     Chromium or Firefox, in three parts that run side by side, because such a machine draws in software.
+#   - `browser-3d-<engine>`, and the same with `-edges`, `-lines`, `-hands` and `-torch` (19m each): the 3D body's spec
+#     (playground/scripts/phone-3d-spec.mjs) in Chromium or Firefox, in parts that run side by side, because such a machine
+#     draws in software.
 version: 1
 
 ceilings: { total: 19m }
@@ -231,6 +234,14 @@ checks:
     - install
     - build
     - { name: 3d-chromium-edges, run: [sh, -c, "cd playground && VERBOSE=1 node scripts/phone-3d-spec.mjs --edges"], timeout: 14m, proving: true }
+  browser-3d-chromium-lines:
+    - install
+    - build
+    - { name: 3d-chromium-lines, run: [sh, -c, "cd playground && VERBOSE=1 node scripts/phone-3d-spec.mjs --lines"], timeout: 14m, proving: true }
+  browser-3d-chromium-hands:
+    - install
+    - build
+    - { name: 3d-chromium-hands, run: [sh, -c, "cd playground && VERBOSE=1 node scripts/phone-3d-spec.mjs --hands"], timeout: 14m, proving: true }
   browser-3d-chromium-torch:
     - install
     - build
@@ -248,6 +259,16 @@ checks:
     - build
     - get-firefox
     - { name: 3d-firefox-edges, run: [sh, -c, 'cd playground && VERBOSE=1 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" xvfb-run -a -s "-screen 0 2560x1440x24" node scripts/phone-3d-spec.mjs --engine firefox --edges'], timeout: 12m, proving: true }
+  browser-3d-firefox-lines:
+    - install
+    - build
+    - get-firefox
+    - { name: 3d-firefox-lines, run: [sh, -c, 'cd playground && VERBOSE=1 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" xvfb-run -a -s "-screen 0 2560x1440x24" node scripts/phone-3d-spec.mjs --engine firefox --lines'], timeout: 12m, proving: true }
+  browser-3d-firefox-hands:
+    - install
+    - build
+    - get-firefox
+    - { name: 3d-firefox-hands, run: [sh, -c, 'cd playground && VERBOSE=1 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" xvfb-run -a -s "-screen 0 2560x1440x24" node scripts/phone-3d-spec.mjs --engine firefox --hands'], timeout: 12m, proving: true }
   browser-3d-firefox-torch:
     - install
     - build
