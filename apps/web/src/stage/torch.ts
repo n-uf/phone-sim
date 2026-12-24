@@ -2,6 +2,7 @@
 // light falls on the wall behind the phone. The library draws the torch and says what was tapped and what is under the mouse;
 // what that does, and the light on this room's wall, are the page's, and all of it is in this file.
 import type { DevicePresetId } from "@n-uf/phone-sim";
+import { createLight } from "./light";
 import { still } from "./page";
 import type { Phone3D } from "./parts";
 import { addStyle } from "./style";
@@ -28,8 +29,9 @@ export function createTorch(frame: HTMLElement, place: HTMLElement): (phone: Pho
   let lit = false;
   let blinks = 0;
   let rising = false;
-  /** Not within the phone's own drawing, which is what tells how bright it is. */
-  const shine = (on: boolean): void => queueMicrotask(() => phone?.set({ torch: on }));
+  /** Not within the phone's own drawing, which is what tells how bright it is. Three times a second at most (./light.ts). */
+  const light = createLight((brightness) => queueMicrotask(() => phone?.set({ torch: brightness })), () => still.matches);
+  const shine = (on: boolean): void => light.set(on ? 1 : 0);
 
   frame.addEventListener("phone-sim-tap", ({ detail }) => {
     if (detail.part !== "torch") return;
