@@ -14,7 +14,8 @@ export const PHONE_FINISHES: ReadonlyArray<PhoneFinish & { readonly id: PhoneFin
   finish("lavender", "Lavender", "#c9b6dc", "#cbbade"),
 ]);
 
-const HEX = /^#(?:[\da-f]{3}|[\da-f]{6})$/i;
+/** A string, not only what the pattern reads as one: `["#fff"]` from a page's JSON is no colour. */
+const isHex = (colour: unknown): boolean => typeof colour === "string" && /^#(?:[\da-f]{3}){1,2}$/i.test(colour);
 
 /**
  * The finish `finish` names, or `finish` itself. `null` (the thin outline) for none, an unknown id, or an object whose
@@ -23,5 +24,5 @@ const HEX = /^#(?:[\da-f]{3}|[\da-f]{6})$/i;
 export function resolvePhoneFinish(finish: PhoneFinishId | PhoneFinish | string | undefined | null): PhoneFinish | null {
   if (finish == null) return null;
   if (typeof finish !== "object") return PHONE_FINISHES.find((known) => known.id === finish) ?? null;
-  return typeof finish.id === "string" && HEX.test(finish.metal) && HEX.test(finish.back) ? finish : null;
+  return typeof finish.id === "string" && isHex(finish.metal) && isHex(finish.back) ? finish : null;
 }
