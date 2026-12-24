@@ -22,7 +22,7 @@ const root = document.documentElement;
 const pause = (ms: number): Promise<void> => new Promise((next) => setTimeout(next, ms));
 const idle = (): Promise<void> => new Promise((next) => ("requestIdleCallback" in window ? requestIdleCallback(() => next(), { timeout: 2000 }) : setTimeout(next, 200)));
 
-export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void, { frameSwitch = false, own = false }: DemoOptions): Demo {
+export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void, { frameSwitch = false, own = false, look = () => ({ pose: "angle" }), ownGrip = false, onPhone }: DemoOptions): Demo {
   const life = new AbortController();
   const { signal } = life;
   const $ = (selector: string): HTMLElement => host.querySelector(selector) as HTMLElement;
@@ -81,7 +81,7 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
   const paint = (): void => show({ finish: (root.dataset.colour ?? "burgundy") as PhoneFinishId });
 
   /* ---------- the body ---------- */
-  const ringNode = (): HTMLElement | null => host.querySelector('[data-phone-sim-control="ring"]');
+  const ringNode = (): HTMLElement | null => (ownGrip ? null : host.querySelector('[data-phone-sim-control="ring"]'));
   /** The ring waits, or goes: nobody can reach what isn't to be seen, and who was on it is on what is there. */
   const leaveRing = (): void => {
     const node = ringNode();
@@ -92,6 +92,7 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
   const drop = (): void => {
     leaveRing();
     ring?.destroy();
+    if (phone !== null) onPhone?.(null);
     phone?.destroy();
     ring = phone = null;
   };
@@ -131,7 +132,7 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
         phone.set({ second: second() }); // which draws it at once: the fade takes the first picture
         turns = turning(phone, turned);
         // One that was on its way goes on, and now: the next frame may be wanted before this fade has ended.
-        if (turned) phone.set({ pose: "angle" });
+        if (turned) phone.set(look());
         stays = true;
       });
       if (old()) return;
@@ -165,7 +166,7 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
       attach();
       if (phone !== null) turns = turning(phone, true);
     }
-    phone?.set({ weight: "3d", ...(!stays && { pose: "angle" }) });
+    phone?.set({ weight: "3d", ...(!stays && look()) });
     ring?.set({ disabled: false });
     const node = ringNode();
     if (node !== null) node.inert = false;
@@ -176,16 +177,17 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
     if (part === null) return;
     const el = frame();
     // Both go right after the frame: the ring first, so that the body comes before it, and the keys go from the phone down to its ring.
-    const grip = ringGrip(el, null, { label: STAGE.ring.label, words: STAGE.ring });
-    const made = part.attachPhone3D(el, { pose: "angle", ring: true, second: second() });
+    const grip = ownGrip ? null : ringGrip(el, null, { label: STAGE.ring.label, words: STAGE.ring });
+    const made = part.attachPhone3D(el, { ring: true, ...look(), second: second() });
     flat = made.state.webgl === "none";
     if (flat) {
-      grip.destroy();
+      grip?.destroy();
       return made.destroy();
     }
     phone = made;
     ring = grip;
-    ring.set({ phone: made });
+    ring?.set({ phone: made });
+    onPhone?.(made);
   };
 
   const swap = (to: () => void): void => {
@@ -203,7 +205,7 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
     if (way() !== before) {
       choose();
       // On its side, or folded, it is looked at from another angle.
-      if (phone?.state.weight === "3d") phone.set({ pose: "angle" });
+      if (phone?.state.weight === "3d") phone.set(look());
     }
     if (held.active !== undefined && held.active !== framed) {
       framed = held.active;

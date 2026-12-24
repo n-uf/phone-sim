@@ -1,6 +1,7 @@
 // Starts a phone beside or in the text (demo-phone.css says where). On a real phone, and in the phone of the Mobile view, there
 // is none, and nothing of it loads.
 import type { DevicePresetId, PhoneFinishId, PhoneOrientation } from "@n-uf/phone-sim";
+import type { Phone3D, Phone3DOptions } from "@n-uf/phone-sim/3d";
 import { fade } from "../../../stage/fade";
 
 /** What the phone's frame is told. The page puts it into effect at once: React in this very call, an element by itself. */
@@ -17,6 +18,12 @@ export interface DemoOptions {
   readonly frameSwitch?: boolean;
   /** The page has choices of its own ({@link Demo.hold}): no phones by name beside it, and each phone as large as it can be. */
   readonly own?: boolean;
+  /** What the page asks of the 3D body, each time it comes or is held another way. Default: turned a little, on its ring. */
+  readonly look?: () => Phone3DOptions;
+  /** The page puts a grip on the ring itself, or none. */
+  readonly ownGrip?: boolean;
+  /** Called with the 3D body when it is there, and with `null` when it goes. */
+  readonly onPhone?: (phone: Phone3D | null) => void;
 }
 export interface Demo {
   /** What the page's own choices ask for. */
