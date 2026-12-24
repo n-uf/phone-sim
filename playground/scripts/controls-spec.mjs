@@ -174,7 +174,9 @@ const drag = async (page, path, { steps = 6, hold = 0, release = true } = {}) =>
 /**
  * A quick push: its events are sent without waiting for the page to have handled each, as a hand doesn't either; `every`
  * ms apart. In Chromium the test tool runs a script in the page before each move, and a release would overtake them: there
- * the browser is told itself.
+ * the browser is told itself. Safari makes one move of all that wait, and with all of them in the press's own millisecond
+ * the throw would have taken no time and have no speed. So elsewhere the first move is heard before the rest set out,
+ * and the release leaves with the last of them: a slow machine makes the throw longer, never a hand that rested.
  */
 const fling = async (page, [x0, y], [x1], { steps = 5, every = 0 } = {}) => {
   await page.mouse.move(x0, y);
@@ -182,8 +184,10 @@ const fling = async (page, [x0, y], [x1], { steps = 5, every = 0 } = {}) => {
   const cdp = engine === "chromium" ? await page.context().newCDPSession(page) : null;
   const send = (type, x) => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
   const sent = [cdp ? send("mousePressed", x0) : page.mouse.down()];
-  for (const x of places) {
-    if (every > 0) await new Promise((next) => setTimeout(next, every));
+  for (const [i, x] of places.entries()) {
+    const second = !cdp && every === 0 && i === 1;
+    if (second) await Promise.all(sent);
+    if (second || every > 0) await new Promise((next) => setTimeout(next, every || 40));
     sent.push(cdp ? send("mouseMoved", x) : page.mouse.move(x, y));
   }
   sent.push(cdp ? send("mouseReleased", x1) : page.mouse.up());
@@ -924,6 +928,8 @@ const FAULTS = [
   ["growing light for who wants less motion", "calm", "controls/tick\\.js", "!opens ||", "true ||"],
   ["a bead that lags behind the hand", "drags", "controls/dom\\.js", "i < 8", "i < 1"],
   ["a throw without its speed", "drags", "internal/pace\\.js", "* 1000 : 0", "* 10 : 0"],
+  // None at all: in Chromium the push is over in a millisecond, and a hundredth of its speed still turns the ring round.
+  ["a pushed ring without its speed", "feel", "internal/pace\\.js", "* 1000 : 0", "* 0 : 0"],
   ["words that shrink with the phone", "drags", "controls/ring\\.js", "|| RULER)", "* 0 + RULER)"],
   ["words that stay level on a sloping band", "slant", "controls/ring\\.js", "piece(degrees).map((v) => v / piece(0)[0])", "[1, 0]"],
   ["a grip over the page's foot", "drags", "controls/ring\\.js", "- 1em)", "- 12em)"],
