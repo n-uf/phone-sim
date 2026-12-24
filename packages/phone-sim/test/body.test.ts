@@ -69,20 +69,89 @@ describe("the body", () => {
     expect(places(180, "iphone-duo")).toEqual(["volume-up top 73-80", "volume-down top 81-88", "side right 28-44"]);
     // Closed, the right half's top edge is the whole width.
     expect(places(0, "iphone-duo")).toEqual(["volume-up top 45-59", "volume-down top 61-75", "side right 28-44"]);
+  });
+});
 
-    // Drawn: which sides are there (top, right, bottom, left), and one gradient, turned with the phone.
-    const drawn = (orientation: (typeof ORIENTATIONS)[number], id: "iphone-18-pro" | "iphone-duo") => {
-      const v = toPhoneStyleVars(resolvePhoneGeometry(id, { orientation, finish: "black" })) as Record<string, string>;
-      return [v["--phone-sim-button-widths"], v["--phone-sim-buttons"]?.split(", ")[0], v["--phone-sim-buttons"]?.split(", ").slice(1).join(", ")];
-    };
-    const [upright, left, right] = ORIENTATIONS.map((orientation) => drawn(orientation, "iphone-18-pro"));
-    expect(upright?.slice(0, 2)).toEqual(["0px 3px 0px 3px", "linear-gradient(to bottom right"]);
-    // Turned to the left, the phone's top left corner is at the bottom left; the other way, at the top right.
-    expect(left?.slice(0, 2)).toEqual(["3px 0px 3px 0px", "linear-gradient(to top right"]);
-    expect(right?.slice(0, 2)).toEqual(["3px 0px 3px 0px", "linear-gradient(to bottom left"]);
-    expect([left?.[2], right?.[2]]).toEqual([upright?.[2], upright?.[2]]);
-    // Volume on the top edge, the side button on the right.
-    expect(ORIENTATIONS.map((orientation) => drawn(orientation, "iphone-duo")[0])).toEqual(["3px 3px 0px 0px", "3px 0px 0px 3px", "0px 3px 3px 0px"]);
+describe("the body's picture", () => {
+  const picture = (id: (typeof DEVICE_PRESET_IDS)[number], options: PhoneGeometryOptions = {}) => {
+    const g = resolvePhoneGeometry(id, { finish: "black", ...options });
+    const v = toPhoneStyleVars(g) as Record<string, string>;
+    const image = v["--phone-sim-body"] ?? "";
+    const svg = decodeURIComponent(image.slice(image.indexOf("<"), -2));
+    return { g, v, image, svg, size: Math.max(g.width, g.height), slice: Number(v["--phone-sim-slice"]) };
+  };
+  /** The buttons, each as [side, from, to] of the picture's own px: the first path that is drawn outside the body. */
+  const buttons = (id: (typeof DEVICE_PRESET_IDS)[number], options: PhoneGeometryOptions) => {
+    const { svg, size } = picture(id, options);
+    const d = /stroke="#000" stroke-width="2.8"/.test(svg) ? (/<path d="([^"]*)" stroke="#000" stroke-width="2.8"/.exec(svg)?.[1] ?? "") : "";
+    return [...d.matchAll(/M(\S+) (\S+)L(\S+) (\S+?)(?=M|$)/g)].map((m) => {
+      const [x, y, x2, y2] = m.slice(1).map(Number) as [number, number, number, number];
+      const side = x === x2 ? (x < 0 ? "left" : "right") : y < 0 ? "top" : "bottom";
+      if (side === "right") expect(x).toBeCloseTo(size + 1.4, 5);
+      return [side, ...(x === x2 ? [y, y2] : [x, x2]).sort((a, b) => a - b)] as [string, number, number];
+    });
+  };
+
+  it("can stand in a style: well formed, without a `;`, its quotes and `#` escaped", () => {
+    for (const id of DEVICE_PRESET_IDS) {
+      for (const orientation of ORIENTATIONS) {
+        const { image, svg, size } = picture(id, { orientation, fold: 0 });
+        expect(image).toMatch(/^url\('data:image\/svg\+xml, <svg [^;'"#]*<\/svg>'\)$/);
+        expect(svg).toContain(`viewBox="-3 -3 ${size + 6} ${size + 6}"`);
+        expect(svg).not.toMatch(/NaN|undefined|Infinity/);
+        expect((svg.match(/<\w/g) ?? []).length).toBe((svg.match(/\/>|<\//g) ?? []).length);
+      }
+    }
+  });
+
+  it("keeps the corners whole in its slices, with the lines beside them", () => {
+    for (const id of DEVICE_PRESET_IDS) {
+      const { g, svg, slice } = picture(id);
+      const marks = Number(/d="M(\S+) 0v/.exec(svg)?.[1]);
+      expect([id, marks]).toEqual([id, g.cornerRadius + 6]);
+      expect(slice - 3, id).toBeGreaterThanOrEqual(marks + 2.5);
+      expect(2 * slice, id).toBeLessThan(Math.min(g.width, g.height));
+    }
+  });
+
+  it("turns the buttons with the phone", () => {
+    const sides = (id: "iphone-18-pro" | "iphone-duo") => ORIENTATIONS.map((orientation) => buttons(id, { orientation }).map(([side]) => side).join(" "));
+    expect(sides("iphone-18-pro")).toEqual(["left left left right", "bottom bottom bottom top", "top top top bottom"]);
+    expect(sides("iphone-duo")).toEqual(["top top right", "left left top", "right right bottom"]);
+
+    // The long side is as long as the picture: 1 px of black at both ends. Turned to the left, the phone's top is at the left.
+    const long = (orientation: (typeof ORIENTATIONS)[number]) => buttons("iphone-18-pro", { orientation }).map(([, from, to]) => [from, to]);
+    const { g, size } = picture("iphone-18-pro");
+    const upright = long("portrait");
+    g.band?.buttons.forEach(({ start, end }, i) => {
+      expect(upright[i]?.[0]).toBeCloseTo(start * size - 1, 1);
+      expect(upright[i]?.[1]).toBeCloseTo(end * size + 1, 1);
+    });
+    expect(long("landscape")).toEqual(upright);
+    long("landscape-secondary").forEach(([from, to], i) => {
+      expect(from).toBeCloseTo(size - (upright[i]?.[1] ?? 0), 1);
+      expect(to).toBeCloseTo(size - (upright[i]?.[0] ?? 0), 1);
+    });
+  });
+
+  it("has nothing outside the body without buttons", () => {
+    const { body, ...preset } = DEVICE_PRESETS["iphone-se"];
+    const own = defineDevicePreset({ ...preset, id: "plain", body: { width: (body?.width ?? 0), height: (body?.height ?? 0), cornerRadius: body?.cornerRadius ?? 0 } });
+    const image = (toPhoneStyleVars(resolvePhoneGeometry(own, { finish: "black" })) as Record<string, string>)["--phone-sim-body"] ?? "";
+    expect(image).toContain("<svg");
+    expect(image).not.toContain("stroke-width=%222.8%22");
+  });
+
+  it("the metal in the light: brighter, in its own hue, and never washed out", () => {
+    const shine = (metal: string) => picture("iphone", { finish: { id: "own", label: "Own", metal, back: "#000000" } }).v["--phone-sim-shine"];
+    expect([shine("#7c3b49"), shine("#222"), shine("#d9d9d8"), shine("#000000"), shine("#ffffff")]).toEqual(["#d3647c", "#3a3a3a", "#fafaf9", "#000000", "#fafafa"]);
+  });
+
+  it("a circle in place of its curve stays within the frame's radius, and concentric to the glass's", () => {
+    const { g, v } = picture("iphone-duo", { fold: 0 });
+    const radii = (v["--phone-sim-curve"] ?? "").split(" ").map(Number.parseFloat);
+    expect(radii).toHaveLength(4);
+    radii.forEach((r, i) => expect(r - g.bezelWidth).toBeCloseTo(0.88 * ((g.corners[i] ?? 0) - g.bezelWidth), 2));
   });
 });
 

@@ -398,7 +398,8 @@ await scene("finish and surface", "/frame.html?bare&preset=iphone-18-pro&page=ow
               const corner = document.elementFromPoint(glass.left + 5, glass.top + 5);
               return {
                 contrast: Math.min(...[...ink, home, cs.color].map((colour) => contrast(colour, paper))),
-                screenRadius: Number.parseFloat(cs.borderTopLeftRadius) - band,
+                // Where the body's own curve is not known, a circle stands in for it, a little less round.
+                screenRadius: (Number.parseFloat(cs.borderTopLeftRadius) - band) / (CSS.supports("corner-shape", "superellipse(1.293)") ? 1 : 0.88),
                 fills: [app.left - glass.left, app.top - glass.top, glass.right - app.right, glass.bottom - app.bottom],
                 pageUnderBar: under?.closest("#page") != null,
                 pageInCorner: corner?.closest("#page") != null,
@@ -408,7 +409,7 @@ await scene("finish and surface", "/frame.html?bare&preset=iphone-18-pro&page=ow
             [finish, surface, orientation, viewportFit],
           );
           check(`${name}: ink at least 4.5 to 1 on the screen`, seen.contrast >= 4.5, true);
-          check(`${name}: the screen's corner is concentric to the body's`, seen.screenRadius, 64);
+          check(`${name}: the screen's corner is concentric to the body's`, Math.round(seen.screenRadius * 100) / 100, 64);
           check(`${name}: the page is clipped to the corner`, seen.pageInCorner, false);
           check(`${name}: the page's title clears the time by the insets alone`, seen.titleBelowTime >= 14, true);
           const margins = viewportFit === "cover" ? [0, 0, 0, 0] : orientation === "portrait" ? [0, 62, 0, 34] : [62, 32, 62, 21];
@@ -511,6 +512,8 @@ await scene("nothing crosses the page", "/frame.html?bare&preset=iphone-18-pro&f
           glass: image === "none" ? alpha(cs.backgroundColor) : alpha(image.match(/rgba?\([^)]*\)/)[0]),
           metal: Number(cs.getPropertyValue("--phone-sim-presence")),
           layered: image !== "none",
+          picture: cs.borderImageSource !== "none",
+          covered: cs.outlineStyle === "solid" && Number.parseFloat(cs.outlineWidth) >= 5 && alpha(cs.outlineColor) > 0.95,
         });
       }
       for (const one of moving) one.finish();
@@ -544,10 +547,12 @@ await scene("nothing crosses the page", "/frame.html?bare&preset=iphone-18-pro&f
   check("finish on: from see-through to opaque", [on[0].glass, on.at(-1).glass], [0, 1]);
   check("finish on: in steps", steps(on) < 0.2, true);
   check("finish on: no metal before the glass is opaque", on.every((s) => s.metal === 0 || s.glass === 1), true);
+  check("finish on: the band gets its picture while the metal is still black", on.some((s) => !s.picture) && Math.abs(on.find((s) => s.picture).metal - 1 / 3) < 0.05, true);
   check("finish on: the cutout stays", Math.min(...on.map((s) => s.shown)), 1);
   const off = await samples({ finish: undefined });
   check("finish off: from opaque to see-through", [off[0].glass, off.at(-1).glass], [1, 0]);
   check("finish off: in steps", steps(off) < 0.2, true);
+  check("finish off: the picture goes once the metal is black", off[0].picture && !off.at(-1).picture && off.findLast((s) => s.picture).covered, true);
   check("finish off: the metal is gone before the glass clears", off.every((s) => !s.layered || s.glass === 1), true);
 });
 

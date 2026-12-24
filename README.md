@@ -208,7 +208,8 @@ Turning, folding or changing the phone never remounts, moves or blurs the page. 
 With a finish the glass is opaque: white or black by `surface`, with ink that reads on it for the time, the icons, the home
 bar and the page's text. Without one it is see-through, and the ink is the page's `currentColor`, unless the page covers
 the glass. `--phone-sim-bg` and `--phone-sim-ink` always win. The frame's box is then the body's, 16 px more on each side
-on most phones; the side buttons lie 3 px outside it.
+on most phones; the side buttons lie 3 px outside it. The light on the metal is a small picture in the frame's own style:
+a page whose Content-Security-Policy has an `img-src` without `data:` gets a plain black band.
 
 `viewportFit="cover"` runs the page under the status bar, the cutout and the home bar, as `viewport-fit=cover` does on a
 phone, so an app with a background of its own shows no band above it. The frame then gives the page what the hardware

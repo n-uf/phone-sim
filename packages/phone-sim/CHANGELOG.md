@@ -10,6 +10,12 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
 drawn as large as before; its body, corners and buttons are measured in the new points. In a foldable of your own with an
 odd width, a folded page now has whole pixels too: the odd one is the hinge's.
 
+**With a `finish`, the light frame looks like the body of `./3d` seen from the front:** the same curve in the corners, the metal
+in its own colour with fine lines of light and shade, antenna lines, a rim that catches a little light, and buttons with a
+gap around them. No size changes. The metal is one picture in the frame's style, so a Content-Security-Policy with an
+`img-src` needs `data:` in it; without it the band is plain black. The custom properties `--phone-sim-rim`,
+`--phone-sim-buttons` and `--phone-sim-button-widths` are gone. The frame may weigh 16 KB for it.
+
 New:
 
 - Entry `./controls`, with `controls.css`: postures as small models, a grip on the ring, arcs for tilt and fold, and a switch

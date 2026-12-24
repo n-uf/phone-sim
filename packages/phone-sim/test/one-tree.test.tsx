@@ -169,6 +169,22 @@ describe("the root says what is drawn", () => {
     expect(mark()).toBeNull();
   });
 
+  it("marks the change that takes a finish away, and only that one", () => {
+    const el = mountElement();
+    const mark = () => el.hasAttribute("data-phone-sim-undressed");
+    el.finish = "black";
+    el.finish = "silver";
+    expect(mark()).toBe(false);
+    el.finish = undefined;
+    expect(mark()).toBe(true);
+    // Not another phone: what moves, moves on.
+    el.time = "10:10";
+    expect(mark()).toBe(true);
+    // The next one doesn't wait for metal that is no longer there.
+    el.orientation = "landscape";
+    expect(mark()).toBe(false);
+  });
+
   it("a listener that changes the frame has the last word", () => {
     const el = mountElement();
     el.addEventListener("phone-sim-change", () => {

@@ -1,5 +1,6 @@
 // The frame's geometry as CSS custom properties. A new name goes into style-var-names.ts too.
-import { safeOf, type PhoneBand, type PhoneGeometry } from "./geometry.js";
+import { bodyImage, shineOf } from "./body-image.js";
+import { safeOf, type PhoneGeometry } from "./geometry.js";
 
 /** A CSS custom property name of this package. */
 export type PhoneStyleVar = `--phone-sim-${string}`;
@@ -19,30 +20,11 @@ const anchored = (start: number, size: number, span: number): string => {
   return `calc(${at * 100}% + ${px(start - at * span)})`;
 };
 
-/** How an orientation draws the phone's own axes: where its bottom right corner is, and how many edges on its top is. */
-const TURNS = {
-  portrait: ["bottom right", 0],
-  landscape: ["top right", 1],
-  "landscape-secondary": ["bottom left", 3],
-} as const;
-
 /**
- * The side buttons as one gradient for `border-image`, whose four sides are drawn 3 px outside the frame. The gradient
- * runs from the phone's top left corner to its bottom right one, so its first half covers the left and the top and its
- * second half the right and the bottom, each in proportion to its length whatever size the frame is clamped to; turning
- * the phone turns only the corner it runs to.
+ * A circle in place of the body's own curve, for browsers without `corner-shape`: as near to it as one gets without
+ * sticking out of it, by a fifth of a pixel at most.
  */
-function buttonsImage(buttons: PhoneBand["buttons"], corner: string): string {
-  if (buttons.length === 0) return "none";
-  const stops = buttons
-    .map(({ edge, start, end }) => {
-      const half = edge === "right" || edge === "bottom" ? 50 : 0;
-      return [round(half + start * 50), round(half + end * 50)] as const;
-    })
-    .sort((a, b) => a[0] - b[0]);
-  // A stop without room before it starts where the last one ended.
-  return `linear-gradient(to ${corner}, ${stops.map(([start, end]) => `#0000 0 ${start}%, var(--phone-sim-metal) 0 ${end}%, `).join("")}#0000 0)`;
-}
+const CIRCLE = 0.88;
 
 /**
  * The frame's CSS custom properties (`--phone-sim-*`). Lengths are finite px values; the cutout's `-left` and `-top` are
@@ -103,14 +85,16 @@ export function toPhoneStyleVars(geometry: PhoneGeometry): Record<PhoneStyleVar,
     set("home-", { width, height, offset });
   }
   if (band !== null) {
-    const [corner, turn] = TURNS[geometry.orientation];
+    const [body, slice] = bodyImage(geometry, band);
+    const edge = geometry.bezelWidth;
     set("", {
       metal: band.finish.metal,
       back: band.finish.back,
+      shine: shineOf(band.finish.metal),
       "metal-width": band.metal,
-      rim: band.rim,
-      buttons: buttonsImage(band.buttons, corner),
-      "button-widths": EDGES.map((_, i) => (band.buttons.some((b) => b.edge === EDGES[(i + turn) % 4]) ? "3px" : "0px")).join(" "),
+      curve: corners.map((corner) => px(CIRCLE * (corner - edge) + edge)).join(" "),
+      body,
+      slice: String(slice),
     });
   }
   return vars;
