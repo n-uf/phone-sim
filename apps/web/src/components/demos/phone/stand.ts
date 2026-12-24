@@ -4,6 +4,20 @@ import type { WeightedPhone } from "../../../stage/parts";
 const [MOST, REST] = [80, 45];
 
 /**
+ * Says whether a phone turns. Its own `moving` is true as well while only the light of its ring comes or its paint changes, so
+ * this goes by the angles of its last two pictures. `sent`: it was just sent on its way, and turns before it draws the first.
+ */
+export function turning(phone: Pick<WeightedPhone, "state" | "subscribe">, sent: boolean): () => boolean {
+  let last = phone.state;
+  let turns = sent;
+  phone.subscribe((now) => {
+    turns = now.moving && Math.abs(now.yaw - last.yaw) + Math.abs(now.pitch - last.pitch) > 0.001;
+    last = now;
+  });
+  return () => turns;
+}
+
+/**
  * Puts a phone that was just made where another one stands, at once, and lets go of it: every body begins at the front and
  * would swing there from it. By hand a pitch gets heavier the further it tips, `x += by * (1 - |x + by| / MOST)`, so this
  * asks for as much more as that takes away; a large one needs some steps.
