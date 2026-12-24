@@ -55,8 +55,9 @@ test("the controls have places of their own: none moves for another phone, and n
 });
 
 test("the stylesheets and the scripts agree on where the stage begins, and where the arcs do", () => {
-  for (const sheet of ["../src/components/stage/stage.css", "../src/styles/home.css", "../src/styles/site.css"]) assert.ok(read(sheet).includes(`@media ${WIDE} {`), sheet);
-  assert.ok(read("../src/components/stage/stage.css").includes(`@container (max-width: ${ARCS - 0.1}px)`));
+  const [first, late] = ["../src/components/stage/stage.css", "../src/stage/stage-late.css"];
+  for (const sheet of [first, late, "../src/styles/home.css", "../src/styles/site.css"]) assert.ok(read(sheet).includes(`@media ${WIDE} {`), sheet);
+  for (const sheet of [first, late]) assert.ok(read(sheet).includes(`@container (max-width: ${ARCS - 0.1}px)`), sheet);
 });
 
 test("the way between the views starts and ends at them", () => {
@@ -101,4 +102,11 @@ test("the site is built from the repository's root, so the library is built firs
   assert.deepEqual([config.framework, config.outputDirectory, config.trailingSlash], ["astro", "dist", true]);
   const forever = config.headers.filter(({ headers }) => headers.some(({ value }) => value.includes("immutable"))).map(({ source }) => source);
   assert.deepEqual(forever, ["/_astro/(.*)"]);
+  const everywhere = Object.fromEntries(config.headers.find(({ source }) => source === "/(.*)").headers.map(({ key, value }) => [key, value]));
+  assert.deepEqual(everywhere, {
+    "Content-Security-Policy": "frame-ancestors 'self'",
+    "X-Frame-Options": "SAMEORIGIN",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+  });
 });
