@@ -534,44 +534,45 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
   );
 
   // A page that is busy for most of the time hears the mouse seldom: a normal flick has to turn a page there too. It goes
-  // less than half a page, so that without its speed it would fall back.
-  await scene("pager", "&at=busy", async (d) => {
-    await d.page.evaluate(() => {
-      window.moves = [];
-      // The hand brings its own times, 130 px in 208 ms, which a real one's events carry. The test's input gets them when the
-      // busy browser takes it in: too late, and the hand looks slow, or in a bunch, and it looks several times as fast.
-      let first = null;
-      for (const type of ["pointerdown", "pointermove", "pointerup"]) {
-        window.addEventListener(
-          type,
-          (e) => {
-            if (!e.isTrusted) return;
-            const given = e.timeStamp;
-            if (type === "pointerdown") first = { x: e.clientX, t: given };
-            if (first === null) return;
-            const own = first.t + ((first.x - e.clientX) * 208) / 130;
-            Object.defineProperty(e, "timeStamp", { value: own });
-            window.moves.push(`${type.slice(7)} ${Math.round(first.x - e.clientX)}px: ${Math.round(own - first.t)} ms, given ${Math.round(given - first.t)}`);
-          },
-          true,
-        );
-      }
-      const work = () => {
-        const until = performance.now() + 65;
-        while (performance.now() < until);
-        if (window.idle !== true) setTimeout(work, 0);
-      };
-      work();
+  // less than half a page, so that without its speed it falls back. What a busy page hears is made here, not waited for: a
+  // move every 80 ms, and the last 48 ms of the way with a move right before the release, or with the release alone. A really
+  // busy browser gives other moments each time, and the test's input the times at which it takes it in, not the hand's.
+  for (const last of ["a move", "the release"]) {
+    await scene("pager", `&at=busy-${last.at(-1)}`, async (d) => {
+      await d.page.evaluate((told) => {
+        window.moves = [];
+        let first = null;
+        let heard = 0;
+        for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+          window.addEventListener(
+            type,
+            (e) => {
+              if (!e.isTrusted) return;
+              if (type === "pointerdown") first = { x: e.clientX, t: e.timeStamp };
+              if (first === null) return;
+              // The hand's own time: 130 px in 208 ms.
+              const way = first.x - e.clientX;
+              const own = way * 1.6;
+              if (type === "pointermove" && own - heard < 79 && !(told === "a move" && way > 129)) return e.stopImmediatePropagation();
+              heard = own;
+              Object.defineProperty(e, "timeStamp", { value: first.t + own });
+              window.moves.push(`${type.slice(7)} at ${Math.round(own)} ms`);
+              // What comes after the release is the mouse at rest: WebKit tells of it once more.
+              if (type === "pointerup") first = null;
+            },
+            true,
+          );
+        }
+      }, last);
+      await d.drag(await d.at("#pager", 0.8), [-130, 0], { steps: 13, ms: 16, hold: 0, flick: true });
+      await wait(1500);
+      const left = await d.page.evaluate(() => Math.round(document.querySelector("#pager").scrollLeft));
+      const moves = await d.page.evaluate(() => window.moves.join(", "));
+      const right = `down at 0 ms, move at 80 ms, move at 160 ms, ${last === "a move" ? "move at 208 ms, " : ""}up at 208 ms`;
+      check(`the busy page hears what it should, its last way from ${last}`, moves === right, moves);
+      check(`on a busy page a normal flick turns the page, its last way from ${last}`, left === 360, { left, moves });
     });
-    const from = await d.at("#pager", 0.8);
-    await d.drag(from, [-130, 0], { steps: 13, ms: 16, hold: 0, flick: true });
-    await d.page.evaluate(() => (window.idle = true));
-    await wait(1500);
-    const left = await d.page.evaluate(() => Math.round(document.querySelector("#pager").scrollLeft));
-    const moves = await d.page.evaluate(() => window.moves);
-    console.log(`     ${engine}: a busy page heard of ${moves.length - 2} moves: ${moves.join("; ")}`);
-    check("on a busy page a normal flick turns the page", left === 360, { left, moves });
-  });
+  }
   // A hard flick, as the finger's own curve has it: real touch differs here from system to system.
   for (const [name, pages] of [["pager", 2], ["pager-always", 1]]) {
     await scene(name, "&at=hard", async (d) => {
