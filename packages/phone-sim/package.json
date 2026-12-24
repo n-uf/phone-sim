@@ -58,6 +58,10 @@
       "types": "./dist/3d.d.ts",
       "default": "./dist/3d.js"
     },
+    "./controls": {
+      "types": "./dist/controls.d.ts",
+      "default": "./dist/controls.js"
+    },
     "./element": {
       "types": "./dist/element.d.ts",
       "default": "./dist/element.js"
@@ -89,6 +93,7 @@
     },
     "./styles.css": "./dist/styles.css",
     "./3d.css": "./dist/3d.css",
+    "./controls.css": "./dist/controls.css",
     "./package.json": "./package.json"
   },
   "publishConfig": {
