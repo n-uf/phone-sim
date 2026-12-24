@@ -110,6 +110,10 @@ checks:
     - install
     - web-build
     - { name: site-chromium-faults, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=faults node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-slow:
+    - install
+    - web-build
+    - { name: site-chromium-slow, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=slow node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
   site-chromium-feel:
     - install
     - web-build
@@ -144,6 +148,11 @@ checks:
     - web-build
     - get-firefox
     - { name: site-firefox-faults, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=faults xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-slow:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-slow, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=slow xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
   site-firefox-feel:
     - install
     - web-build

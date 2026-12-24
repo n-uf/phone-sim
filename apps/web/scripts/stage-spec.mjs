@@ -7,8 +7,9 @@
 //
 //   PW       a Playwright package (default: the playground's playwright-core, which finds its own Chromium)
 //   ENGINES  chromium, firefox, webkit; a list (default: chromium)
-//   PARTS    which parts to run, a list (default: all): home, phones, torch, feel, routes, faults, plain, room,
+//   PARTS    which parts to run, a list (default: all): home, phones, torch, feel, routes, faults, slow, plain, room,
 //            sizes, load
+//   PACE     how much longer to wait everywhere (default: 1), for a machine that draws slowly
 //   SHOTS    a folder for pictures (default: none are taken)
 //   DIST     another built site, with its vercel.json beside it (default: apps/web/dist)
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
@@ -22,7 +23,8 @@ const app = fileURLToPath(new URL("..", import.meta.url));
 const dist = resolve(process.env.DIST ?? join(app, "dist"));
 const pw = process.env.PW ? createRequire(import.meta.url)(process.env.PW) : createRequire(resolve(app, "../../playground/package.json"))("playwright-core");
 const list = (name, all) => (process.env[name] ?? all).split(",").filter(Boolean);
-const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,plain,room,sizes,load");
+const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,slow,plain,room,sizes,load");
+const PACE = Number(process.env.PACE ?? 1);
 const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
@@ -34,7 +36,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 const serve = (bare) => createServer((request, response) => {
   const path = decodeURIComponent(new URL(request.url, "http://x").pathname);
   const file = join(dist, path.endsWith("/") ? `${path}index.html` : path);
-  if (!file.startsWith(dist) || !existsSync(file)) return response.writeHead(404, { "content-type": "text/plain" }).end("not here");
+  if (!file.startsWith(dist) || !existsSync(file)) return response.writeHead(404, { "content-type": TYPES[".html"], ...(bare ? {} : headersFor(path)) }).end(readFileSync(join(dist, "404.html")));
   if (statSync(file).isDirectory()) return response.writeHead(308, { location: `${path}/` }).end();
   const body = readFileSync(file);
   const text = /\.(html|js|css|svg|xml|txt)$/.test(file);
@@ -54,6 +56,9 @@ const servers = [serve(false), serve(true), stranger];
 const [SITE, BARE, STRANGER] = [await listen(servers[0]), await listen(servers[1]), await listen(servers[2])];
 const ROUTES = [...readFileSync(join(dist, "sitemap-0.xml"), "utf8").matchAll(/<loc>https:\/\/[^/]+([^<]*)<\/loc>/g)].map((m) => m[1]);
 
+/** Chromium's way to WebGL2: the graphics card on a Mac, its own software drawing on a machine without one. */
+const GPU = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+
 let bad = 0;
 let done = 0;
 for (const engine of list("ENGINES", "chromium")) {
@@ -62,7 +67,7 @@ for (const engine of list("ENGINES", "chromium")) {
     if (!good) bad += 1;
     console.log(`${good ? "ok  " : "FAIL"} ${engine}: ${name}${good ? "" : `  ${JSON.stringify(detail)}`}`);
   };
-  const browser = await pw[engine].launch(engine === "chromium" ? { args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] } : {});
+  const browser = await pw[engine].launch(engine === "chromium" ? { args: GPU } : {});
 
   /** Counts what is asked of the browser for its next picture, in every document, so that rest can be told from motion. */
   const counting = () => {
@@ -95,9 +100,16 @@ for (const engine of list("ENGINES", "chromium")) {
   async function visit({ width = 1440, height = 900, ...options } = {}, before = () => {}) {
     const context = await browser.newContext({ viewport: { width, height }, colorScheme: "dark", ...options });
     const page = await context.newPage();
+    // Looked at by the clock: a page the browser calls hidden, as Firefox does on a virtual screen, may ask for no picture.
+    const { waitForTimeout, waitForFunction, waitForSelector } = page;
+    page.waitForTimeout = (ms) => waitForTimeout.call(page, ms * PACE);
+    page.waitForFunction = (run, arg, { timeout = 30000, ...more } = {}) => waitForFunction.call(page, run, arg, { polling: 100, ...more, timeout: timeout * PACE });
+    page.waitForSelector = (selector, { timeout = 30000, ...more } = {}) => waitForSelector.call(page, selector, { ...more, timeout: timeout * PACE });
     const errors = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+    /** Firefox's own word about its fade from page to page, where it calls the window hidden: the page is there all the same. */
+    const heard = (text) => /Skipped ViewTransition due to document being hidden/.test(text) || errors.push(text);
+    page.on("pageerror", (error) => heard(error.message));
+    page.on("console", (message) => message.type() === "error" && heard(message.text()));
     if (options.javaScriptEnabled !== false) await page.addInitScript(counting);
     await before(page);
     const pause = (ms) => page.waitForTimeout(ms);
@@ -137,7 +149,10 @@ for (const engine of list("ENGINES", "chromium")) {
     /** The page in the phone is there, and the phone has its body. */
     const ready = async () => {
       await page.waitForSelector("#phone iframe[data-here]", { state: "attached", timeout: 20000 });
-      await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "3d", undefined, { timeout: 20000 });
+      await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "3d", undefined, { timeout: 20000 }).catch(async () => {
+        // Which of them it is: no WebGL2 here, a page the browser calls hidden, or a fault of ours.
+        throw new Error(`no 3D body: ${JSON.stringify([await page.evaluate(() => ({ hidden: document.hidden, weight: document.querySelector("#phone").dataset.phoneSimWeight ?? null, dimmed: document.querySelector('#depth [aria-disabled="true"]')?.textContent ?? null, webgl2: document.createElement("canvas").getContext("webgl2") !== null, asked: window.asked })), errors])}`);
+      });
       await pause(1600);
       await quiet();
     };
@@ -727,7 +742,8 @@ for (const engine of list("ENGINES", "chromium")) {
   }
 
   /* ---------- what goes wrong: pages that don't come, ways that cross, another site around this one ---------- */
-  if (PARTS.includes("faults")) {
+  const [faults, slow] = ["faults", "slow"].map((part) => PARTS.includes(part));
+  if (faults || slow) {
     /** The page in the phone is the one to play with, and shown. */
     const plays = (page) => page.evaluate(() => { const f = document.querySelector("#phone iframe"); const d = f?.contentDocument; return [document.documentElement.dataset.view, location.pathname, f?.dataset.here !== undefined, d?.location.pathname, d?.documentElement.dataset.play !== undefined].join(); });
     const RIGHT = "desktop,/,true,/,true";
@@ -744,7 +760,7 @@ for (const engine of list("ENGINES", "chromium")) {
 
     // A page that is refused, and one that never answers.
     // Only Chromium tells of a refused one at once, by a page of its own; in the others it is the clock that runs out.
-    for (const [name, answer] of [["is refused", (route) => route.abort()], ["never answers", () => {}]]) {
+    for (const [name, answer] of faults ? [["is refused", (route) => route.abort()], ["never answers", () => {}]] : []) {
       const { context, page, pause, go, at, seen } = await visit();
       const mine = inPhone(page);
       await page.route("**/*", (route) => (mine(route) ? answer(route) : route.continue()));
@@ -773,7 +789,7 @@ for (const engine of list("ENGINES", "chromium")) {
     }
 
     // Another site around this one.
-    {
+    if (faults) {
       const { context, page, pause } = await visit();
       const got = (await page.goto(SITE)).headers();
       say("the headers keep other sites from framing this one", got["content-security-policy"] === "frame-ancestors 'self'" && got["x-frame-options"] === "SAMEORIGIN" && got["x-content-type-options"] === "nosniff" && got["referrer-policy"] === "strict-origin-when-cross-origin", got);
@@ -787,12 +803,66 @@ for (const engine of list("ENGINES", "chromium")) {
       await context.close();
     }
 
+    // The file with the 3D part is lost once, and lost for good until it is wished for again.
+    if (slow) {
+      const { context, page, pause, draw, shot, ready, seen } = await visit();
+      const part = /\/phone-3d\.[^/]*\.js/;
+      let gone = true;
+      let asked = 0;
+      await page.route(part, (route) => {
+        asked += 1;
+        if (gone) setTimeout(() => (gone = false), 300);
+        return gone ? route.abort() : route.continue();
+      });
+      await page.goto(SITE);
+      const again = await ready().then(() => "3d", () => "none");
+      say("a 3D part that was lost on its way is asked for again", again === "3d" && asked >= 2, [again, asked]);
+      await page.unroute(part);
+      await page.route(part, (route) => route.abort());
+      await page.reload();
+      const word = await page.waitForFunction(() => document.querySelector(".notice[data-on]")?.textContent ?? false, undefined, { timeout: 20000, polling: 100 }).then((h) => h.jsonValue(), () => null);
+      await pause(500);
+      await shot("f-no-3d");
+      const flat = await page.evaluate(() => [document.querySelector('#depth [aria-checked="true"]').textContent, document.querySelector("#phone iframe")?.dataset.here !== undefined, document.querySelectorAll("#place canvas").length].join());
+      say("and if it doesn't come then either, the 2D phone stands there, and a word says why", /3D/.test(word ?? "") && flat === "2D,true,0", [word, flat]);
+      await page.unroute(part);
+      await draw("3d");
+      const later = await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "3d", undefined, { timeout: 20000, polling: 100 }).then(() => true, () => false);
+      await pause(1700);
+      say("a press on 3D tries once more", later && (await seen()).held !== null, [later, await seen()]);
+      await context.close();
+    }
+
+    // An address that isn't there.
+    if (slow) {
+      const { context, page, pause, go, ready, shot, seen } = await visit();
+      const answer = await page.goto(`${SITE}/no/such/page/`);
+      const told = await page.evaluate(() => [document.querySelector("h1")?.textContent, document.querySelector('meta[name="robots"]')?.content, document.querySelectorAll("#content a").length].join());
+      say("a wrong address gets a page of this site that says so", answer.status() === 404 && told === "There's no page here,noindex,3", [answer.status(), told]);
+      await page.waitForSelector("#switches[data-ready]");
+      await pause(500);
+      await shot("404");
+      await go("mobile");
+      await ready();
+      await shot("404-mobile");
+      const inside = await seen();
+      say("also in the phone", inside.path === "/no/such/page/" && inside.over <= 0 && inside.view === "mobile", inside);
+      await context.close();
+      const small = await visit({ width: 390, height: 844 });
+      await small.page.goto(`${SITE}/no/such/page/`);
+      await small.pause(400);
+      await small.shot("404-phone");
+      const over = await small.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      say("and on a phone", over <= 0, over);
+      await small.context.close();
+    }
+
     // A computer that draws two pictures a second: everything takes longer, and ends as it should.
-    {
+    if (slow) {
       const { context, page, pause, go, hold, draw, ready, seen, errors } = await visit({}, (p) =>
         p.addInitScript(() => {
           const ask = window.requestAnimationFrame.bind(window);
-          window.requestAnimationFrame = (run) => (window.slow ? setTimeout(() => ask(run), 400) : ask(run));
+          window.requestAnimationFrame = (run) => (window.slow ? setTimeout(() => ask(run), window.slow) : ask(run));
           const fade = Document.prototype.startViewTransition;
           // How the phone stood when the browser took its last picture of the body.
           if (fade) Document.prototype.startViewTransition = function (change) {
@@ -804,13 +874,14 @@ for (const engine of list("ENGINES", "chromium")) {
       await page.goto(SITE);
       await ready();
       await go("mobile");
-      await page.evaluate(() => { window.slow = true; });
+      await page.evaluate(() => { window.slow = 400; });
       await hold("On its side");
       await pause(9000);
       const side = await seen();
       say("on a slow computer too, the page on its side gets the insets of that side", side.width === 874 && side.left > 40 && side.top < 40, side);
       await hold("Upright");
       await pause(9000);
+      await page.evaluate(() => { window.slow = 150; }); // five a second: the turn has six seconds
       await draw("light");
       await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "light", undefined, { timeout: 20000 });
       await pause(1500);
@@ -821,7 +892,7 @@ for (const engine of list("ENGINES", "chromium")) {
     }
 
     // 2D and 3D, faster than either comes: what was asked for last is there.
-    {
+    if (slow) {
       const { context, page, pause, ready, draw, quiet } = await visit();
       await page.goto(SITE);
       await ready();
@@ -842,7 +913,7 @@ for (const engine of list("ENGINES", "chromium")) {
     }
 
     // On the Desktop the phone holds the page to play with, whatever way one came.
-    {
+    if (faults) {
       const { context, page, pause, inner, go, ready, seen, errors } = await visit();
       const path = (to) => page.waitForFunction((p) => document.querySelector("#phone iframe")?.contentWindow.location.pathname === p, to, { timeout: 10000 }).then(() => pause(700), () => {});
       await page.goto(SITE);
@@ -918,7 +989,7 @@ for (const engine of list("ENGINES", "chromium")) {
     }
 
     // Opened for the Mobile view, before the page to play with was there.
-    {
+    if (faults) {
       const { context, page, pause, go, at } = await visit();
       const mine = inPhone(page);
       await page.route("**/*", async (route) => { if (mine(route)) await new Promise((ready) => setTimeout(ready, 1500)); await route.continue().catch(() => {}); });
@@ -934,7 +1005,7 @@ for (const engine of list("ENGINES", "chromium")) {
     }
 
     // Without motion, and by keys.
-    {
+    if (faults) {
       const { context, page, pause, go, ready, seen } = await visit({ reducedMotion: "reduce" });
       await page.goto(SITE);
       await ready();
@@ -966,7 +1037,7 @@ for (const engine of list("ENGINES", "chromium")) {
     }
 
     // A real phone without a script.
-    {
+    if (faults) {
       const { context, page } = await visit({ width: 390, height: 844, javaScriptEnabled: false });
       await page.goto(SITE);
       const dead = await page.locator('#site button:visible, #site [role="switch"]:visible').count();
