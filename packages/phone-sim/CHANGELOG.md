@@ -16,6 +16,7 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
 
 ### Fixed
 
+- `./3d`: a throw of the phone keeps its speed on a slow computer, where few moves arrive in it.
 - `./3d`: `ring()` of a state one still holds no longer throws when the ring has gone.
 - `./3d`: no thin dark lines along the page and the sheets of a phone that is taken apart, and a clean edge around the flash
   and the sensor at every size and angle.
