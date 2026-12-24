@@ -4,8 +4,8 @@ description: "Show readers your component or page on a phone, inside your docs. 
 h1: "Show a live phone preview in your docs"
 mainKeyword: "phone preview in docs"
 kind: use-case
-published: 2026-12-23
-updated: 2026-12-23
+published: 2026-12-24
+updated: 2026-12-24
 author: n-uf
 takeaways:
   - "Put your own component in the frame directly when it adapts to its container."

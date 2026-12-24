@@ -11,7 +11,7 @@ export const GET: APIRoute = async () => {
     site: SITE,
     name: NAME,
     summary: `${DESCRIPTION} The package is ${PACKAGE}, MIT licensed, made by n-uf (https://n-uf.com). Source: ${REPO}`,
-    pages: [{ path: "/", title: PACKAGE, description: DESCRIPTION }, ...DOCS.map(({ path, h1, description }) => ({ path, title: h1, description }))],
+    pages: [{ path: "/", title: NAME, description: DESCRIPTION }, ...DOCS.map(({ path, h1, description }) => ({ path, title: h1, description }))],
     sections: sections.map((section) => ({
       heading: section.title,
       index: { path: section.path, title: section.title, description: section.description },

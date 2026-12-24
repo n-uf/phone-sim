@@ -4,8 +4,8 @@ description: "Build a React device mockup around a live component, not a screens
 h1: "Build a React device mockup with live content"
 mainKeyword: "react device mockup"
 kind: use-case
-published: 2026-12-23
-updated: 2026-12-23
+published: 2026-12-24
+updated: 2026-12-24
 author: n-uf
 takeaways:
   - "The mockup holds your real component, so it stays up to date and people can use it."
