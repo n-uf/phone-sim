@@ -17,7 +17,7 @@ const picker = posturePicker(host, { items: [...items, { id: "book", label: "Boo
 picker.set({ value: postureAt("iphone-duo", 90, { orientation: frame.dataset.orientation, weight: "light" }) });
 for (const { pose, exploded } of posturesFor({ id: "mine", label: "", width: 300, height: 600, cornerRadius: 0, bezelWidth: 1, insetPadding: 0, statusBarHeight: 20, trackWidth: 90, cutout: { kind: "none" }, homeIndicator: null }, "light")) real.set({ pose, exploded });
 const tilt: Control<TiltArcOptions> = tiltArc(host, null, { label: "Tilt" });
-tilt.set({ phone: standIn, disabled: true });
+tilt.set({ phone: standIn, disabled: true, haptic: false, onSnap: (value: number) => console.log(value) });
 foldArc(host, frame, undefined, { label: "Fold", onFold: (fold: number, done: boolean) => console.log(fold, done) }).set({ phone });
 ringGrip(frame, phone, { label: "Turn", words: { front: "Front", side: "Side", back: "Back" } }).destroy();
 modelSwitch(host, { label: "View", items: [{ id: "light", label: "2D" }, { id: "site", label: "Site", element: host }], value: "light", onPick: (id) => console.log(id) });

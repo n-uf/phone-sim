@@ -6,8 +6,9 @@
 // Without --url it starts the playground's Vite dev server on a free port and stops it at the end. PW names another
 // Playwright package folder. What it checks: each host has its size before any script; no hit box moves or changes size
 // when anything is hovered, pressed, dragged or switched; one tab stop for each piece, and every piece by keys; drags
-// that keep what they hold under the pointer; words that lie on the ring's band; the light frame without the 3D body; what waits keeps the focus; font
-// sizes; right to left; touch scrolls the page past the ring; nothing runs at rest and nothing listens on the window;
+// that keep what they hold under the pointer; marks that hold for a moment and tick, with a stand-in for
+// `navigator.vibrate`; words that lie on the ring's band; the light frame without the 3D body; what waits keeps the
+// focus; font sizes; right to left; touch scrolls the page past the ring; nothing runs at rest and nothing listens on the window;
 // forced colours and reduced motion; destroy, twice.
 //
 // `--faults` breaks the library in one place at a time, as the browser loads it, and expects the check that is there for
@@ -254,7 +255,7 @@ const sections = {
       let worst = 0;
       await page.mouse.move(x, y);
       await page.mouse.down();
-      for (const to of [-20, -50, -80, -30, 40, 70]) {
+      for (const to of [-20, -50, -62, -30, 40, 70]) { // none of them where a mark holds it
         await page.mouse.move(x, y + to, { steps: 4 });
         await page.waitForTimeout(50);
         worst = Math.max(worst, Math.abs((await bead(id))[1] - y - to));
@@ -325,7 +326,7 @@ const sections = {
     await duo.mouse.move(fx, fy);
     await duo.mouse.down();
     let worst = 0;
-    for (const to of [30, 90, 60]) {
+    for (const to of [30, 75, 60]) {
       await duo.mouse.move(fx, fy + to, { steps: 4 });
       await duo.waitForTimeout(50);
       worst = Math.max(worst, Math.abs((await at())[1] - fy - to));
@@ -337,6 +338,175 @@ const sections = {
     ok("fold: the bead stays under the pointer and the phone follows", worst < 1.5 && fold > 90 && fold < 170 && (await says(duo, "postures", 3)).checked === "true", [worst, fold]);
     ok("fold: the bead rests where the phone does", Number((await says(duo, "fold")).valuenow) === fold);
     await done(duo);
+  },
+
+  async feel() {
+    const listen = async (page) => {
+      await page.evaluate(() => {
+        window.ticks = [];
+        window.snaps = [];
+        Object.defineProperty(Navigator.prototype, "vibrate", { configurable: true, value: (ms) => (window.ticks.push(ms), true) });
+        for (const name of ["tilt", "fold", "ring"]) window.controls.pieces[name].set({ onSnap: (value) => window.snaps.push(value) });
+      });
+    };
+    const told = (page) => page.evaluate(() => ({ ticks: window.ticks.splice(0), snaps: window.snaps.splice(0) }));
+    const bead = (page, id) => page.evaluate((one) => window.look.middle(document.querySelector(`#${one} [data-phone-sim-part=bead]`)), id);
+    const set = async (page, pose) => {
+      await page.evaluate((to) => window.controls.phone.set({ pose: to }), pose);
+      await settle(page);
+    };
+    /** Moves the hand px by px and writes down a value at each. */
+    const slide = async (page, [x, y], [dx, dy], px, axis) => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      const values = [];
+      for (let i = 1; i <= px; i += 1) {
+        await page.mouse.move(x + dx * i, y + dy * i);
+        await page.waitForTimeout(8);
+        values.push((await state(page))[axis]);
+      }
+      return values;
+    };
+    const leap = (values) => Math.max(...values.slice(4).map((v, i, all) => (i === 0 ? 0 : Math.abs(v - all[i - 1]))));
+
+    const page = await open();
+    await listen(page);
+    const before = await boxes(page);
+    await set(page, { yaw: -26, pitch: 24 });
+    await set(page, { yaw: 30, pitch: -10 });
+    let heard = await told(page);
+    ok("feel: what the page moves ticks nothing", heard.ticks.length === 0 && heard.snaps.length === 0, heard);
+    await set(page, { yaw: -26, pitch: 24 });
+    let values = await slide(page, await bead(page, "tilt"), [0, 1], 92, "pitch");
+    await page.waitForTimeout(100);
+    heard = await told(page);
+    const lit = await page.evaluate(() => document.getAnimations().length);
+    await page.mouse.up();
+    const zero = values.filter((v) => Math.abs(v) < 0.06).length;
+    ok("feel: the tilt holds level for about 12 px, ticks once, and never jumps", zero >= 9 && zero <= 16 && heard.snaps.join() === "0" && heard.ticks.join() === "14" && leap(values) < 2.2, { zero, heard, leap: leap(values) });
+    ok("feel: the light goes, and no box has moved", lit > 0 && moved(before, await boxes(page)).length === 0, [lit, moved(before, await boxes(page))]);
+    await settle(page);
+
+    // Near a mark, and at an end, a drag begins without a jump; an end holds on its inner side.
+    await set(page, { yaw: -26, pitch: 3 });
+    await told(page);
+    values = await slide(page, await bead(page, "tilt"), [0, -1], 40, "pitch");
+    await page.mouse.up();
+    heard = await told(page);
+    ok("feel: a drag that begins near a mark doesn't jump and doesn't tick", Math.abs(values[0] - 3) < 0.1 && Math.abs(values[6] - 3) < 4 && leap(values) < 2.2 && heard.snaps.length === 0, { values: values.slice(0, 10), heard });
+    await set(page, { yaw: -26, pitch: 45 });
+    values = await slide(page, await bead(page, "tilt"), [0, 1], 30, "pitch");
+    await page.mouse.up();
+    heard = await told(page);
+    const kept = values.filter((v) => v > 44.9).length;
+    ok("feel: an end holds on its inner side", kept >= 4 && kept <= 8 && leap(values) < 2.2 && heard.snaps.length === 0, { kept, heard });
+
+    // However fast.
+    await set(page, { yaw: -26, pitch: 20 });
+    await told(page);
+    const [x, y] = await bead(page, "tilt");
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 80);
+    await page.waitForTimeout(150);
+    heard = await told(page);
+    await page.mouse.up();
+    ok("feel: a hand that passes a mark in one go ticks once", heard.snaps.join() === "0" && heard.ticks.join() === "14", heard);
+    await settle(page);
+
+    // Keys.
+    await set(page, { yaw: -26, pitch: 7 });
+    await told(page);
+    await page.evaluate(() => window.look.slider("tilt").focus());
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowDown");
+    await settle(page);
+    heard = await told(page);
+    ok("feel: quick keys past a mark tick once", heard.snaps.join() === "0" && near((await state(page)).pitch, -5, 0.1), [heard, await state(page)]);
+
+    // The ring.
+    await set(page, { yaw: -26, pitch: 6 });
+    await told(page);
+    const [rx, ry] = await middle(page, "ring");
+    values = await slide(page, [rx, ry], [1, 0], 110, "yaw");
+    await page.waitForTimeout(150);
+    heard = await told(page);
+    await page.mouse.up();
+    const front = values.filter((v) => Math.abs(v) < 0.06).length;
+    ok("feel: the ring holds at the front, ticks once, and never jumps", front >= 5 && heard.snaps.join() === "0" && heard.ticks.join() === "14" && leap(values) < 3, { front, heard, leap: leap(values) });
+    await settle(page);
+    await told(page);
+    const start = (await state(page)).yaw;
+    await drag(page, [[rx - 70, ry], [rx + 70, ry]], { steps: 4 });
+    await settle(page);
+    const end = (await state(page)).yaw;
+    heard = await told(page);
+    const passed = Math.floor((end + 0.4) / 90) - Math.floor((start + 0.4) / 90);
+    ok("feel: a pushed ring ticks at every quarter it passes", passed >= 2 && heard.snaps.length >= passed && heard.snaps.length <= passed + 1, { start, end, heard });
+    await page.mouse.click(...(await middle(page, "postures", 2)));
+    await settle(page);
+    await page.mouse.click(...(await middle(page, "postures", 0)));
+    await settle(page);
+    heard = await told(page);
+    ok("feel: a posture ticks nothing", heard.ticks.length === 0 && heard.snaps.length === 0, heard);
+    // Taken over while it still spins.
+    await page.mouse.click(...(await middle(page, "postures", 1)));
+    await settle(page);
+    await told(page);
+    await drag(page, [[rx - 70, ry], [rx + 70, ry]], { steps: 4 });
+    await page.evaluate(() => window.controls.hold("landscape"));
+    await told(page);
+    await settle(page);
+    heard = await told(page);
+    ok("feel: nor does one that takes a spinning phone over", heard.snaps.length === 0, heard);
+    await page.evaluate(() => window.controls.hold("angle"));
+    await settle(page);
+    await page.evaluate(() => {
+      window.controls.pieces.tilt.set({ haptic: false });
+      window.look.slider("tilt").focus();
+    });
+    await told(page);
+    await page.keyboard.press("End");
+    await settle(page);
+    heard = await told(page);
+    ok("feel: without haptic the page is told and the hand is not", heard.snaps.join() === "45" && heard.ticks.length === 0, heard);
+    await done(page);
+
+    const duo = await open(DUO);
+    await listen(duo);
+    values = await slide(duo, await bead(duo, "fold"), [0, 1], 118, "fold");
+    heard = await told(duo);
+    await duo.mouse.up();
+    ok("feel: the fold clicks in half open, once", heard.snaps.join() === "90" && heard.ticks.join() === "14" && values.filter((v) => v === 90).length >= 9, { heard, held: values.filter((v) => v === 90).length });
+    await duo.evaluate(() => window.controls.hold("closed"));
+    await settle(duo);
+    await told(duo);
+    await duo.evaluate(() => window.controls.hold("open"));
+    await settle(duo);
+    heard = await told(duo);
+    ok("feel: a foldable's posture ticks nothing", heard.snaps.length === 0, heard);
+    await done(duo);
+
+    const calm = await open("", { reducedMotion: "reduce" });
+    await calm.evaluate(() => window.look.slider("tilt").focus());
+    await calm.keyboard.press("End");
+    await calm.waitForTimeout(60);
+    const moves = await calm.evaluate(() => document.getAnimations().map((one) => one.effect.target.getAttribute("data-phone-sim-part")));
+    ok("feel: with less motion the mark lights up and nothing grows", moves.join() === "flash", moves);
+    await done(calm);
+
+    // Nobody has used the page yet: the hand is a script's. The browser's own `vibrate` must not even be asked.
+    const quiet = await open();
+    const said = [];
+    quiet.on("console", (message) => said.push(message.text()));
+    await quiet.evaluate(() => {
+      window.snaps = [];
+      window.controls.pieces.tilt.set({ onSnap: (value) => window.snaps.push(value) });
+      window.look.slider("tilt").dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    });
+    await settle(quiet);
+    const snapped = await quiet.evaluate(() => [window.snaps, navigator.userActivation?.hasBeenActive]);
+    ok("feel: before anybody has used the page the console stays silent", snapped[0].join() === "45" && !snapped[1] && said.length === 0, [snapped, said]);
+    await done(quiet);
   },
 
   async slant() {
@@ -596,7 +766,11 @@ const FAULTS = [
   ["a button that grows under the pointer", "boxes", "controls\\.css", "user-select:none;-webkit-user-select:none}", "}[role=radio]:hover{margin-left:1px}"],
   ["an arc that gives way when it is held", "boxes", "controls\\.css", "cursor:grabbing}", "cursor:grabbing;top:2px}"],
   ["two tab stops in a group", "keys", "controls/radios\\.js", "i === stop ? 0 : -1", "0"],
-  ["quick keys that don't add up", "keys", "controls/dom\\.js", "goal = value;", ""],
+  ["quick keys that don't add up", "keys", "controls/arcs\\.js", "places.goal() ?? rules.value()", "rules.value()"],
+  ["a mark that doesn't hold", "feel", "controls/detent\\.js", "2 * (far - zone)", "far"],
+  ["a tick for what the page moves", "feel", "controls/detent\\.js", 'mover === "hand" ||', "true ||"],
+  ["a vibration before anybody has used the page", "feel", "controls/tick\\.js", "navigator.userActivation?.hasBeenActive", "true"],
+  ["growing light for who wants less motion", "feel", "controls/tick\\.js", "!opens ||", "true ||"],
   ["a bead that lags behind the hand", "drags", "controls/arcs\\.js", "i < 8", "i < 1"],
   ["words that shrink with the phone", "drags", "controls/ring\\.js", "|| RULER)", "* 0 + RULER)"],
   ["words that stay level on a sloping band", "slant", "controls/ring\\.js", "piece(degrees).map((v) => v / piece(0)[0])", "[1, 0]"],
@@ -605,7 +779,7 @@ const FAULTS = [
   ["an arc that forgets the light frame", "light", "controls/arcs\\.js", '=== "3d"', "!== undefined"],
   ["models without depth", "models", "controls\\.css", "transform-style:preserve-3d", "transform-style:flat"],
   ["a finger that loses the ring at once", "touch", "controls/drag\\.js", '|| target === el)', ")"],
-  ["a word that is held where it is", "drags", "controls/ring\\.js", "yaw.aim(to", "yaw.hold(); yaw.aim(to"],
+  ["a word that is held where it is", "drags", "controls/ring\\.js", "ours = true;", 'ours = true; now().phone?.hold("yaw");'],
   ["a bead sized in px", "fonts", "controls\\.css", "17.45em", "279px"],
   ["a switch that reads one way only", "rtl", "controls\\.css", "--_way:-1", "--_way:1"],
   ["a ring that keeps every touch", "touch", "controls\\.css", "pan-y pinch-zoom", "none"],

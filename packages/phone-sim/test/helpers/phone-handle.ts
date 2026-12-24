@@ -33,7 +33,11 @@ export function phoneHandle(first: Partial<ControlledPhoneState> = {}): Handle {
     },
     set(options) {
       log.push(`set ${JSON.stringify(options)}`);
-      if (options.pose !== undefined) put(Object.fromEntries(Object.entries(options.pose).filter(([axis]) => !held.has(axis))));
+      if (options.pose === undefined) return;
+      const { yaw, pitch } = options.pose;
+      // The short way round.
+      const pose = { yaw: yaw + 360 * Math.round((state.yaw - yaw) / 360), pitch };
+      put(Object.fromEntries(Object.entries(pose).filter(([axis]) => !held.has(axis))));
     },
     hold(axis) {
       log.push(`hold ${axis}`);

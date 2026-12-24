@@ -13,5 +13,6 @@ export { foldArc, tiltArc } from "./controls/arcs.js";
 export type { FoldArcOptions, TiltArcOptions } from "./controls/arcs.js";
 export { modelSwitch } from "./controls/switch.js";
 export type { ModelSwitchOptions, SwitchItem } from "./controls/switch.js";
+export type { ClickOptions } from "./controls/tick.js";
 export type { Choice } from "./controls/radios.js";
 export type { Control, ControlledPhone, ControlledPhoneState } from "./controls/dom.js";
