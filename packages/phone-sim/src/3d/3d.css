@@ -114,10 +114,12 @@
 }
 /*
  * The light frame's rim is an outline that reaches 1px over the glass, and would stay along the page and the sheets of a
- * phone that is taken apart. No width rather than no outline: back in the light frame it grows from there.
+ * phone that is taken apart. Its metal would show without it, where the page is scaled and its edge falls between two
+ * pixels: so here the border is of the screen's own colour.
  */
 [data-phone-sim-weight="3d"][data-phone-sim-finish] {
   outline-width: 0;
+  background: linear-gradient(var(--phone-sim-screen), var(--phone-sim-screen)) border-box, var(--_paper);
 }
 /* The body draws the other half of a folded phone. */
 [data-phone-sim-weight="3d"][data-phone-sim-hinge]::after {
