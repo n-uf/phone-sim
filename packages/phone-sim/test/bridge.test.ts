@@ -1,0 +1,209 @@
+// @vitest-environment happy-dom
+// The bridge on stand-ins for framed windows, one document after another: what is told to the page and taken back, whose
+// Escape it is, which links leave, and the words the frame waits for. Loading itself is the browser spec's.
+import { Window as OtherWindow } from "happy-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { connectPage, type PageBridge, type PageBridgeOptions } from "../src/bridge.js";
+import { definePhoneSimElement, type PhoneSimElement } from "../src/element.js";
+
+definePhoneSimElement();
+
+const open: PageBridge[] = [];
+afterEach(() => {
+  for (const bridge of open.splice(0)) bridge.destroy();
+  document.body.innerHTML = "";
+  vi.useRealTimers();
+});
+
+/** A framed page with a document that is ready. */
+function framed(url = "https://phone.test/page", body = ""): Window & typeof globalThis {
+  const win = new OtherWindow({ url });
+  win.document.body.innerHTML = body;
+  return win as unknown as Window & typeof globalThis;
+}
+
+interface Scene {
+  readonly phone: PhoneSimElement;
+  readonly iframe: HTMLIFrameElement;
+  readonly bridge: PageBridge;
+  /** Shows another page, `null` for one of another origin. */
+  show(page: (Window & typeof globalThis) | null): void;
+}
+
+function scene(page: (Window & typeof globalThis) | null, options: PageBridgeOptions = {}, wait = ""): Scene {
+  document.body.innerHTML = `<phone-sim preset="iphone-18-pro" viewport-fit="cover" ${wait}></phone-sim>`;
+  const phone = document.querySelector("phone-sim") as unknown as PhoneSimElement;
+  const iframe = document.createElement("iframe");
+  let now = page;
+  Object.defineProperty(iframe, "contentWindow", { get: () => now ?? {} });
+  Object.defineProperty(iframe, "contentDocument", { get: () => now?.document ?? null });
+  iframe.setAttribute("srcdoc", "");
+  phone.append(iframe);
+  const bridge = connectPage(iframe, phone, options);
+  open.push(bridge);
+  return {
+    phone,
+    iframe,
+    bridge,
+    show(next) {
+      const last = now;
+      now = next;
+      last?.dispatchEvent(new last.Event("pagehide"));
+      iframe.dispatchEvent(new Event("load"));
+    },
+  };
+}
+const press = (page: Window & typeof globalThis, init: KeyboardEventInit = {}): KeyboardEvent => {
+  const event = new page.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...init });
+  page.document.body.dispatchEvent(event);
+  return event;
+};
+const names = (page: Window): string[] => [...page.document.documentElement.attributes].map(({ name }) => name).filter((name) => name.startsWith("data-phone-sim"));
+
+describe("the page", () => {
+  it("is given once per document and let go once", () => {
+    const seen: string[] = [];
+    const [one, two, three] = ["page", "two", "two"].map((name) => framed(`https://phone.test/${name}`));
+    const { bridge, show } = scene(one, {
+      onPage: (page) => {
+        seen.push(page.location.pathname);
+        return () => seen.push(`${page.location.pathname} gone`);
+      },
+    });
+    expect([bridge.state, bridge.page === one]).toEqual(["ready", true]);
+    show(two);
+    show(three); // reloaded
+    expect(seen).toEqual(["/page", "/page gone", "/two", "/two gone", "/two"]);
+    bridge.destroy();
+    bridge.destroy();
+    expect(seen).toHaveLength(6);
+    expect(bridge.page).toBeNull();
+  });
+
+  it("of another origin is foreign, and nothing throws", () => {
+    const onPage = vi.fn();
+    const { bridge, show } = scene(null, { onPage, wait: true });
+    expect(bridge.state).toBe("foreign");
+    show(framed());
+    expect([bridge.state, onPage.mock.calls.length]).toEqual(["ready", 1]);
+    show(null);
+    expect([bridge.state, bridge.page]).toEqual(["foreign", null]);
+  });
+
+  it("may destroy the bridge from inside onPage", () => {
+    const gone = vi.fn();
+    const page = framed();
+    const mine: { bridge?: PageBridge } = {};
+    const { bridge, show } = scene(null, {
+      onPage: () => {
+        mine.bridge?.destroy();
+        return gone;
+      },
+    });
+    mine.bridge = bridge;
+    show(page);
+    expect(gone).toHaveBeenCalledTimes(1);
+    expect(names(page)).toEqual([]);
+  });
+});
+
+describe("the mirror", () => {
+  it("writes what the root has, follows it, and takes it back", () => {
+    const page = framed();
+    const heard: string[] = [];
+    for (const type of ["phone-sim-change", "phone-sim-shape", "phone-sim-keyboard"]) page.addEventListener(type, (event) => heard.push(`${type} ${JSON.stringify((event as CustomEvent).detail)}`));
+    const { phone, bridge } = scene(page);
+    const html = page.document.documentElement;
+    expect(html.style.getPropertyValue("--phone-sim-safe-top")).toBe("62px");
+    phone.setAttribute("orientation", "landscape");
+    expect([html.getAttribute("data-phone-sim-orientation"), html.style.getPropertyValue("--phone-sim-safe-left")]).toEqual(["landscape", "62px"]);
+    phone.dispatchEvent(new CustomEvent("phone-sim-keyboard", { bubbles: true, detail: { open: true, height: 9 } }));
+    // A phone inside the phone speaks for itself.
+    phone.firstElementChild?.dispatchEvent(new CustomEvent("phone-sim-keyboard", { bubbles: true, detail: { open: true, height: 1 } }));
+    expect(heard).toHaveLength(2);
+    expect(heard[1]).toBe('phone-sim-keyboard {"open":true,"height":9}');
+    bridge.destroy();
+    expect([names(page), html.style.length]).toEqual([[], 0]);
+  });
+});
+
+describe("Escape", () => {
+  it("is the page's, then an open keyboard's, then the site's; never a held or composing one", async () => {
+    const page = framed();
+    const onEscape = vi.fn();
+    const { phone } = scene(page, { onEscape });
+    const turn = () => new Promise((next) => setTimeout(next, 5));
+    press(page);
+    await turn();
+    expect(onEscape).toHaveBeenCalledTimes(1);
+    press(page, { repeat: true });
+    press(page, { isComposing: true });
+    const keys = document.createElement("div");
+    keys.setAttribute("data-phone-sim-keyboard", "");
+    keys.setAttribute("data-open", "");
+    phone.append(keys);
+    press(page);
+    keys.remove();
+    page.addEventListener("keydown", (event) => event.preventDefault());
+    press(page);
+    await turn();
+    expect(onEscape).toHaveBeenCalledTimes(1);
+  });
+
+  it("is nobody's while the frame is off", async () => {
+    const page = framed();
+    const onEscape = vi.fn();
+    const { phone } = scene(page, { onEscape });
+    phone.setAttribute("active", "false");
+    press(page);
+    await new Promise((next) => setTimeout(next, 5));
+    expect(onEscape).not.toHaveBeenCalled();
+  });
+});
+
+describe("links", () => {
+  const LINKS = `<a id="far" href="https://far.test/a">x</a><a id="near" href="/b">x</a><a id="tab" target="_blank" href="https://far.test/a">x</a><a id="top" target="_top" href="https://far.test/top"><b>x</b></a><a id="mail" href="mailto:a@b.test">x</a><a id="none">x</a><a id="bad" href="https://[">x</a>`;
+  it("to another origin are told and not followed; all others are the browser's", () => {
+    const page = framed("https://phone.test/page", LINKS);
+    Object.defineProperty(page, "origin", { value: "https://phone.test" });
+    const onLeave = vi.fn();
+    scene(page, { onLeave });
+    // The browser of this test must not follow any of them.
+    const stopped: Record<string, boolean> = {};
+    page.addEventListener("click", (event) => {
+      stopped[((event.target as Element).closest("a") as Element).id] = event.defaultPrevented;
+      event.preventDefault();
+    });
+    const click = (el: Element, init: MouseEventInit = {}): void => void el.dispatchEvent(new page.MouseEvent("click", { bubbles: true, cancelable: true, composed: true, ...init }));
+    for (const el of page.document.querySelectorAll("a")) click(el.firstElementChild ?? el);
+    expect(stopped).toEqual({ far: true, near: false, tab: false, top: true, mail: false, none: false, bad: false });
+    expect(onLeave.mock.calls).toEqual([["https://far.test/a"], ["https://far.test/top"]]);
+    click(page.document.getElementById("far") as Element, { metaKey: true });
+    expect(onLeave).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("waiting", () => {
+  const words = (phone: Element): string | null => phone.getAttribute("data-phone-sim-wait");
+  it("adds a word of its own and takes only that away", () => {
+    vi.useFakeTimers();
+    const { phone, bridge, iframe } = scene(framed(), { wait: 300 }, 'data-phone-sim-wait="other"');
+    expect(words(phone)).toMatch(/^other bridge-\d+$/);
+    iframe.dispatchEvent(new Event("load"));
+    vi.advanceTimersByTime(290);
+    expect(words(phone)).toMatch(/bridge/);
+    vi.advanceTimersByTime(20);
+    expect(words(phone)).toBe("other");
+    phone.removeAttribute("data-phone-sim-wait");
+    bridge.destroy();
+    expect(words(phone)).toBeNull();
+  });
+
+  it("not for a page that is ready, nor one of another origin, nor without being asked", () => {
+    const ready = framed();
+    ready.document.documentElement.setAttribute("data-phone-sim-ready", "");
+    expect(words(scene(ready, { wait: true }).phone)).toBeNull();
+    expect(words(scene(null, { wait: true }).phone)).toBeNull();
+    expect(words(scene(framed()).phone)).toBeNull();
+  });
+});
