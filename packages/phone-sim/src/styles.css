@@ -116,9 +116,12 @@
   /* Over the metal, unseen: black while a finish comes or goes. */
   outline: var(--phone-sim-metal-width) solid #0d0d0d00;
   outline-offset: calc(-1 * var(--phone-sim-metal-width));
-  /* The first one is never seen: it loads a new picture at once, before the border turns to it half-way (Firefox). */
+  /*
+   * The first one is never seen: it loads a new picture at once, before the border turns to it half-way (Firefox). Its box
+   * is the glass's: Chrome and Safari hold the clip of all of them only if the first one's changes.
+   */
   background:
-    var(--phone-sim-body) 0 0 / 0 0 no-repeat,
+    var(--phone-sim-body) 0 0 / 0 0 no-repeat padding-box,
     linear-gradient(var(--phone-sim-screen), var(--phone-sim-screen)) padding-box,
     linear-gradient(color-mix(in srgb, var(--_paper) calc(var(--phone-sim-presence) * 100%), transparent) 0 100%) padding-box,
     var(--phone-sim-shine) border-box;
@@ -376,10 +379,8 @@
     --_frame:
       width var(--_move), height var(--_move), margin var(--_move), padding calc(var(--_time) * 2 / 3) var(--_ease) calc(var(--_time) / 3), transform var(--_move),
       border-width var(--_move), border-radius var(--_move), corner-shape var(--_move), border-color var(--_edge);
-    /* The origin and the clip by name too: Chrome and Safari don't hold them as parts of `background`. */
     transition:
-      var(--_frame), background var(--_hold), background-origin var(--_hold), background-clip var(--_hold), background-color var(--_metal, 0s),
-      border-image var(--_dark), outline-width var(--_dark), outline-offset var(--_dark), outline-color calc(var(--_time) / 3) linear;
+      var(--_frame), background var(--_hold), background-color var(--_metal, 0s), border-image var(--_dark), outline-width var(--_dark), outline-offset var(--_dark), outline-color calc(var(--_time) / 3) linear;
     transition-behavior: allow-discrete;
   }
 
