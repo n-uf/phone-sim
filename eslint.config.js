@@ -19,7 +19,7 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node } },
   },
   {
-    files: ["playground/scripts/**", "apps/web/scripts/stage-spec.mjs"],
+    files: ["playground/scripts/**", "apps/web/scripts/{stage-spec,render-og}.mjs"],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 );
