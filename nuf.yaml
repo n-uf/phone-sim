@@ -12,6 +12,8 @@
 #   - `pack` (6m): a pack dry run of the library.
 #   - `ci` (19m): the same steps, in the same order, as .github/workflows/ci.yml.
 #   - `browser` (18m): the browser spec (`pnpm spec:browser` builds the library first).
+#   - `site-<engine>-<1|2|3>` (18m; Firefox 19m): the built site in a real browser (apps/web/scripts/stage-spec.mjs), a
+#     third of its parts each, so that they run side by side. The part `load` stays out: it measures time.
 version: 1
 
 ceilings: { total: 19m }
@@ -41,3 +43,34 @@ checks:
   browser:
     - install
     - { name: browser, run: [pnpm, "spec:browser"], timeout: 15m, proving: true }
+
+  site-chromium-1:
+    - install
+    - web-build
+    - { name: site-chromium-1, run: [sh, -c, "ENGINES=chromium PARTS=home,routes node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-2:
+    - install
+    - web-build
+    - { name: site-chromium-2, run: [sh, -c, "ENGINES=chromium PARTS=faults,plain,feel,torch node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-3:
+    - install
+    - web-build
+    - { name: site-chromium-3, run: [sh, -c, "ENGINES=chromium PARTS=phones,sizes,room node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+
+  # Firefox comes into the job's own home, since the runner brings Chromium's shell only. `xvfb-run` gives it a virtual
+  # screen: without one it offers no WebGL2 on a machine that has no graphics card.
+  site-firefox-1:
+    - install
+    - web-build
+    - { name: get-firefox, run: [sh, -c, 'PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" pnpm --filter phone-sim-playground exec playwright-core install firefox'], timeout: 2m, proving: false }
+    - { name: site-firefox-1, run: [sh, -c, 'PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=home,routes xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-2:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-2, run: [sh, -c, 'PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=faults,plain,feel,torch xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-3:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-3, run: [sh, -c, 'PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=phones,sizes,room xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }

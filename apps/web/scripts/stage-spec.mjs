@@ -54,6 +54,9 @@ const servers = [serve(false), serve(true), stranger];
 const [SITE, BARE, STRANGER] = [await listen(servers[0]), await listen(servers[1]), await listen(servers[2])];
 const ROUTES = [...readFileSync(join(dist, "sitemap-0.xml"), "utf8").matchAll(/<loc>https:\/\/[^/]+([^<]*)<\/loc>/g)].map((m) => m[1]);
 
+/** Chromium's way to WebGL2: the graphics card on a Mac, its own software drawing on a machine without one. */
+const GPU = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+
 let bad = 0;
 let done = 0;
 for (const engine of list("ENGINES", "chromium")) {
@@ -62,7 +65,7 @@ for (const engine of list("ENGINES", "chromium")) {
     if (!good) bad += 1;
     console.log(`${good ? "ok  " : "FAIL"} ${engine}: ${name}${good ? "" : `  ${JSON.stringify(detail)}`}`);
   };
-  const browser = await pw[engine].launch(engine === "chromium" ? { args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] } : {});
+  const browser = await pw[engine].launch(engine === "chromium" ? { args: GPU } : {});
 
   /** Counts what is asked of the browser for its next picture, in every document, so that rest can be told from motion. */
   const counting = () => {
