@@ -158,6 +158,18 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
     else open(url.href, "_blank", "noopener");
   };
 
+  /**
+   * Firefox crashes as a whole when a page in an iframe has a view transition while something around it is turned and clipped
+   * round, as the 3D body does it, also when that comes in the middle of one. So there it changes at once. Nothing tells of
+   * the fault itself; the property is one that only Firefox has.
+   */
+  const GECKO = "mozInnerScreenX" in window;
+  const skip = (fade: ViewTransition | null | undefined): void => {
+    if (!fade || !GECKO || frame.getAttribute("data-phone-sim-weight") !== "3d") return;
+    fade.ready.catch(() => {}); // else the page is told of an error
+    fade.skipTransition();
+  };
+
   /** A new document is there; its DOM may not be ready yet. */
   const take = (next: Document): void => {
     inside.abort();
@@ -178,6 +190,23 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
     }, here);
     win.addEventListener("keydown", onKey, { capture: true, ...here });
     win.addEventListener("click", onClick, here);
+    // On its way to the next page; in that one it is too late.
+    win.addEventListener("pageswap", (event) => skip(event.viewTransition), { capture: true, ...here });
+    const start = next.startViewTransition;
+    if (GECKO && start) {
+      // The page's own call does all it did, without the pictures while they would crash the browser.
+      const guarded: typeof start = (...change) => {
+        const fade = start.apply(next, change);
+        skip(fade);
+        return fade;
+      };
+      next.startViewTransition = guarded;
+      inside.signal.addEventListener("abort", () => {
+        if (next.startViewTransition !== guarded) return; // somebody else's by now
+        delete (next as Partial<Document>).startViewTransition;
+        if (next.startViewTransition !== start) next.startViewTransition = start; // it was the page's own already
+      });
+    }
     if (wait > 0) {
       const ready = new MutationObserver(peek);
       ready.observe(next, { attributes: true, attributeFilter: [READY], subtree: true });
@@ -270,6 +299,7 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
   for (const type of EVENTS) {
     frame.addEventListener(type, (event) => {
       if (event.target !== frame) return; // a phone in the phone has a bridge of its own
+      skip(doc?.activeViewTransition); // the body may have come just now
       mirror();
       follow();
       if (page === null) return;
