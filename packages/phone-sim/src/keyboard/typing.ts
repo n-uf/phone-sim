@@ -22,12 +22,15 @@ function edit(field: Field, inputType: string, text = ""): void {
   running = true;
   const done = doc.execCommand(inputType.startsWith("delete") ? "delete" : inputType, false, text);
   running = false;
+  if (done) return;
   const { maxLength = -1, value } = field;
-  if (done || value === undefined) return;
-  // The browser refuses: by the field's own means, without undo. Fields for numbers and addresses don't tell where their
-  // caret is: there it is taken to be at the end.
-  let start = field.selectionStart ?? value.length;
-  const end = field.selectionEnd ?? value.length;
+  if (value === undefined) return;
+  // The browser refuses: by the field's own means, without undo. Fields for numbers and addresses don't tell what is selected
+  // in them, but their document does; with nothing selected the caret is taken to be at the end.
+  let picked = String(doc.getSelection());
+  if (!value.includes(picked)) picked = "";
+  let start = field.selectionStart ?? value.lastIndexOf(picked);
+  const end = field.selectionEnd ?? start + picked.length;
   if (text ? maxLength >= 0 && value.length - end + start >= maxLength : start === end && start-- === 0) return;
   try {
     field.setRangeText?.(text, start, end, "end");
@@ -40,8 +43,8 @@ function edit(field: Field, inputType: string, text = ""): void {
 
 /** Enter: a new line, or the form of a field of one line is sent as a browser does, which first tells of a change. */
 function enter(field: Field, leaves: boolean, change: () => void): void {
-  const { form, localName, value } = field;
-  if (localName !== "input") return value === undefined ? edit(field, "insertParagraph") : edit(field, "insertLineBreak", "\n");
+  const { form, localName } = field;
+  if (localName !== "input") return field.value === undefined ? edit(field, "insertParagraph") : edit(field, "insertLineBreak", "\n");
   const parts = [...(form?.elements ?? [])] as HTMLInputElement[];
   const button = parts.find(({ type }) => type === "submit");
   // Without a button a form is only sent from its one and only line; boxes, sliders and the like are none.
