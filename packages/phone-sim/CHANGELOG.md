@@ -20,6 +20,9 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
   `pointercancel` when the page calls `stop()` at the first, and no pointer events to elements outside its target.
 - Fixed: the Tab key goes from the phone of `./3d` down to its ring. With `ringGrip` called after `attachPhone3D` the ring
   came first. Now the order is the frame, the body, the ring, whichever is made first.
+- Fixed: Firefox no longer crashes when a page that `./bridge` connects fades by a view transition under the body of `./3d`.
+  The fault is the browser's: it can't draw such a fade in an iframe while something around it is turned and clipped round.
+  So in Firefox, and only while the phone has its 3D body, the page changes at once. Everywhere else it keeps its fade.
 
 ## 26.12.3 — 2026-12-24
 

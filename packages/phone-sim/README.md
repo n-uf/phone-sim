@@ -365,6 +365,9 @@ const bridge = connectPage(iframe, phone, {
   is another time.
 - `bridge.state` is `"loading"`, `"ready"` or `"foreign"` (lost), and `bridge.page` the window. A page of another origin is left
   alone.
+- Firefox crashes when a framed page fades by a view transition, from page to page or by `startViewTransition()`, while the
+  phone has its 3D body. There the bridge skips the fade and the page changes at once; as for every skipped one, the
+  transition's `ready` is rejected. An iframe without a bridge isn't spared.
 - While the frame is not `active`, Escape and links are the page's own, and nothing is hidden.
 
 ## The keyboard

@@ -257,6 +257,55 @@ describe("links", () => {
   });
 });
 
+describe("a fade of the page's own", () => {
+  /** A page that can fade, and what became of its fades. */
+  const fading = () => {
+    const page = framed();
+    const skipped: string[] = [];
+    /** As in a browser, one that is skipped rejects `ready`; an error nobody catches fails this file. */
+    const fade = (name: string) => {
+      let reject = (_: Error): void => {};
+      const ready = new Promise<void>((_, no) => (reject = no));
+      return { ready, skipTransition: () => (skipped.push(name), reject(new Error(name))) };
+    };
+    const start = vi.fn((change: () => void) => {
+      change();
+      return fade("script");
+    });
+    Object.defineProperty(Object.getPrototypeOf(page.document), "startViewTransition", { value: start, configurable: true, writable: true });
+    const swap = (): void => {
+      const event = new page.Event("pageswap");
+      Object.defineProperty(event, "viewTransition", { value: fade("link") });
+      page.dispatchEvent(event);
+    };
+    return { page, skipped, start, swap };
+  };
+
+  it("is skipped in Firefox while the phone has its 3D body, and nowhere else", () => {
+    for (const [firefox, weight] of [[true, "3d"], [true, "light"], [false, "3d"]] as const) {
+      if (firefox) vi.stubGlobal("mozInnerScreenX", 0);
+      const { page, skipped, swap } = fading();
+      const { phone } = scene(page);
+      phone.setAttribute("data-phone-sim-weight", weight);
+      const change = vi.fn();
+      page.document.startViewTransition(change);
+      swap();
+      expect([firefox, weight, change.mock.calls.length, skipped]).toEqual([firefox, weight, 1, firefox && weight === "3d" ? ["script", "link"] : []]);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("is the page's again after destroy()", () => {
+    vi.stubGlobal("mozInnerScreenX", 0);
+    const { page, start } = fading();
+    const { bridge } = scene(page);
+    expect(page.document.startViewTransition).not.toBe(start);
+    bridge.destroy();
+    expect([page.document.startViewTransition === (start as unknown), Object.hasOwn(page.document, "startViewTransition")]).toEqual([true, false]);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("waiting", () => {
   const words = (phone: Element): string | null => phone.getAttribute("data-phone-sim-wait");
   it("adds a word of its own and takes only that away", () => {
