@@ -1935,6 +1935,9 @@ for (const engine of list("ENGINES", "chromium")) {
         await page.goto(SITE + path);
         await there(page, true);
         await page.keyboard.press("Tab"); // one uses the keys here
+        // What is round stays round with the focus on it.
+        const round = await page.evaluate(() => [...document.querySelectorAll(".dp :is(button, input:not([type]), input[type=text])")].filter((e) => e.getClientRects().length > 0 && !e.closest("[inert]")).filter((e) => { document.activeElement?.blur(); const before = getComputedStyle(e).borderRadius; e.focus({ focusVisible: true, preventScroll: true }); return before !== "0px" && getComputedStyle(e).borderRadius !== before; }).map((e) => e.ariaLabel ?? e.textContent.trim()));
+        for (const name of round) wrong.push([path, name, "loses its shape"]);
         const rings = await page.evaluate(() => [...document.querySelectorAll(".dp :is(button, input, pre, [tabindex]), .phone-choices input")].filter((e) => e.getClientRects().length > 0 && !e.closest("[inert], [data-phone-sim-control], [data-of='folded']") && !e.matches("[data-phone-sim-3d]") && getComputedStyle(e).visibility === "visible").map((e) => {
           e.focus({ focusVisible: true, preventScroll: true });
           // Not the rim of the phone, which is an outline too, nor what a radio button has that nobody sees.
