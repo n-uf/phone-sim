@@ -22,13 +22,18 @@ const FACING = { pose: "front", turnable: false, exploded: false } as const;
 /** The longest a phone takes to face the viewer, on a slow computer too, and how long to wait for one that isn't drawn (ms). */
 const TURNS = 6000;
 const UNSEEN = 1500;
+/** So near to the front that nobody sees a difference (degrees). */
+const NEARLY = 0.1;
 
 export function attachPhone3D(frame: HTMLElement, options: WeightedPhoneOptions = {}): WeightedPhone {
   let given: WeightedPhoneOptions = { weight: "3d", ...options };
   let body: Phone3D | null = null;
+  /** As the last picture showed it. */
   let state: Phone3DState = { weight: "light", webgl: "ready", moving: false, yaw: 0, pitch: 0, fold: 180, torch: 0, ring: null };
   let asked = 0;
   const hearers = new Set<(state: Phone3DState) => void>();
+  /** As it is at this moment: a hand may move it more than once between two pictures. */
+  const now = (): Phone3DState => body?.state ?? state;
   let pictures = 0;
   const tell = (next: Phone3DState): void => {
     pictures += 1;
@@ -63,9 +68,10 @@ export function attachPhone3D(frame: HTMLElement, options: WeightedPhoneOptions 
     for (const start = performance.now(); body !== null; ) {
       await new Promise((next) => setTimeout(next, 30));
       if (mine !== asked) return;
-      // The first picture after that says that it moves, and on a slow computer it is a while till then.
-      const drawn = pictures > from;
-      if ((drawn && !state.moving) || performance.now() - start > (drawn ? TURNS : UNSEEN)) break;
+      // "Not moving" isn't enough: until the first picture of the turn, on a slow computer a while, it doesn't say so yet.
+      const { moving, yaw, pitch } = now();
+      const faces = Math.abs(yaw - 360 * Math.round(yaw / 360)) < NEARLY && Math.abs(pitch) < NEARLY;
+      if ((faces && !moving) || performance.now() - start > (pictures > from ? TURNS : UNSEEN)) break;
     }
     // The change may come a moment later: is it still wanted?
     if (mine === asked && body !== null) await fade(() => mine === asked && drop());
@@ -96,7 +102,7 @@ export function attachPhone3D(frame: HTMLElement, options: WeightedPhoneOptions 
     toLocal: (x, y) => body?.toLocal(x, y) ?? null,
     toScreen: (x, y, pane) => body?.toScreen(x, y, pane) ?? null,
     get state() {
-      return state;
+      return now();
     },
     destroy() {
       asked += 1;
