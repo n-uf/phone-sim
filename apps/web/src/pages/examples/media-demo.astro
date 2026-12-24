@@ -41,4 +41,11 @@ import "../../styles/tokens.css";
     max-width: 900px;
     margin-inline: auto;
   }
+
+  /* The way from page to page is the same as on the rest of the site (src/styles/site.css). */
+  @media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+      navigation: auto;
+    }
+  }
 </style>

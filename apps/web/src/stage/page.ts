@@ -119,23 +119,36 @@ export const isDark = (): boolean => (root.dataset.theme === undefined ? matchMe
 window.sitePage ??= { home: isHome, dark: isDark, told: {}, spot, exact, lookAt, finish: setFinish };
 export const here: SitePage = window.sitePage;
 
-/* When the phone is turned, folded or changed, its page gets another width, and one stays at the line one was reading. */
+/*
+ * When the phone is turned, folded or changed, its page gets another shape, and one stays at the line one was reading. Only
+ * the reader's own hand, or the page around, takes one to another line: until then every change of layout is followed, also
+ * one that comes late, as an example on the page that takes its new size slowly.
+ */
 if (framed) {
-  /** What the line was read in: the page's width, and the header, whose height follows the insets a moment later. */
+  /** The page's width, and the header, whose height follows the insets a moment later. */
   const shape = (): string => `${innerWidth} ${head()}`;
   let line = exact();
   let read = shape();
-  const follow = (): void => {
-    const now = shape();
-    if (now === read) line = exact();
-    else {
-      // Another shape: what scrolled was the browser, not the reader.
-      read = now;
-      if (root.dataset.play === undefined) lookAt(line);
-    }
+  let hand = true;
+  const again = (): void => {
+    if (!hand && root.dataset.play === undefined) lookAt(line);
   };
-  addEventListener("scroll", follow, { passive: true });
-  addEventListener("resize", follow);
-  const header = document.querySelector(".site-head");
-  if (header !== null) new ResizeObserver(() => shape() !== read && follow()).observe(header);
+  const hold = (): void => {
+    hand = false;
+    read = shape();
+    again();
+  };
+  here.lookAt = (to, glide) => {
+    line = to;
+    hand = false;
+    read = shape();
+    lookAt(to, glide);
+  };
+  for (const sign of ["pointerdown", "wheel", "keydown", "touchstart", "focusin"]) addEventListener(sign, () => (hand = true), { capture: true, passive: true });
+  addEventListener("scroll", () => {
+    if (hand && shape() === read) line = exact();
+  }, { passive: true });
+  addEventListener("resize", hold);
+  const sizes = new ResizeObserver(() => (shape() === read ? again() : hold()));
+  for (const el of [document.body, document.querySelector(".site-head")]) if (el !== null) sizes.observe(el);
 }
