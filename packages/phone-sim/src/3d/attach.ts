@@ -379,7 +379,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   grip.role = "group";
   under.append(shade, grip);
   over.append(canvas);
-  frame.after(under, over);
+  frame.after(under, over); // right after it: `ringGrip` counts on that, for the order of the Tab key
   const target = canvas.getContext("2d") as CanvasRenderingContext2D;
   const shadeTarget = shade.getContext("2d") as CanvasRenderingContext2D;
 

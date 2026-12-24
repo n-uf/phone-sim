@@ -530,6 +530,36 @@ describe("ringGrip", () => {
     expect([attr(slider(), "valuetext"), attr(slider(), "valuenow")]).toEqual(["20°", "20"]);
   });
 
+  it("comes after the 3D body's elements, whichever was made first, and none of them moves", () => {
+    /** As `./3d` puts them. */
+    const body = (): Element[] => {
+      const parts = ["under", "over"].map((part) => {
+        const el = document.createElement("div");
+        el.setAttribute("data-phone-sim-3d", part);
+        return el;
+      });
+      frame.after(...parts);
+      return parts;
+    };
+    const next = document.createElement("a");
+    frame.after(next);
+    const order = (): Element[] => [...frame.parentElement!.children];
+
+    const first = body();
+    const late = make();
+    expect(order(), "the ring last").toEqual([frame, ...first, slider().parentElement, next]);
+    late.destroy();
+    for (const el of first) el.remove();
+
+    make();
+    const node = slider().parentElement;
+    slider().focus();
+    expect(order(), "no body").toEqual([frame, node, next]);
+    const second = body();
+    expect(order(), "the body last").toEqual([frame, ...second, node, next]);
+    expect(document.activeElement).toBe(slider());
+  });
+
   it("lays the words on the band: as slanted as it is under them, and shorter to the sides", () => {
     make();
     const matrix = (): number[] => (/matrix\((.*)\)/.exec(words()[0].style.transform)?.[1] ?? "").split(",").map(Number);
