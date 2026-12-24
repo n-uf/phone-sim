@@ -1,6 +1,7 @@
 // The 3D playground: every phone, finish, view and posture around one live page, and several phones sharing a context.
 // `?preset=…&finish=…&hold=…` start it in a given state, `&fold=…` at an angle, `&clean` hides the controls, `&light`
-// leaves the light frame, `&ring=no` leaves the ring away, `&finger` makes the mouse a finger on the glass.
+// leaves the light frame, `&ring=no` leaves the ring away, `&finger` makes the mouse a finger on the glass,
+// `&torch` starts with the torch on.
 import "@n-uf/phone-sim/styles.css";
 import "@n-uf/phone-sim/3d.css";
 import "./3d.css";
@@ -105,7 +106,52 @@ function label({ ring, yaw }: Phone3DState): void {
     el.style.opacity = String(Math.min(1, near * 2 - 0.6) * light);
   });
 }
-const phone: Phone3D | null = wanted.has("light") ? null : attachPhone3D(get("phone"), { ...look0, mark: mark.value, second: wanted.has("alone") ? null : other, ring: ringed, onFrame: label });
+/** Where each phone's torch is, px from its middle, as seen from the front. */
+const TORCHES: Readonly<Record<string, readonly [x: number, y: number]>> = { "iphone-18-pro": [-147, -375], "iphone-18-pro-max": [-163, -413], "iphone-air": [-127, -398], android: [57, -391], "iphone-duo": [-18, -255] };
+/** How far behind the phone the wall is, and how far before it the viewer. */
+const WALL = 420;
+const VIEWER = 2900;
+/**
+ * The torch lights the wall while the phone's back faces it: its beam starts at the torch, runs along the back's normal
+ * and ends in a pool, the longer the more it falls aslant.
+ */
+function pool({ yaw, pitch, fold, torch }: Phone3DState): void {
+  const el = get("pool");
+  const { preset, orientation } = frame.options;
+  const [side, up] = [Math.sin, Math.cos].map((f) => f(((orientation === "portrait" ? 0 : orientation === "landscape" ? -90 : 90) * Math.PI) / 180));
+  // An open foldable has it on its right half, which turns back as the phone is folded.
+  const bent = preset === "iphone-duo" ? Math.sin((fold * Math.PI) / 180) * 45 : 0;
+  const [a, b] = [yaw - (orientation === "portrait" ? bent : 0), pitch].map((degrees) => (degrees * Math.PI) / 180);
+  const turn = (x: number, y: number, z: number): readonly [number, number, number] => {
+    const [x1, z1] = [x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a)];
+    return [x1, y * Math.cos(b) - z1 * Math.sin(b), y * Math.sin(b) + z1 * Math.cos(b)];
+  };
+  const [tx, ty] = TORCHES[preset] ?? [0, 0];
+  const from = turn((tx + (preset === "iphone-duo" ? (250 * fold) / 180 : 0)) * up - ty * side, tx * side + ty * up, -27);
+  const [x, y, z] = turn(0, 0, -1);
+  const light = torch * Math.min(1, Math.max(0, (-z - 0.15) * 2.2));
+  el.style.opacity = String(light);
+  if (light === 0) return;
+  const far = (WALL + from[2]) / -z;
+  const size = VIEWER / (VIEWER + WALL);
+  const angle = Math.atan2(y, x);
+  el.style.transform = `translate(${(from[0] + x * far) * size}px,${(from[1] + y * far) * size}px) rotate(${angle}rad) scale(${Math.min(2, 1 / -z)},1) rotate(${-angle}rad)`;
+}
+const phone: Phone3D | null = wanted.has("light")
+  ? null
+  : attachPhone3D(get("phone"), {
+      ...look0, mark: mark.value, second: wanted.has("alone") ? null : other, ring: ringed, torch: wanted.has("torch"),
+      onFrame: (state) => {
+        label(state);
+        pool(state);
+      },
+    });
+let lit = wanted.has("torch");
+get("phone").addEventListener("phone-sim-tap", ({ detail }) => {
+  if (detail.part !== "torch") return;
+  lit = !lit;
+  phone?.set({ torch: lit });
+});
 // The finger is on the glass wherever the phone is turned; beside it the mouse is left alone and turns the phone.
 if (phone !== null && wanted.has("finger")) attachFinger(get("phone"), { toLocal: phone.toLocal });
 
