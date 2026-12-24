@@ -1,4 +1,5 @@
-import { cross, hasSwipe, holdBack, isElement, relabel, sendMouse, sendPointer, sendTouch } from "./events.js";
+import { glassOf } from "../internal/registry.js";
+import { cross, hasSwipe, holdBack, isElement, parentOf, relabel, sendMouse, sendPointer, sendTouch } from "./events.js";
 import { chainOf, SCROLLS, startPan, type Pan } from "./pan.js";
 import { isDrag, isSlanted, mayPan, slopOf, speedOf, takerOf, type Axis, type Sample, type Step, type Vec } from "./rules.js";
 import { FIELDS, makeSpot, NO_SPOT } from "./spot.js";
@@ -17,7 +18,8 @@ export interface AttachFingerOptions {
   readonly spot?: boolean;
   /**
    * Where a point of the window lies on the surface, for a surface that is tilted or turned; `null` off it, where the
-   * mouse is left alone (a press under way goes on with its last point). Default: the target's own CSS scale.
+   * mouse is left alone (a press under way goes on with its last point). Default: for an element inside a frame drawn in
+   * 3D, that phone's own, also when the body comes or goes later; else the target's own CSS scale.
    */
   readonly toLocal?: (clientX: number, clientY: number) => FingerPoint | null;
 }
@@ -166,10 +168,15 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
   const spot = options.spot === false ? NO_SPOT : makeSpot(edge, view);
 
   const local = (event: PointerEvent): FingerPoint | null => {
-    if (options.toLocal !== undefined) return options.toLocal(event.clientX, event.clientY);
-    const width = whole ? 0 : (edge as HTMLElement).offsetWidth;
-    const scale = width > 0 ? edge.getBoundingClientRect().width / width : 1;
-    return { x: event.clientX / (scale || 1), y: event.clientY / (scale || 1) };
+    let { toLocal } = options;
+    // Asked every time, because the 3D body around the frame may come and go. A framed page has px of its own.
+    for (let el: Element | null = whole ? null : edge; el !== null && toLocal === undefined; el = parentOf(el)) toLocal = glassOf(el);
+    if (toLocal !== undefined) return toLocal(event.clientX, event.clientY);
+    if (whole) return { x: event.clientX, y: event.clientY };
+    // From the surface's own corner, so that a scale that changes in the middle of a drag moves nothing by itself.
+    const { left, top, width } = edge.getBoundingClientRect();
+    const scale = width / (edge as HTMLElement).offsetWidth || 1;
+    return { x: (event.clientX - left) / scale, y: (event.clientY - top) / scale };
   };
   const inner = (event: Event): Element => {
     const el = event.composedPath()[0];
