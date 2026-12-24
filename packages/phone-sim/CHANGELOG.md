@@ -3,6 +3,12 @@
 Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the release, and a counter that starts at
 `0` each month.
 
+## Unreleased, for the release after 26.12.3
+
+- `attachFinger` on the frame or an element inside it finds the glass of a 3D phone by itself, also when the body comes or
+  goes later. `toLocal` is needed only for surfaces of your own, and is the stronger where both are there.
+- A surface whose CSS scale changes in the middle of a drag no longer moves its page by that.
+
 ## Unreleased
 
 - `./3d`: the option `torch` lights the flash on the phone's back, `true` or as bright as a number from 0 to 1 says, and
