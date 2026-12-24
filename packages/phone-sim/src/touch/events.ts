@@ -135,13 +135,14 @@ export function outward(el: Element | null, edge: Element): Element[] {
 /**
  * The boundary events of a finger (or the mouse a browser makes of it) going from one element to another, each given with
  * what holds it, as {@link outward} lists it. An element that has left the page since hears nothing; what held it does.
+ * `goes` is asked before each: a listener of the page may have ended it all.
  */
-export function cross(kind: "pointer" | "mouse", left: readonly Element[], entered: readonly Element[], source: Source, view: Realm): void {
-  const send = kind === "pointer" ? sendPointer : sendMouse;
+export function cross(kind: "pointer" | "mouse", left: readonly Element[], entered: readonly Element[], source: Source, view: Realm, goes: () => boolean): void {
+  const send = (el: Element, type: string, related: Element | null): unknown => goes() && (kind === "pointer" ? sendPointer : sendMouse)(el, kind + type, source, view, related);
   const [from = null] = left;
   const [to = null] = entered;
-  if (from?.isConnected) send(from, `${kind}out`, source, view, to);
-  for (const el of left) if (el.isConnected && !entered.includes(el)) send(el, `${kind}leave`, source, view, to);
-  if (to !== null) send(to, `${kind}over`, source, view, from);
-  for (const el of [...entered].reverse()) if (!left.includes(el)) send(el, `${kind}enter`, source, view, from);
+  if (from?.isConnected) send(from, "out", to);
+  for (const el of left) if (el.isConnected && !entered.includes(el)) send(el, "leave", to);
+  if (to !== null) send(to, "over", from);
+  for (const el of [...entered].reverse()) if (!left.includes(el)) send(el, "enter", from);
 }
