@@ -111,13 +111,21 @@
   --phone-sim-screen: var(--phone-sim-bg, var(--_paper));
   color: var(--phone-sim-ink, var(--_pen));
   --phone-sim-presence: 1;
+  --_there: calc(var(--phone-sim-presence) * 100%);
+  /*
+   * Black under the straight sides' rim, from beside the metal on and past where the picture's slices meet: Safari leaves
+   * a hairline there in a scaled frame, and the metal would shine through it.
+   */
+  --_black: linear-gradient(color-mix(in srgb, #0d0d0d var(--_there), transparent) 0 100%);
+  --_inner: calc(100% - 1px - 2 * var(--phone-sim-metal-width));
+  --_straight: calc(100% + 16px - 2px * var(--phone-sim-slice));
   /* Not quite opaque: under a border that is, Chrome leaves out the metal, and doesn't add it once the picture has loaded. */
   border-color: #0d0d0dfe;
   border-image: var(--phone-sim-body) var(--phone-sim-slice) / calc(var(--phone-sim-slice) * 1px) / 3px;
   border-radius: var(--phone-sim-curve);
-  /* Over the metal, unseen: black while a finish comes or goes. */
-  outline: var(--phone-sim-metal-width) solid #0d0d0d00;
-  outline-offset: calc(-1 * var(--phone-sim-metal-width));
+  /* Over the metal, unseen: black while a finish comes or goes. 3px wider, as far as the picture moves with the buttons. */
+  outline: calc(var(--phone-sim-metal-width) + 3px) solid #0d0d0d00;
+  outline-offset: calc(-3px - var(--phone-sim-metal-width));
   /*
    * The first one is never seen: it loads a new picture at once, before the border turns to it half-way (Firefox). Its box
    * is the glass's: Chrome and Safari hold the clip of all of them only if the first one's changes.
@@ -125,7 +133,9 @@
   background:
     var(--phone-sim-body) 0 0 / 0 0 no-repeat padding-box,
     linear-gradient(var(--phone-sim-screen), var(--phone-sim-screen)) padding-box,
-    linear-gradient(color-mix(in srgb, var(--_paper) calc(var(--phone-sim-presence) * 100%), transparent) 0 100%) padding-box,
+    linear-gradient(color-mix(in srgb, var(--_paper) var(--_there), transparent) 0 100%) padding-box,
+    var(--_black) 50% / var(--_straight) var(--_inner) no-repeat border-box,
+    var(--_black) 50% / var(--_inner) var(--_straight) no-repeat border-box,
     var(--phone-sim-shine) border-box;
 }
 
