@@ -1,0 +1,200 @@
+---
+// The keyboard page's demo: a small form on the glass of the phone beside the text. A field that takes the focus brings the
+// keys that fit it, and the form moves up. The phone around it is the site's (../phone).
+import PhoneSim from "@n-uf/phone-sim/astro";
+import "@n-uf/phone-sim/keyboard.css";
+import "@n-uf/phone-sim/styles.css";
+import "../phone/choices.css";
+import "../phone/demo-phone.css";
+import "../phone/words.css";
+import { DEFAULT_FINISH } from "../../../lib/rooms.mjs";
+import { FIELDS, fieldSnippet, keyboardSnippet } from "./fields.mjs";
+---
+
+<div class="beside">
+  <div class="dp dp-own" data-demo="keyboard">
+    <div class="dp-view">
+      <div class="dp-place">
+        <PhoneSim preset="iphone-18-pro" finish={DEFAULT_FINISH} surface="dark" viewportFit="cover" fit="none" interactive={false} overscroll="none">
+          <form class="dp-app tour" data-form autocomplete="off">
+            <div class="tour-sea" aria-hidden="true"></div>
+            <p class="tour-title">Book the boat tour</p>
+            <p class="tour-line">Sunday at ten, two hours by the sea.</p>
+            {FIELDS.map(({ id, label, tag: Tag, given }) => <label><span>{label}</span><Tag name={id} {...given} spellcheck="false" /></label>)}
+            <button type="submit">Book</button>
+            <p class="tour-said" data-said role="status"></p>
+          </form>
+        </PhoneSim>
+      </div>
+    </div>
+    <p class="dp-note">On a phone these fields bring the phone's own keyboard. On a wide screen the page draws one.</p>
+  </div>
+</div>
+
+<div class="phone-choices" data-choices>
+  <fieldset>
+    <legend>Tap</legend>
+    <div class="dp-words">
+      {FIELDS.map(({ id, label }) => <button type="button" data-field={id} aria-pressed="false">{label}</button>)}
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>The page</legend>
+    <div class="dp-words">
+      <label><input type="radio" name="push" value="pan" checked autocomplete="off" /><span>Moves up</span></label>
+      <label><input type="radio" name="push" value="none" autocomplete="off" /><span>Stays</span></label>
+    </div>
+  </fieldset>
+  <pre class="markup" tabindex="0" aria-label="The code of this keyboard and this field"><code data-snippet>{`${keyboardSnippet(true)}\n\n${fieldSnippet(FIELDS[0])}`}</code></pre>
+</div>
+
+<script>
+  import { startKeyboard } from "./keyboard-client";
+
+  startKeyboard(document.querySelector('[data-demo="keyboard"]') as HTMLElement, document.querySelector("[data-choices]") as HTMLElement);
+</script>
+
+<style>
+  .phone-choices {
+    --lines: 3;
+  }
+
+  .dp {
+    --dp-card: 822px;
+  }
+
+  /* ---------- the form ---------- */
+  .tour {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    padding: calc(var(--top) + 8px) 26px calc(var(--low) + 12px);
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+
+  .tour > * {
+    flex: none;
+    margin: 0;
+  }
+
+  /* The sun goes down over the sea. */
+  .tour-sea {
+    height: 148px;
+    border-radius: 22px;
+    background:
+      linear-gradient(transparent 61%, var(--wall) 61%, color-mix(in oklab, var(--wall), var(--deep) 60%)),
+      radial-gradient(circle 46px at 70% 60%, var(--tint) 97%, transparent),
+      linear-gradient(var(--strong), var(--vivid) 62%);
+  }
+
+  .tour-title {
+    font-size: 34px;
+    font-weight: 720;
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+  }
+
+  .tour-line {
+    margin-bottom: 4px;
+    font-size: 18px;
+  }
+
+  .tour label {
+    display: grid;
+    gap: 6px;
+    font-weight: 550;
+  }
+
+  .tour :is(input, textarea) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 54px;
+    margin: 0;
+    padding: 14px 18px;
+    border: 0;
+    border-radius: 18px;
+    background: rgb(255 255 255 / 0.15);
+    color: inherit;
+    font: 500 19px/1.35 var(--site-sans);
+    resize: none;
+  }
+
+  .tour textarea {
+    scrollbar-width: none;
+  }
+
+  .tour textarea:focus-visible {
+    outline: 2px solid var(--phone-sim-ink, #fff);
+    outline-offset: 3px;
+  }
+
+  .tour button {
+    height: 56px;
+    margin-top: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 29px;
+    background: #fff;
+    color: #120308;
+    font: 650 19px/1 var(--site-sans);
+    cursor: pointer;
+  }
+
+  .tour-said {
+    text-align: center;
+  }
+
+  /* ---------- the fields as words: a press goes to the field ---------- */
+  .dp-words button {
+    position: relative;
+    margin: 0;
+    padding: 5px 0 7px;
+    border: 0;
+    background: none;
+    color: var(--site-copy);
+    font: inherit;
+    font-weight: 580;
+    cursor: pointer;
+    transition: color 0.2s ease;
+  }
+
+  .dp-words button::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 2px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--site-ink);
+    scale: 0 1;
+    transition: scale 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .dp-words button:is(:hover, [aria-pressed="true"]) {
+    color: var(--site-ink);
+  }
+
+  .dp-words button[aria-pressed="true"]::after {
+    scale: 1 1;
+  }
+
+  .dp-words button:focus-visible {
+    outline: 2px solid var(--site-accent);
+    outline-offset: 3px;
+  }
+
+  /* The keys take the finish's colors. */
+  .dp :global([data-phone-sim]) {
+    --phone-sim-key: color-mix(in oklab, var(--deep) 62%, #a8a8b2);
+    --phone-sim-key-ink: #fff;
+    --phone-sim-key-back: color-mix(in oklab, var(--deep) 82%, #92929c);
+    --phone-sim-key-go: var(--vivid);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dp-words button,
+    .dp-words button::after {
+      transition: none;
+    }
+  }
+</style>

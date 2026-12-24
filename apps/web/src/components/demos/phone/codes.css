@@ -1,0 +1,33 @@
+/* Several pieces of code of which one is shown, all in one place, as high as the longest, so nothing under them moves. */
+.dp-codes {
+  display: grid;
+  max-width: 720px;
+  margin: 12px 0 0;
+  border-block: 1px solid var(--site-border);
+}
+
+.dp-codes > div {
+  grid-area: 1 / 1;
+  min-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.25s ease,
+    visibility 0.25s;
+}
+
+.dp-codes > [data-on] {
+  opacity: 1;
+  visibility: visible;
+}
+
+.dp-codes .astro-code {
+  margin: 0;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-codes > div {
+    transition: none;
+  }
+}

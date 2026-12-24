@@ -1,0 +1,136 @@
+---
+// The whole-site page's demo: this site in an iframe in the phone beside the text, joined to the phone by connectPage. The
+// text shows what the framed page has from the phone, and what the bridge said last. The phone is the site's (../phone).
+import PhoneSim from "@n-uf/phone-sim/astro";
+import "@n-uf/phone-sim/styles.css";
+import "../phone/choices.css";
+import "../phone/demo-phone.css";
+import "../phone/words.css";
+import { FRAME_NAME } from "../../../lib/marks.mjs";
+import { DEFAULT_FINISH } from "../../../lib/rooms.mjs";
+import { PLACES } from "./logic.mjs";
+---
+
+<div class="beside">
+  <div class="dp dp-own" data-demo="whole-site">
+    <div class="dp-view">
+      <div class="dp-place">
+        <PhoneSim preset="iphone-18-pro" finish={DEFAULT_FINISH} surface="dark" viewportFit="cover" fit="none" interactive={false} overscroll="none">
+          <div class="dp-app site">
+            <iframe title="Pages of this site" name={FRAME_NAME} loading="lazy" src={PLACES[0].address}></iframe>
+            <div class="site-lost" data-lost hidden>
+              <p>This page is out of reach.</p>
+              <button type="button">Back to the docs</button>
+            </div>
+          </div>
+        </PhoneSim>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="phone-note">In a wide window a phone stands here, with this site in it.</p>
+
+<form class="phone-choices" data-choices autocomplete="off">
+  <fieldset>
+    <legend>Page</legend>
+    <div class="dp-words">
+      {PLACES.map(({ id, label }, i) => <label><input type="radio" name="place" value={id} checked={i === 0} /><span>{label}</span></label>)}
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Position</legend>
+    <div class="dp-words">
+      <label><input type="radio" name="orientation" value="portrait" checked /><span>Upright</span></label>
+      <label><input type="radio" name="orientation" value="landscape" /><span>On its side</span></label>
+    </div>
+  </fieldset>
+  <pre class="markup" tabindex="0" aria-label="What the page in the phone has from it"><code><span data-html></span>
+<b data-heard aria-live="polite"></b></code></pre>
+</form>
+
+<script>
+  import { startWholeSite } from "./whole-site-client";
+
+  startWholeSite(document.querySelector('[data-demo="whole-site"]') as HTMLElement, document.querySelector("[data-choices]") as HTMLFormElement);
+</script>
+
+<style>
+  .phone-choices {
+    --lines: 9;
+  }
+
+  /* On a small screen this site would stand in itself. */
+  @media (max-width: 600px), (max-height: 480px) {
+    .beside {
+      display: none;
+    }
+  }
+
+  :root[data-framed] .beside {
+    display: none;
+  }
+
+  .markup b {
+    color: var(--site-accent);
+    font-weight: inherit;
+  }
+
+  .site {
+    display: grid;
+  }
+
+  .site > * {
+    grid-area: 1 / 1;
+  }
+
+  iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: var(--ground, transparent);
+    transition:
+      opacity 0.2s ease,
+      visibility 0.2s;
+  }
+
+  /* On its way a page is not seen half done; one that doesn't come leaves its place to the word about it. */
+  iframe:not([data-here]) {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .site-lost:not([hidden]) {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 20px;
+    padding: 26px;
+    text-align: center;
+  }
+
+  .site-lost p {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 680;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+  }
+
+  .site-lost button {
+    height: 54px;
+    padding: 0 28px;
+    border: 0;
+    border-radius: 27px;
+    background: #fff;
+    color: #120308;
+    font: 650 18px/1 var(--site-sans);
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    iframe {
+      transition: none;
+    }
+  }
+</style>
