@@ -82,7 +82,17 @@ if (!framed) {
   }
 
   /* The switches and the stage, where there is room for them, and never before the first paint. */
-  const painted = new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
+  const painted = new Promise<void>((done) => {
+    // The browser says when words were first on the screen; one that doesn't, or a page in a hidden tab, isn't waited for long.
+    if (PerformanceObserver.supportedEntryTypes?.includes("paint")) {
+      new PerformanceObserver((list, watch) => {
+        if (list.getEntriesByName("first-contentful-paint").length === 0) return;
+        watch.disconnect();
+        done();
+      }).observe({ type: "paint", buffered: true });
+    }
+    setTimeout(done, 1500);
+  });
   const start = (): void => {
     if (!wide.matches) return;
     wide.removeEventListener("change", start);
