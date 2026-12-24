@@ -50,6 +50,7 @@ The 3D body:
 - `./3d`: `--phone-sim-ring-cover: 1` draws the ring as ink rather than light, so that one sees it on a light page.
 - `./3d`: `subscribe()` for more than one listener, and `state.turnable`.
 - `./3d` may weigh 20 KB, script and styles together, for all of this.
+- Fixed: `NaN` or an infinite number as an angle, a speed or a brightness is ignored. The phone vanished for good.
 - Fixed: with something selected on the page, a drag turns the phone in WebKit too, instead of dragging the selection.
 - Fixed: a throw of the phone is as fast as the hand was, also on a slow computer, where few moves arrive in it.
 - Fixed: `ring()` of a state one still holds no longer throws when the ring has gone.

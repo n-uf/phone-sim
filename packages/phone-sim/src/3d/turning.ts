@@ -1,6 +1,7 @@
 // Turning the phone by hand: a drag on the body or just beside it, a flick that runs on, and the arrow keys while the
 // body has the focus. The listeners sit on the grip, an element of our own that lies under the page.
 import { pace } from "../internal/pace.js";
+import { sound } from "./numbers.js";
 import { LEVEL } from "./poses.js";
 import { FRICTION, type Spring } from "./springs.js";
 
@@ -46,16 +47,17 @@ export function createHand(springs: Readonly<Record<PhoneAxis, Spring>>, fixed: 
     turn(axis, by) {
       if (fixed()) return;
       const s = springs[axis];
+      const far = sound(by, 0);
       // Heavier the further it tips.
-      s.x += axis === "yaw" ? by : by * Math.max(0, 1 - Math.abs(s.x + by) / MOST);
+      s.x += axis === "yaw" ? far : far * Math.max(0, 1 - Math.abs(s.x + far) / MOST);
       moved();
     },
     letGo(axis, speed = 0, to) {
       const s = springs[axis];
       s.held = false;
       if (fixed()) return;
-      s.v = still() ? 0 : clamp(speed, FAST);
-      s.to = to ?? (axis === "yaw" ? null : clamp(s.x + s.v / FRICTION, REST));
+      s.v = still() ? 0 : clamp(sound(speed, 0), FAST);
+      s.to = Number.isFinite(to) ? sound(to, 0) : axis === "yaw" ? null : clamp(s.x + s.v / FRICTION, REST);
       if (still()) s.x = s.to ??= s.x;
       moved();
     },
