@@ -4,7 +4,7 @@ import { foldArc, modelSwitch, postureAt, posturePicker, posturesFor, ringGrip, 
 
 const host: HTMLElement = document.createElement("div");
 const frame: HTMLElement = document.createElement("div");
-declare const real: Phone3D & Pick<ControlledPhone, "subscribe">;
+declare const real: Phone3D;
 const phone: ControlledPhone = real;
 const standIn: ControlledPhone = {
   state: { weight: "3d", moving: false, yaw: 0, pitch: 0, ring: null },

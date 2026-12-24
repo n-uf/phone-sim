@@ -42,7 +42,7 @@ const stripComments = (text) => text.replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/g
 
 // 1. Manifest and exports.
 {
-  const expected = [".", "./dom", "./touch", "./motion", "./3d", "./controls", "./bridge", "./keyboard", "./element","./element/register", "./react", "./vue", "./svelte", "./astro", "./astro/motion", "./styles.css", "./3d.css", "./controls.css", "./keyboard.css", "./package.json"];
+  const expected = [".", "./dom", "./touch", "./motion", "./3d", "./controls", "./bridge", "./keyboard", "./element", "./element/register", "./react", "./vue", "./svelte", "./astro", "./astro/motion", "./styles.css", "./3d.css", "./controls.css", "./keyboard.css", "./package.json"];
   const keys = Object.keys(pkg.exports);
   if (JSON.stringify(keys) !== JSON.stringify(expected)) fail(`exports are ${keys.join(" ")}`);
   for (const [key, target] of Object.entries(pkg.exports)) {
@@ -166,7 +166,7 @@ function reach(entries) {
 
 // 5. Node loads the entries it can (Svelte and Astro need their compilers) with no DOM.
 {
-  const specs = ["@n-uf/phone-sim", "@n-uf/phone-sim/dom", "@n-uf/phone-sim/touch", "@n-uf/phone-sim/motion", "@n-uf/phone-sim/3d", "@n-uf/phone-sim/controls", "@n-uf/phone-sim/bridge", "@n-uf/phone-sim/keyboard", "@n-uf/phone-sim/element","@n-uf/phone-sim/element/register", "@n-uf/phone-sim/react", "@n-uf/phone-sim/vue"];
+  const specs = ["@n-uf/phone-sim", "@n-uf/phone-sim/dom", "@n-uf/phone-sim/touch", "@n-uf/phone-sim/motion", "@n-uf/phone-sim/3d", "@n-uf/phone-sim/controls", "@n-uf/phone-sim/bridge", "@n-uf/phone-sim/keyboard", "@n-uf/phone-sim/element", "@n-uf/phone-sim/element/register", "@n-uf/phone-sim/react", "@n-uf/phone-sim/vue"];
   const script = `for (const s of ${JSON.stringify(specs)}) { const m = await import(s); if (Object.keys(m).length === 0 && !s.endsWith("register")) throw new Error(s + " exports nothing"); } if (typeof document !== "undefined") throw new Error("document");`;
   const run = spawnSync(process.execPath, ["--input-type=module", "-e", script], { cwd: root, encoding: "utf8" });
   if (run.status !== 0) fail(`node import: ${run.stderr}`);

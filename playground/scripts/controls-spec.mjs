@@ -890,6 +890,7 @@ const FAULTS = [
   ["an arc that gives way when it is held", "boxes", "controls\\.css", "cursor:grabbing}", "cursor:grabbing;top:2px}"],
   ["two tab stops in a group", "keys", "controls/radios\\.js", "i === stop ? 0 : -1", "0"],
   ["quick keys that don't add up", "keys", "controls/arcs\\.js", "places.goal() ?? rules.value()", "rules.value()"],
+  ["a goal that is never forgotten", "keys", "controls/detent\\.js", "rests || v === mover", "false"],
   ["a mark that doesn't hold", "feel", "controls/detent\\.js", "2 * (far - zone)", "far"],
   ["a tick for what the page moves", "feel", "controls/detent\\.js", 'mover === "hand" ||', "true ||"],
   ["a vibration before anybody has used the page", "feel", "controls/tick\\.js", "navigator.userActivation?.hasBeenActive", "true"],
