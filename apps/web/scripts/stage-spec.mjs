@@ -7,7 +7,7 @@
 //
 //   PW       a Playwright package (default: the playground's playwright-core, which finds its own Chromium)
 //   ENGINES  chromium, firefox, webkit; a list (default: chromium)
-//   PARTS    which parts to run, a list (default: all): home, phones, routes, plain, sizes, load
+//   PARTS    which parts to run, a list (default: all): home, phones, torch, routes, plain, sizes, load
 //   SHOTS    a folder for pictures (default: none are taken)
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -20,7 +20,7 @@ const app = fileURLToPath(new URL("..", import.meta.url));
 const dist = join(app, "dist");
 const pw = process.env.PW ? createRequire(import.meta.url)(process.env.PW) : createRequire(resolve(app, "../../playground/package.json"))("playwright-core");
 const list = (name, all) => (process.env[name] ?? all).split(",").filter(Boolean);
-const PARTS = list("PARTS", "home,phones,routes,plain,sizes,load");
+const PARTS = list("PARTS", "home,phones,torch,routes,plain,sizes,load");
 const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
@@ -398,6 +398,98 @@ for (const engine of list("ENGINES", "chromium")) {
     await inner.locator("h1:visible").waitFor();
     say("no errors", errors.length === 0, errors.slice(0, 5));
     await context.close();
+  }
+
+  /* ---------- the torch on the back: a tap lights it, the pointer makes it blink, and it lights the wall ---------- */
+  if (PARTS.includes("torch")) {
+    for (const calm of [false, true]) {
+      const { context, page, errors, pause, inner, go, hold, shot, ready, draw } = await visit(calm ? { reducedMotion: "reduce" } : {});
+      await page.goto(SITE);
+      await ready();
+      await go("mobile");
+      const back = async () => {
+        await inner.locator("#over").evaluate((button) => button.click());
+        await pause(1700);
+      };
+      const pool = () => page.evaluate(() => Number(document.querySelector(".pool").style.opacity || 0));
+      /** Over the torch the library shows a hand. */
+      const find = async () => {
+        const box = await page.locator("#phone").boundingBox();
+        for (let y = box.y + 20; y < box.y + 200; y += 12) for (let x = box.x + 10; x < box.x + box.width; x += 12) {
+          await page.mouse.move(x, y);
+          if (await page.evaluate(() => [...document.querySelectorAll("#place *")].some((e) => e.style?.cursor === "pointer"))) return [x + 4, y + 4];
+        }
+        return null;
+      };
+      /** How bright the picture of the body is around a point, once a frame. */
+      const record = ([x, y], ms) =>
+        page.evaluate(([px, py, time]) => new Promise((ready) => {
+          const canvas = document.querySelector('[data-phone-sim-3d="body"]');
+          const got = [];
+          const from = performance.now();
+          const look = () => {
+            const box = canvas.getBoundingClientRect();
+            const k = canvas.width / box.width;
+            const { data } = canvas.getContext("2d").getImageData((px - box.left) * k - 8, (py - box.top) * k - 8, 16, 16);
+            got.push(data.reduce((sum, v, i) => (i % 4 === 3 ? sum : sum + v), 0) / (data.length * 0.75));
+            if (performance.now() - from < time) setTimeout(look, 8);
+            else ready(got);
+          };
+          look();
+        }), [x, y, ms]);
+      const press = async ([x, y]) => {
+        await page.mouse.move(x, y);
+        await pause(60);
+        await page.mouse.down();
+        await pause(50);
+        await page.mouse.up();
+        await pause(900);
+      };
+      const name = calm ? "torch, less motion" : "torch";
+      await back();
+      const at = await find();
+      say(`${name}: the pointer finds it on the back`, at !== null);
+      if (at !== null) {
+        await page.mouse.move(200, 800);
+        await pause(1200);
+        const dark = (await record(at, 50))[0];
+        const watch = record(at, 1600);
+        await page.mouse.move(at[0], at[1]);
+        await page.mouse.move(at[0] + 1, at[1]);
+        const seen = await watch;
+        const rise = Math.max(...seen) - dark;
+        /** Ups that follow a down: by a third and two thirds of the way, so a wobble is none. */
+        let [ups, high] = [0, false];
+        for (const v of seen) {
+          if (!high && v > dark + rise * 0.66) [ups, high] = [ups + 1, true];
+          else if (high && v < dark + rise * 0.33) high = false;
+        }
+        if (calm) say(`${name}: it doesn't blink`, rise < 2, rise);
+        else say(`${name}: under the pointer it blinks three times and is dark again`, rise > 4 && ups === 3 && Math.abs(seen.at(-1) - dark) < 2, { ups, rise, last: seen.at(-1) - dark });
+        const again = await record(at, 500);
+        say(`${name}: and not again while the pointer stays`, Math.max(...again) - dark < 2, Math.max(...again) - dark);
+        await press(at);
+        const lit = (await record(at, 50))[0];
+        await shot(`t${calm ? "-calm" : ""}-1-lit`);
+        say(`${name}: a click lights it, brighter than a blink`, lit - dark > (calm ? 10 : rise), [lit - dark, rise]);
+        await hold("Upright");
+        await shot(`t${calm ? "-calm" : ""}-2-wall`);
+        say(`${name}: turned round, it lights the wall behind the phone`, (await pool()) > 0.6, await pool());
+        await draw("light");
+        await pause(2600);
+        const flat = await pool();
+        await draw("3d");
+        await pause(2600);
+        say(`${name}: in 2D its light is gone, and back with the body`, flat === 0 && (await pool()) > 0.6, [flat, await pool()]);
+        await back();
+        const there = await find();
+        if (there !== null) await press(there);
+        await hold("Upright");
+        say(`${name}: a second click puts it out`, there !== null && (await pool()) === 0, [there, await pool()]);
+      }
+      say(`${name}: no errors`, errors.length === 0, errors.slice(0, 5));
+      await context.close();
+    }
   }
 
   /* ---------- every page in the phone; the address, back and forward, a reload, a deep link ---------- */

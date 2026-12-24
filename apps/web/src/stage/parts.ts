@@ -4,8 +4,7 @@
 //
 //   connectPage     "@n-uf/phone-sim/bridge"
 //   attachKeyboard  "@n-uf/phone-sim/keyboard", with "@n-uf/phone-sim/keyboard.css"
-//   loadPhone3D     () => import("@n-uf/phone-sim/3d"), once it takes `weight` and has `subscribe`; the torch on the
-//                   phone's back is one more of its options, given where ./stage.ts calls attachPhone3D
+//   loadPhone3D     () => import("@n-uf/phone-sim/3d"), once it takes `weight` and has `subscribe`
 import "@n-uf/phone-sim/controls.css";
 
 export { foldArc, modelSwitch, postureAt, posturePicker, posturesFor, ringGrip, tiltArc } from "@n-uf/phone-sim/controls";

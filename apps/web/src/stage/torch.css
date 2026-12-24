@@ -1,0 +1,13 @@
+/* The torch's light on the wall behind the phone; torch.ts moves it with the phone. */
+.pool {
+  position: absolute;
+  left: -520px;
+  top: calc(50% - 520px);
+  z-index: -1;
+  width: 1040px;
+  height: 1040px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 246 226 / 0.78), rgb(255 226 178 / 0.44) 22%, rgb(255 206 146 / 0.18) 52%, rgb(255 196 130 / 0.05) 78%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
