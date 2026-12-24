@@ -3,7 +3,7 @@
 // that comes and goes, and letting go. How they look, their boxes and real pointers need a browser:
 // `playground/scripts/controls-spec.mjs`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { foldArc, modelSwitch, posturePicker, posturesFor, ringGrip, tiltArc, type Control, type PostureItem } from "../src/controls.js";
+import { foldArc, modelSwitch, posturePicker, posturesFor, ringGrip, tiltArc, type Control, type ControlledPhone, type PostureItem } from "../src/controls.js";
 import { phoneHandle, RING, type Handle } from "./helpers/phone-handle.js";
 import { click, pointer, spyListeners, type Win } from "./helpers/pointer.js";
 
@@ -86,6 +86,64 @@ describe("an arrow key on a phone that something else has brought back", () => {
     phone.put({ ...start, moving: false });
     press(near(), "ArrowLeft");
     expect(sent()).toEqual([`letGo ${axis} 0 ${-step}`]);
+  });
+});
+
+describe("a phone whose state is that of its last picture", () => {
+  /** The stand-in, whose listeners and state wait for `draw`. */
+  const pictured = () => {
+    let state = phone.state;
+    const hear = new Set<(next: typeof state) => void>();
+    const late: ControlledPhone = {
+      get state() {
+        return state;
+      },
+      set: (options) => phone.set(options),
+      hold: (axis) => phone.hold(axis),
+      turn: (axis, by) => phone.turn(axis, by),
+      letGo: (axis, speed, to) => phone.letGo(axis, speed, to),
+      subscribe: (run) => (hear.add(run), () => hear.delete(run)),
+    };
+    return {
+      late,
+      draw: () => {
+        state = phone.state;
+        for (const run of hear) run(state);
+      },
+    };
+  };
+
+  it("is not turned twice for two moves in one picture, and ticks once", () => {
+    phone.put({ yaw: -20, pitch: -20 });
+    const { late, draw } = pictured();
+    const snaps: string[] = [];
+    keep(ringGrip(frame, late, { label: "Turn", words: { front: "Front", side: "Side", back: "Back" }, onSnap: (v) => snaps.push(`ring ${v}`) }));
+    keep(tiltArc(host, late, { label: "Tilt", onSnap: (v) => snaps.push(`tilt ${v}`) }));
+    const ring = frame.parentElement!.querySelector<HTMLElement>("[role=slider]")!;
+    const tilt = host.querySelector<HTMLElement>("[role=slider]")!;
+    box(ring.parentElement!, 0, 0, 100, 0);
+    box(tilt, 0, 0, 54, 220);
+    for (const [el, axis, name] of [[ring, "yaw", "ring"], [tilt, "pitch", "tilt"]] as const) {
+      const at = (i: number) => (axis === "yaw" ? { x: 130 + i, y: 930 } : { x: 30, y: 160 - i });
+      const shown: number[] = [phone.state[axis]];
+      pointer(el, "pointerdown", { ...at(0), t: 0 });
+      for (let i = 1; i <= 90; i += 1) {
+        pointer(el, "pointermove", { ...at(i), t: i * 10 });
+        if (i % 3 === 0) {
+          draw();
+          shown.push(phone.state[axis]);
+        }
+      }
+      expect(Math.min(...shown.map((v, i) => (i === 0 ? 0 : v - shown[i - 1]))), `${name} never goes back`).toBeGreaterThan(-0.05);
+      expect(Math.max(...shown.map((v, i) => (i === 0 ? 0 : v - shown[i - 1]))), `${name} never leaps`).toBeLessThan(3.2);
+      expect(shown.at(-1)).toBeGreaterThan(3);
+      // Let go between two pictures.
+      pointer(el, "pointermove", { ...at(92), t: 920 });
+      pointer(el, "pointerup", { ...at(92), t: 1200 });
+      draw();
+      draw();
+      expect(snaps.splice(0), name).toEqual([`${name} 0`]);
+    }
   });
 });
 

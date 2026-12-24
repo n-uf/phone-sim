@@ -1,7 +1,7 @@
 // Words and a grip on the ring of light round the 3D phone's foot. The body draws the ring; this lies over its near side,
 // in a node of its own beside the frame, and looks up on the ring what the pointer is over.
 import { detents } from "./detent.js";
-import { clamp, cos, html, live, nextStep, say, wayOf, type Control, type ControlledPhone, type ControlledPhoneState } from "./dom.js";
+import { clamp, cos, html, live, nextStep, puller, say, wayOf, type Control, type ControlledPhone, type ControlledPhoneState } from "./dom.js";
 import { drag } from "./drag.js";
 import { flash, tick, type ClickOptions } from "./tick.js";
 
@@ -43,11 +43,11 @@ export function ringGrip(frame: HTMLElement, phone: ControlledPhone | null, opti
     const { disabled, phone: of } = now();
     return disabled || of?.state.weight !== "3d" ? null : of.state.ring;
   };
-  const yaw = (): number => now().phone?.state.yaw ?? 0;
+  const { at: yaw, to: pull, drawn } = puller(() => now().phone?.state.yaw ?? 0, (by) => now().phone?.turn("yaw", by));
   /** Front, side and back hold the ring for a moment. The words are written there. */
   const places = detents(90, 3, (place) => {
     const word = buttons[(((-place / 90) % 4) + 4) % 4];
-    flash(word, [{ textShadow: "0 0 0.3em currentColor, 0 0 1.4em currentColor" }, { textShadow: "0 0 1.4em transparent" }]);
+    flash(word, [{ textShadow: "0 0 0.3em currentColor, 0 0 1.4em currentColor" }, {}]);
     flash(nub, [{ backgroundColor: "var(--_line)", boxShadow: "0 0 2em 0.3em var(--_line)" }, {}]);
     flash(nub.firstChild as Element, [{ scale: "1" }, { scale: "1.22 1", offset: 0.3 }, { scale: "1" }], true);
     const turned = wrap(place);
@@ -66,7 +66,9 @@ export function ringGrip(frame: HTMLElement, phone: ControlledPhone | null, opti
   let [half, top, low] = [240, 130, 188];
   const draw = (state?: ControlledPhoneState): void => {
     const { label, words: says, phone: of } = now();
-    const { yaw: turned = 0, ring: shown = null } = of?.state ?? {};
+    const shown = of?.state.ring;
+    if (state) drawn();
+    const turned = yaw();
     places.see(turned, state?.moving === false);
     const { offsetWidth: width, offsetHeight: height } = frame;
     if (shown) [half, top, low] = [shown(80, 0.5).x - shown(0, 1).x, shown(66, 0).y - height, shown(0, 1).y - height].map(Math.round);
@@ -121,7 +123,7 @@ export function ringGrip(frame: HTMLElement, phone: ControlledPhone | null, opti
     if (!ring()) return 0;
     const by = under(to) - under(from);
     travel += by;
-    now().phone?.turn("yaw", places.shown(travel) - yaw());
+    pull(places.shown(travel));
     return by;
   }, (speed) => {
     places.moves("free");

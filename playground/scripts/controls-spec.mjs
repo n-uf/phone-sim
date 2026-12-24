@@ -847,7 +847,7 @@ const FAULTS = [
   ["a tick for what the page moves", "feel", "controls/detent\\.js", 'mover === "hand" ||', "true ||"],
   ["a vibration before anybody has used the page", "feel", "controls/tick\\.js", "navigator.userActivation?.hasBeenActive", "true"],
   ["growing light for who wants less motion", "feel", "controls/tick\\.js", "!opens ||", "true ||"],
-  ["a bead that lags behind the hand", "drags", "controls/arcs\\.js", "i < 8", "i < 1"],
+  ["a bead that lags behind the hand", "drags", "controls/dom\\.js", "i < 8", "i < 1"],
   ["words that shrink with the phone", "drags", "controls/ring\\.js", "|| RULER)", "* 0 + RULER)"],
   ["words that stay level on a sloping band", "slant", "controls/ring\\.js", "piece(degrees).map((v) => v / piece(0)[0])", "[1, 0]"],
   ["a grip over the page's foot", "drags", "controls/ring\\.js", "- 1em)", "- 12em)"],
