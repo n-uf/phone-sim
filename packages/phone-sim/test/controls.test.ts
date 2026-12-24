@@ -536,6 +536,33 @@ describe("ringGrip", () => {
     expect(phone.log[1]).toMatch(/^letGo yaw \d{3,} free$/);
   });
 
+  it("throws as far on a slow computer, where few moves arrive in a throw", () => {
+    /** 120 px in 130 ms, seen every `every` ms, from a press that rested for `rest` ms. */
+    const thrown = (every: number, rest = 0): number => {
+      phone.put({ yaw: 0 });
+      phone.log.length = 0;
+      pointer(slider(), "pointerdown", { x: 140, y: 930, t: 0 });
+      for (let t = every; t <= 130; t += every) pointer(slider(), "pointermove", { x: 140 + (120 * t) / 130, y: 930, t: rest + t });
+      pointer(slider(), "pointerup", { x: 260, y: 930, t: rest + 134 });
+      return Number(phone.log.at(-1)!.split(" ")[2]);
+    };
+    make();
+    const quick = thrown(8);
+    expect(quick).toBeGreaterThan(200);
+    for (const every of [16, 33, 65]) {
+      expect(thrown(every) / quick, `every ${every} ms`).toBeGreaterThan(0.8);
+      expect(thrown(every) / quick, `every ${every} ms`).toBeLessThan(1.25);
+    }
+    expect(thrown(130) / quick, "a single move").toBeGreaterThan(0.8);
+    // Who holds still first throws as well.
+    for (const every of [8, 33]) expect(thrown(every, 900) / quick, `every ${every} ms, after a rest`).toBeGreaterThan(0.6);
+    // And who rests at the end doesn't throw.
+    pointer(slider(), "pointerdown", { x: 140, y: 930, t: 0 });
+    pointer(slider(), "pointermove", { x: 200, y: 930, t: 65 });
+    pointer(slider(), "pointerup", { x: 200, y: 930, t: 200 });
+    expect(phone.log.at(-1)).toBe("letGo yaw 0 free");
+  });
+
   it("goes on under a finger that what it touched has to give up first", () => {
     make();
     const lost = (on: Element): boolean => on.dispatchEvent(Object.assign(new Event("lostpointercapture", { bubbles: true }), { pointerId: 1 }));

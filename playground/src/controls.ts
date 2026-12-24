@@ -1,6 +1,7 @@
 // The controls' playground: every piece around one phone, wired as a page would.
 // `?preset=…` names the phone, `&weight=light` starts without the 3D body, `&ground=light|plain` changes the ground,
-// `&size=…` the hosts' font size in px, `&dir=rtl` the reading direction, `&hold=…` the posture.
+// `&size=…` the hosts' font size in px, `&dir=rtl` the reading direction, `&hold=…` the posture,
+// `&late` hands the controls a phone whose state is that of its last picture.
 import "@n-uf/phone-sim/styles.css";
 import "@n-uf/phone-sim/3d.css";
 import "@n-uf/phone-sim/controls.css";
@@ -31,10 +32,16 @@ function body(): ControlledPhone & { weigh(weight: "light" | "3d"): void; set(op
   let given: Phone3DOptions = { ring: true, pose: "front", turnable: false };
   let phone: Phone3D | null = null;
   const none: ControlledPhoneState = { weight: "light", moving: false, yaw: 0, pitch: 0, ring: null };
-  const tell = (): void => listeners.forEach((run) => run(phone?.state ?? none));
+  /** `&late`: a page may well keep the state it was told with the last picture, and hand that on. */
+  const late = wanted.has("late");
+  let last = none;
+  const tell = (): void => {
+    last = phone?.state ?? none;
+    listeners.forEach((run) => run(last));
+  };
   return {
     get state() {
-      return phone?.state ?? none;
+      return late ? last : phone?.state ?? none;
     },
     set(options) {
       given = { ...given, ...options };

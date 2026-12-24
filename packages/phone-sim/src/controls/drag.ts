@@ -13,11 +13,14 @@ const HELD = "data-phone-sim-held";
  * to the next and returns how far that was in its own measure, `end` gets the speed of it per second.
  */
 export function drag(on: On, el: HTMLElement, axis: "clientX" | "clientY", start: (from: number) => boolean, move: (from: number, to: number) => number, end: (speed: number) => void): () => void {
-  let press: { readonly id: number; at: number; time: number; speed: number } | null = null;
+  let press: { readonly id: number; at: number; time: number } | null = null;
   let held = false;
   let dragged = false;
+  /** How far it went lately and how long that took, ms: older moves count less. A slow computer sends few of them. */
+  let way = 0;
+  let span = 0;
   const drop = (time = Infinity): void => {
-    const speed = press !== null && time - press.time < REST ? press.speed : 0;
+    const speed = press && time - press.time < REST ? (way / (span || 1)) * 1000 : 0;
     press = null;
     if (!held) return;
     held = false;
@@ -28,7 +31,8 @@ export function drag(on: On, el: HTMLElement, axis: "clientX" | "clientY", start
   on(el, "pointerdown", ({ button, pointerId, timeStamp, [axis]: at }) => {
     if (button || held) return;
     dragged = false;
-    press = { id: pointerId, at, time: timeStamp, speed: 0 };
+    way = span = 0;
+    press = { id: pointerId, at, time: timeStamp };
   });
   on(el, "pointermove", ({ buttons, pointerId, timeStamp, [axis]: to }) => {
     if (press?.id !== pointerId) return;
@@ -45,7 +49,8 @@ export function drag(on: On, el: HTMLElement, axis: "clientX" | "clientY", start
       el.setAttribute(HELD, "");
       el.setPointerCapture(pointerId);
     }
-    press.speed = press.speed * 0.7 + (move(press.at, to) / Math.max(timeStamp - press.time, 1)) * 300;
+    way = way * 0.7 + move(press.at, to);
+    span = span * 0.7 + Math.min(timeStamp - press.time, REST); // a rest before it is no part of a throw
     press.at = to;
     press.time = timeStamp;
   });
