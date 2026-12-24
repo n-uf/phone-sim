@@ -17,7 +17,8 @@
 #     set can name a part that only a branch has yet.
 #   - `site-<engine>-<parts>` (18m; Firefox and WebKit 19m; WebKit with `settings: "base"` too): the built site in a real browser (apps/web/scripts/stage-spec.mjs), a
 #     few of its parts each, so that they run side by side. PACE stretches every wait of the check, because such a machine
-#     draws in software. The part `load` stays out: it measures time.
+#     draws in software. The part `load` stays out: it measures time. Which of these sets a change needs is in the table of
+#     apps/web/README.md, and `node apps/web/scripts/sets.mjs` prints them for the changes of a branch.
 #   - `browser-3d-firefox`, and `browser-3d-<engine>-edges`, `-lines`, `-hands` and `-torch` (19m each): the 3D body's spec
 #     (playground/scripts/phone-3d-spec.mjs) in Chromium or Firefox, in parts that run side by side, because such a machine
 #     draws in software. `browser-3d-chromium-life` is what the other engines do with their edges. `--body` has no set in
