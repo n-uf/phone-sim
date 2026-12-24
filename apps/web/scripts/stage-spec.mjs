@@ -2119,16 +2119,34 @@ for (const engine of list("ENGINES", "chromium")) {
     /** And that it does its work: by a hand on it, as far as one can lay it on. */
     const WORKS = {
       "3d": async (page) => {
-        // The page's last word was half a foldable on its side; the flash goes on with Enter once the back is there.
+        // The page's last word is half a foldable from behind, with its flash on softly. A press on the flash lights it up, one more puts it out.
         const is = await page.evaluate(() => { const e = document.querySelector("phone-sim"); return [e.getAttribute("finish"), e.fold]; });
-        return is.join() === "glacier,122" || is;
+        /** How much of the drawn phone is as bright as the flash alone. */
+        const bright = async () => {
+          await page.waitForTimeout(1500 * PACE);
+          return page.evaluate(() => { const canvas = document.querySelector('[data-phone-sim-3d="body"]'); const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height); let n = 0; for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 250 && Math.min(data[i], data[i + 1], data[i + 2]) > 247) n += 1; return n; });
+        };
+        const lights = [await bright()];
+        const box = await page.locator('[data-phone-sim-3d="grip"]').boundingBox();
+        let at = null;
+        for (let y = box.y + 5; y < box.y + box.height && at === null; y += 8) for (let x = box.x + box.width; x > box.x && at === null; x -= 8) {
+          await page.mouse.move(x, y);
+          if (await page.evaluate(() => document.querySelector('[data-phone-sim-3d="grip"]').style.cursor === "pointer")) at = [x - 3, y + 3];
+        }
+        for (let i = 0; i < 2 && at !== null; i += 1) {
+          await page.mouse.click(...at);
+          lights.push(await bright());
+        }
+        const [soft, full, out] = lights;
+        return (is.join() === "glacier,122" && full > soft + 50 && soft > out + 50) || [is, at, lights];
       },
       controls: async (page) => {
-        await page.locator('#fold [role="slider"]').first().focus();
+        // The page ends with the foldable's own picker and arc, which know of each other. They come after the first ones here.
+        await page.locator('#fold [role="slider"]').last().focus();
         await page.keyboard.press("Home");
         await page.waitForTimeout(700);
-        const is = await page.evaluate(() => [document.querySelector("phone-sim").fold, document.querySelector('#postures [aria-checked="true"]').textContent]);
-        return is[0] === 0 || is;
+        const is = await page.evaluate(() => [document.querySelector("phone-sim").fold, ...[...document.querySelectorAll('#postures [aria-checked="true"]')].map((e) => e.textContent)]);
+        return (is[0] === 0 && is.includes("Closed")) || is;
       },
       keyboard: async (page) => {
         for (const k of ["a", "b"]) await page.locator(`[data-phone-sim-keyboard][data-open] [data-k="${k}"]`).click();
