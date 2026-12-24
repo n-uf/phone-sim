@@ -38,6 +38,7 @@ export const FAULTS = [
   ["the page is slower than the keys", "the slide", PUSH, "duration: 420", "duration: 900"],
   ["no word before the input", "typing", TYPING, 'send(field, "InputEvent", "beforeinput", says)', "true"],
   ["WebKit's own word is heard too (WebKit only)", "typing", TYPING, "if (running && event.isTrusted)", "if (false)", "webkit"],
+  ["the hint is only read where the browser has a property for it", "Enter", ATTACH, 'field.getAttribute("enterkeyhint")', "field.enterKeyHint"],
   ["the field is always left", "Enter", TYPING, "if (leaves || !sends)", "if (true)"],
   ["a finger can't slide", "the keys under a hand", ATTACH, "if (key ? isChar(key) : !root.contains(under))", "if (false)"],
   ["a lit key stays lit", "the real keyboard, and a password", ATTACH, "setTimeout(() => lit !== down && light(lit, false), 130);", ""],
