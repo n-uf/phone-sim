@@ -6,15 +6,24 @@
  *   bare              on a real phone, and in the phone of the Mobile view: the app alone, a phone in a phone helps nobody
  *
  * The light frame is in the HTML in its place, at its size, before any script. Every phone has the same scale, so a larger one
- * is larger and nothing else moves. Around the frame:
+ * is larger and nothing else moves; only where a page has choices of its own does each phone take the room there is. Around
+ * the frame:
  *
- *   .with-phone > .beside > .dp > .dp-view > .dp-place > the frame      .dp > .dp-side > the controls
+ *   .phone-room > .with-phone > .beside > .dp > .dp-view > .dp-place > the frame      .dp > .dp-side > the controls
+ *
+ * Which of the ways it is goes by the room that `.phone-room` has, which on a docs page is the window's less the menu's.
  */
+.phone-room {
+  container: phone-room / inline-size;
+}
+
 .dp {
-  /* The frame's box and its border: the script says another phone's. */
+  /* The frame's box and its border: the script says another phone's. And the largest box there has to be room for. */
   --pw: 434px;
   --ph: 906px;
   --edge: 16px;
+  --most-w: 470px;
+  --most-h: 988px;
   --phone-sim-control: var(--site-accent);
   --phone-sim-control-ink: var(--site-ink);
   --phone-sim-control-metal: var(--metal);
@@ -145,7 +154,7 @@
 
     /* A point in the middle, on which the phone is centred and scaled. */
     & .dp-place {
-      --_k: tan(atan2(100cqh, 996px));
+      --_k: min(tan(atan2(100cqw, var(--most-w) + 24px)), tan(atan2(100cqh, var(--most-h) + 8px)));
 
       position: absolute;
       left: 50%;
@@ -203,80 +212,84 @@
 }
 
 /* ---------- beside the text ---------- */
-@media (min-width: 1100px) and (min-height: 600px) {
-  :root:not([data-framed]) {
-    & .with-phone {
-      --beside: min(590px, 100% - 560px - 52px);
+@media (min-height: 600px) {
+  @container phone-room (min-width: 1015px) {
+    :root:not([data-framed]) {
+      /* Where a page has less room, `--out` lets the phone take some of the window's margin beside it. */
+      & .with-phone {
+        --beside: min(590px, 100% - 560px - 52px);
 
-      position: relative;
-      max-width: none;
-      padding-right: calc(var(--beside) + 52px);
-    }
+        position: relative;
+        max-width: none;
+        padding-right: calc(var(--beside) + 52px);
+      }
 
-    /* From the header down to the end of the text. */
-    & .beside {
-      position: absolute;
-      inset: -40px 0 0 auto;
-      width: var(--beside);
-      margin: 0;
-    }
+      /* From the header down to the end of the text. */
+      & .beside {
+        position: absolute;
+        inset: -40px calc(-1 * var(--out, 0px)) 0 auto;
+        width: calc(var(--beside) + var(--out, 0px));
+        margin: 0;
+      }
 
-    & .dp {
-      position: sticky;
-      top: var(--head);
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 124px;
-      align-items: center;
-      height: calc(100vh - var(--head));
-      height: calc(100svh - var(--head));
-    }
+      & .dp {
+        position: sticky;
+        top: var(--head);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        height: calc(100vh - var(--head));
+        height: calc(100svh - var(--head));
+      }
 
-    /* The lamp of the home page, on this page's ground. */
-    & .dp::before {
-      content: "";
-      position: absolute;
-      inset: calc(-1 * var(--head)) -32px 0 -110px;
-      z-index: -1;
-      background: radial-gradient(closest-side at 47% 48%, var(--site-lamp), transparent);
-      pointer-events: none;
-    }
+      /* The lamp of the home page, on this page's ground. */
+      & .dp::before {
+        content: "";
+        position: absolute;
+        inset: calc(-1 * var(--head)) calc(var(--out, 0px) - 32px) 0 -110px;
+        z-index: -1;
+        background: radial-gradient(closest-side at 47% 48%, var(--site-lamp), transparent);
+        pointer-events: none;
+      }
 
-    & .dp-view {
-      height: 100%;
-    }
+      & .dp-view {
+        height: 100%;
+      }
 
-    /* Around the phone the ring needs a part of the phone's own size, most of it below. */
-    & .dp-place {
-      --_k: min(0.86, tan(atan2(100cqw, 560px)), tan(atan2(100cqh, 1252px)));
+      /* Around the phone the ring needs a part of the phone's own size, most of it below. */
+      & .dp-place {
+        --_k: min(0.86, tan(atan2(100cqw, var(--most-w) + 90px)), tan(atan2(100cqh, var(--most-h) + 264px)));
 
-      top: calc(50% - 108px * var(--_k));
-    }
+        top: calc(50% - 108px * var(--_k));
+      }
 
-    & .dp-side {
-      display: grid;
-      gap: 30px;
-      justify-items: start;
-      margin: 0;
-    }
+      & .dp-side {
+        display: grid;
+        gap: 30px;
+        justify-items: start;
+        width: 124px;
+        margin: 0;
+      }
 
-    & .dp-models {
-      display: grid;
-      gap: 6px;
-    }
+      & .dp-models {
+        display: grid;
+        gap: 6px;
+      }
 
-    & .dp-models .tab {
-      justify-items: start;
-      padding-inline: 0;
-      text-align: left;
-    }
+      & .dp-models .tab {
+        justify-items: start;
+        padding-inline: 0;
+        text-align: left;
+      }
 
-    & .dp-models .tab::after {
-      left: 0;
-      right: 0;
-    }
+      & .dp-models .tab::after {
+        left: 0;
+        right: 0;
+      }
 
-    & .dp-switch {
-      margin-left: -12px;
+      & .dp-switch {
+        margin-left: -12px;
+      }
     }
   }
 }
@@ -290,6 +303,14 @@
 /* On the way into the Mobile view the page fades, and this phone goes first. */
 .dp .dp-place {
   transition: opacity 0.18s ease;
+}
+
+/* Another phone takes another scale, softly; only once the first one is there. */
+.dp[data-fits] .dp-place {
+  transition:
+    opacity 0.18s ease,
+    scale 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.62s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dp[data-away] .dp-place {

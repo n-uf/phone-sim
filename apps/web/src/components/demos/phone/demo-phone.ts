@@ -3,17 +3,15 @@
 // The body loads once the phone is in sight and the page has nothing else to do, and is there only while it can be seen, so
 // a page never has two of them.
 import "@n-uf/phone-sim/element/register";
-import { DEVICE_PRESETS, resolvePhoneGeometry, type PhoneFinishId } from "@n-uf/phone-sim";
+import { DEVICE_PRESETS, resolvePhoneGeometry, type DevicePresetId, type PhoneFinishId, type PhoneOrientation } from "@n-uf/phone-sim";
 import { STAGE } from "../../../lib/home.mjs";
 import { BODY_COMES } from "../../../lib/marks.mjs";
 import { fade } from "../../../stage/fade";
-import { model, PHONE_IDS, phoneTabs, type PhoneId } from "../../../stage/models";
+import { model, PHONE_IDS, phoneTabs } from "../../../stage/models";
 import { loadPhone3D, modelSwitch, ringGrip, type WeightedPhone } from "../../../stage/parts";
-import { ROOM, type DemoOptions, type Shown } from "./boot";
+import { ROOM, type Demo, type DemoOptions, type Shown } from "./boot";
 import { untilLight } from "./until";
 
-/** Where the phone stands beside the text; the same in demo-phone.css. */
-const BESIDE = "(min-width: 1100px) and (min-height: 600px)";
 /** The phones whose page is a phone's in any case: a foldable's is as wide as a small desktop's. */
 const IDS = PHONE_IDS.filter((id) => DEVICE_PRESETS[id].width < DEVICE_PRESETS[id].height);
 /** How long this phone takes to go before the page fades, and one picture to fade into the next (ms). */
@@ -23,14 +21,19 @@ const root = document.documentElement;
 const pause = (ms: number): Promise<void> => new Promise((next) => setTimeout(next, ms));
 const idle = (): Promise<void> => new Promise((next) => ("requestIdleCallback" in window ? requestIdleCallback(() => next(), { timeout: 2000 }) : setTimeout(next, 200)));
 
-export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void, { frameSwitch = false }: DemoOptions): () => void {
+export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void, { frameSwitch = false, own = false }: DemoOptions): Demo {
   const life = new AbortController();
   const { signal } = life;
   const $ = (selector: string): HTMLElement => host.querySelector(selector) as HTMLElement;
-  const frame = $("[data-phone-sim]");
-  const [room, beside] = [ROOM, BESIDE].map((query) => matchMedia(query));
+  const room = matchMedia(ROOM);
+  /** Whether it stands beside the text: demo-phone.css says when. */
+  const isBeside = (): boolean => getComputedStyle(host).position === "sticky";
+  /** The frame that is there: a page may have several, of which one is shown. */
+  const frame = (): HTMLElement => [...host.querySelectorAll<HTMLElement>("[data-phone-sim]")].find((one) => one.closest("[hidden]") === null) as HTMLElement;
 
-  let preset: PhoneId = "iphone-18-pro";
+  let preset: DevicePresetId = "iphone-18-pro";
+  let orientation: PhoneOrientation = "portrait";
+  let fold = 180;
   /** Whether one wants the frame, and whether it is there: not known at first, since a window that was small took it away. */
   let framed = true;
   let active: boolean | null = null;
@@ -38,22 +41,28 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
   let [inSight, idles, asked] = [false, false, false];
   /** This browser draws no body, or its file didn't come: the light frame stays, which is a whole phone too. */
   let flat = false;
+  let part: Awaited<ReturnType<typeof loadPhone3D>> | null = null;
   let phone: WeightedPhone | null = null;
   let ring: ReturnType<typeof ringGrip> | null = null;
+  /** What puts another frame of the page's into this one's place, until it has. */
+  let change: (() => void) | null = null;
 
   /* ---------- what stands around it ---------- */
-  const models = $(".dp-models");
-  models.setAttribute("role", "group");
-  models.setAttribute("aria-label", STAGE.phones);
-  const mark = phoneTabs(models, IDS, (id) => {
+  const models = own ? null : $(".dp-models");
+  models?.setAttribute("role", "group");
+  models?.setAttribute("aria-label", STAGE.phones);
+  const mark = models && phoneTabs(models, IDS, (id) => {
     preset = id;
     choose();
   });
   const choose = (): void => {
-    const { width, height } = resolvePhoneGeometry(preset, { finish: "burgundy" });
-    for (const [name, value] of [["--pw", width], ["--ph", height], ["--edge", (width - DEVICE_PRESETS[preset].width) / 2]] as const) host.style.setProperty(name, `${value}px`);
-    show({ preset });
-    mark(preset);
+    const { width, height } = resolvePhoneGeometry(preset, { finish: "burgundy", orientation, fold });
+    const edge = (resolvePhoneGeometry(preset, { finish: "burgundy" }).width - DEVICE_PRESETS[preset].width) / 2;
+    // Seen from an angle it reaches a little over its height.
+    const sizes = { pw: width, ph: height, edge, ...(own && { "most-w": width, "most-h": height + 28 }) };
+    for (const [name, value] of Object.entries(sizes)) host.style.setProperty(`--${name}`, `${value}px`);
+    show({ preset, orientation, ...(own && { fold }) });
+    mark?.(preset);
   };
   const control = frameSwitch
     ? modelSwitch($(".dp-switch"), {
@@ -63,11 +72,7 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
           { id: "off", label: STAGE.demo.off, element: model("hand sheet") },
         ],
         value: "on",
-        onPick(id) {
-          framed = id === "on";
-          control?.set({ value: id as "on" });
-          void follow();
-        },
+        onPick: (id) => hold({ active: id === "on" }),
       })
     : null;
   const paint = (): void => show({ finish: (root.dataset.colour ?? "burgundy") as PhoneFinishId });
@@ -105,10 +110,26 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
       return;
     }
     const wanted = framed && room.matches;
-    const solid = wanted && beside.matches && !flat && (asked || (idles && inSight));
+    const beside = isBeside();
+    const solid = wanted && beside && !flat && (asked || (idles && inSight));
     host.dataset.frame = framed ? "on" : "off";
+    if (change !== null) {
+      // Another frame takes this one's place, and the phone stays as it is held: only what is on its glass fades into the other.
+      const held = phone?.state;
+      await fade(() => {
+        change?.();
+        change = null;
+        drop();
+        if (old() || !solid || held?.weight !== "3d") return;
+        attach();
+        // A body begins as the light frame it was, from the front: this one goes on from where the other was.
+        phone?.hold("yaw", "pitch");
+        for (const axis of ["yaw", "pitch"] as const) phone?.turn(axis, held[axis] - phone.state[axis]);
+      });
+      if (old()) return;
+    }
     if (phone !== null && !solid) {
-      if (!beside.matches) drop();
+      if (!beside) drop();
       else {
         // First it turns to the front, then the body fades, and only then the frame goes.
         leaveRing();
@@ -130,21 +151,47 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
     if (phone === null) {
       asked = true;
       view.disconnect();
-      const part = await loadPhone3D().catch(() => null);
+      part = await loadPhone3D().catch(() => null);
       if (old()) return;
-      const made = part?.attachPhone3D(frame, { pose: "angle", ring: true }) ?? null;
-      if (made === null || made.state.webgl === "none") {
-        made?.destroy();
-        flat = true;
-        return;
-      }
-      phone = made;
-      ring = ringGrip(frame, phone, { label: STAGE.ring.label, words: STAGE.ring });
-    } else {
-      phone.set({ weight: "3d", pose: "angle" });
-      ring?.set({ disabled: false });
-      const node = ringNode();
-      if (node !== null) node.inert = false;
+      flat = part === null;
+      attach();
+    }
+    phone?.set({ weight: "3d", pose: "angle" });
+    ring?.set({ disabled: false });
+    const node = ringNode();
+    if (node !== null) node.inert = false;
+  };
+  const attach = (): void => {
+    if (part === null) return;
+    const el = frame();
+    const made = part.attachPhone3D(el, { pose: "angle", ring: true });
+    flat = made.state.webgl === "none";
+    if (flat) return made.destroy();
+    phone = made;
+    ring = ringGrip(el, made, { label: STAGE.ring.label, words: STAGE.ring });
+  };
+
+  const swap = (to: () => void): void => {
+    const before = change;
+    change = () => {
+      before?.();
+      to();
+    };
+    void follow();
+  };
+  const hold = (held: Omit<Shown, "finish">): void => {
+    const way = (): string => [preset, orientation, fold].join();
+    const before = way();
+    ({ preset = preset, orientation = orientation, fold = fold } = held);
+    if (way() !== before) {
+      choose();
+      // On its side, or folded, it is looked at from another angle.
+      if (phone?.state.weight === "3d") phone.set({ pose: "angle" });
+    }
+    if (held.active !== undefined && held.active !== framed) {
+      framed = held.active;
+      control?.set({ value: framed ? "on" : "off" });
+      void follow();
     }
   };
 
@@ -168,22 +215,34 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
     if (changes.some(({ attributeName }) => attributeName !== "data-colour")) void follow();
   });
   watch.observe(root, { attributeFilter: ["data-colour", "data-view", "data-moving"] });
-  for (const query of [room, beside]) query.addEventListener("change", () => void follow(), { signal });
+  room.addEventListener("change", () => void follow(), { signal });
+  // Where it stands goes by the room around it, which tells of itself by its size.
+  let stood = isBeside();
+  const place = new ResizeObserver(() => {
+    if (isBeside() === stood) return;
+    stood = !stood;
+    void follow();
+  });
+  for (const el of [host, host.closest(".phone-room")]) if (el !== null) place.observe(el);
   // The other phone may be quicker than this one goes.
   addEventListener(BODY_COMES, drop, { signal });
-  view.observe(frame);
+  view.observe($(".dp-view"));
   paint();
   choose();
   host.dataset.ready = "";
+  if (own) requestAnimationFrame(() => host.toggleAttribute("data-fits", !signal.aborted));
   void follow();
 
-  return () => {
-    life.abort();
-    wish.abort();
-    watch.disconnect();
-    view.disconnect();
-    drop();
-    control?.destroy();
-    models.replaceChildren();
+  return {
+    hold,
+    swap,
+    end() {
+      life.abort();
+      wish.abort();
+      for (const watcher of [watch, view, place]) watcher.disconnect();
+      drop();
+      control?.destroy();
+      models?.replaceChildren();
+    },
   };
 }

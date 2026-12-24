@@ -11,8 +11,10 @@ interface Props {
   path: string;
   /** the page's text, a file of src/docs */
   doc: MarkdownInstance<Record<string, unknown>>;
+  /** the page's demo is a phone beside the text (../components/demos/phone) */
+  phone?: boolean;
 }
-const { path, doc } = Astro.props;
+const { path, doc, phone = false } = Astro.props;
 const index = DOCS.findIndex((page) => page.path === path);
 const page = DOCS[index];
 if (page === undefined) throw new Error(`${path} is not in DOCS (src/lib/site.mjs)`);
@@ -36,7 +38,7 @@ const jsonLd = [organization, website, webPage({ path, name: page.title, descrip
         {DOCS.map(({ path: href, label }) => <li><a href={href} aria-current={href === path ? "page" : undefined}>{label}</a></li>)}
       </ul>
     </nav>
-    <main id="content">
+    <main id="content" class="phone-room"><div class:list={{ "with-phone": phone }}>
       <nav class="crumbs" aria-label="Breadcrumb">
         {crumbs.map(({ name, path: href }, i) => (i < crumbs.length - 1 ? <><a href={href}>{name}</a> / </> : <span aria-current="page">{name}</span>))}
       </nav>
@@ -51,16 +53,21 @@ const jsonLd = [organization, website, webPage({ path, name: page.title, descrip
         <a class="row-link" href={next.path}><small>{index + 1 < DOCS.length ? "Next page" : "Back to the start"}</small><strong>{next.h1}</strong></a>
         <a class="row-link" href={page.useCase}><small>Use case</small><strong>{useCase.title}</strong></a>
       </div>
-    </main>
+    </div></main>
   </div>
 </Base>
 
 <style>
   .docs {
     display: grid;
-    grid-template-columns: 180px minmax(0, 1fr);
-    gap: 24px 72px;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 24px 56px;
     align-items: start;
+  }
+
+  /* The menu takes room from the phone beside the text; the window's margin gives it some back. */
+  .with-phone {
+    --out: clamp(0px, 50vw - 660px, 64px);
   }
 
   .menu {
