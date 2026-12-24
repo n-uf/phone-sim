@@ -8,6 +8,7 @@ import { defineConfig } from "astro/config";
 import { CODE_THEMES } from "./src/lib/code-theme.mjs";
 import { buildLastmod, draftUrls, lastmodSerialize } from "./src/lib/lastmod.mjs";
 import { SITE } from "./src/lib/site.mjs";
+import { librarySizes } from "./src/lib/sizes.mjs";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 // lastmod comes from the `updated` date of live content only: a build time is not a change date
@@ -28,8 +29,10 @@ export default defineConfig({
   // straight quotes stay as written, and code carries the colours of both themes (src/styles/site.css picks one)
   markdown: {
     smartypants: false,
-    shikiConfig: { themes: CODE_THEMES,defaultColor: false },
+    shikiConfig: { themes: CODE_THEMES, defaultColor: false },
   },
+  // the sizes the pages state are measured, never typed
+  vite: { plugins: [librarySizes()] },
   build: { inlineStylesheets: "always" },
   devToolbar: { enabled: false },
 });
