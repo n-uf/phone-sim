@@ -31,8 +31,14 @@ export function startFlash(host: HTMLElement, form: HTMLFormElement): void {
     look,
     onPhone(next) {
       phone = next;
-      phone?.subscribe(({ torch }) => lamp.style.setProperty("--light", torch.toFixed(3)));
+      // One that is made anew begins in the dark, and lights up like any other.
+      light.end();
+      bright = 0;
       if (phone === null) lamp.style.removeProperty("--light");
+      else {
+        phone.subscribe(({ torch }) => lamp.style.setProperty("--light", torch.toFixed(3)));
+        light.set(Number(chosen().torch));
+      }
     },
     onFlat() {
       lamp.disabled = true;
@@ -44,7 +50,7 @@ export function startFlash(host: HTMLElement, form: HTMLFormElement): void {
   /** `turn`: to the pose, which is asked for again after a hand has turned the phone. */
   const apply = (turn: boolean): void => {
     if (turn) phone?.set(look());
-    light.set(Number(chosen().torch));
+    if (phone !== null) light.set(Number(chosen().torch));
     snippet.textContent = setSnippet(chosen());
     lamp.setAttribute("aria-pressed", String(chosen().torch !== "0"));
   };
