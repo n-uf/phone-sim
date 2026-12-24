@@ -102,11 +102,16 @@ test("a part that doesn't load is asked for once more", async () => {
   const fails = async () => { throw new TypeError("Failed to fetch dynamically imported module: data:text/javascript,export const part = 'a stranger'; //x.js"); };
   const whole = ({ part }) => part !== undefined;
   // What the second try asks for is the address it was given, whatever the error names.
-  assert.equal((await again(fails, "data:text/javascript,export const part = 'there'; //", whole, 5)).part, "there");
-  assert.equal((await again(async () => ({ part: "at once" }), "data:text/javascript,throw 1 //", whole, 5)).part, "at once");
+  const soon = [5, 300];
+  assert.equal((await again(fails, "data:text/javascript,export const part = 'there'; //", whole, soon)).part, "there");
+  assert.equal((await again(async () => ({ part: "at once" }), "data:text/javascript,throw 1 //", whole, soon)).part, "at once");
   // An answer that isn't the part counts as none, both times.
-  assert.equal((await again(async () => ({}), "data:text/javascript,export const part = 'there'; //", whole, 5)).part, "there");
-  await assert.rejects(again(fails, "data:text/javascript,export const other = 1; //", whole, 5));
+  assert.equal((await again(async () => ({}), "data:text/javascript,export const part = 'there'; //", whole, soon)).part, "there");
+  await assert.rejects(again(fails, "data:text/javascript,export const other = 1; //", whole, soon));
+  // One that never answers counts as none too, both times.
+  const never = () => new Promise(() => {});
+  assert.equal((await again(never, "data:text/javascript,export const part = 'there'; //", whole, soon)).part, "there");
+  await assert.rejects(again(never, "data:text/javascript,await new Promise((ready) => setTimeout(ready, 1000)); //", whole, soon), /doesn't answer/);
 });
 
 // An unhandled rejection fails the test file.
