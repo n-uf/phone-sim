@@ -26,6 +26,8 @@ const TURN = 0.36;
 const MOST = 80;
 const REST = 45;
 const FAST = 900;
+/** A hand that hasn't moved for this long, ms, rests: letting go then is no flick. */
+const RESTED = 80;
 const KEYS: Readonly<Record<string, readonly [axis: PhoneAxis, by: number] | undefined>> = { ArrowLeft: ["yaw", -15], ArrowRight: ["yaw", 15], ArrowUp: ["pitch", 10], ArrowDown: ["pitch", -10] };
 
 const clamp = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
@@ -79,8 +81,11 @@ export function attachTurning(
   over: (event: PointerEvent | null) => void,
   entered: () => unknown,
 ):(allowed: boolean, posed: boolean) => void {
-  /** `slop`: how far it may still go before it is a drag, which one that stops a spin is at once. */
-  let drag: { x: number; y: number; t: number; vx: number; vy: number; slop: number } | null = null;
+  /**
+   * `slop`: how far it may still go before it is a drag, which one that stops a spin is at once. `yaw` and `pitch`: how far
+   * it turned lately, and `span` how long that took, ms: older moves count less. A slow computer sends few of them.
+   */
+  let drag: { x: number; y: number; t: number; yaw: number; pitch: number; span: number; slop: number } | null = null;
   const turnable = (): boolean => grip.tabIndex >= 0;
   /** The end of a press that was no drag, or that may be none any more. */
   const release = (event: PointerEvent | null): void => {
@@ -91,7 +96,7 @@ export function attachTurning(
 
   grip.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || drag !== null) return;
-    drag ={ x: event.clientX, y: event.clientY, t: event.timeStamp, vx: 0, vy: 0, slop: springs.yaw.to === null ? 0 : event.pointerType === "mouse" ? 4 : 10 };
+    drag = { x: event.clientX, y: event.clientY, t: event.timeStamp, yaw: 0, pitch: 0, span: 0, slop: springs.yaw.to === null ? 0 : event.pointerType === "mouse" ? 4 : 10 };
     grip.setPointerCapture(event.pointerId);
     if (turnable()) hand.hold("yaw", "pitch");
   });
@@ -112,10 +117,10 @@ export function attachTurning(
     if (!turnable()) return;
     const dx = (x - drag.x) * TURN;
     const dy = (drag.y - y) * TURN;
-    const dt = Math.max((t - drag.t) / 1000, 0.001);
     hand.turn("yaw", dx);
     hand.turn("pitch", dy);
-    drag = { ...drag, x, y, t, vx: drag.vx * 0.7 + (dx / dt) * 0.3, vy: drag.vy * 0.7 + (dy / dt) * 0.3 };
+    // A rest before it is no part of a flick.
+    drag = { ...drag, x, y, t, yaw: drag.yaw * 0.7 + dx, pitch: drag.pitch * 0.7 + dy, span: drag.span * 0.7 + Math.min(t - drag.t, RESTED) };
   });
   grip.addEventListener("pointerleave", () => over(null));
   grip.addEventListener("pointerup", (event) => {
@@ -127,9 +132,9 @@ export function attachTurning(
       release(null); // the browser took it, to scroll
       return;
     }
-    const flick = event.timeStamp - drag.t < 80 ? 1 : 0;
-    hand.letGo("pitch", drag.vy * flick, LEVEL);
-    hand.letGo("yaw", drag.vx * flick);
+    const flick = event.timeStamp - drag.t < RESTED ? 1000 / (drag.span || 1) : 0;
+    hand.letGo("pitch", drag.pitch * flick, LEVEL);
+    hand.letGo("yaw", drag.yaw * flick);
     drag = null;
   });
   grip.addEventListener("keydown", (event) => {
