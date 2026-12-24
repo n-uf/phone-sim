@@ -4,8 +4,7 @@
  */
 export { attachPhone3D } from "./3d/attach.js";
 export type { Phone3D, Phone3DOptions, Phone3DState, PhonePaneId, PhoneTapDetail } from "./3d/attach.js";
-export type { PhoneTapPart } from "./3d/tap.js";
 export { PHONE_POSTURES } from "./3d/poses.js";
 export type { PhoneAngles, PhonePose, PhonePosture, PhonePostureId } from "./3d/poses.js";
 export type { PhoneMark } from "./3d/mark.js";
-export type { PhoneAxis } from "./3d/turning.js";
+export type { PhoneAxis, PhoneTapPart } from "./3d/turning.js";

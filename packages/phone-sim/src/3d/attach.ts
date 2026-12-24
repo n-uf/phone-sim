@@ -14,8 +14,8 @@ import { anglesOf, type PhoneAngles, type PhonePose } from "./poses.js";
 import { joinRenderer, type Uniforms } from "./renderer.js";
 import { ringOf, type Ring } from "./ring.js";
 import { advance, jump, shine, spring, type Spring } from "./springs.js";
-import { partAt, torchSeen, type Drawn, type PhoneTapPart } from "./tap.js";
-import { attachTurning, createHand, type Hand } from "./turning.js";
+import { partAt, torchSeen, type Drawn } from "./tap.js";
+import { attachTurning, createHand, type Hand, type PhoneTapPart } from "./turning.js";
 
 export interface Phone3DOptions {
   /** How one looks at the phone. Default `"angle"`. */
