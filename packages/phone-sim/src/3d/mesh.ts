@@ -128,7 +128,8 @@ export function buildMesh(model: PhoneModel): MeshData {
     const base = front - d;
     const right = x + hw; // seen from behind, x runs the other way
 
-    const [top, inset, pr] = panel;
+    const [top, inset, own] = panel;
+    const pr = Math.max(own, radius - 2 * inset); // as round as the body's at least, where that is rounder than any phone's
     const tall = (h - inset - top) / 2;
     slab(x, top + tall - hh, hw - inset, tall, [pr, folds ? hr : pr], [[-0.6, base - 0.12, 1, 0, metal], [0, base - 0.35, 1, -0.6, metal], null, [0.2, base - 0.35, 0.5, -1, back], [1.4, base - 0.55, 0, -1, back]]);
 
