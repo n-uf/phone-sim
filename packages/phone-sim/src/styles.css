@@ -22,21 +22,10 @@
  */
 
 /*
- * Registered so they can move: the light on the body's metal and how wide that is, the screen's background in it, and how
- * far the body is there (0 without a finish, 1 with one).
+ * Registered so they can move: the screen's background in a body, and how far the body is there (0 without a finish, 1 with
+ * one). Safari paints a background made of them at its end at once; so what must be seen to glide there is a property of
+ * its own, like the metal's `background-color`.
  */
-@property --phone-sim-shine {
-  syntax: "<color>";
-  inherits: false;
-  initial-value: transparent;
-}
-
-@property --phone-sim-metal-width {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
 @property --phone-sim-screen {
   syntax: "<color>";
   inherits: false;
@@ -70,7 +59,6 @@
   border-color: var(--phone-sim-border-color, rgba(128, 128, 128, 0.25));
   border-radius: var(--phone-sim-radius, 40px);
   padding: var(--phone-sim-pad-top) var(--phone-sim-pad-right) var(--phone-sim-pad-bottom) var(--phone-sim-pad-left);
-  /* `--phone-sim-screen` shows here only while a finish taken away lets go of the glass. */
   --phone-sim-screen: var(--phone-sim-bg, transparent);
   background: var(--phone-sim-bg, var(--phone-sim-screen));
   color: var(--phone-sim-ink, currentColor);
@@ -112,25 +100,36 @@
 }
 
 /*
- * The body. The border is its band: the metal behind it as a background, and over that one picture of its shades, its rim
- * and its buttons, as a border image (see core/body-image.ts). Without the picture the band is plain black. The screen is
- * the padding box, so its corners are concentric to the body's and the page is clipped to them. Everything under the
- * screen's own colour has the body's presence, so a new finish shows no metal through glass that is not yet opaque.
+ * The body. The border is its band: the metal behind it as the background's colour, and over that one picture of its
+ * shades, its rim and its buttons, as a border image (see core/body-image.ts). Without the picture the band is plain black.
+ * The screen is the padding box, so its corners are concentric to the body's and the page is clipped to them. Under its own
+ * colour, which may be see-through, lies the surface's paper.
  */
 [data-phone-sim-finish] {
   --phone-sim-screen: var(--phone-sim-bg, var(--_paper));
   color: var(--phone-sim-ink, var(--_pen));
   --phone-sim-presence: 1;
-  /* The first third darkens the metal, the rest lights it up. */
-  --_there: min(100%, var(--phone-sim-presence) * 300%);
-  --_lit: max(0%, var(--phone-sim-presence) * 150% - 50%);
-  border-color: #0d0d0d;
+  /* Not quite opaque: under a border that is, Chrome leaves out the metal, and doesn't add it once the picture has loaded. */
+  border-color: #0d0d0dfe;
   border-image: var(--phone-sim-body) var(--phone-sim-slice) / calc(var(--phone-sim-slice) * 1px) / 3px;
   border-radius: var(--phone-sim-curve);
+  /* Over the metal, unseen: black while a finish comes or goes. */
+  outline: var(--phone-sim-metal-width) solid #0d0d0d00;
+  outline-offset: calc(-1 * var(--phone-sim-metal-width));
   background:
     linear-gradient(var(--phone-sim-screen), var(--phone-sim-screen)) padding-box,
-    linear-gradient(color-mix(in srgb, var(--_paper) var(--_there), transparent) 0 100%) padding-box,
-    linear-gradient(color-mix(in srgb, color-mix(in srgb, var(--phone-sim-shine) var(--_lit), #0d0d0d) var(--_there), transparent) 0 100%) border-box;
+    linear-gradient(color-mix(in srgb, var(--_paper) calc(var(--phone-sim-presence) * 100%), transparent) 0 100%) padding-box,
+    var(--phone-sim-shine) border-box;
+}
+
+/* What that outline starts from and goes back to. */
+:where([data-phone-sim="active"]:not(:focus-visible)) {
+  outline-color: #0d0d0d;
+}
+
+/* The outline is taken, so focus shows around the body. */
+[data-phone-sim-finish]:focus-visible {
+  box-shadow: 0 0 0 4px Highlight;
 }
 
 /* The body's own curve, where the browser knows it. */
@@ -371,12 +370,14 @@
     --_hold: calc(var(--_time) * 0.6) step-end;
     --_fade: calc(var(--_time) * 0.4) linear calc(var(--_time) * 0.6);
     --_edge: var(--_move);
+    --_dark: calc(var(--_time) * 0.4) step-end;
     --_frame:
       width var(--_move), height var(--_move), margin var(--_move), padding calc(var(--_time) * 2 / 3) var(--_ease) calc(var(--_time) / 3), transform var(--_move),
       border-width var(--_move), border-radius var(--_move), corner-shape var(--_move), border-color var(--_edge);
     transition:
       var(--_frame), background-image var(--_hold), background-origin var(--_hold), background-clip var(--_hold),
-      border-image calc(var(--_time) * 0.4) step-end, --phone-sim-metal-width 0s calc(var(--_time) * 0.4), --phone-sim-screen var(--_fade);
+      background-color var(--_metal, 0s), border-image var(--_dark), outline-width var(--_dark), outline-style var(--_dark), outline-offset var(--_dark),
+      outline-color calc(var(--_time) / 3) linear;
     transition-behavior: allow-discrete;
   }
 
@@ -388,6 +389,7 @@
   [data-phone-sim-undressed] {
     --_move: calc(var(--_time) * 0.6) var(--_ease) calc(var(--_time) * 0.4);
     --_edge: var(--_fade);
+    --_metal: 0s linear calc(var(--_time) * 0.6);
   }
 
   :where([data-phone-sim-undressed]) {
@@ -397,8 +399,9 @@
   /* A new one, the other way round: the glass turns opaque and a black band opens, half-way it gets its picture, and the metal lights up. */
   [data-phone-sim-drawn]:where([data-phone-sim-finish]) {
     transition:
-      var(--_frame), color var(--_move), --phone-sim-shine var(--_move), --phone-sim-screen calc(var(--_time) / 4) linear, border-image var(--_time) linear,
-      --phone-sim-presence calc(var(--_time) * 0.75) linear calc(var(--_time) / 4);
+      var(--_frame), color var(--_move), background-color var(--_time) linear, border-image var(--_time) linear,
+      outline-color calc(var(--_time) / 2) linear calc(var(--_time) / 2), --phone-sim-screen calc(var(--_time) / 4) linear,
+      --phone-sim-presence calc(var(--_time) / 4) linear calc(var(--_time) / 4);
     transition-behavior: allow-discrete;
   }
 
@@ -440,15 +443,9 @@
   60% {
     color: var(--phone-sim-ink, var(--_pen));
   }
-  /* Over the metal, as wide as it: that width is 0 from here on. */
-  0%,
-  40%,
-  to {
-    outline: var(--phone-sim-metal-width) solid #0d0d0d;
-    outline-offset: calc(-1 * var(--phone-sim-metal-width));
-  }
-  0% {
-    outline-color: #0d0d0d00;
+  /* From here on the glass clears. Before, the background's colour is still the metal's. */
+  60% {
+    background-color: var(--phone-sim-bg, var(--_paper));
   }
 }
 

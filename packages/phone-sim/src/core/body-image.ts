@@ -81,20 +81,18 @@ export function bodyImage(geometry: PhoneGeometry, band: PhoneBand): readonly [i
     `<svg xmlns='http://www.w3.org/2000/svg' width='${size + 6}' height='${size + 6}' viewBox='-3 -3 ${size + 6} ${size + 6}' fill='none'>` +
     SIDES.map(([, fade, line], i) => `<linearGradient id='s${i}' ${line}><stop/><stop offset='${Math.round((radius * fade * 1000) / size) / 1000}' stop-opacity='0'/></linearGradient>`).join("") +
     // The light and the shadow in the corners, strongest in their middle.
-    corners.map((_, i) => `<linearGradient id='c${i}' ${i % 2 ? "y2" : "y1"}='1'>${[0, 1, 0].map((o, k) => `<stop offset='${k / 2}' stop-color='${i > 1 ? "#000" : shine}' stop-opacity='${o}'/>`).join("")}</linearGradient>`).join("") +
+    corners.map((_, i) => `<linearGradient id='c${i}' ${i % 2 ? "y2" : "y1"}='1'>${[0, 1, 0].map((o, k) => `<stop offset='${k / 2}' stop-color='${i > 1 ? "#000" : "#fff"}' stop-opacity='${o}'/>`).join("")}</linearGradient>`).join("") +
     (band.buttons.length === 0
       ? ""
       : path(buttons(1.4, 1), "#000", 2.8) + path(buttons(1.4, 0), shine, 2.8) + path(buttons(1.4, 0), "#000", 2.8, ` opacity='${shade(0.45)}'`) + path(buttons(2.4, 0), shine, 0.8)) +
-    // The metal's own colour lies under the picture; where a browser cuts it to a circle, the corners are filled up here.
-    path(`M${corners.map(corner(ring)).join("M")}`, shine, 2 * ring) +
     SIDES[0][0].map((_, i) => `<path id='r${i}' d='${outline((i + 0.5) * ring)}'/>`).join("") +
     SIDES.map(([dark], i) => `<g stroke='url(#s${i})' stroke-width='${short(ring * 1.02)}'>${dark.map((a, k) => `<use href='#r${k}' opacity='${shade(a)}'/>`).join("")}</g>`).join("") +
     corners.map((r, i) => {
       const curve = (inset: number, light: number, width: number, opacity: number): string => path(`M${corner(inset * metal)(r, i)}`, `url(#c${light})`, width, ` opacity='${opacity}'`);
-      return i > 1 ? curve(0.5, i, metal, 0.35) + curve(0.42, i - 2, ring * 0.7, 0.55) : curve(0.62, i, ring, 0.8);
+      return i > 1 ? curve(0.5, i, metal, 0.35) + curve(0.42, i - 2, ring * 0.7, 0.2) : curve(0.62, i, ring, 0.2);
     }).join("") +
     path(marks, "#777", 5, " opacity='.25'") +
-    // A thin dark edge: without it the metal's colour shines out from under the shade where the two are smoothed.
+    // A thin dark edge: without it the metal, which lies under the picture, shines out where the two are smoothed.
     path(outline(0), "#000", 0.8, " opacity='.45'") +
     // The rim reaches a little under the glass, and catches a little light where it meets the metal.
     path(outline((metal + bezelWidth + 1.5) / 2), "#0d0d0d", bezelWidth - metal + 1.5) +

@@ -21,10 +21,10 @@ const anchored = (start: number, size: number, span: number): string => {
 };
 
 /**
- * A circle in place of the body's own curve, for browsers without `corner-shape`: as near to it as one gets without
- * sticking out of it, by a fifth of a pixel at most.
+ * A circle in place of the body's own curve, for browsers without `corner-shape`: nearest to it on both sides, half a
+ * pixel out at the ends of a corner and one in at its middle. The picture's thin edge covers the first.
  */
-const CIRCLE = 0.88;
+const CIRCLE = 0.84;
 
 /**
  * The frame's CSS custom properties (`--phone-sim-*`). Lengths are finite px values; the cutout's `-left` and `-top` are
