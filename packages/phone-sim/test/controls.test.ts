@@ -547,15 +547,15 @@ describe("ringGrip", () => {
       return Number(phone.log.at(-1)!.split(" ")[2]);
     };
     make();
-    const quick = thrown(8);
-    expect(quick).toBeGreaterThan(200);
-    for (const every of [16, 33, 65]) {
-      expect(thrown(every) / quick, `every ${every} ms`).toBeGreaterThan(0.8);
-      expect(thrown(every) / quick, `every ${every} ms`).toBeLessThan(1.25);
+    /** On the stand-in's ring, 200 px to each side of its middle: degrees per second. */
+    const hand = (2 * Math.asin(60 / 200) * 180) / Math.PI / 0.13;
+    for (const every of [8, 16, 33, 65, 130]) {
+      for (const rest of [0, 900]) {
+        const share = thrown(every, rest) / hand;
+        expect(share, `every ${every} ms, after ${rest} ms`).toBeGreaterThan(0.8);
+        expect(share, `every ${every} ms, after ${rest} ms`).toBeLessThan(1.15);
+      }
     }
-    expect(thrown(130) / quick, "a single move").toBeGreaterThan(0.8);
-    // Who holds still first throws as well.
-    for (const every of [8, 33]) expect(thrown(every, 900) / quick, `every ${every} ms, after a rest`).toBeGreaterThan(0.6);
     // And who rests at the end doesn't throw.
     pointer(slider(), "pointerdown", { x: 140, y: 930, t: 0 });
     pointer(slider(), "pointermove", { x: 200, y: 930, t: 65 });

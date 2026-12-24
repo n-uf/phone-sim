@@ -14,7 +14,8 @@
 //   8. each part a page can take on its own stays within its weight, minified and gzipped (the table in section 8);
 //   9. the 3D entry meets the frame only in `internal/registry`, takes the measure of a throw from `internal/pace`,
 //      nothing else reaches it, and its arithmetic has no DOM types and no host globals;
-//  10. the controls reach no other entry, and each piece comes without the others' script;
+//  10. the controls reach no other entry, share only `internal/pace` with ./3d, and each piece comes without the others'
+//      script;
 //  11. the bridge and the keyboard reach no other entry.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -339,7 +340,7 @@ function defineComponentUses(text) {
     ["the light frame", "react.js", "useMouseSwipe", "styles.css", 16 * 1024],
     ["./touch", "touch.js", "attachFinger", null, 8.5 * 1024],
     ["./3d", "3d.js", "attachPhone3D", "3d.css", 20 * 1024],
-    ["./controls", "controls.js", "modelSwitch", "controls.css", 8 * 1024],
+    ["./controls", "controls.js", "modelSwitch", "controls.css", 8.5 * 1024],
     ["./bridge", "bridge.js", "connectPage", null, 3 * 1024],
     ["./keyboard", "keyboard.js", "attachKeyboard", "keyboard.css", 7 * 1024],
   ];
@@ -384,7 +385,7 @@ function defineComponentUses(text) {
 // 10. The controls: apart from every other entry, and each piece without the others' script.
 {
   const inside = (file) => relative(dist, file).split("\\").join("/");
-  const strangers = [...reach([join(dist, "controls.js")]).seen].map(inside).filter((file) => !/^controls(\/|\.)/.test(file));
+  const strangers = [...reach([join(dist, "controls.js")]).seen].map(inside).filter((file) => !/^controls(\/|\.)/.test(file) && file !== "internal/pace.js");
   if (strangers.length > 0) fail(`controls.js reaches ${strangers.join(", ")}`);
   /** [export, the files of ./controls it may bring along] */
   const pieces = [
