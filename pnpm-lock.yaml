@@ -70,8 +70,8 @@ importers:
         version: 3.5.48(typescript@6.0.3)
     devDependencies:
       phone-sim-released:
-        specifier: npm:@n-uf/phone-sim@26.12.3
-        version: '@n-uf/phone-sim@26.12.3(@n-uf/motion@26.12.21)(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.77.0)(jiti@1.21.7)(yaml@2.9.1))(react@19.3.1)(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vue@3.5.48(typescript@6.0.3))'
+        specifier: npm:@n-uf/phone-sim@26.12.4
+        version: '@n-uf/phone-sim@26.12.4(@n-uf/motion@26.12.21)(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.77.0)(jiti@1.21.7)(yaml@2.9.1))(react@19.3.1)(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vue@3.5.48(typescript@6.0.3))'
       vite:
         specifier: 8.4.5
         version: 8.4.5(@types/node@24.19.5)(jiti@1.21.7)(yaml@2.9.1)
@@ -794,8 +794,8 @@ packages:
   '@n-uf/motion@26.12.21':
     resolution: {integrity: sha512-QcTZvwBwZ4S2aLJavWJi+7WQUMf73D7WKtN0StTBreVIB67v7GVHxUfvvVQEuoWv3azKlteX+w915H0yqlOUgQ==}
 
-  '@n-uf/phone-sim@26.12.3':
-    resolution: {integrity: sha512-A/ZEEYDMSjz5fb0L00F/lU6dEQTQY2R6tHpskJK+PhF3Bkn6dDb17fPKQr9vvSdtPDE7aUBdERAuvqZwnSJI9A==}
+  '@n-uf/phone-sim@26.12.4':
+    resolution: {integrity: sha512-lipW0ggAhaJD3hsN4AHb/6/z1/E9xoqj2yiZvNN5JVqqHazpeo3hEM2HVqfTo7i96x1U+z3/uPb6Sibn85vHyA==}
     peerDependencies:
       '@n-uf/motion': '>=26.12.20'
       astro: ^5.0.0 || ^6.0.0 || ^7.0.0
@@ -3518,7 +3518,7 @@ snapshots:
     dependencies:
       alien-signals: 3.2.1
 
-  '@n-uf/phone-sim@26.12.3(@n-uf/motion@26.12.21)(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.77.0)(jiti@1.21.7)(yaml@2.9.1))(react@19.3.1)(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vue@3.5.48(typescript@6.0.3))':
+  '@n-uf/phone-sim@26.12.4(@n-uf/motion@26.12.21)(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.77.0)(jiti@1.21.7)(yaml@2.9.1))(react@19.3.1)(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vue@3.5.48(typescript@6.0.3))':
     optionalDependencies:
       '@n-uf/motion': 26.12.21
       astro: 7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.77.0)(jiti@1.21.7)(yaml@2.9.1)
