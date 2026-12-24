@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { DEVICE_PRESETS, defineDevicePreset } from "../src/index.js";
 import { biasOf, hinge } from "../src/3d/hinge.js";
 import { add, apply, dot, mul, rotate, type Mat3, type Vec3 } from "../src/3d/matrix.js";
-import { buildMesh, STRIDE } from "../src/3d/mesh.js";
+import { buildMesh, CORNER, STRIDE } from "../src/3d/mesh.js";
 import { mix, modelOf, torchOf, type Glass, type PhoneModel } from "../src/3d/models.js";
 import { linear, paintOf } from "../src/3d/paint.js";
 import { faces, placePlane, project, toMatrix3d, unproject, type Face, type Plane } from "../src/3d/plane.js";
@@ -316,6 +316,21 @@ describe("meshes", () => {
     expect(most(along(0))).toBeCloseTo(w / 2 + 2.8, 1); // with the buttons
     expect(most(along(2))).toBeCloseTo(d / 2, 0);
     expect(-most(along(2).map((z) => -z))).toBeLessThan(-d / 2 - plate[5]);
+  });
+  it("have a back glass that nowhere sticks out behind the body, also behind very round corners", () => {
+    const pill = defineDevicePreset({ id: "pill", width: 300, height: 600, cornerRadius: 150 });
+    for (const phone of [...Object.values(PHONES), modelOf("pill", glass(300, 600, false, 150), pill), modelOf("pill", glass(300, 600, false, 110), pill)]) {
+      if (phone.folds) continue; // its halves have a middle of their own
+      const { vertices } = buildMesh(phone);
+      const r = Math.min(phone.r, phone.w / 2);
+      let most = Number.NEGATIVE_INFINITY;
+      for (let i = 0; i < vertices.length; i += STRIDE) {
+        if (vertices[i + 8] !== 2) continue; // the back glass
+        const [x, y] = [Math.abs(vertices[i]) - phone.w / 2 + r, Math.abs(vertices[i + 1]) - phone.h / 2 + r];
+        most = Math.max(most, x > 0 && y > 0 ? (x ** CORNER + y ** CORNER) ** (1 / CORNER) - r : Math.max(x, y) - r);
+      }
+      expect(most).toBeLessThan(0);
+    }
   });
 });
 
