@@ -105,7 +105,7 @@ for (const engine of list("ENGINES", "chromium")) {
       page.waitForTimeout = (ms) => waitForTimeout.call(page, ms * PACE);
       for (const name of ["waitForFunction", "waitForSelector"]) {
         const wait = page[name];
-        page[name] = (...given) => wait.apply(page, given.map((one, i) => (i > 0 && one?.timeout ? { ...one, timeout: one.timeout * PACE } : one)));
+        page[name] = (...given) => wait.apply(page, given.map((one, i) => (i > 0 && one?.timeout ? { ...one, timeout: one.timeout * PACE, ...(name === "waitForFunction" && { polling: 100 }) } : one)));
       }
     }
     const errors = [];
@@ -150,7 +150,10 @@ for (const engine of list("ENGINES", "chromium")) {
     /** The page in the phone is there, and the phone has its body. */
     const ready = async () => {
       await page.waitForSelector("#phone iframe[data-here]", { state: "attached", timeout: 20000 });
-      await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "3d", undefined, { timeout: 20000 });
+      await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "3d", undefined, { timeout: 20000, polling: 100 }).catch(async () => {
+        // Which of them it is: no WebGL2 here, a page the browser calls hidden, or a fault of ours.
+        throw new Error(`no 3D body: ${JSON.stringify([await page.evaluate(() => ({ hidden: document.hidden, weight: document.querySelector("#phone").dataset.phoneSimWeight ?? null, dimmed: document.querySelector('#depth [aria-disabled="true"]')?.textContent ?? null, webgl2: document.createElement("canvas").getContext("webgl2") !== null, asked: window.asked })), errors])}`);
+      });
       await pause(1600);
       await quiet();
     };
