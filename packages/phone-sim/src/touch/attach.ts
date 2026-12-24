@@ -84,6 +84,8 @@ const HOVER = ["pointermove", "pointerrawupdate", "pointerover", "pointerout", "
 const PRESSING = ["pointerup", "pointercancel", "gotpointercapture", "lostpointercapture", "mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "dragstart", "selectstart"];
 const HEARD = [...HOVER, ...PRESSING];
 const STILL: Vec = { x: 0, y: 0 };
+/** The mouse swipe's mark on `<html>` while it has a press; with a value, it has given its swipe up. */
+const SWIPING = "data-phone-sim-swiping";
 const INERT: Finger = { pressed: false, stop() {}, destroy() {} };
 
 /** `read()`, or `undefined` where the browser refuses it (a window that has gone to another origin). */
@@ -408,7 +410,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     p.samples.push({ x: p.point.x, y: p.point.y, t: event.timeStamp });
     if (p.samples.length > 32) p.samples.shift();
     if (p.phase === "spent") return;
-    if (!p.claimed && doc.documentElement.hasAttribute("data-phone-sim-swiping")) {
+    if (!p.claimed && doc.documentElement.hasAttribute(SWIPING)) {
       p.claimed = true;
       letGo(p);
     }
@@ -501,6 +503,11 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     const pointing = type.startsWith("pointer") || type.endsWith("capture");
     if (pointing) mouse = e.pointerType === "mouse";
     if (!mouse) return type === "pointermove" ? spot.hide() : undefined;
+    // A second button's release was lost: no button is down any more, and this move is an ordinary one.
+    if (chord && type === "pointermove" && e.buttons === 0) {
+      lose();
+      unwatch();
+    }
     const p = press;
     // A click with no count is the keyboard's.
     if (chord ? type !== "click" || e.detail > 0 : p !== null && e.button > 0 && (type === "pointermove" || type === "mousedown")) return chorded(e);
@@ -561,41 +568,50 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     const p = press;
     p?.on.removeEventListener("pointerdown", watchPress);
     if (p === null || watch !== null) return;
-    watch = new AbortController();
+    const mine = (watch = new AbortController());
     const once = { capture: true, signal: watch.signal };
     // A window's own listeners are the first there, before the page's; they stay unless the swipe has to come first.
     outer = !whole || hasSwipe(p.path);
     if (outer) for (const type of HEARD) view.addEventListener(type, onEvent, once);
     const around = windowsAround(view);
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape" || press !== p) return;
       // What has been given up is over; a key still held down is the same Escape.
-      if (p.phase === "spent" && !event.repeat) return;
-      // The swipe keeps the key's press to itself, so its release tells here.
-      if (event.type === "keyup" && !p.claimed) return;
+      if (event.key !== "Escape" || press !== p || (p.phase === "spent" && !event.repeat)) return;
       event.preventDefault();
       cancel(p);
     };
-    // Beside the target. Another press there: a finger or a pen takes over, and one of the mouse says that this one's
-    // release was lost. Or the release itself, where the browser gives it to the page around the frame.
+    // A swipe that is given up keeps Escape to itself, but says so on the mark. It is heard before any further event.
+    const swipe = new view.MutationObserver(() => {
+      if (press === p && doc.documentElement.getAttribute(SWIPING)) cancel(p);
+    });
+    swipe.observe(doc.documentElement, { attributeFilter: [SWIPING] });
+    watch.signal.addEventListener("abort", () => swipe.disconnect());
+    // Beside the target. Another press there: a finger or a pen takes over, and one of the mouse says that the releases
+    // before it were lost. Or the release itself, where the browser gives it to the page around the frame.
     const beside = (event: PointerEvent): void => {
-      if (!event.isTrusted || press !== p) return;
+      if (!event.isTrusted) return;
       const pressing = event.type === "pointerdown";
       if (event.pointerType !== "mouse") {
-        if (pressing) cancel(p);
-      } else if (pressing ? event.button === 0 : (event.buttons & 1) === 0) lose();
+        if (pressing && press === p) cancel(p);
+      } else if (pressing ? event.button === 0 : (event.buttons & 1) === 0) {
+        lose();
+        if (chord && event.buttons < 2) unwatch();
+      }
     };
     const all = [view, ...around];
     for (const w of all) {
       w.addEventListener("keydown", onKey, once);
-      w.addEventListener("keyup", onKey, once);
       if (w !== view || !whole) w.addEventListener("pointerdown", beside, once);
       if (w !== view) for (const type of ["pointerup", "pointermove"] as const) w.addEventListener(type, beside, once);
       const onBlur = (event: Event): void => {
-        if (event.target !== w) return;
+        // The window's own, not that of an element in it.
+        if ((event.target as Partial<Node> | null)?.nodeType !== undefined) return;
         // The focus may only have gone from one of these windows to another; a moment later it is there.
         view.setTimeout(() => {
-          if (press === p && safely(() => all[all.length - 1]!.document.hasFocus()) !== true) lose();
+          if (watch !== mine || safely(() => all[all.length - 1]!.document.hasFocus()) === true) return;
+          // Whatever button is still down, its release may never come here.
+          lose();
+          unwatchSoon();
         }, 0);
       };
       w.addEventListener("blur", onBlur, once);
