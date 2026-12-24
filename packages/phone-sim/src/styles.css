@@ -116,7 +116,9 @@
   /* Over the metal, unseen: black while a finish comes or goes. */
   outline: var(--phone-sim-metal-width) solid #0d0d0d00;
   outline-offset: calc(-1 * var(--phone-sim-metal-width));
+  /* The first one is never seen: it loads a new picture at once, before the border turns to it half-way (Firefox). */
   background:
+    var(--phone-sim-body) 0 0 / 0 0 no-repeat,
     linear-gradient(var(--phone-sim-screen), var(--phone-sim-screen)) padding-box,
     linear-gradient(color-mix(in srgb, var(--_paper) calc(var(--phone-sim-presence) * 100%), transparent) 0 100%) padding-box,
     var(--phone-sim-shine) border-box;
@@ -124,7 +126,7 @@
 
 /* What that outline starts from and goes back to. */
 :where([data-phone-sim="active"]:not(:focus-visible)) {
-  outline-color: #0d0d0d;
+  outline: 0 solid #0d0d0d;
 }
 
 /* The outline is taken, so focus shows around the body. */
@@ -375,8 +377,7 @@
       width var(--_move), height var(--_move), margin var(--_move), padding calc(var(--_time) * 2 / 3) var(--_ease) calc(var(--_time) / 3), transform var(--_move),
       border-width var(--_move), border-radius var(--_move), corner-shape var(--_move), border-color var(--_edge);
     transition:
-      var(--_frame), background-image var(--_hold), background-origin var(--_hold), background-clip var(--_hold),
-      background-color var(--_metal, 0s), border-image var(--_dark), outline-width var(--_dark), outline-style var(--_dark), outline-offset var(--_dark),
+      var(--_frame), background var(--_hold), background-color var(--_metal, 0s), border-image var(--_dark), outline-width var(--_dark), outline-offset var(--_dark),
       outline-color calc(var(--_time) / 3) linear;
     transition-behavior: allow-discrete;
   }
@@ -400,7 +401,7 @@
   [data-phone-sim-drawn]:where([data-phone-sim-finish]) {
     transition:
       var(--_frame), color var(--_move), background-color var(--_time) linear, border-image var(--_time) linear,
-      outline-color calc(var(--_time) / 2) linear calc(var(--_time) / 2), --phone-sim-screen calc(var(--_time) / 4) linear,
+      outline-width var(--_dark), outline-color calc(var(--_time) / 2) linear calc(var(--_time) / 2), --phone-sim-screen calc(var(--_time) / 4) linear,
       --phone-sim-presence calc(var(--_time) / 4) linear calc(var(--_time) / 4);
     transition-behavior: allow-discrete;
   }
@@ -443,9 +444,15 @@
   60% {
     color: var(--phone-sim-ink, var(--_pen));
   }
-  /* From here on the glass clears. Before, the background's colour is still the metal's. */
+  /* From here on the glass clears: a shadow that fills it, since the background's colour is a transition's until then. */
+  0%,
+  59%,
+  to {
+    box-shadow: inset 0 0 0 100vmax #0000;
+  }
+  59.1%,
   60% {
-    background-color: var(--phone-sim-bg, var(--_paper));
+    box-shadow: inset 0 0 0 100vmax var(--phone-sim-bg, var(--_paper));
   }
 }
 

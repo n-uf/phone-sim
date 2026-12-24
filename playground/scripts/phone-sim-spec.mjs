@@ -509,9 +509,12 @@ await scene("nothing crosses the page", "/frame.html?bare&preset=iphone-18-pro&f
         seen.push({
           over: Math.max(...over),
           shown: shownOf(getComputedStyle(parts[0])),
-          glass: image === "none" ? alpha(cs.backgroundColor) : alpha(image.match(/rgba?\([^)]*\)/)[0]),
+          // A finish that is gone leaves the glass its colour for a moment, as a shadow that fills it.
+          glass: image === "none" ? Math.max(...[cs.backgroundColor, cs.boxShadow.match(/rgba?\([^)]*\)/)?.[0] ?? "rgba(0, 0, 0, 0)"].map(alpha)) : alpha(image.match(/rgba?\([^)]*\)/)[0]),
           metal: Number(cs.getPropertyValue("--phone-sim-presence")),
           layered: image !== "none",
+          // The background's first picture is only there to load: it has no size.
+          unseen: image === "none" || cs.backgroundSize.startsWith("0px"),
           picture: cs.borderImageSource !== "none",
           covered: cs.outlineStyle === "solid" && Number.parseFloat(cs.outlineWidth) >= 5 && alpha(cs.outlineColor) > 0.95,
         });
@@ -554,6 +557,7 @@ await scene("nothing crosses the page", "/frame.html?bare&preset=iphone-18-pro&f
   check("finish off: from opaque to see-through", [off[0].glass, off.at(-1).glass], [1, 0]);
   check("finish off: in steps", steps(off) < 0.2, true);
   check("finish off: the picture is there at first and gone at the end", [off[0].picture, off.at(-1).picture], [true, false]);
+  check("finish on and off: the body's picture is never seen in the glass", [...on, ...off].every((s) => s.unseen), true);
   check("finish off: the metal is black before the picture goes", off.findLast((s) => s.picture)?.covered, true);
   check("finish off: the metal is gone before the glass clears", off.every((s) => !s.layered || s.glass === 1), true);
 });

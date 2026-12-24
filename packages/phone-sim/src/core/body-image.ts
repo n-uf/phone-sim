@@ -20,11 +20,11 @@ const TURNS = { portrait: 0, landscape: 3, "landscape-secondary": 1 } as const;
 
 const channels = (hex: string): number[] => (hex.length < 5 ? hex.replace(/\w/g, "$&$&") : hex).slice(1).match(/../g)?.map((two) => parseInt(two, 16)) ?? [];
 
-/** The metal where the light falls on it. The picture only darkens it, so a change of finish can glide. */
-export function shineOf(metal: string): string {
+/** The metal where the light falls on it, and mixed with `white` where it glints. The picture mostly darkens it, so a change of finish can glide. */
+export function shineOf(metal: string, white = 0): string {
   const rgb = channels(metal);
-  const gain = Math.min(1.7, 250 / Math.max(1, ...rgb));
-  return `#${rgb.map((c) => Math.round(c * gain).toString(16).padStart(2, "0")).join("")}`;
+  const gain = Math.min(1.7, 250 / Math.max(1, ...rgb)) * (1 - white);
+  return `#${rgb.map((c) => Math.round(c * gain + 255 * white).toString(16).padStart(2, "0")).join("")}`;
 }
 
 /**
@@ -81,7 +81,7 @@ export function bodyImage(geometry: PhoneGeometry, band: PhoneBand): readonly [i
     `<svg xmlns='http://www.w3.org/2000/svg' width='${size + 6}' height='${size + 6}' viewBox='-3 -3 ${size + 6} ${size + 6}' fill='none'>` +
     SIDES.map(([, fade, line], i) => `<linearGradient id='s${i}' ${line}><stop/><stop offset='${Math.round((radius * fade * 1000) / size) / 1000}' stop-opacity='0'/></linearGradient>`).join("") +
     // The light and the shadow in the corners, strongest in their middle.
-    corners.map((_, i) => `<linearGradient id='c${i}' ${i % 2 ? "y2" : "y1"}='1'>${[0, 1, 0].map((o, k) => `<stop offset='${k / 2}' stop-color='${i > 1 ? "#000" : "#fff"}' stop-opacity='${o}'/>`).join("")}</linearGradient>`).join("") +
+    corners.map((_, i) => `<linearGradient id='c${i}' ${i % 2 ? "y2" : "y1"}='1'>${[0, 1, 0].map((o, k) => `<stop offset='${k / 2}' stop-color='${i > 1 ? "#000" : shineOf(band.finish.metal, 0.2)}' stop-opacity='${o}'/>`).join("")}</linearGradient>`).join("") +
     (band.buttons.length === 0
       ? ""
       : path(buttons(1.4, 1), "#000", 2.8) + path(buttons(1.4, 0), shine, 2.8) + path(buttons(1.4, 0), "#000", 2.8, ` opacity='${shade(0.45)}'`) + path(buttons(2.4, 0), shine, 0.8)) +
@@ -89,7 +89,7 @@ export function bodyImage(geometry: PhoneGeometry, band: PhoneBand): readonly [i
     SIDES.map(([dark], i) => `<g stroke='url(#s${i})' stroke-width='${short(ring * 1.02)}'>${dark.map((a, k) => `<use href='#r${k}' opacity='${shade(a)}'/>`).join("")}</g>`).join("") +
     corners.map((r, i) => {
       const curve = (inset: number, light: number, width: number, opacity: number): string => path(`M${corner(inset * metal)(r, i)}`, `url(#c${light})`, width, ` opacity='${opacity}'`);
-      return i > 1 ? curve(0.5, i, metal, 0.35) + curve(0.42, i - 2, ring * 0.7, 0.2) : curve(0.62, i, ring, 0.2);
+      return i > 1 ? curve(0.5, i, metal, 0.35) + curve(0.42, i - 2, ring * 0.7, 0.55) : curve(0.62, i, ring, 0.75);
     }).join("") +
     path(marks, "#777", 5, " opacity='.25'") +
     // A thin dark edge: without it the metal, which lies under the picture, shines out where the two are smoothed.
