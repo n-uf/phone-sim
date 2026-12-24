@@ -57,6 +57,11 @@ export function ringGrip(frame: HTMLElement, phone: ControlledPhone | null, opti
     node.style.cssText = `left:${frame.offsetLeft + width / 2}px;top:${frame.offsetTop + height}px;font-size:${RULER / (node.getBoundingClientRect().width || RULER)}em`;
     near.style.cssText = `left:${-half}px;top:calc(${top}px - 1em);width:${2 * half}px;height:calc(${low - top}px + 3.5em)`;
     nub.style.top = `calc(${low}px + 1.4em)`;
+    /** How far a short piece of the band goes to the right and down. */
+    const piece = (degrees: number): readonly number[] => {
+      const [a, b] = [-2, 2].map((by) => (shown as NonNullable<typeof shown>)(degrees + by, 0.46));
+      return [b.x - a.x, b.y - a.y];
+    };
     const disabled = !ring();
     const valuenow = Math.round(wrap(turned));
     let valuetext = `${valuenow}°`;
@@ -66,7 +71,8 @@ export function ringGrip(frame: HTMLElement, phone: ControlledPhone | null, opti
       const c = cos(degrees);
       const p = c > 0.12 && shown?.(degrees, 0.46);
       const straight = Math.abs(degrees) < 8;
-      word.style.cssText = p ? `left:${p.x - width / 2}px;top:${p.y - height}px;opacity:${clamp(c * 1.6 - 0.25, 0, 1) * p.light};scale:${Math.max(c, 0.25)} 1` : "visibility:hidden";
+      // It lies on the band: as short and as slanted as the piece of it under the word, whose uprights stay upright.
+      word.style.cssText = p ? `left:${p.x - width / 2}px;top:${p.y - height}px;opacity:${clamp(c * 1.6 - 0.25, 0, 1) * p.light};transform:matrix(${piece(degrees).map((v) => v / piece(0)[0])},0,1,0,0)` : "visibility:hidden";
       word.toggleAttribute("data-phone-sim-near", straight);
       say(word, { disabled }, word, name);
       if (straight) valuetext = name;
