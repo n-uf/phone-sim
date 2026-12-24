@@ -152,6 +152,11 @@ describe("modelSwitch", () => {
     view.set({ items: [{ id: "light", label: "2D" }, { id: "phone", label: "Phone", element: other }] });
     expect([radios()[1].contains(other), mine.isConnected]).toEqual([true, false]);
     expect(first.isConnected).toBe(false);
+    // The stylesheet's phones are not drawn into it, and no two of them left to use is no fault.
+    expect(mine.closest("[data-phone-sim-part~=model]") ?? other.closest("[data-phone-sim-part~=model]")).toBeNull();
+    radios()[1].focus();
+    view.set({ value: null, items: [{ id: "light", label: "2D", disabled: true }, { id: "3d", label: "3D", disabled: true }] });
+    expect(radios().map((el) => attr(el, "disabled"))).toEqual(["true", "true"]);
   });
 });
 

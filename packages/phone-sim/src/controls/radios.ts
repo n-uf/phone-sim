@@ -21,7 +21,10 @@ export interface ChoiceOptions<Item extends Choice> {
   readonly label?: string;
 }
 
-/** A model: its kind, how many sheets it is made of, and its angles as custom properties. controls.css draws it. */
+/**
+ * A model: its kind, how many sheets it is made of, and its angles as custom properties. controls.css draws it. Without
+ * sheets it is an empty room, for one of the page's own.
+ */
 export type Look = readonly [kind: string, sheets: number, style: string];
 
 /** `look` says how an item is drawn. The buttons stay while that stays the same. */
@@ -38,13 +41,13 @@ export function radios<Item extends Choice, Options extends ChoiceOptions<Item>>
       const held = buttons.some((button) => button.matches(":focus"));
       for (const old of buttons) old.remove();
       buttons = looks.map(([name, sheets, style]) => {
-        const button = html(`<button type="button" role="radio"><span data-phone-sim-part="model ${name}" aria-hidden="true"><span>${"<i></i>".repeat(sheets)}</span></span><span></span></button>`);
+        const button = html(`<button type="button" role="radio"><span data-phone-sim-part="${sheets && "model"} ${name}" aria-hidden="true"><span>${"<i></i>".repeat(sheets)}</span></span><span></span></button>`);
         (button.firstChild?.firstChild as HTMLElement).style.cssText = style;
         return button;
       });
       host.prepend(...buttons);
       // The focus stays in the group, on the one in use.
-      if (held) buttons[stop].focus({ preventScroll: true });
+      if (held) buttons[stop]?.focus({ preventScroll: true });
     }
     buttons.forEach((button, i) => {
       const { label: word, disabled = false, element } = items[i];

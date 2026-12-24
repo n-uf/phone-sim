@@ -100,15 +100,15 @@ button:not([aria-disabled="true"]):hover ~ [data-phone-sim-part="bead"],
   width: 5.1em;
   height: calc(var(--phone-sim-control-count, 7) * 5.375em - 0.375em);
 }
-[role="radiogroup"][data-phone-sim-control] > button {
+[data-phone-sim-control] > [role="radio"] {
   display: grid;
   justify-items: center;
   align-content: start;
 }
-[role="radiogroup"] > button > span:last-child {
+[data-phone-sim-control] > [role="radio"] > :last-child {
   font-size: 0.8125em;
 }
-[role="radiogroup"] > button:is([aria-checked="true"], :not([aria-disabled="true"]):hover) {
+[data-phone-sim-control] > [role="radio"]:is([aria-checked="true"], :not([aria-disabled="true"]):hover) {
   color: var(--_ink);
 }
 /* What can't be used now stays in its place, dimmed; a focus ring on it doesn't dim. */
@@ -123,7 +123,8 @@ button:not([aria-disabled="true"]):hover ~ [data-phone-sim-part="bead"],
 [aria-disabled="true"] ~ :is([data-phone-sim-part="nub"], [data-phone-sim-part="name"]) {
   opacity: 0.32;
 }
-[data-phone-sim-part~="model"] {
+/* The room of a model, one of the page's own too. */
+[data-phone-sim-control] > [role="radio"] > :first-child {
   position: relative;
   display: grid;
   place-items: center;
@@ -190,14 +191,14 @@ button:not([aria-disabled="true"]):hover ~ [data-phone-sim-part="bead"],
 :is([data-phone-sim-part~="sheets"], [data-phone-sim-part~="deep"]) i:last-child {
   transform: translateZ(var(--_deep));
 }
-[data-phone-sim-part~="sheets"] {
+[data-phone-sim-part~="sheets"] > span {
   --_deep: 0.8125em;
   --_over: 1.6deg;
 }
-[data-phone-sim-part~="deep"] {
+[data-phone-sim-part~="deep"] > span {
   --_deep: 0.3125em;
 }
-[data-phone-sim-part~="halves"] {
+[data-phone-sim-part~="halves"] > span {
   --_over: 1deg;
 }
 [data-phone-sim-part~="sheets"] i:last-child,
@@ -250,7 +251,7 @@ button:not([aria-disabled="true"]):hover ~ [data-phone-sim-part="bead"],
   width: 9.75em;
   height: 5em;
 }
-[data-phone-sim-control~="switch"] [data-phone-sim-part~="model"] {
+[data-phone-sim-control~="switch"] > [role="radio"] > :first-child {
   height: 2.85em;
   perspective: 11.4em;
 }
