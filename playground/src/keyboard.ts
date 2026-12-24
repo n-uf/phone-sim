@@ -66,6 +66,7 @@ const attach = () => {
               end();
             };
           },
+          onLost: () => say("lost"),
           onEscape: () => say("escape"),
           onLeave: (url) => say(`leave ${url}`),
           ...(query.has("wait") ? { wait: Number(query.get("wait")) || true } : {}),

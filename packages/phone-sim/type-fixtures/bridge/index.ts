@@ -8,6 +8,7 @@ const options: PageBridgeOptions = {
     page.addEventListener("resize", () => page.scrollTo(0, 0));
     return () => console.log("gone");
   },
+  onLost: () => console.log("no page"),
   onEscape: (event: KeyboardEvent) => event.preventDefault(),
   onLeave: (url: string) => location.assign(url),
   wait: true,

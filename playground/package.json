@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "spec": "node scripts/phone-sim-spec.mjs"
+    "spec": "node scripts/phone-sim-spec.mjs && node scripts/keyboard-spec.mjs"
   },
   "dependencies": {
     "@n-uf/motion": "26.12.21",

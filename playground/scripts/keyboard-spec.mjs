@@ -246,13 +246,59 @@ const CHECKS = {
     const page = await open(`src=${encodeURIComponent(`${server.url.replace("127.0.0.1", "localhost")}/framed.html`)}`);
     await pause(page, 700);
     const state = () => page.evaluate(() => [window.lab.bridge.state, window.lab.bridge.page === null, window.lab.log.length, window.lab.keyboard.watch(window.lab.iframe.contentWindow)?.name ?? "", window.lab.keyboard.state.open]);
-    ok("is foreign, and left alone", JSON.stringify((await state()).toSpliced(3, 1)) === '["foreign",true,0,false]', await state());
+    ok("is foreign, and left alone", JSON.stringify((await state()).toSpliced(3, 1)) === '["foreign",true,1,false]' && (await log(page))[0] === "lost", [await state(), await log(page)]);
     await (await inner(page)).locator("#name").click();
     await pause(page, 300);
     ok("its fields open nothing", !(await page.evaluate(() => window.lab.keyboard.state.open)));
     await page.evaluate(() => (window.lab.iframe.src = "./framed.html"));
     await pause(page, 700);
     ok("one of ours after it is a page again", (await state())[0] === "ready", await state());
+    await done(page);
+  },
+
+  async "a page that never comes, and one still at its scripts"() {
+    const page = await open();
+    let answer = null;
+    const held = new Promise((next) => (answer = next));
+    const html = (body) => ({ contentType: "text/html", body: `<!doctype html>${body}` });
+    await page.route("**/never.html", async (route) => {
+      await held;
+      await route.fulfill(html("<p>late")).catch(() => {});
+    });
+    await page.route("**/modules.html", (route) => route.fulfill(html('<p>x<img src="/slow.png"><script type="module" src="/slow.js"></script>')));
+    await page.route("**/slow.js", (route) => setTimeout(() => route.fulfill({ contentType: "text/javascript", body: "window.ran = true;" }).catch(() => {}), 500));
+    await page.route("**/slow.png", (route) => setTimeout(() => route.abort().catch(() => {}), 1500));
+    await page.evaluate(() => {
+      window.seen = {};
+      for (const [name, src] of [["never", "/never.html"], ["error", "http://127.0.0.1:1/"], ["modules", "/modules.html"]]) {
+        const iframe = document.createElement("iframe");
+        // How often the bridge looks.
+        const own = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentDocument").get;
+        const mine = (window.seen[name] = { looks: 0, lost: 0, pages: [] });
+        Object.defineProperty(iframe, "contentDocument", { get: () => ((mine.looks += 1), own.call(iframe)) });
+        iframe.src = src;
+        document.body.append(iframe);
+        iframe.addEventListener("load", () => (mine.loaded = true));
+        const bridge = window.lab.connectPage(iframe, window.lab.phone, { onPage: (w) => void mine.pages.push([w.ran === true, mine.loaded === true]), onLost: () => (mine.lost += 1) });
+        Object.defineProperty(mine, "state", { enumerable: true, get: () => bridge.state });
+      }
+    });
+    const read = () => page.evaluate(() => JSON.parse(JSON.stringify(window.seen)));
+    await pause(page, 3000);
+    const early = await read();
+    ok("a page is ready when its module scripts have run, and before its load", JSON.stringify(early.modules.pages) === "[[true,false]]", early.modules);
+    ok("one on its way is waited for", early.never.state === "loading" && early.never.lost === 0, early.never);
+    await pause(page, 7600);
+    const lost = await read();
+    ok("after 10 s it is given up and told once", lost.never.state === "foreign" && lost.never.lost === 1, lost.never);
+    ok("so is an error page of the browser", lost.error.state === "foreign" && lost.error.lost === 1 && lost.error.pages.length === 0, lost.error);
+    await pause(page, 1000);
+    const quiet = await read();
+    ok("nobody looks any more", ["never", "error", "modules"].every((name) => quiet[name].looks === lost[name].looks), [lost, quiet]);
+    answer();
+    await pause(page, 1000);
+    const late = await read();
+    ok("and it is taken when it comes all the same", late.never.state === "ready" && late.never.pages.length === 1 && late.never.lost === 1, late.never);
     await done(page);
   },
 
@@ -473,7 +519,8 @@ const CHECKS = {
     const page = await open("view=talk&contain");
     await focus(page, "line");
     const at = await look(page, "line");
-    ok("is shifted within the frame's padding", fits(at) && at.pan > 100, at);
+    const end = await page.evaluate(() => window.lab.keyboard.root.getBoundingClientRect().top - window.lab.iframe.getBoundingClientRect().bottom);
+    ok("is shifted until its own end lies on the keys, and no further", near(end, 0, 1) && near(at.above, 8, 1.5) && at.pan > 100, [end, at]);
     const clip = await page.evaluate(() => getComputedStyle(window.lab.iframe).clipPath);
     ok("and cut off at its own top, not drawn under the clock", near(Number.parseFloat(clip.match(/inset\(([\d.]+)/)?.[1]), at.pan, 1), clip);
     await done(page);
@@ -601,7 +648,11 @@ const CHECKS = {
     await page.locator("#third").click();
     await pause(page);
     const at = await look(page, "third");
-    ok("opens, pushes and tells the frame", at.open && fits(at) && at.says === "272px", at);
+    /** Between the page's end and the keys, in the phone's px. */
+    const gap = (page) => page.evaluate(() => (window.lab.keyboard.root.getBoundingClientRect().top - document.querySelector(".page").getBoundingClientRect().bottom) / (window.lab.phone.getBoundingClientRect().height / window.lab.phone.offsetHeight));
+    // The page ends 24 px below this field, and scrolls only a part of the way.
+    ok("opens, pushes and tells the frame", at.open && at.says === "272px" && at.scroll > 100, at);
+    ok("its end lies on the keys, with no strip between them", near(at.above, 24, 1) && near(await gap(page), 0, 1), [at.above, await gap(page)]);
     await tap(page, "h", "i");
     ok("and types", (await look(page, "third")).value === "Hi", await look(page, "third"));
     const site = await page.evaluate(() => document.scrollingElement.scrollTop);
@@ -615,7 +666,19 @@ const CHECKS = {
     await small.locator("#third").click();
     await pause(small);
     const less = await look(small, "third");
-    ok("in a phone drawn smaller as well", fits(less), less);
+    ok("in a phone drawn smaller as well", near(less.above, 24, 1) && near(await gap(small), 0, 1), less);
+    // One whose page goes on below it has its 26 px, by the scale of the frame.
+    await small.locator("#third").evaluate((el) => (el.parentElement.style.paddingBottom = "400px"));
+    await small.evaluate(() => window.lab.keyboard.hide());
+    await pause(small);
+    await small.evaluate(() => {
+      document.querySelector(".page").scrollTop = 350;
+      document.getElementById("second").focus({ preventScroll: true });
+      document.getElementById("third").focus({ preventScroll: true });
+    });
+    await pause(small);
+    const more = await look(small, "third");
+    ok("and 26 px where the page goes on", fits(more) && more.pan === 0, more);
     await done(small);
   },
 
@@ -972,7 +1035,14 @@ const CHECKS = {
     if (await page.evaluate(() => window.lab.body.state.weight !== "3d")) return done(page); // no WebGL2 here
     await page.evaluate(() => window.lab.body.set({ pose: { yaw: -28, pitch: 24 } }));
     await pause(page, 1800);
-    await page.evaluate(() => document.getElementById("third").focus());
+    await page.evaluate(() => {
+      const third = document.getElementById("third");
+      third.parentElement.style.paddingBottom = "400px"; // the page goes on below it
+      const own = document.querySelector(".page");
+      own.style.position = "relative"; // so that the point put into it below scrolls with it
+      own.scrollTop = 350;
+      third.focus({ preventScroll: true });
+    });
     await pause(page, 700);
     await tap(page, "o", "k");
     ok("the keys on a turned glass", (await look(page, "third")).value === "Ok", (await look(page, "third")).value);

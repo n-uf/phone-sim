@@ -8,7 +8,11 @@ const CSS = "keyboard.css";
 export const FAULTS = [
   ["no attributes in the page", "the mirror", CONNECT, "html.setAttribute(name, value);", "void 0;"],
   ["the empty first document counts", "each document once", CONNECT, 'next.URL === "about:blank"', "false"],
-  ["pages only at load", "each document once", CONNECT, 'if (/^(interactive|complete)$/.test(next.readyState))', 'if (next.readyState === "complete")\n enter(); else if (next.defaultView.addEventListener("load", enter, here))'],
+  ["pages only at load", "a page that never comes, and one still at its scripts", CONNECT, 'next.addEventListener("DOMContentLoaded", enter, here);', ""],
+  ["module scripts are not waited for", "a page that never comes, and one still at its scripts", CONNECT, "&& win.performance.timing.domContentLoadedEventEnd > 0", ""],
+  ["it looks for ever", "a page that never comes, and one still at its scripts", CONNECT, "patience = setTimeout(lose, PATIENCE);", ""],
+  ["nobody hears of it", "a page that never comes, and one still at its scripts", CONNECT, "onLost?.();", ""],
+  ["a strip between the page and the keys", "a contained page", ATTACH, 'height + bottom - px("pad-bottom")', "height + 26"],
   ["links that leave are followed", "links that leave", CONNECT, "url.origin === page?.origin", "true"],
   ["a foreign page isn't told", "a page of another origin", CONNECT, 'state = "foreign";', ""],
   ["other words go too", "waiting", CONNECT, "words.delete(word);", "words.clear();"],
