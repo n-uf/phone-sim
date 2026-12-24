@@ -586,6 +586,33 @@ for (const engine of list("ENGINES", "chromium")) {
         else say(`${name}: under the pointer it blinks three times and is dark again`, rise > 4 && ups === 3 && Math.abs(seen.at(-1) - dark) < 2, { ups, rise, last: seen.at(-1) - dark });
         const again = await record(at, 500);
         say(`${name}: and not again while the pointer stays`, Math.max(...again) - dark < 2, Math.max(...again) - dark);
+        // However fast one taps, and however often the mouse comes back, it never lights up more than three times in a second.
+        const flashes = async (act) => {
+          await page.evaluate(([px, py]) => {
+            window.lights = [];
+            const canvas = document.querySelector('[data-phone-sim-3d="body"]');
+            const g = canvas.getContext("2d");
+            // By a point of the window: the picture grows with the light.
+            const see = () => { if (window.lights === null) return; const box = canvas.getBoundingClientRect(), k = canvas.width / box.width; window.lights.push([performance.now(), g.getImageData((px - box.left) * k - 8, (py - box.top) * k - 8, 16, 16).data.reduce((sum, v, i) => (i % 4 === 3 ? sum : sum + v), 0) / 768]); requestAnimationFrame(see); };
+            see();
+          }, at);
+          await act();
+          await pause(2200);
+          return page.evaluate((low) => {
+            const all = window.lights;
+            window.lights = null;
+            const high = Math.max(...all.map(([, v]) => v));
+            const rises = [];
+            let up = false;
+            for (const [time, v] of all) { const now = v > low + (high - low) * (up ? 0.33 : 0.66); if (now && !up && high - low > 4) rises.push(time); up = now; }
+            return { most: Math.max(0, ...rises.map((from) => rises.filter((time) => time >= from && time < from + 1000).length)), all: rises.length, last: all.at(-1)[1] - low };
+          }, dark);
+        };
+        const taps = await flashes(async () => { for (let i = 0; i < 30; i += 1) { await page.mouse.click(...at); await beat(40); } });
+        const visits = await flashes(async () => { for (let i = 0; i < 30; i += 1) { await page.mouse.move(at[0] - 60, at[1] + 60); await beat(50); await page.mouse.move(...at); await beat(50); } });
+        await page.mouse.move(200, 800);
+        await pause(1300);
+        say(`${name}: never more than three flashes in a second, by taps or by visits of the mouse`, taps.most <= 3 && (taps.all > 0 || calm) && visits.most <= 3 && (visits.all > 0) === !calm && Math.abs(taps.last) < 2, { taps, visits });
         await press(at);
         const lit = (await record(at, 50))[0];
         await shot(`t${calm ? "-calm" : ""}-1-lit`);
