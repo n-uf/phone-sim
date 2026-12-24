@@ -44,7 +44,7 @@ export interface Phone3DOptions {
    * on by itself: that is up to the page, which hears `phone-sim-tap`.
    */
   readonly torch?: boolean;
-  /** Called with the state after every picture that was drawn, and when there is no body any more to draw. */
+  /** Called with the state after every picture that was drawn, when there is no body any more to draw, and when `turnable` changes. */
   readonly onFrame?: (state: Phone3DState) => void;
 }
 
@@ -71,6 +71,8 @@ export interface Phone3DState {
   /** `"lost"`: the browser took the context; the phone comes back by itself. */
   readonly webgl: "ready" | "lost" | "none";
   readonly moving: boolean;
+  /** Whether a hand may turn it: the option, for a control beside the phone. */
+  readonly turnable: boolean;
   /** Degrees now; `yaw` counts full turns. */
   readonly yaw: number;
   readonly pitch: number;
@@ -257,18 +259,14 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   let ring: Ring | null = null;
   /** The body as it was drawn last; `null` while there is none. */
   let body: Drawn | null = null;
-  const state = (): Phone3DState => {
-    // The ring of this state: a page may still ask it for a point when the phone has none any more.
-    const shown = ring;
-    return {
-      weight, webgl: gl === null ? "none" : gl.lost ? "lost" : "ready", moving, yaw: s.yaw.x, pitch: s.pitch.x, fold: s.fold.x,
-      torch: body === null ? 0 : clamp01(s.torch.x),
-      ring: shown === null ? null : (degrees, y) => {
-        const [px, py] = shown.at(degrees, y);
-        return { x: px + s.x.x + (now.width * laid.scale) / 2, y: py + s.y.x + (now.height * laid.scale) / 2, light: s.halo.x };
-      },
-    };
-  };
+  const state = (): Phone3DState => ({
+    weight, webgl: gl === null ? "none" : gl.lost ? "lost" : "ready", moving, turnable: given.turnable !== false, yaw: s.yaw.x, pitch: s.pitch.x, fold: s.fold.x,
+    torch: body === null ? 0 : clamp01(s.torch.x),
+    ring: ring === null ? null : (degrees, y) => {
+      const [px, py] = (ring as Ring).at(degrees, y);
+      return { x: px + s.x.x + (now.width * laid.scale) / 2, y: py + s.y.x + (now.height * laid.scale) / 2, light: s.halo.x };
+    },
+  });
 
   const listeners = new Set<{ readonly run: (state: Phone3DState) => void }>();
   /** Tells whoever listens how the phone is now. */
@@ -862,7 +860,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     ...hand,
     set(next) {
       if (gone) return;
-      const { mark: old } = given;
+      const { mark: old, turnable } = given;
       given = { ...given, ...next };
       allowTurning();
       if (given.mark !== old) mark();
@@ -875,6 +873,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       }
       if (s.show.to !== 0) go(next.pose !== undefined);
       if (next.pose !== undefined) say();
+      if (given.turnable !== turnable) report(); // out of view, or without a body, no picture would tell it
       wake();
     },
     toLocal,

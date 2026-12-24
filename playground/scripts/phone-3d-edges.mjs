@@ -112,6 +112,45 @@ export async function edges({ open, ok, near, turn, done }) {
     await done(lost);
   }
 
+  { // more than one listener
+    const page = await visit("clean&hold=angle&ring=no");
+    const out = await page.evaluate(async () => {
+      const { phone } = window.phone3d;
+      const { rest, wait } = window.edge;
+      await rest(phone);
+      const heard = [[], []];
+      const ends = heard.map((list) => phone.subscribe(({ yaw, weight, turnable }) => list.push([Math.round(yaw), weight, turnable].join(" "))));
+      const quiet = heard[0].length;
+      phone.set({ pose: "front" });
+      await rest(phone);
+      const both = heard.map((list) => [list.length > 3, list.at(-1)]);
+      ends[0]();
+      ends[0]();
+      heard[0].length = heard[1].length = 0;
+      // Out of view nothing is drawn, and it is said all the same.
+      document.querySelector(".several").style.minHeight = "3000px";
+      window.scrollTo(0, 2000);
+      await wait(200);
+      phone.set({ turnable: false });
+      const told = [heard[0].length, heard[1].join()];
+      await wait(100);
+      const still = heard[1].length;
+      window.scrollTo(0, 0);
+      await rest(phone);
+      heard[1].length = 0;
+      window.spy.contexts[0].getExtension("WEBGL_lose_context").loseContext();
+      await wait(200);
+      const lost = heard[1].join();
+      phone.destroy();
+      const silent = heard[1].length;
+      phone.subscribe(() => heard[0].push("late"))();
+      return { quiet, both, told, still, lost, after: heard[1].length - silent + heard[0].length };
+    });
+    ok("as many listeners as one likes hear every picture, until they end it", out.quiet === 0 && out.both.every(([often, last]) => often && turn(Number(last.split(" ")[0])) === 0) && out.told[0] === 0, out);
+    ok("they hear that it isn't turnable and that the body is gone, once and without a picture", /^-?\d+ 3d false$/.test(out.told[1]) && out.still === 1 && /^-?\d+ light false$/.test(out.lost) && out.after === 0, out);
+    await done(page);
+  }
+
   { // fixed while a hand is on it
     const page = await visit("clean&hold=front");
     const held = await page.evaluate(async () => {
