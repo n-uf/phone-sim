@@ -10,18 +10,21 @@ export function startKeyboard(host: HTMLElement, choices: HTMLElement): void {
   const snippet = choices.querySelector("[data-snippet]") as HTMLElement;
   const words = [...choices.querySelectorAll<HTMLButtonElement>("[data-field]")];
 
-  startDemo(host, (shown) => {
-    for (const [name, value] of Object.entries(shown)) frame.setAttribute(name, String(value));
-  }, { own: true });
-
   const pushes = (): boolean => choices.querySelector<HTMLInputElement>('[value="pan"]')?.checked ?? true;
   let keyboard: PhoneKeyboard | null = null;
+  /** Only a phone has one: where the form stands alone nobody would see the keys, and it would be pushed out of its card. */
+  let framed = false;
   const attach = (): void => {
     keyboard?.destroy();
-    keyboard = attachKeyboard(frame, { push: pushes() ? "pan" : "none" });
-    keyboard.watch(form);
+    keyboard = framed ? attachKeyboard(frame, { push: pushes() ? "pan" : "none" }) : null;
+    keyboard?.watch(form);
   };
-  attach();
+  startDemo(host, (shown) => {
+    for (const [name, value] of Object.entries(shown)) frame.setAttribute(name, String(value));
+    if (shown.active === undefined || shown.active === framed) return;
+    framed = shown.active;
+    attach();
+  }, { own: true });
 
   const fieldOf = (id = ""): HTMLElement | null => form.querySelector(`[name="${id}"]`);
   let last = FIELDS[0];
@@ -43,4 +46,5 @@ export function startKeyboard(host: HTMLElement, choices: HTMLElement): void {
     said.textContent = "Nothing is sent: this is a demo.";
   });
   form.addEventListener("input", () => (said.textContent = ""));
+  write(); // the browser may have kept another choice
 }
