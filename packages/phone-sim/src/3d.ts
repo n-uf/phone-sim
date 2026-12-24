@@ -3,7 +3,7 @@
  * Uses the DOM only; no framework and no 3D library. Without WebGL2 the light frame stays as it is.
  */
 export { attachPhone3D } from "./3d/attach.js";
-export type { Phone3D, Phone3DOptions, Phone3DState, PhonePaneId, PhoneShapeDetail, PhoneTapDetail } from "./3d/attach.js";
+export type { Phone3D, Phone3DOptions, Phone3DState, PhoneHoverDetail, PhonePaneId, PhoneShapeDetail, PhoneTapDetail } from "./3d/attach.js";
 export { PHONE_POSTURES } from "./3d/poses.js";
 export type { PhoneAngles, PhonePose, PhonePosture, PhonePostureId } from "./3d/poses.js";
 export type { PhoneMark } from "./3d/mark.js";

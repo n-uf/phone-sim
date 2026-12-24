@@ -147,10 +147,31 @@ const phone: Phone3D | null = wanted.has("light")
       },
     });
 let lit = wanted.has("torch");
+/** The next step of the blinks, and when others may begin. */
+let blinking = 0;
+let calm = 0;
+/** Three short, soft blinks: on, off, on, off, on, off. */
+function blink(step = 0): void {
+  const on = step % 2 === 0;
+  phone?.set({ torch: on ? 0.65 : 0 });
+  blinking = step < 5 ? window.setTimeout(blink, on ? 90 : 110, step + 1) : 0;
+}
+// A torch that a tap turns on says so when the pointer comes onto it. Flashes can do harm: never more than three within a
+// second, of all phones of the page together, so the next ones wait until a second after these; and none for who wants less motion.
+get("phone").addEventListener("phone-sim-hover", ({ detail }) => {
+  if (blinking !== 0) phone?.set({ torch: false });
+  clearTimeout(blinking);
+  blinking = 0;
+  if (detail.part !== "torch" || lit || performance.now() < calm || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  calm = performance.now() + 1600;
+  blink();
+});
 get("phone").addEventListener("phone-sim-tap", ({ detail }) => {
   if (detail.part !== "torch") return;
+  clearTimeout(blinking);
+  blinking = 0;
   lit = !lit;
-  phone?.set({ torch: lit });
+  phone?.set({ torch: lit }); // from a blink straight to full
 });
 // The finger is on the glass wherever the phone is turned; beside it the mouse is left alone and turns the phone.
 if (phone !== null && wanted.has("finger")) attachFinger(get("phone"), { toLocal: phone.toLocal });

@@ -203,7 +203,7 @@ describe("springs", () => {
   it("light a torch in about 90 ms, a little over its goal, and put it out in about 220 ms without that", () => {
     const run = (on: boolean): readonly [reached: number, most: number, least: number] => {
       const s = spring(on ? 0 : 1, 400);
-      shine(s, on);
+      shine(s, on ? 1 : 0);
       let [reached, most, least, t] = [0, 0, 1, 0];
       while (advance([s], 1 / 240)) {
         t += 1000 / 240;
@@ -220,6 +220,21 @@ describe("springs", () => {
     const [down, , under] = run(false);
     expect(Math.abs(down - 220)).toBeLessThan(30);
     expect(under).toBeGreaterThan(-0.004);
+  });
+  it("light a torch as bright as it is asked to, and from there straight to full", () => {
+    const s = spring(0, 400);
+    const run = (to: number): readonly number[] => {
+      shine(s, to);
+      const seen = [s.x];
+      while (advance([s], 1 / 240)) seen.push(s.x);
+      return seen;
+    };
+    expect(Math.max(...run(0.65))).toBeLessThan(0.7);
+    expect(s.x).toBe(0.65);
+    const on = run(1);
+    expect(on.every((x, i) => x >= 0.65 && (i === 0 || i > 20 || x > on[i - 1]))).toBe(true);
+    // Darker, but not dark: as slowly as it goes out, and not below.
+    expect(Math.min(...run(0.3))).toBeGreaterThan(0.297);
   });
   it("go the same way at any frame rate", () => {
     const at = (frame: number): number => {

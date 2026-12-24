@@ -68,8 +68,8 @@ export function createHand(springs: Readonly<Record<PhoneAxis, Spring>>, fixed: 
  * again anyway.
  *
  * A press that doesn't become a drag is given to `tapped`, turnable or not, and leaves the phone as it was; one that
- * stops a spin has done its work with that. `over` hears where a pointer without a press is, and `null` when a drag
- * begins. `entered` runs for the Enter key and says whether it was of use.
+ * stops a spin has done its work with that. `over` hears where a mouse without a pressed button is, and `null` when it
+ * leaves and when a drag begins. `entered` runs for the Enter key and says whether it was of use.
  */
 export function attachTurning(
   grip: HTMLElement,
@@ -97,7 +97,7 @@ export function attachTurning(
   });
   // While it is captured every move is ours; a second finger has no capture and is not heard.
   grip.addEventListener("pointermove", (event) => {
-    if (drag === null) over(event);
+    if (drag === null && event.pointerType === "mouse") over(event.buttons === 0 ? event : null);
     if (drag === null || !grip.hasPointerCapture(event.pointerId)) return;
     const { clientX: x, clientY: y, timeStamp: t } = event;
     if (drag.slop > 0) {
@@ -117,6 +117,7 @@ export function attachTurning(
     hand.turn("pitch", dy);
     drag = { ...drag, x, y, t, vx: drag.vx * 0.7 + (dx / dt) * 0.3, vy: drag.vy * 0.7 + (dy / dt) * 0.3 };
   });
+  grip.addEventListener("pointerleave", () => over(null));
   grip.addEventListener("pointerup", (event) => {
     if (drag !== null && drag.slop > 0 && grip.hasPointerCapture(event.pointerId)) release(event);
   });

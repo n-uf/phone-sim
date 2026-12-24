@@ -222,6 +222,111 @@ export async function torch({ open, ok, near, turn, done }) {
     await done(page);
   }
 
+  { // how bright, and what is under the pointer
+    const page = await visit("clean&ring=no&hold=back&finish=black");
+    const at = await page.evaluate(() => window.torch.find());
+    const light = await page.evaluate(async (place) => {
+      const out = [];
+      for (const torch of [1, 0.65, 0.2, 7, -1, 0, true, false]) {
+        await window.torch.set(torch);
+        out.push([window.phone3d.phone.state.torch, window.torch.colour([place[0], place[1] + 26])[0]]);
+      }
+      return out;
+    }, at);
+    ok("the torch is as bright as its number, from 0 to 1", light.map(([v]) => v).join() === "1,0.65,0.2,1,0,0,1,0" && light[0][1] > light[1][1] && light[1][1] > light[2][1] && light[2][1] >= light[5][1], light);
+
+    const parts = () => page.evaluate(() => window.hovers.splice(0));
+    await page.evaluate(() => {
+      window.hovers = [];
+      window.bright = [];
+      document.addEventListener("phone-sim-hover", ({ detail, target }) => window.hovers.push(`${target.id} ${detail.part}`));
+      window.phone3d.phone.subscribe(({ torch }) => window.bright.push([performance.now(), torch]));
+    });
+    const away = [at[0], 6];
+    const down = [at[0] + 6, at[1] + 330];
+    await page.mouse.move(...away);
+    await parts();
+    for (const y of [330, 331, 300, 320]) await page.mouse.move(at[0], at[1] + y);
+    const back = await parts();
+    await page.mouse.move(...at);
+    await page.mouse.move(at[0] + 1, at[1]);
+    const torch = await parts();
+    // The blinks are the page's, and come from the event alone.
+    await page.evaluate(() => window.torch.wait(1000));
+    const blinks = await page.evaluate(() => window.bright.splice(0));
+    const peaks = blinks.filter(([, v], i) => i > 0 && i < blinks.length - 1 && v > 0.4 && v >= blinks[i - 1][1] && v > blinks[i + 1][1]).map(([, v]) => v);
+    ok("what is under the pointer is told once for every change", back.join() === "phone back" && torch.join() === "phone torch", [back, torch]);
+    ok("three soft blinks when the pointer comes onto the torch, and then nothing", peaks.length === 3 && peaks.every((v) => v > 0.5 && v < 0.72) && blinks.at(-1)[1] === 0, [peaks, blinks.length]);
+    const quiet = await page.evaluate(async () => {
+      const { frames } = window.spy;
+      await window.torch.wait(400);
+      return window.spy.frames - frames;
+    });
+    ok("a pointer at rest on it costs nothing", quiet === 0 && (await parts()).length === 0, quiet);
+
+    // Off again and on it within a second there are none, and later there are.
+    const again = async (ms) => {
+      await page.evaluate(() => window.torch.wait(1700));
+      await page.mouse.move(...at);
+      await page.evaluate((time) => window.torch.wait(time), ms);
+      await page.mouse.move(...away);
+      await page.evaluate(() => window.torch.rest());
+      await page.evaluate(() => window.bright.splice(0));
+      await page.mouse.move(...at);
+      await page.evaluate(() => window.torch.wait(400));
+      const most = await page.evaluate(() => Math.max(0, ...window.bright.splice(0).map(([, v]) => v)));
+      await page.mouse.move(...away);
+      return most;
+    };
+    ok("coming back at once it doesn't blink again", (await again(100)) < 0.2);
+    await parts();
+
+    // Away with a drag, and away because the phone turns.
+    await page.mouse.move(...down);
+    await page.mouse.down();
+    await page.mouse.move(down[0] + 30, down[1]);
+    await page.mouse.move(down[0] + 60, down[1]);
+    const dragged = await parts();
+    await page.mouse.up();
+    await page.evaluate(() => (window.phone3d.phone.set({ pose: "back" }), window.torch.rest()));
+    await page.mouse.move(...away);
+    await parts();
+    await page.mouse.move(...down);
+    const before = await parts();
+    await page.evaluate(() => (window.phone3d.phone.set({ pose: "front" }), window.torch.rest()));
+    const turned = await parts();
+    ok("a drag takes it away, and so does the phone when it turns away under the pointer", dragged.join() === "phone back,phone null" && before.join() === "phone back" && turned.at(-1) === "phone null", { dragged, before, turned });
+
+    // A tap in the middle of the blinks goes straight to full.
+    await page.evaluate(() => (window.phone3d.phone.set({ pose: "back" }), window.torch.rest()));
+    await page.mouse.move(...away);
+    await page.evaluate(() => window.torch.wait(1700));
+    await page.evaluate(() => window.bright.splice(0));
+    await page.mouse.move(...at);
+    await page.evaluate(async () => {
+      for (let i = 0; i < 200 && window.phone3d.phone.state.torch < 0.3; i += 1) await window.torch.wait(4);
+    });
+    await page.mouse.down();
+    await page.mouse.up();
+    const lit = await page.evaluate(async () => (await window.torch.rest(), window.bright.splice(0).map(([, v]) => v)));
+    const last = lit.findLastIndex((v, i) => i > 0 && v < lit[i - 1] && v < 0.7);
+    ok("a tap goes from a blink straight to full", lit.at(-1) === 1 && lit.slice(last + 1).filter((v, i, all) => i > 0 && v < all[i - 1] && v < 0.99).length === 0, lit);
+    await done(page);
+
+    const still = await visit("clean&ring=no&hold=back&finish=black", { reducedMotion: "reduce" });
+    const spot = await still.evaluate(async () => {
+      const found = await window.torch.find();
+      await window.torch.set(false);
+      window.most = 0;
+      window.phone3d.phone.subscribe(({ torch }) => (window.most = Math.max(window.most, torch)));
+      return found;
+    });
+    await still.mouse.move(...spot);
+    const calm = await still.evaluate(async () => (await window.torch.wait(500), window.most));
+    ok("with reduced motion it doesn't blink", calm === 0, calm);
+    await done(still);
+  }
+
   { // the room
     const page = await visit("clean&ring=no&hold=front&torch");
     const pool = () => page.evaluate(async () => {
