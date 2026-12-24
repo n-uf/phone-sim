@@ -140,9 +140,13 @@ const packing = ["Raincoat", "Good shoes", "Swimsuit", "Small change", "Camera"]
     color: var(--phone-sim-ink, #fff);
   }
 
-  /* What the glass has where no page is: on the other half of a folded phone, in the light frame. */
-  .dp {
-    --phone-sim-bg: var(--wall);
+  /* The other half of a folded phone in the light frame, which has no page for it: the wallpaper goes on, and no black. */
+  .dp :global([data-phone-sim-hinge]::after) {
+    background: linear-gradient(170deg, var(--wall), var(--deep));
+  }
+
+  .dp[style*="--phone-sim-bg"] :global([data-phone-sim-hinge]::after) {
+    background: var(--phone-sim-bg);
   }
 
   .packing {
@@ -174,6 +178,7 @@ const packing = ["Raincoat", "Good shoes", "Swimsuit", "Small change", "Camera"]
     height: 24px;
     margin: 0;
     accent-color: var(--strong);
+    color-scheme: light;
   }
 
   .packing :checked + span {
