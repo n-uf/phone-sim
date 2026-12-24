@@ -13,7 +13,7 @@
 // hears; the finger of ./touch on a turned glass; nothing runs at rest or out of view, and nothing listens on the
 // window; one shared context, lost and back; no WebGL2; reduced motion; destroy.
 import { createRequire } from "node:module";
-import { edges, hands, lines } from "./phone-3d-edges.mjs";
+import { edges, hands, life, lines } from "./phone-3d-edges.mjs";
 import { torch } from "./phone-3d-torch.mjs";
 import { findChromium, startPlayground } from "./playground-server.mjs";
 
@@ -114,7 +114,12 @@ const finish = async () => {
   }
 }
 
-const parts = { "--edges": edges, "--lines": lines, "--hands": hands, "--torch": torch };
+// `--edges` holds `--life` too, which can be run alone.
+const parts = { "--edges": async (to) => (await edges(to), await life(to)), "--lines": lines, "--hands": hands, "--torch": torch };
+if (process.argv.includes("--life")) {
+  await life({ open, ok, near, turn, done, heard });
+  await finish();
+}
 const only = [...Object.keys(parts), "--body"].find((part) => process.argv.includes(part));
 for (const [part, run] of Object.entries(parts)) if (only === undefined || only === part) await run({ open, ok, near, turn, done, heard });
 if (only in parts) await finish();

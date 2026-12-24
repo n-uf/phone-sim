@@ -108,7 +108,7 @@ export interface Phone3DState {
   /** Degrees now; `yaw` counts full turns. */
   readonly yaw: number;
   readonly pitch: number;
-  /** How far a foldable is open now, on its way to the frame's `fold`. */
+  /** How far a foldable is open now, on its way to the frame's `fold`; in the light frame, which has no other, 0 or 180. */
   readonly fold: number;
   /** How bright the torch is now, 0 to 1: for a page that lights its room with it. */
   readonly torch: number;
@@ -315,7 +315,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   const state = (): Phone3DState => {
     const shown = ring; // a page may ask a state it still holds when the ring has gone
     return {
-      weight, webgl: gl === null ? "none" : gl.lost ? "lost" : "ready", moving, turnable: given.turnable !== false, yaw: s.yaw.x, pitch: s.pitch.x, fold: s.fold.x,
+      weight, webgl: gl === null ? "none" : gl.lost ? "lost" : "ready", moving, turnable: given.turnable !== false, yaw: s.yaw.x, pitch: s.pitch.x,
+      fold: weight === "3d" || body !== null ? s.fold.x : now.part === 0 ? 0 : FLAT, // the light frame lies shut or flat
       torch: body === null ? 0 : clamp01(s.torch.x),
       ring: shown && ((degrees, y) => {
         const [px, py] = shown.at(degrees, y);

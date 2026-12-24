@@ -395,6 +395,242 @@ export async function edges({ open, ok, near, turn, done }) {
 
 }
 
+/** What a page does to it that it shouldn't, and what comes in the middle of a change of weight. */
+export async function life({ open, ok, turn, done }) {
+  const visit = visiting(open);
+
+  { // numbers that are none
+    const page = await visit("clean&hold=angle&ring=no");
+    const out = await page.evaluate(async () => {
+      const { phone } = window.phone3d;
+      const { wait } = window.edge;
+      /** Not until it rests, which it once never did. */
+      const calm = async () => {
+        await wait(2500);
+        const { frames } = window.spy;
+        await wait(300);
+        return window.spy.frames - frames;
+      };
+      const seen = {};
+      for (const [name, give] of Object.entries({
+        torch: () => phone.set({ torch: Number.NaN }),
+        pose: () => phone.set({ pose: { yaw: Number.NaN, pitch: 0 } }),
+        endless: () => phone.set({ pose: { yaw: Infinity, pitch: -Infinity } }),
+        turn: () => phone.turn("yaw", Number.NaN),
+        "let go": () => phone.letGo("yaw", 0, Number.NaN),
+        thrown: () => phone.letGo("pitch", Number.NaN, 6),
+        huge: () => phone.set({ pose: { yaw: 1e300, pitch: 5 } }),
+        back: () => phone.set({ pose: "back" }),
+      })) {
+        give();
+        const pictures = await calm();
+        const { yaw, pitch, torch, moving } = phone.state;
+        seen[name] = [pictures, moving, [yaw, pitch, torch].every(Number.isFinite), Math.round(yaw)].join();
+      }
+      return seen;
+    });
+    const rests = Object.entries(out).every(([, line]) => line.startsWith("0,false,true,"));
+    ok("a number that is none stops nothing and moves nothing, and a huge one comes to rest", rests && ["torch", "pose", "endless", "turn"].every((name) => out[name].endsWith(",-32")) && turn(Number(out.back.split(",")[3])) === 207, out);
+    await done(page);
+  }
+
+  { // a listener that throws
+    const page = await visit("clean&hold=angle");
+    const out = await page.evaluate(async () => {
+      const { phone } = window.phone3d;
+      const { wait, traces } = window.edge;
+      const root = document.getElementById("phone");
+      const errors = [];
+      window.reportError = (error) => errors.push(error.message);
+      await wait(1500);
+      let heard = 0;
+      phone.subscribe(() => {
+        throw new Error("the page's own");
+      });
+      phone.subscribe(() => (heard += 1));
+      const until = async (there) => {
+        await wait(300); // it has begun by then
+        for (let i = 0; i < 100 && !there(); i += 1) await wait(50);
+        await wait(300);
+      };
+      phone.set({ pose: "back" });
+      await until(() => !phone.state.moving);
+      const turned = [Math.round(phone.state.yaw), phone.state.moving, heard > 5];
+      phone.set({ weight: "light" });
+      await until(() => phone.state.weight === "light" && document.querySelector("#place > [data-phone-sim-3d=over]").hidden);
+      const light = [phone.state.weight, ...traces(root).filter((one) => one !== "second"), getComputedStyle(root).transform]; // the second pane is the page's own
+      phone.set({ weight: "3d" });
+      await until(() => phone.state.weight === "3d" && !phone.state.moving);
+      const grip = document.querySelector("[data-phone-sim-3d=grip]");
+      return { turned, light, again: [phone.state.weight, Math.round(phone.state.yaw), grip.tabIndex], errors: [...new Set(errors)] };
+    });
+    ok("a listener that throws keeps neither the phone nor the other listeners from going on, and its error is told", turn(out.turned[0]) === 207 && out.turned[1] === false && out.turned[2] && out.light.join() === "light,none" && out.again[0] === "3d" && turn(out.again[1]) === 207 && out.again[2] === 0 && out.errors.join() === "the page's own", out);
+    await done(page);
+  }
+
+  { // another wish, or the end, from a listener to the first picture of the body that fades in
+    const page = await visit("clean&light");
+    const out = await page.evaluate(async () => {
+      const { attachPhone3D } = window.phone3d;
+      const { wait, traces } = window.edge;
+      const root = document.getElementById("phone");
+      const seen = {};
+      for (const [name, act] of Object.entries({ destroyed: (phone) => phone.destroy(), "light again": (phone) => phone.set({ weight: "light" }) })) {
+        const phone = attachPhone3D(root, { weight: "light" });
+        await wait(100);
+        let once = false;
+        phone.subscribe(() => {
+          if (once) return;
+          once = true;
+          act(phone);
+        });
+        phone.set({ weight: "3d" });
+        await wait(1200);
+        seen[name] = [once, root.getAttribute("data-phone-sim-weight"), phone.state.weight, traces(root).length].join();
+        phone.destroy();
+      }
+      // A frame that loses its size while it is waited for: nothing fades.
+      const phone = attachPhone3D(root, { weight: "light" });
+      await wait(100);
+      root.style.setProperty("display", "none", "important");
+      phone.set({ weight: "3d" });
+      const { frames } = window.spy;
+      await wait(500);
+      const gone = [phone.state.weight, window.spy.frames - frames < 4];
+      root.style.removeProperty("display");
+      await wait(1500);
+      return { ...seen, "without a size": [...gone, phone.state.weight, traces(root).includes("body")].join() };
+    });
+    ok("what a listener wishes in the first picture counts, and a frame without a size waits for no fade", Object.values(out).join(" ") === "true,light,light,0 true,light,light,0 3d,true,3d,true", out);
+    await done(page);
+  }
+
+  { // the fade in: where, over what, and whether the body is a handle by then
+    const page = await visit("clean&light");
+    const out = await page.evaluate(async () => {
+      const { attachPhone3D } = window.phone3d;
+      const { wait } = window.edge;
+      const seen = {};
+      for (const [name, fit, room] of [["none", "none", 500], ["scale", "scale", 217]]) {
+        const box = document.createElement("div");
+        box.style.cssText = `width:${room}px;height:920px;margin-left:120px`;
+        box.innerHTML = `<phone-sim preset="iphone-18-pro" finish="black" fit="${fit}"><p>Page</p></phone-sim>`;
+        document.getElementById("stage").before(box);
+        window.scrollTo(0, 0);
+        const root = box.firstElementChild;
+        await wait(700);
+        const phone = attachPhone3D(root, { weight: "light" });
+        root.after(document.createElement("span")); // as a framework puts something beside it later
+        const grip = box.querySelector("[data-phone-sim-3d=grip]");
+        const over = box.querySelector("[data-phone-sim-3d=over]");
+        const off = [];
+        const [above, handles] = [new Set(), new Set()];
+        let on = true;
+        const look = () => {
+          if (phone.state.weight === "light" && !over.hidden) {
+            const [a, b] = [root, window.edge.canvas(root)].map((el) => el.getBoundingClientRect()).map((r) => [r.x + r.width / 2, r.y + r.height / 2]);
+            off.push(Math.hypot(a[0] - b[0], a[1] - b[1]));
+            above.add(getComputedStyle(root).zIndex);
+            handles.add(grip.tabIndex);
+          }
+          if (on) requestAnimationFrame(look);
+        };
+        look();
+        phone.set({ weight: "3d" });
+        const early = grip.tabIndex;
+        for (let i = 0; i < 100 && phone.state.weight === "light"; i += 1) await wait(50);
+        await wait(100);
+        on = false;
+        seen[name] = { scale: Math.round((root.style.getPropertyValue("--phone-sim-scale") || 1) * 100) / 100, pictures: off.length, off: Math.round(Math.max(...off) * 10) / 10, above: [...above].join(), handles: [early, ...handles, grip.tabIndex].join() };
+        phone.destroy();
+        box.remove();
+      }
+      return seen;
+    });
+    ok("the body fades in where the phone is, with and without a scale of its own", out.scale.scale < 0.6 && Object.values(out).every(({ pictures, off }) => pictures > 2 && off < 1), out);
+    ok("the light frame lies over the shadow for as long, with something put beside it", Object.values(out).every(({ above }) => above === "1"), out);
+    ok("and the body is no handle before it is there", Object.values(out).every(({ handles }) => handles === "-1,-1,0"), out);
+    await done(page);
+  }
+
+  { // the mouse goes away while the body is gone
+    const page = await visit("clean&hold=back&ring=no");
+    const at = await page.evaluate(async () => {
+      await window.edge.rest(window.phone3d.phone);
+      await window.edge.wait(700); // the page scales the frame
+      window.hovers = [];
+      document.addEventListener("phone-sim-hover", ({ detail }) => window.hovers.push(detail.part));
+      const box = document.querySelector("[data-phone-sim-3d=grip]").getBoundingClientRect();
+      return [box.x + box.width / 2, box.y + box.height * 0.7];
+    });
+    const seen = {};
+    for (const way of ["weight", "active", "display"]) {
+      const there = (on) => page.evaluate(async ([how, back]) => {
+        const { phone } = window.phone3d;
+        const root = document.getElementById("phone");
+        if (how === "weight") phone.set({ weight: back ? "3d" : "light" });
+        else if (how === "active") root.active = back;
+        else document.getElementById("place").style.display = back ? "" : "none";
+        if (how === "weight") await window.edge.over(phone, back ? "3d" : "light");
+        else {
+          await window.edge.wait(700);
+          await window.edge.rest(phone);
+        }
+        return window.hovers.splice(0);
+      }, [way, on]);
+      await page.mouse.move(...at);
+      const gone = await there(false);
+      await page.mouse.move(3, 3);
+      const back = await there(true);
+      seen[way] = [gone[0], gone.at(-1), back.length, turn(Math.round((await page.evaluate(() => window.phone3d.phone.state.yaw))))].join();
+    }
+    ok("a mouse that has gone while there was no body isn't found where it was", Object.values(seen).every((line) => line === "back,,0,207"), seen);
+    await done(page);
+  }
+
+  { // a preset that keeps its name, and the fold in the light frame
+    const page = await visit("clean&light");
+    const out = await page.evaluate(async () => {
+      const { attachPhone3D } = window.phone3d;
+      const { rest, wait } = window.edge;
+      const root = document.getElementById("phone");
+      const shape = { id: "mine", label: "Mine", width: 300, height: 600, cornerRadius: 33, bezelWidth: 1, insetPadding: 0, statusBarHeight: 40, trackWidth: 100, cutout: { kind: "none" }, homeIndicator: null, body: { width: 334, height: 634, cornerRadius: 50 } };
+      root.preset = shape;
+      await wait(700);
+      const phone = attachPhone3D(root, { pose: "front" });
+      const told = [];
+      root.addEventListener("phone-sim-shape", ({ detail: { width, height, safe } }) => told.push([width, height, safe.top].join("x")));
+      await rest(phone);
+      const seen = {};
+      for (const [name, change] of [["insets", { statusBarHeight: 80 }], ["size", { width: 340, body: { ...shape.body, width: 374 } }], ["a deeper body", { body3d: { depth: 90 } }]]) {
+        told.length = 0;
+        const papers = [];
+        const watch = new MutationObserver((list) => list.forEach(({ addedNodes }) => addedNodes.forEach((el) => papers.push(el.getAttribute("data-phone-sim-3d")))));
+        watch.observe(document.querySelector("#place > [data-phone-sim-3d=over]"), { childList: true });
+        root.preset = { ...shape, ...change };
+        await wait(500);
+        await rest(phone);
+        watch.disconnect();
+        seen[name] = `${told.join()} ${papers.includes("paper")}`;
+      }
+      phone.destroy();
+      const folds = [];
+      for (const fold of [0, 122, 180]) {
+        root.preset = "iphone-duo";
+        root.fold = fold;
+        await wait(700);
+        const light = attachPhone3D(root, { weight: "light" });
+        folds.push(light.state.fold);
+        light.destroy();
+      }
+      return { ...seen, folds: folds.join() };
+    });
+    ok("a preset that keeps its name and has other insets or another size is told, once and under its wallpaper", /^334x634x80 true$/.test(out.insets) && /^374x634x40 true$/.test(out.size) && out["a deeper body"] === "334x634x40 true", out);
+    ok("in the light frame the fold is the light frame's from the start", out.folds === "0,180,180", out.folds);
+    await done(page);
+  }
+}
+
 /** What lies along an edge, in pixels. */
 export async function lines({ open, ok, done }) {
   const visit = visiting(open);
