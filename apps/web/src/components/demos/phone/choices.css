@@ -1,0 +1,72 @@
+/*
+ * What one chooses on a docs page, as rows of words in the text (words.css), and under them the live line of code. There is
+ * something to choose only where the phone has its frame.
+ *
+ *   .phone-choices > fieldset > legend + .dp-words      .phone-choices > .markup
+ */
+.phone-choices {
+  display: none;
+  max-width: 720px;
+  margin: 0 0 52px;
+}
+
+@media (min-width: 601px) and (min-height: 481px) {
+  :root[data-js]:not([data-framed]) .phone-choices {
+    display: grid;
+    gap: 4px;
+  }
+}
+
+.phone-choices fieldset {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: 3px 0 3px 92px;
+  border: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+/*
+ * Beside its row, at the height of the first words. Not as a grid's first column: Safari never makes a legend an item of
+ * one, and the words would stand in its place.
+ */
+.phone-choices legend {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  padding: 5px 0;
+  color: var(--site-muted);
+}
+
+/* As high as its longest text, so nothing under it moves: a page says how many lines that is. */
+.phone-choices .markup {
+  box-sizing: border-box;
+  min-height: calc(var(--lines, 5) * 1.65em + 30px);
+  margin: 16px 0 0;
+  padding: 14px 0;
+  border-block: 1px solid var(--site-border);
+  color: var(--site-ink);
+  font: 14px/1.65 var(--site-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Said where no phone stands to be tried. */
+.phone-note {
+  margin: 0 0 40px;
+  color: var(--site-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+@media (min-width: 601px) and (min-height: 481px) {
+  :root:not([data-framed]) .phone-note {
+    display: none;
+  }
+}
+
+/* Left to the browser, code inside has a typeface of its own. */
+.phone-choices .markup code {
+  font: inherit;
+}

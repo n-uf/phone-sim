@@ -6,6 +6,7 @@ import { PHONE_FINISHES } from "@n-uf/phone-sim";
 import PhoneSim from "@n-uf/phone-sim/astro";
 import "@n-uf/phone-sim/styles.css";
 import "../phone/demo-phone.css";
+import "../phone/choices.css";
 import "../phone/words.css";
 import { STAGE } from "../../../lib/home.mjs";
 import { DEFAULT_FINISH } from "../../../lib/rooms.mjs";
@@ -298,42 +299,7 @@ const packing = ["Raincoat", "Good shoes", "Swimsuit", "Small change", "Camera"]
     font-size: 17px;
   }
 
-  /* ---------- the choices, as words in the text ---------- */
-  .phone-choices {
-    display: none;
-    max-width: 720px;
-    margin: 0 0 52px;
-  }
-
-  @media (min-width: 601px) and (min-height: 481px) {
-    :root[data-js]:not([data-framed]) .phone-choices {
-      display: grid;
-      gap: 4px;
-    }
-  }
-
-  fieldset {
-    position: relative;
-    min-width: 0;
-    margin: 0;
-    padding: 3px 0 3px 92px;
-    border: 0;
-    font-size: 15px;
-    line-height: 1.4;
-  }
-
-  /*
-   * Beside its row, at the height of the first words. Not as a grid's first column: Safari never makes a legend an item of
-   * one, and the words would stand in its place.
-   */
-  legend {
-    position: absolute;
-    top: 3px;
-    left: 0;
-    padding: 5px 0;
-    color: var(--site-muted);
-  }
-
+  /* ---------- the choices (../phone/choices.css) ---------- */
   /* The two kinds of phone are held in ways of their own, which share one place: it is as high as the longer list. */
   .ways {
     display: grid;
@@ -367,18 +333,5 @@ const packing = ["Raincoat", "Good shoes", "Swimsuit", "Small change", "Camera"]
 
   .dp-words.finishes {
     gap: 0 6px;
-  }
-
-  /* As high as its longest text, so nothing under it moves. */
-  .markup {
-    box-sizing: border-box;
-    min-height: calc(5 * 1.65em + 30px);
-    margin: 16px 0 0;
-    padding: 14px 0;
-    border-block: 1px solid var(--site-border);
-    color: var(--site-ink);
-    font: 14px/1.65 var(--site-mono);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
 </style>
