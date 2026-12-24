@@ -14,6 +14,7 @@ import { here, isHome, setFinish, still, wide, type SitePage, type Spot } from "
 import { attachKeyboard, connectPage, foldArc, loadPhone3D, postureAt, posturePicker, posturesFor, ringGrip, tiltArc, type Posture, type PostureId, type WeightedPhone } from "./parts";
 import { between, mix, plan, smooth, type Place } from "./plan.mjs";
 import type { Switches, View, Weight } from "./switches";
+import { createTorch } from "./torch";
 
 export interface Stage {
   go(view: View): void;
@@ -138,6 +139,7 @@ export function createStage(switches: Switches): Stage {
       draw("light");
       return;
     }
+    lightFrom(phone);
     for (const control of [tilt, fold, ring]) control.set({ phone });
     // On the way it stays as it is; it is held as it should be once it is there.
     if (at === want) pose(want === 1 ? handy() : hold);
@@ -149,6 +151,7 @@ export function createStage(switches: Switches): Stage {
   /** Where the next page in the phone goes on, once it is there. */
   let goesOn: Spot | null = null;
   let text = PLAY.mark.value;
+  const lightFrom = createTorch(frame, $("#place"));
   const keys = attachKeyboard(frame);
   attachFinger(keys.root, { toLocal: (x, y) => (phone?.state.weight === "3d" ? phone.toLocal(x, y) : { x, y }) });
 

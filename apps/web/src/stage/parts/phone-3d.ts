@@ -21,7 +21,7 @@ const TURNS = 1500;
 export function attachPhone3D(frame: HTMLElement, options: WeightedPhoneOptions = {}): WeightedPhone {
   let given: WeightedPhoneOptions = { weight: "3d", ...options };
   let body: Phone3D | null = null;
-  let state: Phone3DState = { weight: "light", webgl: "ready", moving: false, yaw: 0, pitch: 0, fold: 180, ring: null };
+  let state: Phone3DState = { weight: "light", webgl: "ready", moving: false, yaw: 0, pitch: 0, fold: 180, torch: 0, ring: null };
   let asked = 0;
   const hearers = new Set<(state: Phone3DState) => void>();
   const tell = (next: Phone3DState): void => {
@@ -37,7 +37,7 @@ export function attachPhone3D(frame: HTMLElement, options: WeightedPhoneOptions 
   const drop = (): void => {
     body?.destroy();
     body = null;
-    tell({ ...state, weight: "light", moving: false, yaw: 0, pitch: 0, ring: null });
+    tell({ ...state, weight: "light", moving: false, yaw: 0, pitch: 0, torch: 0, ring: null });
   };
   /** One picture fades into the other. */
   const fade = async (change: () => void): Promise<void> => {
