@@ -1,157 +1,17 @@
-/* The React use case's demo. Every class starts with `rm`; colours come from the site's tokens. */
-.rm {
-  --rm-ms: 220ms;
-  --rm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
-  justify-items: center;
-  padding: 20px 24px;
-  color: var(--site-ink);
-  font: 15px/1.45 var(--site-sans);
-}
-
-.rm button {
-  margin: 0;
-  border: 1px solid var(--site-border);
-  background: var(--site-elev);
-  color: var(--site-ink);
-  font: 500 14px/1.3 var(--site-sans);
-  cursor: pointer;
-  transition:
-    background-color var(--rm-ms) ease,
-    border-color var(--rm-ms) ease,
-    color var(--rm-ms) ease;
-}
-
-.rm button:hover {
-  border-color: var(--site-accent);
-}
-
-.rm-controls,
-.rm-presets {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-.rm-controls {
-  gap: 10px 20px;
-}
-
-.rm .rm-preset {
-  min-height: 32px;
-  padding: 4px 11px;
-  border-radius: 8px;
-  font: 500 13px/1.3 var(--site-mono);
-}
-
-/* Choosing changes colours only, so nothing moves. */
-.rm .rm-preset[aria-pressed="true"] {
-  border-color: var(--site-accent);
-  background: var(--site-accent);
-  color: var(--site-on-accent);
-}
-
-.rm .rm-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 32px;
-  padding: 4px 12px;
-  border-radius: 99px;
-}
-
-.rm-switch {
-  position: relative;
-  width: 28px;
-  height: 16px;
-  border-radius: 99px;
-  background: var(--site-muted);
-  transition: background-color var(--rm-ms) ease;
-}
-
-.rm-switch::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 99px;
-  background: var(--site-elev);
-  transition: transform var(--rm-ms) var(--rm-ease);
-}
-
-[aria-pressed="true"] > .rm-switch {
-  background: var(--site-accent);
-}
-
-[aria-pressed="true"] > .rm-switch::after {
-  transform: translateX(12px);
-}
-
-/* The stage keeps its height, whichever phone is in it and with the frame off. */
-.rm-slot {
-  --phone-sim-bg: var(--site-elev);
-  --phone-sim-ink: var(--site-ink);
-  --phone-sim-border-color: var(--site-phone-border);
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 660px;
-}
-
-.rm-phone {
-  transition:
-    width var(--rm-ms) var(--rm-ease),
-    height var(--rm-ms) var(--rm-ease),
-    border-radius var(--rm-ms) var(--rm-ease);
-}
-
-.rm-phone[data-phone-sim="active"] {
-  animation: rm-frame-in var(--rm-ms) ease-out;
-}
-
-.rm-phone[data-phone-sim="inactive"] {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  border-radius: 12px;
-  background: var(--site-elev);
-  animation: rm-screen-in var(--rm-ms) ease-out;
-}
-
-.rm-header {
-  padding: 6px 20px 12px;
-  border-bottom: 1px solid var(--site-border);
-  font-size: 18px;
-  font-weight: 700;
-}
-
+/* The React use case's app: water drunk, one page per day. Every class starts with `rm`; the colours are the finish's. */
 .rm-app {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
 
-.rm-viewport {
-  flex: 1;
-  min-height: 0;
-  overflow: clip;
+  /* A finger scrolls the page up and down, and turns the days across. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .rm-track {
   display: flex;
   height: 100%;
-  transition: transform 320ms var(--rm-ease);
+  transition: transform 0.42s var(--spring);
 }
 
 .rm-track[data-dragging] {
@@ -159,145 +19,144 @@
 }
 
 .rm-day {
+  position: relative;
+  box-sizing: border-box;
   display: flex;
   flex: 0 0 100%;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
   min-width: 0;
-  padding: 16px 20px;
-  overflow: hidden auto;
+  padding: calc(var(--top) + 18px) 28px calc(var(--low) + 50px);
+  overflow: clip;
+}
+
+/*
+ * The day fills up. Its top is the wave, which stands a little over it. Both reach past the day's edges, where they are cut
+ * off together: a width of some px and a half would end a px apart.
+ */
+.rm-water {
+  position: absolute;
+  inset: 0 -2px;
+  background: linear-gradient(color-mix(in oklab, var(--strong) 84%, var(--vivid)), var(--strong) 34%, color-mix(in oklab, var(--strong) 46%, var(--wall)));
+  transition: transform 0.9s var(--spring);
+}
+
+.rm-water svg {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - 1px);
+  display: block;
+  width: 200%;
+  height: 34px;
+  fill: color-mix(in oklab, var(--strong) 84%, var(--vivid));
+}
+
+.rm-water .rm-back {
+  fill: color-mix(in oklab, var(--strong) 50%, var(--vivid));
+  opacity: 0.5;
+}
+
+.rm-day > :not(.rm-water) {
+  position: relative;
 }
 
 .rm-day-name {
-  color: var(--site-accent-ink);
-  font-weight: 600;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
 }
 
 .rm-count {
-  font-size: 84px;
+  display: block;
+  margin-top: auto;
+  font-size: 230px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  line-height: 1;
-  letter-spacing: -0.04em;
+  line-height: 0.86;
+  letter-spacing: -0.06em;
 }
 
 .rm-goal {
-  color: var(--site-copy);
-}
-
-.rm-cups {
-  display: flex;
-  gap: 6px;
-  margin: 18px 0 26px;
-}
-
-.rm-cups i {
-  width: 22px;
-  height: 30px;
-  border: 1.5px solid color-mix(in srgb, var(--site-muted) 60%, transparent);
-  border-radius: 3px 3px 8px 8px;
-  background: transparent;
-  transition:
-    background-color var(--rm-ms) ease,
-    border-color var(--rm-ms) ease;
-}
-
-.rm-cups i[data-full] {
-  border-color: var(--site-accent);
-  background: var(--site-accent);
+  margin: 18px 0 30px;
+  font-size: 23px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
 }
 
 .rm-actions {
   display: flex;
-  gap: 8px;
+  gap: 12px;
 }
 
-.rm .rm-actions button {
-  min-height: 48px;
-  border-radius: 12px;
-  font-size: 16px;
-  font-weight: 600;
+.rm-actions button {
+  display: grid;
+  place-items: center;
+  height: 66px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 33px;
+  background: #fff;
+  color: var(--deep);
+  font: 650 22px/1 var(--site-sans);
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: scale 0.2s var(--spring);
 }
 
-.rm .rm-minus {
-  width: 48px;
+.rm-actions button:active {
+  scale: 0.96;
 }
 
-.rm .rm-add {
-  padding: 0 26px;
-  border-color: var(--site-accent);
-  background: var(--site-accent);
-  color: var(--site-on-accent);
+.rm-actions .rm-minus {
+  flex: none;
+  width: 66px;
+  background: rgb(0 0 0 / 0.34);
+  color: #fff;
 }
 
-.rm .rm-add:hover {
-  background: color-mix(in srgb, var(--site-accent) 88%, var(--site-ink));
+.rm-minus svg {
+  width: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6px;
+  stroke-linecap: round;
+}
+
+.rm-actions .rm-add {
+  flex: 1;
 }
 
 .rm-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--low) + 6px);
   display: flex;
   justify-content: center;
-  gap: 2px;
-  padding-bottom: 22px;
 }
 
-.rm .rm-dots button {
-  width: 28px;
-  height: 28px;
-  padding: 10px;
+.rm-dots button {
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 11px;
   border: 0;
-  background: var(--site-muted);
-  background-clip: content-box;
-  border-radius: 99px;
-  opacity: 0.45;
-  transition: opacity var(--rm-ms) ease;
+  border-radius: 50%;
+  background: #fff content-box;
+  opacity: 0.42;
+  cursor: pointer;
+  transition: opacity 0.25s ease;
 }
 
-.rm .rm-dots button[aria-pressed="true"] {
-  background-color: var(--site-accent);
+.rm-dots button[aria-pressed="true"] {
   opacity: 1;
 }
 
-.rm-note {
-  max-width: 56ch;
-  color: var(--site-copy);
-  font-size: 14.5px;
-  text-align: center;
-}
-
-@media (max-width: 640px) {
-  .rm {
-    padding: 16px 10px;
-  }
-}
-
-@keyframes rm-frame-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-}
-
-@keyframes rm-screen-in {
-  from {
-    opacity: 0;
-    transform: scale(1.02);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .rm {
-    --rm-ms: 0ms;
-  }
-
   .rm-track,
-  .rm-phone {
+  .rm-water,
+  .rm-actions button {
     transition: none;
-  }
-
-  .rm .rm-phone {
-    animation: none;
   }
 }
