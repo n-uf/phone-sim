@@ -101,18 +101,36 @@ for (const engine of list("ENGINES", "chromium")) {
     const context = await browser.newContext({ viewport: { width, height }, colorScheme: "dark", ...options });
     const page = await context.newPage();
     // Looked at by the clock: a page the browser calls hidden, as Firefox does on a virtual screen, may ask for no picture.
-    const { waitForTimeout, waitForFunction, waitForSelector } = page;
-    page.waitForTimeout = (ms) => waitForTimeout.call(page, ms * PACE);
+    const { waitForFunction, waitForSelector } = page;
     page.waitForFunction = (run, arg, { timeout = 30000, ...more } = {}) => waitForFunction.call(page, run, arg, { polling: 100, ...more, timeout: timeout * PACE });
     page.waitForSelector = (selector, { timeout = 30000, ...more } = {}) => waitForSelector.call(page, selector, { ...more, timeout: timeout * PACE });
     const errors = [];
-    /** Firefox's own word about its fade from page to page, where it calls the window hidden: the page is there all the same. */
-    const heard = (text) => /Skipped ViewTransition due to document being hidden/.test(text) || errors.push(text);
+    /**
+     * Firefox's own word about its fade from page to page, where it calls the window hidden: the page is there all the same.
+     * Whether it was hidden the page says itself, at the time, in a word of the console that no page of the site uses.
+     */
+    const OWN = /^(\[JavaScript Error: ")?(InvalidStateError: )?Skipped ViewTransition due to document being hidden("\])?$/;
+    let hidden = false;
+    const heard = (text) => (engine === "firefox" && hidden && OWN.test(text)) || errors.push(text);
     page.on("pageerror", (error) => heard(error.message));
-    page.on("console", (message) => message.type() === "error" && heard(message.text()));
+    page.on("console", (message) => {
+      if (message.type() === "debug" && /^window (hidden|visible)$/.test(message.text())) hidden = message.text() === "window hidden";
+      else if (message.type() === "error") heard(message.text());
+    });
+    if (engine === "firefox" && options.javaScriptEnabled !== false) {
+      await page.addInitScript(() => {
+        if (window !== window.top) return;
+        const tell = () => console.debug(`window ${document.hidden ? "hidden" : "visible"}`);
+        document.addEventListener("visibilitychange", tell, true);
+        tell();
+      });
+    }
     if (options.javaScriptEnabled !== false) await page.addInitScript(counting);
     await before(page);
-    const pause = (ms) => page.waitForTimeout(ms);
+    /** Waits for something to come to its end: a slow machine gets more time for it. */
+    const pause = (ms) => page.waitForTimeout(ms * PACE);
+    /** The time between two moves of a hand, or in which something has to be there: the same on every machine. */
+    const beat = (ms) => page.waitForTimeout(ms);
     const inner = page.frameLocator("#phone iframe");
     const at = (view) => page.waitForFunction((v) => document.documentElement.dataset.view === v && document.documentElement.dataset.moving === undefined, view, { timeout: 15000 });
     const go = async (view, wait = true) => {
@@ -193,12 +211,12 @@ for (const engine of list("ENGINES", "chromium")) {
       await pause(ms);
       return (await count()).map((n, i) => n - from[i]);
     };
-    return { context, page, errors, pause, inner, at, go, draw, drawn, hold, model, shot, ready, seen, boxes, cut, slipped, busy, quiet };
+    return { context, page, errors, pause, beat, inner, at, go, draw, drawn, hold, model, shot, ready, seen, boxes, cut, slipped, busy, quiet };
   }
 
   /* ---------- the home page and the way into the phone ---------- */
   if (PARTS.includes("home")) {
-    const { context, page, errors, pause, inner, at, go, draw, drawn, hold, model, shot, ready, seen, boxes, slipped, busy, quiet } = await visit();
+    const { context, page, errors, pause, beat, inner, at, go, draw, drawn, hold, model, shot, ready, seen, boxes, slipped, busy, quiet } = await visit();
     await page.goto(SITE);
     await ready();
     await shot("1-home");
@@ -235,13 +253,13 @@ for (const engine of list("ENGINES", "chromium")) {
     say("a tapped field brings the keyboard, and the page moves up so that it stays in sight", !untyped.open && untyped.bottom > typed.sight && typed.open && typed.focused && typed.bottom < typed.sight && typed.y > 40, [untyped, typed]);
     for (const k of ["back", "shift", "x", "y"]) {
       await key(k).click();
-      await pause(40);
+      await beat(40);
     }
     say("its keys type in the field, which keeps the focus", (await typing()).value === "phone-siXy" && (await typing()).focused, await typing());
     const g = await key("g").boundingBox();
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
     await page.mouse.down();
-    await pause(120);
+    await beat(120);
     await shot("k-2-pressed");
     await page.mouse.move(g.x - 400, g.y - 500);
     await page.mouse.up();
@@ -279,7 +297,7 @@ for (const engine of list("ENGINES", "chromium")) {
     // Into the phone, from the middle of the page.
     await go("mobile", false);
     for (let i = 1; engine === "chromium" && SHOTS && i <= 4; i += 1) {
-      await pause(i === 1 ? 250 : 90);
+      await beat(i === 1 ? 250 : 90);
       await shot(`3-into-${i}`);
     }
     await at("mobile");
@@ -299,10 +317,10 @@ for (const engine of list("ENGINES", "chromium")) {
     await page.mouse.move(mx, my);
     await page.mouse.down();
     for (let i = 1; i <= 12; i += 1) {
-      await pause(16);
+      await beat(16);
       await page.mouse.move(mx, my + i * 14);
     }
-    await pause(150);
+    await beat(150);
     await page.mouse.up();
     await pause(500);
     say("a drag on the glass scrolls the page", (await seen()).y < inside.y - 100, [inside.y, (await seen()).y]);
@@ -325,11 +343,11 @@ for (const engine of list("ENGINES", "chromium")) {
     await page.mouse.move(nub.x + nub.width / 2, nub.y - 14);
     await page.mouse.down();
     for (let i = 1; i <= 12; i += 1) {
-      await pause(16);
+      await beat(16);
       await page.mouse.move(nub.x + nub.width / 2 + i * 9, nub.y - 14);
     }
     const turned = await yaw();
-    await pause(120);
+    await beat(120);
     await page.mouse.up();
     await pause(900);
     say("the ring turns the phone", turned - from > 20, [from, turned]);
@@ -350,7 +368,7 @@ for (const engine of list("ENGINES", "chromium")) {
     await drawn("3d");
     say("3D comes back as it was", (await seen()).weight === "3d" && (await seen()).held === "Upright", await seen());
     await draw("light");
-    await pause(150);
+    await beat(150);
     await drawn("3d");
     say("changing one's mind on the way ends in 3D", (await seen()).weight === "3d", await seen());
 
@@ -378,7 +396,7 @@ for (const engine of list("ENGINES", "chromium")) {
     await inner.locator("h1:visible").click();
     await page.keyboard.press("Escape");
     if (engine === "chromium") {
-      await pause(520);
+      await beat(520);
       await shot("8-out");
     }
     await at("desktop");
@@ -389,8 +407,10 @@ for (const engine of list("ENGINES", "chromium")) {
     say("and the focus is on the switch", (await page.evaluate(() => document.activeElement?.closest("#view") !== null && document.activeElement?.textContent)) === "Desktop");
     say("and the phone its page to play with", JSON.stringify(await told()) === plays, await told());
     await go("mobile", false);
-    await pause(420);
+    await beat(420);
+    const midway = await page.evaluate(() => document.documentElement.dataset.moving !== undefined);
     await go("desktop", false);
+    say("it can be turned round before it is there", midway);
     await at("desktop");
     say("turned round half way it ends on the desktop", (await whole()) === "desktop,visible,0,visible,false", await whole());
 
@@ -466,7 +486,7 @@ for (const engine of list("ENGINES", "chromium")) {
   /* ---------- the torch on the back: a tap lights it, the pointer makes it blink, and it lights the wall ---------- */
   if (PARTS.includes("torch")) {
     for (const calm of [false, true]) {
-      const { context, page, errors, pause, inner, go, hold, shot, ready, drawn, quiet } = await visit(calm ? { reducedMotion: "reduce" } : {});
+      const { context, page, errors, pause, beat, inner, go, hold, shot, ready, drawn, quiet } = await visit(calm ? { reducedMotion: "reduce" } : {});
       await page.goto(SITE);
       await ready();
       await go("mobile");
@@ -503,9 +523,9 @@ for (const engine of list("ENGINES", "chromium")) {
         }), [x, y, ms]);
       const press = async ([x, y]) => {
         await page.mouse.move(x, y);
-        await pause(60);
+        await beat(60);
         await page.mouse.down();
-        await pause(50);
+        await beat(50);
         await page.mouse.up();
         await pause(900);
       };
@@ -560,7 +580,7 @@ for (const engine of list("ENGINES", "chromium")) {
 
   /* ---------- every page in the phone; the address, back and forward, a reload, a deep link ---------- */
   if (PARTS.includes("routes")) {
-    const { context, page, errors, pause, inner, at, go, hold, shot, ready, seen, cut, slipped } = await visit({ hasTouch: false });
+    const { context, page, errors, pause, beat, inner, at, go, hold, shot, ready, seen, cut, slipped } = await visit({ hasTouch: false });
     await page.goto(SITE);
     await ready();
     await go("mobile");
@@ -624,7 +644,7 @@ for (const engine of list("ENGINES", "chromium")) {
     say("a reading page loads no phone until it is asked for", before === "0,hidden,0", before);
     await go("mobile", false);
     if (engine === "chromium") {
-      await pause(700);
+      await beat(700);
       await shot("c-docs-into");
     }
     await at("mobile");
@@ -689,7 +709,7 @@ for (const engine of list("ENGINES", "chromium")) {
 
   /* ---------- what answers to the hand: the tilt and the ring hold at the centre and tick once ---------- */
   if (PARTS.includes("feel")) {
-    const { context, page, errors, pause, go, hold, ready } = await visit({}, (p) =>
+    const { context, page, errors, pause, beat, go, hold, ready } = await visit({}, (p) =>
       p.addInitScript(() => {
         window.ticks = [];
         Object.defineProperty(Navigator.prototype, "vibrate", { configurable: true, value: (ms) => { window.ticks.push(ms); return true; } });
@@ -705,8 +725,8 @@ for (const engine of list("ENGINES", "chromium")) {
     let [x, y] = await middle('#tilt [data-phone-sim-part="bead"]');
     await page.mouse.move(x, y);
     await page.mouse.down();
-    for (let i = 1; i <= 50; i += 1) { await page.mouse.move(x, y - i); await pause(8); }
-    await pause(120);
+    for (let i = 1; i <= 50; i += 1) { await page.mouse.move(x, y - i); await beat(8); }
+    await beat(120);
     await page.mouse.up();
     await pause(900);
     await ticks();
@@ -714,7 +734,7 @@ for (const engine of list("ENGINES", "chromium")) {
     await page.mouse.move(x, y);
     await page.mouse.down();
     const beads = [];
-    for (let i = 1; i <= 100; i += 1) { await page.mouse.move(x, y + i); await pause(9); beads.push(await bead()); }
+    for (let i = 1; i <= 100; i += 1) { await page.mouse.move(x, y + i); await beat(9); beads.push(await bead()); }
     const told = await ticks();
     await page.mouse.up();
     await pause(900);
@@ -727,8 +747,8 @@ for (const engine of list("ENGINES", "chromium")) {
     await page.mouse.move(nx, ny - 14);
     await page.mouse.down();
     const yaws = [];
-    for (let i = 1; i <= 130; i += 1) { await page.mouse.move(nx + i, ny - 14); await pause(9); yaws.push(Number(await ring.getAttribute("aria-valuenow"))); }
-    await pause(150);
+    for (let i = 1; i <= 130; i += 1) { await page.mouse.move(nx + i, ny - 14); await beat(9); yaws.push(Number(await ring.getAttribute("aria-valuenow"))); }
+    await beat(150);
     const rung = await ticks();
     await page.mouse.up();
     await pause(900);
@@ -803,10 +823,12 @@ for (const engine of list("ENGINES", "chromium")) {
       await context.close();
     }
 
+    /** The file with the 3D part, however it is asked for. */
+    const PART = /\/phone-3d\.[^/]*\.js/;
     // The file with the 3D part is lost once, and lost for good until it is wished for again.
     if (slow) {
-      const { context, page, pause, draw, shot, ready, seen } = await visit();
-      const part = /\/phone-3d\.[^/]*\.js/;
+      const { context, page, pause, beat, draw, shot, ready, seen } = await visit();
+      const part = PART;
       let gone = true;
       let asked = 0;
       await page.route(part, (route) => {
@@ -828,8 +850,95 @@ for (const engine of list("ENGINES", "chromium")) {
       await page.unroute(part);
       await draw("3d");
       const later = await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "3d", undefined, { timeout: 20000, polling: 100 }).then(() => true, () => false);
+      await beat(600);
+      const gone2 = await page.evaluate(() => document.querySelector(".notice[data-on]")?.textContent ?? "");
+      say("a press on 3D tries once more, and the word that it didn't load goes with it", later && gone2 === "" && (await seen()).held !== null, [later, gone2, await seen()]);
+      await context.close();
+    }
+
+    // 3D, 2D and 3D again while the part is on its way: the last wish counts, whichever request ends first.
+    for (const [name, ends] of [["the first request fails before the second has come", [[false, 100], [true, 2500]]], ["the second has come when the first fails", [[false, 2500], [true, 100]]]]) {
+      if (!slow) break;
+      const { context, page, pause, beat, draw } = await visit();
+      let asked = 0;
+      await page.route(PART, async (route) => {
+        // The file as the page asks for it at first never comes; each second try has an end of its own.
+        if (!route.request().url().includes("?again")) return route.abort();
+        const [comes, after] = ends[asked] ?? [true, 100];
+        asked += 1;
+        await new Promise((ready) => setTimeout(ready, after));
+        return (comes ? route.continue() : route.abort()).catch(() => {});
+      });
+      await page.goto(SITE);
+      // The page itself asks first, some time after it has loaded.
+      await page.waitForRequest(PART);
+      await beat(100);
+      await draw("light");
+      await beat(100);
+      await draw("3d");
+      await pause(6000);
+      const end = await page.evaluate(() => [document.querySelector('#depth [aria-checked="true"]').textContent, document.querySelector("#phone").dataset.phoneSimWeight ?? "none", document.querySelector(".notice[data-on]")?.textContent ?? ""].join());
+      say(`3D wished for again: ${name}`, asked === 2 && end === "3D,3d,", [asked, end]);
+      await context.close();
+    }
+
+    // Something else in the place of the 3D part, and an error that names another address.
+    if (slow) {
+      const { context, page, shot } = await visit();
+      const strange = [];
+      page.on("request", (request) => { if (!request.url().startsWith(SITE) && /^http/.test(request.url())) strange.push(request.url()); });
+      await page.route(PART, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: `throw new TypeError("Failed to fetch dynamically imported module: ${STRANGER}/other.js");` }));
+      await page.goto(SITE);
+      await page.waitForSelector(".notice[data-on]", { timeout: 20000 }).catch(() => {});
+      const thrown = await page.evaluate(() => document.querySelector('#depth [aria-checked="true"]').textContent);
+      await page.unroute(PART);
+      await page.route(PART, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "export const other = 1;" }));
+      await page.reload();
+      await page.waitForSelector(".notice[data-on]", { timeout: 20000 }).catch(() => {});
+      const empty = await page.evaluate(() => document.querySelector('#depth [aria-checked="true"]').textContent);
+      await shot("f-something-else");
+      say("something else in the place of the 3D part is none, and nothing is asked of another site", thrown === "2D" && empty === "2D" && strange.length === 0, [thrown, empty, strange]);
+      await context.close();
+    }
+
+    // The foldable, folded by hand while its body is on the way.
+    for (const comes of [true, false]) {
+      if (!slow) break;
+      const { context, page, pause, go, model } = await visit();
+      let open = false;
+      await page.route(PART, async (route) => {
+        while (!open) await new Promise((ready) => setTimeout(ready, 50));
+        return (comes ? route.continue() : route.abort()).catch(() => {});
+      });
+      await page.goto(SITE);
+      await page.waitForSelector("#phone iframe[data-here]", { state: "attached" });
+      await go("mobile");
+      await model("iphone-duo");
+      const fold = page.getByRole("slider", { name: "Fold" });
+      await fold.focus();
+      for (let i = 0; i < 8; i += 1) await page.keyboard.press("ArrowDown");
+      await pause(600);
+      const byHand = await fold.getAttribute("aria-valuenow");
+      open = true;
+      await page.waitForFunction((ends) => (ends ? document.querySelector("#phone").dataset.phoneSimWeight === "3d" : document.querySelector(".notice[data-on]") !== null), comes, { timeout: 20000 });
       await pause(1700);
-      say("a press on 3D tries once more", later && (await seen()).held !== null, [later, await seen()]);
+      const after = await fold.getAttribute("aria-valuenow");
+      say(`folded by hand while 3D ${comes ? "is on its way" : "fails to load"}, the phone keeps its angle`, Number(byHand) < 120 && Number(byHand) > 20 && after === byHand, [byHand, after]);
+      await context.close();
+    }
+
+    // Only passed over with the mouse on a reading page, the switch says nothing of a phone nobody sees.
+    if (slow) {
+      const { context, page, pause, go } = await visit();
+      await page.route(PART, (route) => route.abort());
+      await page.goto(`${SITE}/docs/`);
+      await page.waitForSelector("#switches[data-ready]");
+      await page.locator("#view").hover();
+      await pause(4000);
+      const quietly = await page.evaluate(() => document.querySelector(".notice")?.textContent ?? "no stage");
+      await go("mobile", false);
+      const word = await page.waitForFunction(() => /3D/.test(document.querySelector(".notice[data-on]")?.textContent ?? ""), undefined, { timeout: 20000 }).then(() => true, () => false);
+      say("passed over on a reading page, the switch says nothing; in the Mobile view the word is there", quietly === "" && word, [quietly, word]);
       await context.close();
     }
 
@@ -879,28 +988,33 @@ for (const engine of list("ENGINES", "chromium")) {
       await pause(9000);
       const side = await seen();
       say("on a slow computer too, the page on its side gets the insets of that side", side.width === 874 && side.left > 40 && side.top < 40, side);
-      await hold("Upright");
-      await pause(9000);
-      await page.evaluate(() => { window.slow = 150; }); // five a second: the turn has six seconds
-      await draw("light");
-      await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "light", undefined, { timeout: 20000 });
-      await pause(1500);
-      const [last, front] = await page.evaluate(() => { const { width, height } = document.querySelector("#phone").getBoundingClientRect(); return [window.faded ?? null, width / height]; });
-      say("and the body turns to the front before it fades into the light frame", last === null || Math.abs(last - front) < 0.004, [last, front]);
+      // Two pictures a second, and ten: at the second the first picture comes about when the phone is looked at first.
+      for (const slow of [400, 80]) {
+        await hold("Upright");
+        await pause(9000);
+        await page.evaluate((ms) => { window.slow = ms; }, slow);
+        await draw("light");
+        await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "light", undefined, { timeout: 30000 });
+        await pause(1500);
+        const [last, front] = await page.evaluate(() => { const { width, height } = document.querySelector("#phone").getBoundingClientRect(); return [window.faded ?? null, width / height]; });
+        say(`and with ${slow} ms to a picture the body turns to the front before it fades into the light frame`, last === null || Math.abs(last - front) < 0.004, [last, front]);
+        await draw("3d");
+        await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "3d", undefined, { timeout: 30000 });
+      }
       say("a slow computer: no errors", errors.length === 0, errors.slice(0, 5));
       await context.close();
     }
 
     // 2D and 3D, faster than either comes: what was asked for last is there.
     if (slow) {
-      const { context, page, pause, ready, draw, quiet } = await visit();
+      const { context, page, pause, beat, ready, draw, quiet } = await visit();
       await page.goto(SITE);
       await ready();
       const wrong = [];
       for (const ms of [0, 60, 130, 200, 320, 450, 600]) {
         for (const last of ["3d", "light"]) {
           await draw(last === "3d" ? "light" : "3d");
-          await pause(ms);
+          await beat(ms);
           await draw(last);
           await pause(2300);
           await quiet();
@@ -914,7 +1028,7 @@ for (const engine of list("ENGINES", "chromium")) {
 
     // On the Desktop the phone holds the page to play with, whatever way one came.
     if (faults) {
-      const { context, page, pause, inner, go, ready, seen, errors } = await visit();
+      const { context, page, pause, beat, inner, go, ready, seen, errors } = await visit();
       const path = (to) => page.waitForFunction((p) => document.querySelector("#phone iframe")?.contentWindow.location.pathname === p, to, { timeout: 10000 }).then(() => pause(700), () => {});
       await page.goto(SITE);
       await ready();
@@ -948,7 +1062,7 @@ for (const engine of list("ENGINES", "chromium")) {
       await go("mobile");
       await page.route("**/docs/", async (route) => { await new Promise((ready) => setTimeout(ready, 1600)); await route.continue().catch(() => {}); });
       await inner.locator(".site-nav a").first().click({ noWaitAfter: true });
-      await pause(100);
+      await beat(100);
       await go("desktop");
       await pause(2600);
       say("over a link that was still loading: the page to play with", (await plays(page)) === RIGHT, await plays(page));
@@ -1090,7 +1204,7 @@ for (const engine of list("ENGINES", "chromium")) {
     await calm.page.goto(SITE);
     await calm.ready();
     await calm.page.locator('#view [role="radio"]').nth(1).click();
-    await calm.pause(120);
+    await calm.beat(120);
     say("with reduced motion the Mobile view is there at once", (await calm.seen()).view === "mobile" && (await calm.page.evaluate(() => document.documentElement.dataset.moving)) === undefined, await calm.seen());
     await calm.context.close();
 
