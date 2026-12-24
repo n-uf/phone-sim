@@ -1,0 +1,355 @@
+---
+// The controls page's demo: one control at a time stands beside the phone, and the lines that make it are in the text. On the
+// glass is a level, which says how the phone is held. The phone around it is the site's (../phone).
+import PhoneSim from "@n-uf/phone-sim/astro";
+import "@n-uf/phone-sim/styles.css";
+import "../phone/choices.css";
+import "../phone/codes.css";
+import "../phone/demo-phone.css";
+import "../phone/words.css";
+import { Code } from "astro:components";
+import { CODE_THEMES } from "../../../lib/code-theme.mjs";
+import { DEFAULT_FINISH } from "../../../lib/rooms.mjs";
+import { PIECES } from "./pieces.mjs";
+---
+
+<div class="beside">
+  <div class="dp dp-own" data-demo="controls" data-piece={PIECES[0].id} data-flat>
+    <div class="dp-view">
+      <div class="dp-place">
+        <PhoneSim preset="iphone-18-pro" finish={DEFAULT_FINISH} surface="dark" viewportFit="cover" fit="none" interactive={false} overscroll="none">
+          <div class="dp-app level">
+            <p class="level-title">Level</p>
+            <div class="level-dial" aria-hidden="true"><i></i></div>
+            <dl>
+              <div><dt>Turned</dt><dd data-says="yaw">0°</dd></div>
+              <div><dt>Tilted</dt><dd data-says="pitch">0°</dd></div>
+              <div class="level-fold"><dt>Open</dt><dd data-says="fold">180°</dd></div>
+            </dl>
+          </div>
+        </PhoneSim>
+        <div class="dp-second folds">
+          <p class="level-title">Fold</p>
+          <ul>{[["open", "Open", 180], ["half", "Half open", 122], ["closed", "Closed", 0]].map(([id, word, fold]) => <li data-fold={id}><span>{word}</span><b>{fold}°</b></li>)}</ul>
+        </div>
+      </div>
+    </div>
+    <div class="dp-side">
+      <div data-piece-host="postures"><div data-phone-sim-control="postures"></div></div>
+      <div data-piece-host="ring"><p class="on-ring">Drag the grip under the phone, or press a word on the ring.</p><p class="no-ring">The ring is there with the 3D phone only.</p></div>
+      <div data-piece-host="tilt"><div data-phone-sim-control="tilt"></div></div>
+      <div data-piece-host="fold"><div data-phone-sim-control="fold"></div></div>
+      <div data-piece-host="switch"><div data-phone-sim-control="switch"></div></div>
+    </div>
+  </div>
+</div>
+
+<p class="phone-note">In a wide window a phone stands here, and you can try each control on it.</p>
+
+<form class="phone-choices pieces" data-choices autocomplete="off">
+  <fieldset>
+    <legend>Control</legend>
+    <div class="dp-words">
+      {PIECES.map(({ id, label }, i) => <label><input type="radio" name="piece" value={id} checked={i === 0} /><span>{label}</span></label>)}
+    </div>
+  </fieldset>
+  <div class="dp-codes">
+    {
+      PIECES.map(({ id, label, snippet }, i) => (
+        <div data-code={id} data-on={i === 0 ? "" : undefined} role="group" aria-label={`${label}: the code`}><Code code={snippet} lang="js" themes={CODE_THEMES} defaultColor={false} /></div>
+      ))
+    }
+  </div>
+</form>
+
+<script>
+  import { startControls } from "./controls-client";
+
+  startControls(document.querySelector('[data-demo="controls"]') as HTMLElement, document.querySelector("[data-choices]") as HTMLFormElement);
+</script>
+
+<style>
+  .phone-note {
+    margin-bottom: 18px;
+  }
+
+  /* The code is worth reading on a small screen too, where no phone stands. */
+  .pieces {
+    display: grid;
+    gap: 4px;
+  }
+
+  @media (max-width: 600px), (max-height: 480px) {
+    .beside {
+      display: none;
+    }
+
+    .pieces fieldset {
+      padding-left: 0;
+    }
+
+    .pieces legend {
+      position: static;
+    }
+  }
+
+  :root[data-framed] .beside {
+    display: none;
+  }
+
+  /* As high as the code that is shown; what follows glides along. */
+  .dp-codes {
+    align-items: start;
+    overflow: clip;
+    transition: height 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ---------- the level ---------- */
+  .level {
+    --x: 0;
+    --y: 0;
+
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    place-items: center;
+    padding: calc(var(--top) + 16px) 26px calc(var(--low) + 40px);
+    color: #fff;
+  }
+
+  .level > * {
+    margin: 0;
+  }
+
+  .level-title {
+    justify-self: start;
+    font-size: 38px;
+    font-weight: 720;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+  }
+
+  .level-dial {
+    position: relative;
+    width: 286px;
+    height: 286px;
+    border-radius: 50%;
+    background:
+      linear-gradient(currentColor, currentColor) 50% 50% / 100% 1px no-repeat,
+      linear-gradient(currentColor, currentColor) 50% 50% / 1px 100% no-repeat,
+      radial-gradient(closest-side, transparent 30%, rgb(255 255 255 / 0.5) 30.4% 31%, transparent 31.4%),
+      radial-gradient(closest-side, rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.4));
+    color: rgb(255 255 255 / 0.22);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4);
+  }
+
+  .level-dial i {
+    position: absolute;
+    inset: calc(50% - 40px);
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 28%, #fff, var(--tint) 34%, var(--vivid) 100%);
+    box-shadow: 0 10px 24px rgb(0 0 0 / 0.35);
+    translate: calc(var(--x) * 96px) calc(var(--y) * 96px);
+  }
+
+  dl {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    width: 100%;
+  }
+
+  /* Only one phone has a fold to read. */
+  .dp:not([data-piece="fold"]) .level-fold {
+    display: none;
+  }
+
+  /* ---------- the other half of the phone that folds ---------- */
+  .folds {
+    display: grid;
+    align-content: start;
+    gap: 18px;
+    padding: 40px 30px;
+    background: radial-gradient(120% 70% at 90% 100%, var(--strong), transparent 72%), linear-gradient(170deg, var(--wall), var(--deep));
+    color: #fff;
+    font: 600 30px/1.3 var(--site-sans);
+    text-align: left;
+  }
+
+  .folds > * {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .folds li {
+    display: flex;
+    justify-content: space-between;
+    padding: 18px 2px;
+    border-top: 1px solid rgb(255 255 255 / 0.22);
+    color: rgb(255 255 255 / 0.72);
+    transition: color 0.25s ease;
+  }
+
+  .folds li[data-now] {
+    color: #fff;
+  }
+
+  .folds li[data-now] b {
+    color: var(--tint);
+  }
+
+  .folds b {
+    font-weight: 720;
+    font-variant-numeric: tabular-nums;
+  }
+
+  dl > div {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+  }
+
+  dt {
+    opacity: 0.8;
+    font-size: 16px;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  /* Open, a foldable is wide and low. */
+  @container phone-sim (min-width: 700px) {
+    .level {
+      grid-template: auto auto / auto 1fr;
+      align-content: center;
+      gap: 26px 60px;
+      padding: 40px 70px;
+    }
+
+    .level-title {
+      align-self: end;
+    }
+
+    .level-dial {
+      grid-column: 1;
+      grid-row: 1 / 3;
+      width: 380px;
+      height: 380px;
+    }
+
+    .level dl {
+      align-self: start;
+    }
+  }
+
+  /* Another phone on its side is lower still. */
+  @container phone-sim (min-width: 700px) and (max-width: 900px) {
+    .level {
+      padding-block: 30px;
+    }
+
+    .level-dial {
+      width: 270px;
+      height: 270px;
+    }
+  }
+
+  /* ---------- one control at a time, all in one place ---------- */
+  .dp-side {
+    display: grid;
+    place-items: center;
+    width: 132px;
+    margin: 0;
+    font-size: 15px;
+  }
+
+  .dp-side > div {
+    display: grid;
+    place-items: center;
+    grid-area: 1 / 1;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.25s ease,
+      visibility 0.25s;
+  }
+
+  .dp[data-piece="postures"] [data-piece-host="postures"],
+  .dp[data-piece="ring"] [data-piece-host="ring"],
+  .dp[data-piece="tilt"] [data-piece-host="tilt"],
+  .dp[data-piece="fold"] [data-piece-host="fold"],
+  .dp[data-piece="switch"] [data-piece-host="switch"] {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .dp-side p {
+    margin: 0;
+    color: var(--site-copy);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .dp [data-phone-sim-control="postures"] {
+    --phone-sim-control-count: 4;
+  }
+
+  .dp :global([data-phone-sim-control="ring"]) {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.3s ease,
+      visibility 0.3s;
+  }
+
+  .dp[data-piece="ring"]:not([data-flat]) :global([data-phone-sim-control="ring"]) {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .dp[data-flat] .on-ring,
+  .dp:not([data-flat]) .no-ring {
+    display: none;
+  }
+
+  /* In the text the control stands beside the phone too: it needs more height than width. */
+  @media (min-width: 601px) and (min-height: 481px) {
+    :root:not([data-framed]) .dp {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    :root:not([data-framed]) .dp-side {
+      display: grid;
+      margin: 0;
+    }
+  }
+
+  /* Beside the text the ring has to stay clear of the control, and what is taken apart clear of the header and the text. */
+  @media (min-height: 600px) {
+    @container phone-room (min-width: 1015px) {
+      :root:not([data-framed]) .dp .dp-place {
+        --_k: calc(var(--part, 1) * min(0.86, tan(atan2(100cqw, var(--most-w) + 230px)), tan(atan2(100cqh, var(--most-h) + 264px))));
+      }
+
+      .dp[data-apart] {
+        --part: 0.84;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dp-side > div,
+    .folds li,
+    .dp-codes,
+    .dp :global([data-phone-sim-control="ring"]) {
+      transition: none;
+    }
+  }
+</style>
