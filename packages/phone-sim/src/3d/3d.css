@@ -113,13 +113,15 @@
   color: var(--phone-sim-ink, var(--_pen));
 }
 /*
- * The light frame's rim is an outline that reaches 1px over the glass, and would stay along the page and the sheets of a
- * phone that is taken apart. Its metal would show without it, where the page is scaled and its edge falls between two
- * pixels: so here the border is of the screen's own colour. What lies under a screen one sees through ends 1px before that
+ * The light frame's band reaches a little under the glass, and would stay along the page and the sheets of a phone that is
+ * taken apart. Its metal would show without it, where the page is scaled and its edge falls between two pixels: so here
+ * the border is of the screen's own colour. What lies under a screen one sees through ends 1px before that
  * edge, and at the hinge of a folded phone, where Firefox and WebKit let the lower of two backgrounds through.
  */
 [data-phone-sim-weight="3d"][data-phone-sim-finish] {
   outline-width: 0;
+  border-color: transparent;
+  border-image: none;
   background:
     linear-gradient(var(--phone-sim-screen), var(--phone-sim-screen)) border-box,
     linear-gradient(var(--_paper), var(--_paper)) 1px calc(1px + var(--phone-sim-beside-top, 0px)) /
