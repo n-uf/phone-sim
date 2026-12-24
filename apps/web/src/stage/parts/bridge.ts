@@ -67,8 +67,10 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, { onP
       mirror();
       frame.dispatchEvent(new CustomEvent("phone-sim-shape", { bubbles: true, detail: { width: frame.offsetWidth, height: frame.offsetHeight } }));
     }
-    if (performance.now() < until) raf = requestAnimationFrame(follow);
+    if (performance.now() < until || held()) raf = requestAnimationFrame(follow);
   };
+  /** The body holds the frame's new shape back until the page is hidden, on a slow computer for longer than a moment. */
+  const held = (): boolean => frame.getAnimations().some((change) => (change as CSSTransition).transitionProperty?.startsWith("--phone-sim-"));
   frame.addEventListener("phone-sim-change", () => {
     until = performance.now() + SETTLES;
     if (raf === 0) raf = requestAnimationFrame(follow);
