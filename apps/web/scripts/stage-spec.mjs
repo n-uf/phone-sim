@@ -1358,9 +1358,10 @@ for (const engine of list("ENGINES", "chromium")) {
 
     // The same page, in the frame and in an iframe.
     {
-      const { context, page, pause } = await visit();
+      const { context, page, pause, quiet } = await visit();
       await page.goto(SITE + PREVIEW);
       await there(page, true);
+      await quiet(); // while it turns on, a slow computer has no time for what fades
       const says = (d) => [...d.querySelectorAll(".media-query b")].filter((e) => e.getClientRects().length > 0).map((e) => e.textContent).join();
       const both = await page.evaluate(`(() => { const says = ${says}; return [says(document), says(document.querySelector(".framed").contentDocument)]; })()`);
       say("the media query sees the window in the frame, and the phone's screen in the iframe", both.join() === "doesn't match,matches", both);
@@ -1368,6 +1369,7 @@ for (const engine of list("ENGINES", "chromium")) {
       const first = await shown();
       await page.locator('.dp-ways label').first().click();
       await pause(700);
+      await quiet();
       say("one of the two is on the glass, the one that is chosen", first === "hidden,visible" && (await shown()) === "visible,hidden", [first, await shown()]);
       await context.close();
     }
@@ -1513,13 +1515,15 @@ for (const engine of list("ENGINES", "chromium")) {
 
     // For those who hear the page.
     {
-      const { context, page, pause } = await visit();
+      const { context, page, pause, quiet } = await visit();
       await page.goto(SITE + PREVIEW);
       await there(page, true);
+      await quiet();
       const heard = [];
       for (const n of [0, 1]) {
         await page.locator(".dp-ways label").nth(n).click();
         await pause(500);
+        await quiet();
         heard.push(await page.evaluate(() => [...document.querySelectorAll(".sees span")].filter((e) => getComputedStyle(e).visibility === "visible").map((e) => e.className).join()));
       }
       const headings = [];
