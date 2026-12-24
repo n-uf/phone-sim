@@ -6,6 +6,7 @@ import { PhoneSim } from "@n-uf/phone-sim/react";
 import "@n-uf/phone-sim/styles.css";
 import { startDemo, type Shown } from "../phone/boot";
 import "../phone/demo-phone.css";
+import { pagePx } from "../phone/in-page";
 import "./react-mockup.css";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday"];
@@ -73,13 +74,9 @@ export default function ReactMockupDemo() {
   const [shown, setShown] = useState<Shown>({ active: true, preset: "iphone-18-pro", finish: "burgundy" });
   const [day, setDay] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
-  useEffect(() => (host.current === null ? undefined : startDemo(host.current, (next) => flushSync(() => setShown((before) => ({ ...before, ...next }))), { frameSwitch: true })), []);
+  useEffect(() => (host.current === null ? undefined : startDemo(host.current, (next) => flushSync(() => setShown((before) => ({ ...before, ...next }))), { frameSwitch: true }).end), []);
 
-  /** The light frame is drawn smaller than it is, and the mouse goes by the window's px; the 3D body does this sum itself. */
-  const inPage = (dx: number): number => {
-    const frame = host.current?.querySelector<HTMLElement>("[data-phone-sim]");
-    return frame == null || frame.dataset.phoneSimWeight === "3d" ? dx : (dx * frame.offsetWidth) / frame.getBoundingClientRect().width;
-  };
+  const inPage = (dx: number): number => dx * pagePx(host.current?.querySelector<HTMLElement>("[data-phone-sim]"));
   const turn = (direction: number): void => {
     setDrag(null);
     setDay((d) => clampDay(d - direction));

@@ -1,0 +1,73 @@
+/*
+ * A choice made by words: radio buttons, of which one sees the word and a line under the chosen one. Nothing moves when
+ * another is chosen. `.dp-words > label > input + span`, or `+ i` for a dot of metal.
+ */
+.dp-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.dp-words label {
+  position: relative;
+  cursor: pointer;
+}
+
+.dp-words input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dp-words span {
+  position: relative;
+  display: block;
+  padding: 5px 0 7px;
+  color: var(--site-copy);
+  font-weight: 580;
+  transition: color 0.2s ease;
+}
+
+.dp-words span::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--site-ink);
+  scale: 0 1;
+  transition: scale 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dp-words :is(label:hover > span, :checked + span) {
+  color: var(--site-ink);
+}
+
+.dp-words :checked + span::after {
+  scale: 1 1;
+}
+
+.dp-words i {
+  display: block;
+  width: 32px;
+  height: 32px;
+  border: 5px solid transparent;
+  border-radius: 50%;
+  background: linear-gradient(140deg, color-mix(in oklab, var(--m) 62%, white), var(--m) 46%, color-mix(in oklab, var(--m) 66%, black)) padding-box;
+  transition: box-shadow 0.2s ease;
+}
+
+.dp-words :checked + i {
+  box-shadow: 0 0 0 2px var(--site-ink);
+}
+
+.dp-words :focus-visible + :is(span, i) {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-words :is(span, span::after, i) {
+    transition: none;
+  }
+}

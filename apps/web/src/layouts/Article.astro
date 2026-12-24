@@ -41,7 +41,7 @@ const jsonLd = [
 ---
 
 <Base title={data.title} description={data.description} jsonLd={jsonLd} noindex={!isLive(entry)}>
-  <main id="content" class="wrap page">
+  <main id="content" class="wrap page phone-room">
     <article class:list={{ "with-phone": demo === "react-device-mockup" || demo === "phone-preview-in-docs" }}>
       <nav class="crumbs" aria-label="Breadcrumb">
         <a href="/">Home</a> / <a href={section.path}>{section.title}</a> / <span aria-current="page">{data.h1}</span>
