@@ -94,6 +94,11 @@ export interface Phone3D extends Hand {
   /** Where a pane's point appears in the window; `null` for a pane that is not shown. */
   toScreen(x: number, y: number, pane?: PhonePaneId): { readonly x: number; readonly y: number } | null;
   readonly state: Phone3DState;
+  /**
+   * Calls `listener` whenever `onFrame` is called, with the same state, for as many listeners as there are; not at once.
+   * What it returns ends that, and so does `destroy()`.
+   */
+  subscribe(listener: (state: Phone3DState) => void): () => void;
   /** Gives the light frame back as it was. May be called twice. */
   destroy(): void;
 }
@@ -265,10 +270,18 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     };
   };
 
+  const listeners = new Set<{ readonly run: (state: Phone3DState) => void }>();
+  /** Tells whoever listens how the phone is now. */
+  const report = (): void => {
+    const told = state();
+    given.onFrame?.(told);
+    for (const { run } of listeners) run(told);
+  };
+
   let onContext = (): void => {};
   const gl = joinRenderer(() => onContext());
   if (gl === null) {
-    return { set() {}, toLocal: () => null, toScreen: () => null, hold() {}, turn() {}, letGo() {}, state: state(), destroy() {} };
+    return { set() {}, toLocal: () => null, toScreen: () => null, hold() {}, turn() {}, letGo() {}, state: state(), subscribe: () => () => {}, destroy() {} };
   }
 
   /* ---------- our own elements, beside the frame: one point under it and one over it ---------- */
@@ -650,7 +663,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     frame.style.setProperty("--phone-sim-bleed", `${Math.max(0, halfW + cornerX, halfH + cornerY)}px`);
     paintOnto(target, halfW, halfH, Math.min(devicePixelRatio, MAX_RATIO), parts);
     watch.takeRecords(); // our own
-    given.onFrame?.(state());
+    report();
   };
 
   /* ---------- between the window and the glass ---------- */
@@ -701,7 +714,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       const was = body;
       body = null;
       moving = false;
-      if (was !== null && !gone) given.onFrame?.(state()); // so its light goes from the page's room too
+      if (was !== null && !gone) report(); // so its light goes from the page's room too
     }
     return !hidden;
   };
@@ -875,9 +888,15 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     get state() {
       return state();
     },
+    subscribe(run) {
+      const one = { run }; // the same function may listen twice
+      if (!gone) listeners.add(one);
+      return () => void listeners.delete(one);
+    },
     destroy() {
       if (gone) return;
       gone = true;
+      listeners.clear();
       life.abort();
       for (const observer of [watch, sizes, view]) observer.disconnect();
       settle();

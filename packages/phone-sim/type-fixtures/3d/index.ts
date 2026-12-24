@@ -12,6 +12,8 @@ phone.hold(axis);
 phone.turn(axis, 12);
 phone.letGo(axis, 200);
 phone.letGo("pitch", 0, 0);
+const end: () => void = phone.subscribe(({ yaw, torch }) => console.log(yaw, torch));
+end();
 const local: { readonly x: number; readonly y: number; readonly pane: "main" | "second" } | null = phone.toLocal(10, 20);
 const there: { readonly x: number; readonly y: number } | null = phone.toScreen(0, 0, "second");
 const webgl: "ready" | "lost" | "none" = phone.state.webgl;
