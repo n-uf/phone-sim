@@ -283,6 +283,16 @@
         <div data-rows="20"></div>
       </div>
     </template>
+    <template data-scene="replaced" data-title="Replaced">
+      <div id="outer" class="scroll-y">
+        <div class="fields">
+          <input id="name" value="A text field" aria-label="Name" />
+          <!-- The check takes the button away, replaces it or covers it in the middle of a tap. -->
+          <div id="tray" style="position: relative; height: 60px"><button id="old" type="button" class="row">Pressed</button></div>
+        </div>
+        <div data-rows="20"></div>
+      </div>
+    </template>
     <template data-scene="disabled" data-title="Disabled">
       <div id="outer" class="scroll-y">
         <div class="fields">
