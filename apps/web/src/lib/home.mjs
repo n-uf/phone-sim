@@ -130,6 +130,7 @@ export const HOME_FAQ = [
   {
     q: "Can I put a whole website in the phone frame?",
     a: "Yes, by placing an iframe inside the frame. The site in it then gets the phone's width, so its mobile layout applies. The site must allow being shown in an iframe, and many don't. Your own components can go in the frame directly, without an iframe.",
+    guide: { href: "/docs/whole-site/", label: "Put a whole site in the phone", rest: " has the code." },
   },
   {
     q: "Does phone-sim need Tailwind CSS?",

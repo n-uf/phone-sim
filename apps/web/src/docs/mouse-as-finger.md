@@ -43,7 +43,7 @@ With `prefers-reduced-motion: reduce`, a flick goes straight to where it would c
 
 ## What stays a mouse
 
-- Text fields, so you can place the caret and select text.
+- Text fields, so you can place the caret and select text. A press there can also bring up [the phone's keyboard](/docs/keyboard/).
 - Scrollbars and the wheel.
 - The other mouse buttons.
 - Pens and real fingers.

@@ -74,6 +74,8 @@ It works when the component adapts to its container and nothing in it is fixed t
 
 The page inside gets the width of the phone's screen, 384 pixels in the default phone, so its media queries and fixed header behave as they should. Give every iframe a `title`, so that screen readers can announce it. `loading="lazy"` waits until the reader gets near it.
 
+For a whole site rather than one page, [connect it to the phone](/docs/whole-site/): then each page knows the phone's safe area, and its links stay in the phone.
+
 A site can refuse to be shown in an iframe, and many do. For your own pages, check that your server's `X-Frame-Options` or `frame-ancestors` setting allows it.
 
 ## What a preview doesn't show

@@ -3,9 +3,10 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { resolvePhoneGeometry } from "phone-sim-released";
 import { externalLinks, headingLinks, pageHtml, scrollTables, splitLead } from "../src/lib/html.mjs";
 import { HOME_DESCRIPTION, HOME_FAQ, HOME_TITLE } from "../src/lib/home.mjs";
-import { article, faqPage } from "../src/lib/jsonld.mjs";
+import { answerHtml, article, faqPage } from "../src/lib/jsonld.mjs";
 import { ASSET_VERSION, DOCS, OG_IMAGE, SECTIONS, SITE } from "../src/lib/site.mjs";
 
 const file = (path) => new URL(path, import.meta.url);
@@ -31,8 +32,25 @@ test("the home page has five questions with answers of 40 to 60 words, the same 
   }
   assert.deepEqual(
     faqPage(HOME_FAQ).mainEntity.map((entry) => ({ q: entry.name, a: entry.acceptedAnswer.text })),
-    HOME_FAQ,
+    HOME_FAQ.map(({ q, a }) => ({ q, a })),
   );
+});
+
+test("an answer leads to its guide after its first sentence, on the page only", () => {
+  const [{ a, guide }, ...more] = HOME_FAQ.filter((entry) => entry.guide !== undefined);
+  assert.equal(more.length, 0);
+  assert.ok(DOCS.some(({ path, h1 }) => path === guide.href && h1 === guide.label), guide.href);
+  const shown = answerHtml(a, guide);
+  assert.match(shown, /^Yes, by placing an iframe inside the frame\. <a href="\/docs\/whole-site\/">Put a whole site in the phone<\/a> has the code\. The site in it /);
+  assert.equal(shown.replace(/ <a .*?<\/a> has the code\./, ""), a);
+  assert.equal(answerHtml(a), a);
+});
+
+test("the width that a page in the default phone gets is the library's", () => {
+  const text = readFileSync(file("../src/content/use-cases/phone-preview-in-docs.md"), "utf8");
+  const [, preset] = /<PhoneSim preset="([\w-]+)"[^>]*>\s*<iframe/.exec(text);
+  const { screen, safeArea } = resolvePhoneGeometry(preset);
+  assert.equal(Number(/(\d+) pixels in the default phone/.exec(text)[1]), screen.width - safeArea.left - safeArea.right);
 });
 
 test("the docs are nine pages, and each points to a use case that exists", () => {

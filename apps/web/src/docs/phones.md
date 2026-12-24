@@ -69,6 +69,8 @@ Pass the result as `preset`, as in `preset={compact}`. On `<phone-sim>`, set the
 
 In HTML, write `status-bar` and `home-indicator`.
 
+By default the frame keeps your page clear of the camera and the home bar. With `viewport-fit="cover"` the page fills the screen and gets the space to keep clear as `--phone-sim-safe-*`: see [Put a whole site in the phone](/docs/whole-site/).
+
 ## Colors and spacing
 
 Set these custom properties on the frame or on anything around it:
