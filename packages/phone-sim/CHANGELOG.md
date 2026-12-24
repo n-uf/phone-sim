@@ -3,8 +3,11 @@
 Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the release, and a counter that starts at
 `0` each month.
 
-## Unreleased
+## 26.12.4 — 2026-12-24
 
+- Fixed: Firefox no longer crashes when a page that `./bridge` connects fades by a view transition under the body of `./3d`.
+  The fault is the browser's: it can't draw such a fade in an iframe while something around it is turned and clipped round.
+  So in Firefox, and only while the phone has its 3D body, the page changes at once. Everywhere else it keeps its fade.
 - Fixed: with a `finish`, the metal of the light frame no longer breaks into dots at the bottom corners of a small phone in
   Chrome on a screen with one pixel per px. Its bottom edge is now as dark in every browser as that of the body of `./3d`;
   Firefox and Safari drew it brighter.
@@ -20,9 +23,6 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
   `pointercancel` when the page calls `stop()` at the first, and no pointer events to elements outside its target.
 - Fixed: the Tab key goes from the phone of `./3d` down to its ring. With `ringGrip` called after `attachPhone3D` the ring
   came first. Now the order is the frame, the body, the ring, whichever is made first.
-- Fixed: Firefox no longer crashes when a page that `./bridge` connects fades by a view transition under the body of `./3d`.
-  The fault is the browser's: it can't draw such a fade in an iframe while something around it is turned and clipped round.
-  So in Firefox, and only while the phone has its 3D body, the page changes at once. Everywhere else it keeps its fade.
 
 ## 26.12.3 — 2026-12-24
 
