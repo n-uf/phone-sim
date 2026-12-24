@@ -10,7 +10,7 @@
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import { FAULTS } from "./keyboard-faults.mjs";
-import { findChromium, startPlayground } from "./playground-server.mjs";
+import { findChromium, startOptions, startPlayground } from "./playground-server.mjs";
 
 const flag = (name, other) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : other);
 const playwright = createRequire(import.meta.url)(process.env.PW ?? "playwright-core");
@@ -23,7 +23,7 @@ let results = [];
 let fault = null;
 const ok = (name, pass, got = "") => results.push([name, Boolean(pass), typeof got === "string" ? got : JSON.stringify(got)]);
 const near = (a, b, by) => Math.abs(a - b) <= by;
-/** What a check says where the browser gives no WebGL2, as Firefox sometimes does without a graphics card. */
+/** What a check says where the browser gives no WebGL2 all the same. */
 const NO_3D = "(this browser gives no WebGL2 now)";
 
 /** Puts the page's own tools where the checks find them. */
@@ -1458,7 +1458,7 @@ const CHECKS = {
 };
 
 const GPU = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader-webgl", "--enable-unsafe-swiftshader"];
-const launch = (name) => playwright[name].launch(name === "chromium" ? { args: GPU, executablePath: findChromium() } : {});
+const launch = (name) => playwright[name].launch(startOptions(name, { args: GPU, executablePath: findChromium() }));
 const run = async (name) => {
   results = [];
   await Promise.race([CHECKS[name](), new Promise((_, no) => setTimeout(() => no(new Error("90 s have passed")), 90_000))]).catch((error) => ok("runs to its end", false, String(error.stack).slice(0, 600)));

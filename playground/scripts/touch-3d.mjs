@@ -7,13 +7,11 @@
 const TRAVEL = 130;
 const LEFT = TRAVEL - 15;
 
-export async function turned({ engine, browser, launch, check: report, wait, base }) {
-  /** A browser of this script's own, once the one given has refused a 3D context. */
-  let own = null;
+export async function turned({ engine, browser, check: report, wait, base }) {
   const check = (name, good, detail) => report(`${engine}: 3d: ${name}`, good, detail);
 
   const open = async (query) => {
-    const context = await (own ?? browser).newContext({ viewport: { width: 1200, height: 900 } });
+    const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -85,19 +83,12 @@ export async function turned({ engine, browser, launch, check: report, wait, bas
     const near = (value, want) => Math.abs(value - want) <= 3;
     check(`${name}: the list goes as far as the finger on it`, near(across[0], 300 + LEFT) && near(across[1], 300) && near(down[1], 300 + LEFT) && near(down[0], 300), { across, down });
   };
-  /** Whether the browser gave the phone a body: a machine without a graphics card may refuse the 3D context now and then. */
+  /** Whether the browser gave the phone a body. */
   const bodied = (page) => page.evaluate(() => window.phone3d.phone.state.webgl === "ready" && window.phone3d.phone.state.weight === "3d");
   const scene = async (name, query, run) => {
-    let d = await open(query);
-    for (let i = 0; i < 4 && !(await bodied(d.page)); i += 1) {
-      await d.context.close();
-      // One that refuses once goes on refusing: another process may get it.
-      if (own !== null) await own.close();
-      own = await launch();
-      d = await open(query);
-    }
+    const d = await open(query);
     try {
-      if (!(await bodied(d.page))) throw new Error("the browser gives no 3D context, in five processes one after the other");
+      if (!(await bodied(d.page))) throw new Error("this browser was refused WebGL2, so nothing is checked: run it again");
       await run(d.page);
       check(`${name}: no error in the page`, d.errors.length === 0, d.errors);
     } catch (error) {
@@ -169,5 +160,4 @@ export async function turned({ engine, browser, launch, check: report, wait, bas
     const doubled = (await drag(page, [0, -TRAVEL])).after;
     check("a toLocal of the page's own is the stronger", Math.abs(doubled[1] - (300 + TRAVEL * 2 - 15)) <= 4, doubled);
   });
-  if (own !== null) await own.close();
 }
