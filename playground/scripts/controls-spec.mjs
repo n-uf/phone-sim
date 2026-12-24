@@ -599,7 +599,11 @@ const sections = {
     heard = await told(duo);
     ok("feel: a foldable's posture ticks nothing", heard.snaps.length === 0, heard);
     await done(duo);
+    await sections.calm();
+  },
 
+  /** The end of "feel", and by itself for the faults that only it can notice. */
+  async calm() {
     const calm = await open("", { reducedMotion: "reduce" });
     await calm.evaluate(() => window.look.slider("tilt").focus());
     await calm.keyboard.press("End");
@@ -906,8 +910,8 @@ const FAULTS = [
   ["a goal that is never forgotten", "keys", "controls/detent\\.js", "rests || v === mover", "false"],
   ["a mark that doesn't hold", "feel", "controls/detent\\.js", "2 * (far - zone)", "far"],
   ["a tick for what the page moves", "feel", "controls/detent\\.js", 'mover === "hand" ||', "true ||"],
-  ["a vibration before anybody has used the page", "feel", "controls/tick\\.js", "navigator.userActivation?.hasBeenActive", "true"],
-  ["growing light for who wants less motion", "feel", "controls/tick\\.js", "!opens ||", "true ||"],
+  ["a vibration before anybody has used the page", "calm", "controls/tick\\.js", "navigator.userActivation?.hasBeenActive", "true"],
+  ["growing light for who wants less motion", "calm", "controls/tick\\.js", "!opens ||", "true ||"],
   ["a bead that lags behind the hand", "drags", "controls/dom\\.js", "i < 8", "i < 1"],
   ["a throw without its speed", "drags", "internal/pace\\.js", "* 1000 : 0", "* 10 : 0"],
   ["words that shrink with the phone", "drags", "controls/ring\\.js", "|| RULER)", "* 0 + RULER)"],
@@ -952,7 +956,7 @@ if (process.argv.includes("--faults")) {
   console.log(`${engine}: ${faults.length - failed} of ${faults.length} faults caught`);
 } else {
   for (const [name, run] of Object.entries(sections)) {
-    if (only.length > 0 && !only.includes(name)) continue;
+    if (only.length > 0 ? !only.includes(name) : name === "calm") continue;
     section = name;
     await run();
   }

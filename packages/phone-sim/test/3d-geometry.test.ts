@@ -404,20 +404,28 @@ describe("taps", () => {
     const q = add(T, apply(turns[part], p), unit);
     return [(q[0] * depth) / (depth - q[2]), (q[1] * depth) / (depth - q[2])];
   };
-  /** What the drawn triangles have there: the material of the nearest one. */
-  const drawnAt = (X: number, Y: number, drawn: Drawn, mesh: ReturnType<typeof buildMesh>): number | null => {
-    const { turns, T, unit, depth } = drawn;
-    let [best, material]: [number, number | null] = [-Infinity, null];
+  /** What the drawn triangles have at a point: the material of the nearest one. They are laid on the screen once for all points. */
+  const drawnOn = ({ turns, T, unit, depth }: Drawn, mesh: ReturnType<typeof buildMesh>): ((X: number, Y: number) => number | null) => {
+    const corners: (readonly [x: number, y: number, k: number, material: number])[] = [];
     turns.forEach((R, i) => {
       const [start, length] = mesh.parts[i];
-      const at = (index: number): readonly [number, number, number, number] => {
-        const v = mesh.indices[index] * STRIDE;
-        const q = add(T, apply(R, [mesh.vertices[v], mesh.vertices[v + 1], mesh.vertices[v + 2]]), unit);
-        const k = depth / (depth - q[2]);
-        return [q[0] * k, q[1] * k, k, mesh.vertices[v + 8]];
-      };
-      for (let j = start; j < start + length; j += 3) {
-        const [a, b, c] = [at(j), at(j + 1), at(j + 2)];
+      const known = new Map<number, (typeof corners)[number]>();
+      for (let j = start; j < start + length; j++) {
+        const index = mesh.indices[j];
+        let corner = known.get(index);
+        if (corner === undefined) {
+          const v = index * STRIDE;
+          const q = add(T, apply(R, [mesh.vertices[v], mesh.vertices[v + 1], mesh.vertices[v + 2]]), unit);
+          const k = depth / (depth - q[2]);
+          known.set(index, (corner = [q[0] * k, q[1] * k, k, mesh.vertices[v + 8]]));
+        }
+        corners.push(corner);
+      }
+    });
+    return (X, Y) => {
+      let [best, material]: [number, number | null] = [-Infinity, null];
+      for (let j = 0; j < corners.length; j += 3) {
+        const [a, b, c] = [corners[j], corners[j + 1], corners[j + 2]];
         const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
         const u = ((X - a[0]) * (c[1] - a[1]) - (Y - a[1]) * (c[0] - a[0])) / area;
         const w = ((b[0] - a[0]) * (Y - a[1]) - (b[1] - a[1]) * (X - a[0])) / area;
@@ -425,8 +433,8 @@ describe("taps", () => {
         const near = a[2] + u * (b[2] - a[2]) + w * (c[2] - a[2]); // 1 / distance runs straight over the screen
         if (near > best) [best, material] = [near, a[3]];
       }
-    });
-    return material;
+      return material;
+    };
   };
   const angle = fc.integer({ min: -180, max: 180 });
 
@@ -434,10 +442,11 @@ describe("taps", () => {
     const mesh = buildMesh(model);
     let [asked, wrong, torches] = [0, 0, 0];
     await fc.assert(
-      fc.property(angle, fc.integer({ min: -45, max: 45 }), fc.constantFrom(0, 90, -90), fc.integer({ min: 0, max: 180 }), fc.array(fc.tuple(fc.integer({ min: -420, max: 420 }), fc.integer({ min: -420, max: 420 })), { minLength: 6, maxLength: 6 }), (yaw, pitch, roll, fold, points) => {
+      fc.property(angle, fc.integer({ min: -45, max: 45 }), fc.constantFrom(0, 90, -90), fc.integer({ min: 0, max: 180 }), fc.array(fc.tuple(fc.integer({ min: -420, max: 420 }), fc.integer({ min: -420, max: 420 })), { minLength: 60, maxLength: 60 }), (yaw, pitch, roll, fold, points) => {
         const drawn = held(model, yaw, pitch, roll, fold);
+        const drawnAt = drawnOn(drawn, mesh);
         for (const [X, Y] of points) {
-          const material = drawnAt(X, Y, drawn, mesh);
+          const material = drawnAt(X, Y);
           const part = partAt(X, Y, drawn);
           if (part === "torch") {
             const seen = torchSeen(drawn);
@@ -454,8 +463,9 @@ describe("taps", () => {
       }),
       { numRuns: 30 },
     );
-    expect(asked).toBeGreaterThan(120);
-    expect(wrong / asked).toBeLessThan(0.03); // the very edges: here the body is a box, there it is rounded
+    expect(asked).toBeGreaterThan(1200);
+    // The very edges: here the body is a box, there it is rounded. In 270 such rounds it was 0.0134 at most.
+    expect(wrong / asked).toBeLessThan(0.03);
     if (torchOf(model) === null) expect(torches).toBe(0);
   });
   it("find the torch where it is drawn, with room around it, and only from behind", async () => {
