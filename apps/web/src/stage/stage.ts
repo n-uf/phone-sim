@@ -147,7 +147,7 @@ export function createStage(switches: Switches): Stage {
   let page: HTMLIFrameElement | null = null;
   let inside: { readonly win: Window; readonly page: SitePage } | null = null;
   /** Where the next page in the phone goes on, once it is there. */
-  let next: Spot | null = null;
+  let goesOn: Spot | null = null;
   let text = PLAY.mark.value;
   const keys = attachKeyboard(frame);
   attachFinger(keys.root, { toLocal: (x, y) => (phone?.state.weight === "3d" ? phone.toLocal(x, y) : { x, y }) });
@@ -202,9 +202,8 @@ export function createStage(switches: Switches): Stage {
             option: (name, on) => frame.setAttribute(name, name === "status-bar" && on ? "auto" : String(on)),
           };
           sitePage.count?.(here.counted?.() ?? 0);
+          if (root.dataset.colour !== undefined) sitePage.finish(root.dataset.colour);
           ground();
-          if (next !== null) sitePage.lookAt(next);
-          next = null;
         }
         (page as HTMLIFrameElement).dataset.here = "";
         if (want === 1) {
@@ -212,6 +211,8 @@ export function createStage(switches: Switches): Stage {
           if (trip !== null && trip.to === null) trip.to = sitePage?.wordsAt?.(trip.id) ?? null;
         }
         swap();
+        if (goesOn !== null) sitePage?.lookAt(goesOn);
+        goesOn = null;
         pageIsHere();
         return () => {
           finger.destroy();
@@ -471,8 +472,8 @@ export function createStage(switches: Switches): Stage {
       if (to === 1) {
         const spot = here.spot();
         open(home.path);
-        if (inside === null || !isHome) next = spot;
-        if (inside !== null && !isHome) inside.page.lookAt(spot);
+        if (inside === null) goesOn = spot;
+        else if (!isHome) inside.page.lookAt(spot);
         board(spot.id);
       } else {
         const spot = inside?.page.spot() ?? here.spot();
@@ -575,7 +576,7 @@ export function createStage(switches: Switches): Stage {
     site.inert = true;
     try {
       const kept = JSON.parse(sessionStorage.getItem(KEYS.place) ?? "null") as { path?: string; spot?: Spot } | null;
-      if (kept?.path === home.path) next = kept.spot ?? null;
+      if (kept?.path === home.path) goesOn = kept.spot ?? null;
       sessionStorage.removeItem(KEYS.place);
     } catch {
       // nothing is kept: the page starts at its top
