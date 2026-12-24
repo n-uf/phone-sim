@@ -12,7 +12,15 @@ import { FRAME_NAME, KEYS, PLAY_NAME } from "../lib/marks.mjs";
 <script is:inline define:vars={{ FRAME_NAME, PLAY_NAME, KEYS }}>
   (() => {
     const { dataset } = document.documentElement;
-    const framed = window !== window.parent && (window.name === FRAME_NAME || window.name === PLAY_NAME);
+    // Another site may give its frame any name; only a page of this one is believed.
+    const ours = () => {
+      try {
+        return window.parent.location.origin === location.origin;
+      } catch {
+        return false;
+      }
+    };
+    const framed = window !== window.parent && (window.name === FRAME_NAME || window.name === PLAY_NAME) && ours();
     if (framed) {
       dataset.framed = "";
       if (window.name === PLAY_NAME && dataset.page === "home") dataset.play = "";
