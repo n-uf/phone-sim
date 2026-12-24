@@ -111,7 +111,7 @@ for (const engine of list("ENGINES", "chromium")) {
   };
 
   /** A page with the helpers every part needs. */
-  async function visit({ width = 1440, height = 900, ...options } = {}, before = () => {}) {
+  async function visit({ width = 1440, height = 900, cuts = null, ...options } = {}, before = () => {}) {
     const context = await browser.newContext({ viewport: { width, height }, colorScheme: "dark", ...options });
     const page = await context.newPage();
     // Looked at by the clock: a page the browser calls hidden, as Firefox does on a virtual screen, may ask for no picture.
@@ -122,14 +122,18 @@ for (const engine of list("ENGINES", "chromium")) {
     /**
      * Firefox's own word about its fade from page to page, where it calls the window hidden: the page is there all the same.
      * Whether the window is a hidden one each page says at its start, in a word of the console that no page of the site uses.
-     * The message comes while one page goes to the next, so it counts for a way that a hidden page is at either end of.
+     * The message comes while one page goes to the next, so it counts for a way that a hidden page is at either end of: until
+     * the next one has loaded, or for as long as a hidden one is there.
      */
     const OWN = /^(\[JavaScript Error: ")?(InvalidStateError: )?Skipped ViewTransition due to document being hidden("\])?$/;
     /** The page one comes from, and the one that is there. */
     let hidden = [false, false];
+    page.on("load", () => (hidden = [false, hidden[1]]));
     const heard = (text) => (engine === "firefox" && hidden.includes(true) && OWN.test(text)) || errors.push(text);
     page.on("pageerror", (error) => heard(error.message));
     page.on("console", (message) => {
+      // What the browser says of a file that a check cuts off by itself; an exception of the page is never one of these.
+      if (message.type() === "error" && cuts !== null && cuts.test(message.location().url) && /^(Failed to load resource|Loading (failed|module)|Load failed|Cross-Origin Request Blocked)/.test(message.text())) return;
       if (message.type() === "debug" && /^a (hidden|visible) window$/.test(message.text())) hidden = [hidden[1], message.text() === "a hidden window"];
       else if (message.type() === "error") heard(message.text());
     });
@@ -1347,9 +1351,9 @@ for (const engine of list("ENGINES", "chromium")) {
         if (width > 600) await there(page, solid).catch(() => {}); // what is there is said below
         await pause(1700);
         const { state, weight, chrome, bodies } = await look(page);
-        got.push(`${width}: ${width > 600 ? `${state} ${weight} ${chrome} ${bodies}` : `${chrome} ${bodies}`}`);
+        got.push(`${width}: ${width > 600 ? `${state} ${weight} ${chrome} ${bodies}` : `${state} ${chrome} ${bodies}`}`);
       }
-      say(`${path}: a small window made large has the phone, and made small again the app alone`, got.join() === "900: active light 2 0,1440: active 3d 2 1,390: 0 0,1440: active 3d 2 1" && errors.length === 0, [got, errors]);
+      say(`${path}: a small window made large has the phone, and made small again the app alone`, got.join() === "900: active light 2 0,1440: active 3d 2 1,390: inactive 0 0,1440: active 3d 2 1" && errors.length === 0, [got, errors]);
       await context.close();
     }
 
@@ -1397,14 +1401,37 @@ for (const engine of list("ENGINES", "chromium")) {
       await context.close();
     }
 
+    // In a window wide enough for the light frame only, scrolled on, and then made wide: still not in sight.
+    {
+      const { context, page, pause } = await visit({ width: 900, height: 800 });
+      let asked = 0;
+      page.on("request", (request) => (asked += PART.test(request.url()) ? 1 : 0));
+      await page.goto(SITE + REACT);
+      await page.waitForSelector(".dp[data-ready]");
+      await page.locator(".dp").scrollIntoViewIfNeeded();
+      await pause(3000);
+      await page.evaluate(() => { document.querySelector(".dp").style.transform = "translateY(4000px)"; });
+      await pause(300);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await pause(2000);
+      const early = asked;
+      await page.evaluate(() => { document.querySelector(".dp").style.transform = ""; });
+      const comes = await page.waitForFunction(() => document.querySelector(".dp [data-phone-sim]").dataset.phoneSimWeight === "3d", undefined, { timeout: 20000 }).then(() => true, () => false);
+      say("made wide while the phone is out of sight, the window doesn't load its 3D part, and gets it in sight", early === 0 && comes, [early, comes]);
+      await context.close();
+    }
+
     // The frame taken away and brought back while the 3D file is on its way, and when it doesn't come.
     for (const comes of [true, false]) {
-      const { context, page, errors, pause, beat } = await visit();
+      const { context, page, errors, pause, beat } = await visit({ cuts: comes ? null : PART });
       let open = false;
       await page.route(PART, async (route) => {
         while (!open) await new Promise((ready) => setTimeout(ready, 50));
         return (comes ? route.continue() : route.abort()).catch(() => {});
       });
+      /** It has failed for good once its second try has. */
+      const lost = [];
+      page.on("requestfailed", (request) => PART.test(request.url()) && lost.push(request.url().includes("?again") ? "again" : "first"));
       const asks = page.waitForRequest(PART);
       await page.goto(SITE + REACT);
       await asks;
@@ -1412,11 +1439,21 @@ for (const engine of list("ENGINES", "chromium")) {
       for (const ms of [0, 120, 400, 60]) { await flip.nth(1).click(); await beat(ms); await flip.nth(0).click(); await beat(ms); }
       open = true;
       if (comes) await there(page, true);
-      await pause(3500);
+      for (let i = 0; !comes && i < 100 && !lost.includes("again"); i += 1) await beat(100);
+      await pause(comes ? 3500 : 1000);
       const end = await look(page);
-      // What a file that doesn't come writes into the console is the browser's.
-      const ours = errors.filter((text) => !/Failed to load resource|phone-3d|Load failed|due to access control/i.test(text));
-      say(`changed quickly while the 3D part ${comes ? "is on its way" : "fails to load"}, the phone is there as it can be`, end.state === "active" && end.chrome === 2 && end.weight === (comes ? "3d" : "light") && end.bodies === (comes ? 1 : 0) && ours.length === 0, [end, ours]);
+      say(`changed quickly while the 3D part ${comes ? "is on its way" : "fails to load"}, the phone is there as it can be`, end.state === "active" && end.chrome === 2 && end.weight === (comes ? "3d" : "light") && end.bodies === (comes ? 1 : 0) && lost.includes("again") === !comes && errors.length === 0, [end, lost, errors]);
+      if (!comes) {
+        // The failure has been taken in: the frame still goes and comes, and nothing asks for the file any more.
+        const tries = lost.length;
+        await flip.nth(1).click();
+        await pause(1500);
+        const off = await look(page);
+        await flip.nth(0).click();
+        await pause(2500);
+        const on = await look(page);
+        say("and after that the light phone goes on as before, without asking again", off.state === "inactive" && on.state === "active" && on.weight === "light" && lost.length === tries && errors.length === 0, [off.state, on.state, on.weight, tries, lost, errors]);
+      }
       await context.close();
     }
 
