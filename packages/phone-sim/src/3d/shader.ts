@@ -141,9 +141,10 @@ void main() {
     // The torch glints in the glass, on the side it is on.
     @vec2 to = torch.yz - vP.xy, e = normalize(to), g = vec2(dot(q0, e) * 16. - 10., (q0.x * e.y - q0.y * e.x) * 4.);
     c += vec3(290., 250., 190.) * torch.x * exp(-dot(g, g)) / length(to);@
-  } else if (vM < 5.5) { // the flash
-    float d = length(vL) / 17.;
+  } else if (vM < 5.5) { // the flash, with a dark edge that is never thinner than the screen's pixels
+    float d = length(vL);
     c = mix(vec3(.62, .58, .50), vec3(.95, .93, .88), smoothstep(.75, .2, d)) * (env(n, .9) * .55 + .10) + env(r, .05) * .10;
+    c *= smoothstep(1.05, 1.05 - max(fwidth(d) * 1.6, .09), d);
     @c += 9. * torch.x;@
   } else c = .004 + env(r, .1) * (.03 + .5 * f5); // black: the rims, the sensor, the gaps around the buttons
   vec3 t = tone(c);
