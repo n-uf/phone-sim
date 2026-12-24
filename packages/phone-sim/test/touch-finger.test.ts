@@ -91,18 +91,80 @@ describe("attachFinger", () => {
     detach();
   });
 
-  it("ends a drag on Escape, marked as used, and leaves the key alone otherwise", () => {
+  it.each([null, 13, 60])("gives a press up on Escape, moved or not (to y %s), and says so until the button is up", (y) => {
     finger = attachFinger(surface, { spot: false });
     expect(key(button, "Escape", 0).defaultPrevented).toBe(false);
-    real("pointerdown", { x: 10, y: 10, t: 0 });
-    expect(key(button, "Escape", 1).defaultPrevented).toBe(false);
+    expect(finger.pressed).toBe(false);
     button.style.setProperty("touch-action", "none");
-    real("pointermove", { x: 10, y: 60, t: 16 });
+    real("pointerdown", { x: 10, y: 10, t: 0 });
+    if (y !== null) real("pointermove", { x: 10, y, t: 16 });
+    expect(finger.pressed).toBe(true);
     expect(key(button, "Escape", 20).defaultPrevented).toBe(true);
-    expect(heard.at(-1)).toBe("touchcancel");
+    expect(heard.slice(-2)).toEqual(["pointercancel touch", "touchcancel"]);
+    expect(finger.pressed).toBe(true);
+    // Given up once; the key is free again.
+    expect(key(button, "Escape", 25).defaultPrevented).toBe(false);
     real("pointermove", { x: 10, y: 90, t: 32 });
     real("pointerup", { x: 10, y: 90, t: 40 });
+    expect(click(button, 1, 41, true).defaultPrevented).toBe(true);
     expect(heard.at(-1)).toBe("touchcancel");
+    expect(finger.pressed).toBe(false);
+  });
+
+  it("gives a press up when another button goes down, and keeps that button and its menu from the page", () => {
+    finger = attachFinger(surface, { spot: false });
+    const others: string[] = [];
+    for (const type of ["mousedown", "contextmenu", "auxclick"]) button.addEventListener(type, () => others.push(type));
+    const mouse = (type: string, buttons: number): MouseEvent => {
+      const event = new win.MouseEvent(type, { bubbles: true, cancelable: true, composed: true, button: 2, buttons });
+      Object.defineProperty(event, "isTrusted", { value: true });
+      button.dispatchEvent(event);
+      return event;
+    };
+    real("pointerdown", { x: 10, y: 10, t: 0 });
+    real("pointermove", { x: 10, y: 10, t: 10, button: 2, buttons: 3 });
+    expect(heard).toEqual(["pointerdown touch", "touchstart", "pointercancel touch", "touchcancel"]);
+    mouse("mousedown", 3);
+    expect(mouse("contextmenu", 3).defaultPrevented).toBe(true);
+    // The finger's button first: the other one is still down, however long.
+    real("pointermove", { x: 10, y: 10, t: 20, button: 0, buttons: 2 });
+    expect(finger.pressed).toBe(false);
+    vi.advanceTimersByTime(500);
+    real("pointerup", { x: 10, y: 10, t: 600, button: 2, buttons: 0 });
+    mouse("auxclick", 0);
+    expect(mouse("contextmenu", 0).defaultPrevented).toBe(true);
+    expect([heard.length, others]).toEqual([4, []]);
+    vi.advanceTimersByTime(1);
+    expect(spy.active()).toHaveLength(0);
+    expect(mouse("contextmenu", 0).defaultPrevented).toBe(false);
+  });
+
+  it.each(["pen", "touch"])("ends the mouse's press when a real one comes down (%s)", (pointerType) => {
+    finger = attachFinger(surface, { spot: false });
+    real("pointerdown", { x: 10, y: 10, t: 0 });
+    real("pointerdown", { x: 30, y: 30, t: 10, pointerType, pointerId: 9 }, document.body);
+    expect(heard).toEqual(["pointerdown touch", "touchstart", "pointercancel touch", "touchcancel"]);
+    expect(finger.pressed).toBe(true);
+    real("pointermove", { x: 10, y: 10, t: 15 });
+    real("pointerup", { x: 10, y: 10, t: 20 });
+    expect(finger.pressed).toBe(false);
+  });
+
+  it("is pressed until the button is up, also after stop() and without its element; not for the mouse's own presses", () => {
+    finger = attachFinger(surface, { spot: false });
+    real("pointerdown", { x: 1, y: 1, t: 0 }, document.querySelector("#field")!);
+    expect(finger.pressed).toBe(false);
+    real("pointerup", { x: 1, y: 1, t: 1 }, document.querySelector("#field")!);
+    real("pointerdown", { x: 1, y: 1, t: 2, button: 2, buttons: 2 });
+    expect(finger.pressed).toBe(false);
+    real("pointerup", { x: 1, y: 1, t: 3, button: 2 });
+    real("pointerdown", { x: 10, y: 10, t: 4 });
+    finger.stop();
+    expect(finger.pressed).toBe(true);
+    button.remove();
+    expect(finger.pressed).toBe(true);
+    real("pointerup", { x: 10, y: 10, t: 9 }, document.body);
+    expect(finger.pressed).toBe(false);
   });
 
   it("leaves fields, other buttons, pens, real fingers and events made by script as they are", () => {

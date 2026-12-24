@@ -187,6 +187,22 @@
         background: #fff;
         font: inherit;
       }
+      .lines {
+        padding: 12px 18px;
+      }
+      .lines > :is(canvas, img, svg, video, object, embed) {
+        width: 300px;
+        height: 44px;
+        background: #e3e8fb;
+        fill: #cfd8f7;
+      }
+      #i-button {
+        height: 44px;
+      }
+      #i-span {
+        width: 200px;
+        background: #fbeee0;
+      }
       .swipe {
         display: grid;
         place-items: center;
@@ -241,6 +257,36 @@
           <input id="name" value="A text field" aria-label="Name" />
           <textarea id="notes" aria-label="Notes">Some notes</textarea>
           <label><input id="check" type="checkbox" style="width: auto; height: auto" /> A checkbox</label>
+        </div>
+        <div data-rows="20"></div>
+      </div>
+    </template>
+    <template data-scene="inline" data-title="Inline boxes">
+      <!-- `touch-action` applies to replaced elements in a line, and not to other inline boxes nor to table rows. -->
+      <div id="outer" class="scroll-y">
+        <div class="lines">
+          <canvas id="i-canvas" width="300" height="44" style="touch-action: none"></canvas>
+          <img id="i-img" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mPk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" style="touch-action: none" />
+          <svg id="i-svg" viewBox="0 0 300 44" style="touch-action: none"><rect width="300" height="44" /></svg>
+          <svg viewBox="0 0 300 44"><rect id="i-shape" width="300" height="44" style="touch-action: none" /></svg>
+          <video id="i-video" style="touch-action: none"></video>
+          <object id="i-object" type="image/png" data="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mPk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" style="touch-action: none"></object>
+          <embed id="i-embed" type="image/png" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mPk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" style="touch-action: none" />
+          <button id="i-button" type="button" style="touch-action: none">A button in a line</button>
+          <span id="i-span" style="touch-action: none">Plain text in a line, with a width of its own that does nothing</span>
+          <table><tbody><tr id="i-row" style="touch-action: none"><td id="i-cell">A row of a table</td></tr></tbody></table>
+        </div>
+        <div data-rows="20"></div>
+      </div>
+    </template>
+    <template data-scene="disabled" data-title="Disabled">
+      <div id="outer" class="scroll-y">
+        <div class="fields">
+          <input id="name" value="A text field" aria-label="Name" />
+          <button id="off" type="button" class="row" disabled>A disabled button</button>
+          <button type="button" class="row" disabled><span id="off-inside">Text in a disabled button</span></button>
+          <input id="off-check" type="checkbox" aria-label="Disabled checkbox" disabled style="width: 24px; height: 24px" />
+          <input id="off-field" value="A disabled field" aria-label="Disabled field" disabled />
         </div>
         <div data-rows="20"></div>
       </div>

@@ -2,13 +2,16 @@
 // scroller coming to rest. Nothing is written into the page but the scroll position and, while it moves, an inline
 // `scroll-snap-type` that is put back; an end gives through an animation, which leaves no trace in the elements.
 
-import { isElement, parentOf } from "./events.js";
+import { parentOf } from "./events.js";
 import { flick, give, restOf, spring, type Axis, type Course, type Step, type Vec } from "./rules.js";
 
 type Realm = Window & typeof globalThis;
 
 const AXES: readonly Axis[] = ["x", "y"];
-const SCROLLS = /auto|scroll|overlay/;
+/** The `overflow` that scrolls by hand. */
+export const SCROLLS = /auto|scroll|overlay/;
+/** The `overscroll-behavior` that hands nothing on. */
+const KEEPS = /contain|none/;
 
 /** The part of an element that scrolling reads: the page's own scroller stands for the viewport. */
 interface Box {
@@ -35,6 +38,14 @@ function roomOf(el: Element, style: CSSStyleDeclaration, axis: Axis): readonly [
 const holdsFixed = (style: CSSStyleDeclaration): boolean =>
   [style.transform, style.translate, style.rotate, style.scale, style.filter, style.perspective].some((v) => v && v !== "none") || /paint|layout|strict|content/.test(style.contain);
 
+/**
+ * Whether `touch-action` applies to `el`: to every box but a table's rows and columns and what is in a line. A canvas, an
+ * image and an SVG count there too. So would a video, an object and an embed by the letter of the standard, but under a
+ * real finger Chromium scrolls from them, and the finger does as it does.
+ */
+const takesTouchAction = (el: Element, { display }: CSSStyleDeclaration): boolean =>
+  display === "inline" ? /^(canvas|img|svg)$/.test(el.localName) : !/^table-(row|col|header|footer)/.test(display);
+
 /** What a press on `on` may scroll, from the pressed element out to `edge`; with `whole`, the page itself comes last. */
 export function chainOf(on: Element, edge: Element, whole: boolean, view: Realm): { readonly boxes: Box[]; readonly steps: Step[] } {
   const boxes: Box[] = [];
@@ -54,7 +65,8 @@ export function chainOf(on: Element, edge: Element, whole: boolean, view: Realm)
       return SCROLLS.test(overflow) || (root && overflow === "visible");
     };
     const viewport = page !== null && !root && el === body && page !== body;
-    const container = root || (!viewport && style.display !== "inline" && AXES.some((axis) => (axis === "x" ? style.overflowX : style.overflowY) !== "visible" && (axis === "x" ? style.overflowX : style.overflowY) !== "clip"));
+    // One axis tells for both: next to a scrolling one, `visible` and `clip` compute to `auto` and `hidden`.
+    const container = root || (!viewport && style.display !== "inline" && !/visible|clip/.test(style.overflowX));
     const room = (axis: Axis): readonly [number, number] | null => {
       if (out !== "" || viewport || !flows(axis)) return null;
       const r = roomOf(el!, style, axis);
@@ -62,10 +74,10 @@ export function chainOf(on: Element, edge: Element, whole: boolean, view: Realm)
     };
     boxes.push({ el, root });
     steps.push({
-      touchAction: style.display === "inline" ? "auto" : style.touchAction || "auto",
+      touchAction: takesTouchAction(el, style) ? style.touchAction || "auto" : "auto",
       container,
       room: { x: room("x"), y: room("y") },
-      chains: { x: style.overscrollBehaviorX !== "contain" && style.overscrollBehaviorX !== "none", y: style.overscrollBehaviorY !== "contain" && style.overscrollBehaviorY !== "none" },
+      chains: { x: !KEEPS.test(style.overscrollBehaviorX), y: !KEEPS.test(style.overscrollBehaviorY) },
     });
     if (style.position === "fixed" || (style.position === "absolute" && out === "")) out = style.position;
   }
@@ -221,11 +233,15 @@ export function startPan({ el, root }: Box, axes: Readonly<Record<Axis, boolean>
         unbend({ x: 0, y: 0 });
         speed = { x: 0, y: 0 };
       }
+      const reduced = still(view);
       const course = (axis: Axis): Course => {
         const v = axes[axis] ? -speed[axis] : 0;
-        const free = flick(v);
+        // With reduced motion a flick carries the page nowhere but to a snap position.
+        const free = flick(reduced && !snaps ? 0 : v);
         if (!snaps) return free;
-        const target = rest(axis, at[axis] + free.at(free.duration));
+        const landing = at[axis] + free.at(free.duration);
+        const snapped = rest(axis, landing);
+        const target = reduced && Math.abs(snapped - landing) < 1 ? at[axis] : snapped;
         const back = spring(at[axis] - target, v);
         const start = at[axis];
         return { duration: back.duration, at: (t) => target + back.at(t) - start };
@@ -234,7 +250,6 @@ export function startPan({ el, root }: Box, axes: Readonly<Record<Axis, boolean>
       const ways = { x: course("x"), y: course("y") };
       const live = { x: ways.x.duration > 0, y: ways.y.duration > 0 };
       const begun = view.performance.now();
-      const reduced = still(view);
       if (!reduced) el.addEventListener("wheel", finish, { passive: true });
       const step = (): void => {
         const t = reduced ? Infinity : view.performance.now() - begun;
@@ -268,6 +283,3 @@ export function startPan({ el, root }: Box, axes: Readonly<Record<Axis, boolean>
   snap(false);
   return pan;
 }
-
-/** Whether `value` is an element that can still be reached. */
-export const inPage = (value: unknown): value is Element => isElement(value) && value.isConnected;

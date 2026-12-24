@@ -23,6 +23,14 @@ export function relabel(event: Event): void {
   });
 }
 
+/** Keeps the browser from what it does by itself on this event, while the page sees only what it prevents on its own. */
+export function holdBack(event: Event): void {
+  let prevented = false;
+  event.preventDefault();
+  define(event, "defaultPrevented", () => prevented);
+  define(event, "preventDefault", () => () => void (prevented = true));
+}
+
 /** Whether a mouse swipe listens somewhere on `path`. */
 export const hasSwipe = (path: readonly EventTarget[]): boolean => path.some((node) => isElement(node) && node.hasAttribute(SWIPE_SURFACE));
 
