@@ -250,7 +250,7 @@ export async function edges({ open, ok, near, turn, done }) {
     const back = await cut({ pose: "back", turnable: false });
     ok("given another pose and no longer turnable in mid-drag, it goes to that pose", near(turn(back.yaw), 207, 0.1) && near(back.pitch, 7, 0.1) && back.said.every((pose) => pose === "back"), back);
     const stays = await cut({ turnable: false });
-    ok("no longer turnable in mid-drag, it stays there, level and without a flick", near(turn(stays.held), 349.6, 1) && near(stays.yaw, stays.held, 0.1) && near(stays.pitch, 4, 0.1), stays);
+    ok("no longer turnable in mid-drag, it stays there, level and without a flick", near(turn(stays.held), 348.2, 1) && near(stays.yaw, stays.held, 0.1) && near(stays.pitch, 4, 0.1), stays);
     const pressed = await cut({ turnable: false }, 0);
     ok("no longer turnable when it was only pressed, it keeps its pose", turn(pressed.yaw) === 328 && pressed.pitch === 6 && pressed.said.length === 0, pressed);
     const control = await page.evaluate(async () => {

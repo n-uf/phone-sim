@@ -73,6 +73,19 @@ input {
   grid-template: 0 / 0;
   place-items: center;
 }
+/* The torch's light on the wall behind the phone; the script moves it. */
+.pool {
+  position: absolute;
+  left: -520px;
+  top: -520px;
+  z-index: -1;
+  width: 1040px;
+  height: 1040px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 246 226 / 0.85), rgb(255 226 178 / 0.5) 22%, rgb(255 206 146 / 0.2) 52%, rgb(255 196 130 / 0.06) 78%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
 .word {
   position: absolute;
   left: 0;
