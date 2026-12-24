@@ -15,6 +15,9 @@
 #   - `webkit-<part>` (19m each): one part of the library in WebKit. Request them with `settings: "base"`: WebKit needs a root
 #     step, and nuf honours one only from the base branch's file. The scripts are those of the commit that is checked, so a
 #     set can name a part that only a branch has yet.
+#   - `site-<engine>-<parts>` (18m; Firefox 19m): the built site in a real browser (apps/web/scripts/stage-spec.mjs), a
+#     few of its parts each, so that they run side by side. PACE stretches every wait of the check, because such a machine
+#     draws in software. The part `load` stays out: it measures time.
 version: 1
 
 ceilings: { total: 19m }
@@ -94,3 +97,70 @@ checks:
     - install
     - get-webkit
     - { name: webkit-keyboard, run: [sh, -c, 'export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"; pnpm build && cd playground && VERBOSE=1 xvfb-run -a -s "-screen 0 1280x1024x24" node scripts/keyboard-spec.mjs --engine webkit'], timeout: 10m, proving: true }
+
+  site-chromium-home:
+    - install
+    - web-build
+    - { name: site-chromium-home, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=home node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-routes:
+    - install
+    - web-build
+    - { name: site-chromium-routes, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=routes node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-faults:
+    - install
+    - web-build
+    - { name: site-chromium-faults, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=faults node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-feel:
+    - install
+    - web-build
+    - { name: site-chromium-feel, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=feel,torch node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-phones:
+    - install
+    - web-build
+    - { name: site-chromium-phones, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=phones,plain node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-room:
+    - install
+    - web-build
+    - { name: site-chromium-room, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=room node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-sizes:
+    - install
+    - web-build
+    - { name: site-chromium-sizes, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=sizes node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+
+  # Firefox comes into the job's own home, since the runner brings Chromium's shell only. `xvfb-run` gives it a virtual
+  # screen: without one it offers no WebGL2 on a machine that has no graphics card.
+  site-firefox-home:
+    - install
+    - web-build
+    - { name: get-firefox, run: [sh, -c, 'PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" pnpm --filter phone-sim-playground exec playwright-core install firefox'], timeout: 2m, proving: false }
+    - { name: site-firefox-home, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=home xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-routes:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-routes, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=routes xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-faults:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-faults, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=faults xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-feel:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-feel, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=feel,torch xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-phones:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-phones, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=phones,plain xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-room:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-room, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=room xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-sizes:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-sizes, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=sizes xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
