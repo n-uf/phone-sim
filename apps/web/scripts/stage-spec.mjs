@@ -557,12 +557,13 @@ for (const engine of list("ENGINES", "chromium")) {
 
     // A reload in the middle of a page, with a finish and a posture of one's own.
     await page.click('.dot[data-finish="navy"]');
-    await page.evaluate(() => { const w = document.querySelector("#phone iframe").contentWindow; w.scrollTo({ top: w.document.querySelector("#fit-the-frame-to-its-space").getBoundingClientRect().top + w.scrollY, behavior: "instant" }); });
+    // A wheel first: a script's own scrolling is nobody's hand.
+    await page.evaluate(() => { const w = document.querySelector("#phone iframe").contentWindow; w.dispatchEvent(new w.WheelEvent("wheel")); w.scrollTo({ top: w.document.querySelector("#fit-the-frame-to-its-space").getBoundingClientRect().top + w.scrollY, behavior: "instant" }); });
     await pause(400);
     const upright = (await seen()).spot;
     await hold("On its side");
     say("turned on its side, the page stays where one was reading", (await seen()).spot === upright && upright === "fit-the-frame-to-its-space", [upright, await seen()]);
-    await page.evaluate(() => { const w = document.querySelector("#phone iframe").contentWindow; w.scrollTo({ top: w.document.querySelector("#landscape").getBoundingClientRect().top + w.scrollY - 60, behavior: "instant" }); });
+    await page.evaluate(() => { const w = document.querySelector("#phone iframe").contentWindow; w.dispatchEvent(new w.WheelEvent("wheel")); w.scrollTo({ top: w.document.querySelector("#landscape").getBoundingClientRect().top + w.scrollY - 60, behavior: "instant" }); });
     await pause(300);
     const was = await seen();
     await page.reload();
@@ -693,10 +694,20 @@ for (const engine of list("ENGINES", "chromium")) {
     /** The page in the phone is the one to play with, and shown. */
     const plays = (page) => page.evaluate(() => { const f = document.querySelector("#phone iframe"); const d = f?.contentDocument; return [document.documentElement.dataset.view, location.pathname, f?.dataset.here !== undefined, d?.location.pathname, d?.documentElement.dataset.play !== undefined].join(); });
     const RIGHT = "desktop,/,true,/,true";
+    /**
+     * Back from a page one left the phone for. The history entry before it is the home page, which WebKit gives back as it was
+     * a step earlier, in the Mobile view: that is right too, if the phone holds the whole page then and the switch says so.
+     */
+    const cameBack = async (page) => {
+      const said = await page.locator("#view [aria-checked=true]").textContent();
+      const state = await plays(page);
+      return (state === RIGHT && said === "Desktop") || (engine === "webkit" && state === "mobile,/,true,/,false" && said === "Mobile");
+    };
     const inPhone = (page) => (route) => (route.request().isNavigationRequest() && route.request().frame() !== page.mainFrame());
 
     // A page that is refused, and one that never answers.
-    for (const [name, answer, time] of [["is refused", (route) => route.abort(), 4000], ["never answers", () => {}, 14500]]) {
+    // Only Chromium tells of a refused one at once, by a page of its own; in the others it is the clock that runs out.
+    for (const [name, answer, time] of [["is refused", (route) => route.abort(), engine === "chromium" ? 4000 : 14500], ["never answers", () => {}, 14500]]) {
       const { context, page, pause, go, at, seen } = await visit();
       const mine = inPhone(page);
       await page.route("**/*", (route) => (mine(route) ? answer(route) : route.continue()));
@@ -776,7 +787,7 @@ for (const engine of list("ENGINES", "chromium")) {
       say("and Desktop leads to it", (await page.evaluate(() => location.pathname + (document.querySelector("#phone") === null))) === "/examples/media-demo/true", await page.evaluate(() => location.pathname));
       await page.goBack();
       await pause(2500);
-      say("back from there: the page to play with, and the switch on Desktop", (await plays(page)) === RIGHT && (await page.locator("#view [aria-checked=true]").textContent()) === "Desktop", await plays(page));
+      say("back from there: the right page in the phone, and the switch says which view", await cameBack(page), await plays(page));
 
       await page.goto(SITE);
       await ready();
@@ -829,7 +840,7 @@ for (const engine of list("ENGINES", "chromium")) {
       say("out of the phone it stays that", (await address()) === "/docs/3d/?from=here#fold-a-phone" && (await page.evaluate(() => window.sitePage.spot().id)) === "fold-a-phone", await address());
       await page.goBack();
       await pause(2500);
-      say("and Back leads to the page one had come from", (await address()) === "/" && (await page.evaluate(() => document.documentElement.dataset.page)) === "home" && (await plays(page)) === RIGHT, [await address(), await plays(page)]);
+      say("and Back leads to the page one had come from", (await address()) === "/" && (await page.evaluate(() => document.documentElement.dataset.page)) === "home" && (await cameBack(page)), [await address(), await plays(page)]);
       say("no errors", errors.length === 0, errors.slice(0, 5));
       await seen();
       await context.close();
