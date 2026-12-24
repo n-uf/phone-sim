@@ -4,6 +4,8 @@ import { LEVEL } from "./poses.js";
 import { FRICTION, type Spring } from "./springs.js";
 
 export type PhoneAxis = "yaw" | "pitch";
+/** A part of the body that can be tapped: the torch, the cameras and the plate under them, the rest of the back, the edge. */
+export type PhoneTapPart = "torch" | "camera" | "back" | "side";
 
 /** A hand on the phone: the grip's own, or a control's beside it. */
 export interface Hand {

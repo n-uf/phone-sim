@@ -3,9 +3,7 @@
 import { add, apply, dot, type Mat3, type Vec3 } from "./matrix.js";
 import { CORNER } from "./mesh.js";
 import { torchOf, type PhoneModel } from "./models.js";
-
-/** A part of the body that can be tapped: the torch, the cameras and the plate under them, the rest of the back, the edge. */
-export type PhoneTapPart = "torch" | "camera" | "back" | "side";
+import type { PhoneTapPart } from "./turning.js";
 
 /** The body as it was drawn: its solid parts' turns, where it stands, px to its unit, and how far away the viewer is. */
 export interface Drawn {
