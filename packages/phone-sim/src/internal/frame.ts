@@ -1,6 +1,6 @@
 // The client side every renderer shares: the mouse swipe, the overscroll lock and `fit="scale"` on the root element,
 // kept in step with the props, and the `phone-sim-change` event. Internal: renderers import it by relative path.
-import { resolveDevicePreset, resolvePhoneGeometry } from "../core/geometry.js";
+import { resolveDevicePreset, resolvePhoneGeometry, safeOf } from "../core/geometry.js";
 import { attachMouseSwipe } from "../dom/attach.js";
 import { lockOverscroll } from "../dom/markers.js";
 import { liveSwipeOptions } from "./live.js";
@@ -102,7 +102,7 @@ export function createFrameController(root: HTMLElement): FrameController {
     observer?.disconnect();
     observer = null;
     size = null;
-    if (scale !== 1 || root.style.getPropertyValue("--phone-sim-scale") !== "") root.style.removeProperty("--phone-sim-scale");
+    root.style.removeProperty("--phone-sim-scale");
     scale = 1;
   };
 
@@ -118,7 +118,8 @@ export function createFrameController(root: HTMLElement): FrameController {
     entry.state = { options, preset: resolveDevicePreset(options.preset), geometry: active ? drawn : null };
     const weight = link?.weight ?? "light";
     if (active && root.getAttribute(WEIGHT) !== weight) root.setAttribute(WEIGHT, weight);
-    const detail: PhoneSimChangeDetail = { preset: drawn.presetId, orientation: drawn.orientation, fold: drawn.fold ?? 180, pose: link?.pose ?? null, weight };
+    const { orientation, width, height } = drawn;
+    const detail: PhoneSimChangeDetail = { preset: drawn.presetId, orientation, fold: drawn.fold ?? 180, pose: link?.pose ?? null, weight, width, height, safe: safeOf(drawn) };
     const now = JSON.stringify([active, detail, options.preset, drawn.band?.finish, drawn.viewportFit]);
     const before = told;
     told = now;

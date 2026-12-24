@@ -94,6 +94,9 @@ describe("one tree", () => {
   });
 });
 
+/** The shape of the default phone. */
+const IPHONE = { width: 390, height: 844, safe: { top: 0, right: 0, bottom: 0, left: 0 } };
+
 describe("the root says what is drawn", () => {
   const listen = (): PhoneSimChangeDetail[] => {
     const heard: PhoneSimChangeDetail[] = [];
@@ -121,13 +124,28 @@ describe("the root says what is drawn", () => {
     el.orientation = "portrait";
     expect(heard).toEqual([]);
     el.orientation = "landscape";
-    expect(heard).toEqual([{ preset: "iphone", orientation: "landscape", fold: 180, pose: null, weight: "light" }]);
+    expect(heard).toEqual([{ preset: "iphone", orientation: "landscape", fold: 180, pose: null, weight: "light", ...IPHONE, width: 844, height: 390 }]);
     el.orientation = "landscape-primary";
     expect(heard).toHaveLength(1);
     el.finish = "black";
     el.viewportFit = "cover";
     el.active = false;
     expect(heard).toHaveLength(4);
+  });
+
+  it("phone-sim-change carries the shape the root has, and is fired for new insets too", () => {
+    const el = mountElement();
+    setAll(el, { preset: "iphone-18-pro", finish: "black", viewportFit: "cover" });
+    const heard = listen();
+    const root = () => ["width", "height", "safe-top", "safe-right", "safe-bottom", "safe-left"].map((name) => Number.parseFloat(el.style.getPropertyValue(`--phone-sim-${name}`)));
+    for (const next of [{ orientation: "landscape" }, { statusBar: true }, { viewportFit: "contain" }, { orientation: "portrait" }]) {
+      Object.assign(el, next);
+      const { width, height, safe } = heard.at(-1)!;
+      expect([width, height, safe.top, safe.right, safe.bottom, safe.left]).toEqual(root());
+    }
+    expect(heard).toHaveLength(4);
+    expect(heard[0].safe.left).toBeGreaterThan(0);
+    expect(heard[2].safe).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
   });
 
   it("marks each change of place of the cutout, the time and the icons, and nothing else", () => {
@@ -166,7 +184,7 @@ describe("the root says what is drawn", () => {
     linkFrame(el, { weight: "3d", pose: { yaw: 10, pitch: 0 } });
     expect(el.getAttribute("data-phone-sim-weight")).toBe("3d");
     linkFrame(el, { weight: "3d", pose: { yaw: 10, pitch: 0 } });
-    expect(heard).toEqual([{ preset: "iphone", orientation: "portrait", fold: 180, pose: { yaw: 10, pitch: 0 }, weight: "3d" }]);
+    expect(heard).toEqual([{ preset: "iphone", orientation: "portrait", fold: 180, pose: { yaw: 10, pitch: 0 }, weight: "3d", ...IPHONE }]);
     // The frame drawing itself again doesn't take the weight back.
     el.finish = "sage";
     el.active = false;

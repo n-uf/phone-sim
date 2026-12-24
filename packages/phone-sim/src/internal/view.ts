@@ -53,11 +53,21 @@ export interface PhoneSimOptions {
   readonly overscroll?: PhoneSimOverscroll;
 }
 
+/** The shape of the phone the page sees, in CSS px, without the frame's own `scale`. */
+export interface PhoneSimShape {
+  /** The frame's box, border included: `--phone-sim-width` and `-height`. */
+  readonly width: number;
+  readonly height: number;
+  /** What the page keeps clear of, as `--phone-sim-safe-*`: all 0 where the frame pads it. */
+  readonly safe: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
+}
+
 /**
  * The `detail` of `phone-sim-change`, which the root fires (it bubbles) when the preset, orientation, fold, finish,
- * viewport fit, weight or pose drawn is a new one, or the frame is turned on or off. Not on the first drawing.
+ * viewport fit, insets, weight or pose drawn is a new one, or the frame is turned on or off. Not on the first drawing.
+ * In the light frame its shape is the page's already; in 3D the page follows a moment later.
  */
-export interface PhoneSimChangeDetail {
+export interface PhoneSimChangeDetail extends PhoneSimShape {
   /** The preset's id. */
   readonly preset: string;
   readonly orientation: "portrait" | "landscape" | "landscape-secondary";
