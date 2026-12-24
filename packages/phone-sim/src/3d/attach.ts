@@ -3,7 +3,7 @@
 // perspective place both. The frame says which phone it is and how it is held; this module only looks at it.
 import { frameStateOf, linkFrame } from "../internal/registry.js";
 import { biasOf, hinge } from "./hinge.js";
-import { chromeOf, copyOf, ended, holdLayout, letLayout, make, OURS, wallpaperOf } from "./layers.js";
+import { chromeOf, copyOf, ended, holdLayout, letLayout, make, movesOf, OURS, wallpaperOf } from "./layers.js";
 import { drawMark, type PhoneMark } from "./mark.js";
 import { add, apply, mul, rotate, type Mat3 } from "./matrix.js";
 import { BLOOM, buildMesh } from "./mesh.js";
@@ -858,6 +858,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       takeApart(false);
       frame.removeAttribute(ACROSS);
       clean(frame);
+      // Under the body that fades it has its corners and its rim at once, rather than on the way from none.
+      if (fades && changed) for (const one of movesOf(frame)) one.finish();
       now = read();
       if (changed && sized() && said("") !== "inactive") tellShape();
     }
