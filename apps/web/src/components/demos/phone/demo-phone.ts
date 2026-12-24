@@ -164,7 +164,8 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
   const attach = (): void => {
     if (part === null) return;
     const el = frame();
-    const made = part.attachPhone3D(el, { pose: "angle", ring: true });
+    // A page with a foldable may have something for its other half.
+    const made = part.attachPhone3D(el, { pose: "angle", ring: true, second: host.querySelector<HTMLElement>(".dp-second") });
     flat = made.state.webgl === "none";
     if (flat) return made.destroy();
     phone = made;

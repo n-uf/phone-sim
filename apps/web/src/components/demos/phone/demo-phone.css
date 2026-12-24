@@ -79,6 +79,11 @@
   text-align: left;
 }
 
+/* What a folded phone has on its other half: only the 3D body shows it. */
+.dp .dp-second:not([data-phone-sim-3d]) {
+  display: none;
+}
+
 /* Without the frame it keeps the place it had, and its room above. */
 .dp [data-phone-sim="inactive"] {
   box-sizing: border-box;
