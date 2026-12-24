@@ -403,7 +403,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     const box = frame.getBoundingClientRect();
     const a = under.getBoundingClientRect();
     const b = second?.getBoundingClientRect() ?? a;
-    const k = box.width / now.width || 1; // what the page around it scales it by
+    // What the page around it scales it by. The light frame scales itself too, from its top left corner.
+    const k = box.width / now.width / (weight === "light" && said("-fit") === "scale" ? now.scale : 1) || 1;
     const x = box.left / k + (now.width * laid.scale) / 2; // a new scale waits for its box
     const y = box.top / k + (now.height * laid.scale) / 2;
     at = { x: x - a.left / k, y: y - a.top / k, secondX: b.left / k - x, secondY: b.top / k - y };
