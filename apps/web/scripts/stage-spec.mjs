@@ -131,16 +131,23 @@ for (const engine of list("ENGINES", "chromium")) {
     const errors = [];
     /**
      * Firefox's own word about its fade from page to page, where it calls the one that goes hidden: the next is there all the
-     * same. It counts for nothing only while a page, this one or the one in the phone, is on its way: from the request until it
-     * has loaded.
+     * same. It may say so once for each document, this one's or the one's in the phone, that has a fade and is hidden, which
+     * the document tells itself. The word comes a moment later, when the next one is there already.
      */
     const OWN = /^(\[JavaScript Error: ")?(InvalidStateError: )?Skipped ViewTransition due to document being hidden("\])?$/;
-    const ways = new Set();
-    page.on("request", (request) => request.isNavigationRequest() && ways.add(request.frame()));
-    page.on("framenavigated", (frame) => void frame.waitForLoadState("load").catch(() => {}).then(() => ways.delete(frame)));
+    let hidden = 0;
+    if (engine === "firefox" && options.javaScriptEnabled !== false) {
+      await page.exposeBinding("fadesHidden", () => void (hidden += 1));
+      await page.addInitScript(() => {
+        let fades = false;
+        const tell = () => { if (!fades || !document.hidden) return; fades = false; void window.fadesHidden(); };
+        for (const type of ["pageswap", "pagereveal"]) addEventListener(type, ({ viewTransition }) => { fades = Boolean(viewTransition); tell(); });
+        document.addEventListener("visibilitychange", tell);
+      });
+    }
     /** WebKit writes down by itself that a page out of reach can't be read, which is how the library's bridge finds out. */
     const FOREIGN = /^Blocked a frame with origin "[^"]+" from accessing a frame with origin "null"/;
-    const heard = (text) => (engine === "firefox" && ways.size > 0 && OWN.test(text)) || (engine === "webkit" && FOREIGN.test(text)) || errors.push(text);
+    const heard = (text) => (OWN.test(text) && hidden > 0 && (hidden -= 1) >= 0) || (engine === "webkit" && FOREIGN.test(text)) || errors.push(text);
     page.on("pageerror", (error) => heard(error.message));
     page.on("console", (message) => {
       // What the browser says of a file that a check cuts off by itself; an exception of the page is never one of these.
