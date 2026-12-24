@@ -376,9 +376,10 @@
     --_frame:
       width var(--_move), height var(--_move), margin var(--_move), padding calc(var(--_time) * 2 / 3) var(--_ease) calc(var(--_time) / 3), transform var(--_move),
       border-width var(--_move), border-radius var(--_move), corner-shape var(--_move), border-color var(--_edge);
+    /* The origin and the clip by name too: Chrome and Safari don't hold them as parts of `background`. */
     transition:
-      var(--_frame), background var(--_hold), background-color var(--_metal, 0s), border-image var(--_dark), outline-width var(--_dark), outline-offset var(--_dark),
-      outline-color calc(var(--_time) / 3) linear;
+      var(--_frame), background var(--_hold), background-origin var(--_hold), background-clip var(--_hold), background-color var(--_metal, 0s),
+      border-image var(--_dark), outline-width var(--_dark), outline-offset var(--_dark), outline-color calc(var(--_time) / 3) linear;
     transition-behavior: allow-discrete;
   }
 

@@ -515,6 +515,8 @@ await scene("nothing crosses the page", "/frame.html?bare&preset=iphone-18-pro&f
           layered: image !== "none",
           // The background's first picture is only there to load: it has no size.
           unseen: image === "none" || cs.backgroundSize.startsWith("0px"),
+          // The glass and its paper end where the band begins.
+          within: image === "none" || cs.backgroundClip.includes("padding-box"),
           picture: cs.borderImageSource !== "none",
           covered: cs.outlineStyle === "solid" && Number.parseFloat(cs.outlineWidth) >= 5 && alpha(cs.outlineColor) > 0.95,
         });
@@ -558,6 +560,7 @@ await scene("nothing crosses the page", "/frame.html?bare&preset=iphone-18-pro&f
   check("finish off: in steps", steps(off) < 0.2, true);
   check("finish off: the picture is there at first and gone at the end", [off[0].picture, off.at(-1).picture], [true, false]);
   check("finish on and off: the body's picture is never seen in the glass", [...on, ...off].every((s) => s.unseen), true);
+  check("finish on and off: the glass never lies over the metal", [...on, ...off].every((s) => s.within), true);
   check("finish off: the metal is black before the picture goes", off.findLast((s) => s.picture)?.covered, true);
   check("finish off: the metal is gone before the glass clears", off.every((s) => !s.layered || s.glass === 1), true);
 });
