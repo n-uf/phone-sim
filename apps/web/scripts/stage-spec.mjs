@@ -9,6 +9,7 @@
 //   ENGINES  chromium, firefox, webkit; a list (default: chromium)
 //   PARTS    which parts to run, a list (default: all): home, phones, torch, feel, routes, faults, plain, room,
 //            sizes, load
+//   PACE     how much longer to wait everywhere (default: 1), for a machine that draws slowly
 //   SHOTS    a folder for pictures (default: none are taken)
 //   DIST     another built site, with its vercel.json beside it (default: apps/web/dist)
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
@@ -23,6 +24,7 @@ const dist = resolve(process.env.DIST ?? join(app, "dist"));
 const pw = process.env.PW ? createRequire(import.meta.url)(process.env.PW) : createRequire(resolve(app, "../../playground/package.json"))("playwright-core");
 const list = (name, all) => (process.env[name] ?? all).split(",").filter(Boolean);
 const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,plain,room,sizes,load");
+const PACE = Number(process.env.PACE ?? 1);
 const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
@@ -89,6 +91,14 @@ for (const engine of list("ENGINES", "chromium")) {
   async function visit({ width = 1440, height = 900, ...options } = {}, before = () => {}) {
     const context = await browser.newContext({ viewport: { width, height }, colorScheme: "dark", ...options });
     const page = await context.newPage();
+    if (PACE !== 1) {
+      const { waitForTimeout } = page;
+      page.waitForTimeout = (ms) => waitForTimeout.call(page, ms * PACE);
+      for (const name of ["waitForFunction", "waitForSelector"]) {
+        const wait = page[name];
+        page[name] = (...given) => wait.apply(page, given.map((one, i) => (i > 0 && one?.timeout ? { ...one, timeout: one.timeout * PACE } : one)));
+      }
+    }
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
