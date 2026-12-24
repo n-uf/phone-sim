@@ -29,9 +29,10 @@
   --site-stage: #ffffff;
   /* the light that falls on the page's ground behind a phone */
   --site-lamp: color-mix(in oklab, var(--tint) 78%, transparent);
-  /* the shadow a phone in 3D throws on it, and the ring under it: that one is drawn as light, so on white a dark one shows best */
+  /* the shadow a phone in 3D throws on it, and the ring under it: on white that is ink, on the dark ground it is light */
   --site-shadow: brightness(0) invert(0.24) var(--shade) blur(40px) opacity(0.36);
-  --site-ring: var(--wall);
+  --site-ring: var(--strong);
+  --site-ring-cover: 1;
   --site-ink: var(--deep);
   --site-copy: var(--wall);
   --site-muted: var(--line);
@@ -58,6 +59,7 @@
     --site-lamp: var(--lit);
     --site-shadow: brightness(0) blur(34px) opacity(0.55);
     --site-ring: var(--vivid);
+    --site-ring-cover: 0.3;
     --site-ink: var(--tint);
     --site-copy: var(--soft);
     --site-muted: var(--soft);
@@ -82,6 +84,7 @@
   --site-lamp: var(--lit);
   --site-shadow: brightness(0) blur(34px) opacity(0.55);
   --site-ring: var(--vivid);
+  --site-ring-cover: 0.3;
   --site-ink: var(--tint);
   --site-copy: var(--soft);
   --site-muted: var(--soft);
