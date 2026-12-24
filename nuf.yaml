@@ -159,35 +159,71 @@ checks:
     - install
     - web-build
     - { name: site-chromium-faults, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=faults node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
-  site-chromium-slow:
+  site-chromium-slow-1:
     - install
     - web-build
-    - { name: site-chromium-slow, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=slow node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
-  site-chromium-demos:
+    - { name: site-chromium-slow-1, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=slow-1 node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-slow-2:
     - install
     - web-build
-    - { name: site-chromium-demos, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=demos node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+    - { name: site-chromium-slow-2, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=slow-2 node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-demos-1:
+    - install
+    - web-build
+    - { name: site-chromium-demos-1, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=demos-1 node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-demos-2:
+    - install
+    - web-build
+    - { name: site-chromium-demos-2, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=demos-2 node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
   site-chromium-feel:
     - install
     - web-build
-    - { name: site-chromium-feel, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=feel,torch node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+    - { name: site-chromium-feel, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=feel node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-torch:
+    - install
+    - web-build
+    - { name: site-chromium-torch, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=torch node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
   site-chromium-phones:
     - install
     - web-build
     - { name: site-chromium-phones, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=phones,plain node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
-  site-chromium-apps:
+  site-chromium-apps-1:
     - install
     - web-build
-    - { name: site-chromium-apps, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=apps node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
-  # Half of the windows each: all of them take longer than a set may.
+    - { name: site-chromium-apps-1, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=apps-1 node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-apps-2:
+    - install
+    - web-build
+    - { name: site-chromium-apps-2, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=apps-2 node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-apps-3:
+    - install
+    - web-build
+    - { name: site-chromium-apps-3, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=apps-3 node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  # A share of the windows each: all of them take longer than a set may.
   site-chromium-docs-1:
     - install
     - web-build
-    - { name: site-chromium-docs-1, run: [sh, -c, "HALF=1 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+    - { name: site-chromium-docs-1, run: [sh, -c, "SHARE=1/6 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
   site-chromium-docs-2:
     - install
     - web-build
-    - { name: site-chromium-docs-2, run: [sh, -c, "HALF=2 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+    - { name: site-chromium-docs-2, run: [sh, -c, "SHARE=2/6 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-docs-3:
+    - install
+    - web-build
+    - { name: site-chromium-docs-3, run: [sh, -c, "SHARE=3/6 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-docs-4:
+    - install
+    - web-build
+    - { name: site-chromium-docs-4, run: [sh, -c, "SHARE=4/6 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-docs-5:
+    - install
+    - web-build
+    - { name: site-chromium-docs-5, run: [sh, -c, "SHARE=5/6 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-docs-6:
+    - install
+    - web-build
+    - { name: site-chromium-docs-6, run: [sh, -c, "SHARE=6/6 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
   site-chromium-room-1:
     - install
     - web-build
@@ -236,17 +272,27 @@ checks:
     - install
     - web-build
     - get-firefox
-    - { name: site-firefox-docs-1, run: [sh, -c, 'HALF=1 PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=docs xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+    - { name: site-firefox-docs-1, run: [sh, -c, 'SHARE=1/3 PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=docs xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
   site-firefox-docs-2:
     - install
     - web-build
     - get-firefox
-    - { name: site-firefox-docs-2, run: [sh, -c, 'HALF=2 PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=docs xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
-  site-firefox-apps:
+    - { name: site-firefox-docs-2, run: [sh, -c, 'SHARE=2/3 PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=docs xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-docs-3:
     - install
     - web-build
     - get-firefox
-    - { name: site-firefox-apps, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=apps xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+    - { name: site-firefox-docs-3, run: [sh, -c, 'SHARE=3/3 PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=docs xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-apps-1:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-apps-1, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=apps-1 xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-apps-2:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-apps-2, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=apps-2,apps-3 xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
   site-firefox-feel:
     - install
     - web-build

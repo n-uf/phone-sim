@@ -8,9 +8,11 @@
 //   PW       a Playwright package (default: the playground's playwright-core, which finds its own Chromium)
 //   ENGINES  chromium, firefox, webkit; a list (default: chromium)
 //   PARTS    which parts to run, a list (default: all): home, phones, torch, feel, routes, faults, slow, demos, docs,
-//            apps, plain, room, sizes, load
+//            apps, plain, room, sizes, load; for a machine that has a time limit, slow, demos and apps come in pieces too:
+//            slow-1, slow-2, demos-1, demos-2, apps-1, apps-2, apps-3
 //   PACE     how much longer to wait everywhere (default: 1), for a machine that draws slowly
-//   HALF     1 or 2: only that half of the windows of `docs`, `room` and `sizes`, for a machine that has a time limit
+//   SHARE    of the windows of `docs`, `room` and `sizes` only every so many, for the same: 2/6 is the second of six shares
+//   HALF     1 or 2: the same as SHARE=1/2 or 2/2
 //   SHOTS    a folder for pictures (default: none are taken)
 //   DIST     another built site, with its vercel.json beside it (default: apps/web/dist)
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
@@ -24,10 +26,12 @@ const app = fileURLToPath(new URL("..", import.meta.url));
 const dist = resolve(process.env.DIST ?? join(app, "dist"));
 const pw = process.env.PW ? createRequire(import.meta.url)(process.env.PW) : createRequire(resolve(app, "../../playground/package.json"))("playwright-core");
 const list = (name, all) => (process.env[name] ?? all).split(",").filter(Boolean);
-const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,slow,demos,docs,apps,plain,room,sizes,load");
+const PIECES = { slow: 2, demos: 2, apps: 3 };
+const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,slow,demos,docs,apps,plain,room,sizes,load").flatMap((part) => (part in PIECES ? Array.from({ length: PIECES[part] }, (_, i) => `${part}-${i + 1}`) : part));
 const PACE = Number(process.env.PACE ?? 1);
-/** Every other one of a list, from its first or from its second. */
-const half = (all) => all.filter((_, i) => !process.env.HALF || i % 2 === process.env.HALF - 1);
+const [NTH, SHARES] = (process.env.SHARE ?? (process.env.HALF ? `${process.env.HALF}/2` : "1/1")).split("/").map(Number);
+/** What of a list is this run's to try. */
+const share = (all) => all.filter((_, i) => i % SHARES === NTH - 1);
 const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
@@ -788,8 +792,8 @@ for (const engine of list("ENGINES", "chromium")) {
   }
 
   /* ---------- what goes wrong: pages that don't come, ways that cross, another site around this one ---------- */
-  const [faults, slow] = ["faults", "slow"].map((part) => PARTS.includes(part));
-  if (faults || slow) {
+  const [faults, slow, weak] = ["faults", "slow-1", "slow-2"].map((part) => PARTS.includes(part));
+  if (faults || slow || weak) {
     /** The page in the phone is the one to play with, and shown. */
     const plays = (page) => page.evaluate(() => { const f = document.querySelector("#phone iframe"); const d = f?.contentDocument; return [document.documentElement.dataset.view, location.pathname, f?.dataset.here !== undefined, d?.location.pathname, d?.documentElement.dataset.play !== undefined].join(); });
     const RIGHT = "desktop,/,true,/,true";
@@ -1019,7 +1023,7 @@ for (const engine of list("ENGINES", "chromium")) {
     }
 
     // A computer that draws two pictures a second: everything takes longer, and ends as it should.
-    if (slow) {
+    if (weak) {
       const { context, page, pause, go, hold, draw, ready, seen, errors } = await visit({}, (p) =>
         p.addInitScript(() => {
           const ask = window.requestAnimationFrame.bind(window);
@@ -1058,7 +1062,7 @@ for (const engine of list("ENGINES", "chromium")) {
     }
 
     // 2D and 3D, faster than either comes: what was asked for last is there.
-    if (slow) {
+    if (weak) {
       const { context, page, pause, beat, ready, draw, quiet } = await visit();
       await page.goto(SITE);
       await ready();
@@ -1257,9 +1261,8 @@ for (const engine of list("ENGINES", "chromium")) {
       window.shifts = 0;
       if (PerformanceObserver.supportedEntryTypes.includes("layout-shift")) new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.shifts += e.value; })).observe({ type: "layout-shift", buffered: true });
     });
-  if (PARTS.includes("demos")) {
-    const REACT = "/use-cases/react-device-mockup/";
-    const PREVIEW = "/use-cases/phone-preview-in-docs/";
+  const [REACT, PREVIEW] = ["react-device-mockup", "phone-preview-in-docs"].map((name) => `/use-cases/${name}/`);
+  if (PARTS.includes("demos-1")) {
     for (const path of [REACT, PREVIEW]) {
       for (const [width, height, solid] of [[1440, 900, true], [1280, 680, true], [1100, 760, true], [900, 800, false]]) {
         const { context, page, errors, pause, quiet } = await visit({ width, height }, countShifts);
@@ -1368,7 +1371,8 @@ for (const engine of list("ENGINES", "chromium")) {
       say("one of the two is on the glass, the one that is chosen", first === "hidden,visible" && (await shown()) === "visible,hidden", [first, await shown()]);
       await context.close();
     }
-
+  }
+  if (PARTS.includes("demos-2")) {
     // One window that gets another size: from a phone's to a desktop's and back, in the same document.
     for (const path of [REACT, PREVIEW]) {
       const { context, page, errors, pause } = await visit({ width: 390, height: 844 });
@@ -1553,8 +1557,10 @@ for (const engine of list("ENGINES", "chromium")) {
     const placesOf = (page) => page.evaluate((all) => [...document.querySelectorAll(`${all}, .phone-choices legend, .markup, .fw-codes, .prose:not(.lead)`)].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height]; }), CHOICES);
     /** The furthest that one of them has moved or grown. */
     const farthest = (before, now) => Math.max(...now.flatMap((box, n) => box.map((v, k) => Math.abs(v - before[n][k]))));
-    for (const path of [PHONES, SWIPE, FRAMEWORKS]) {
-      for (const [width, height, solid] of half([[1440, 900, true], [1320, 760, true], [1280, 680, false], [900, 800, false]])) {
+    const PAGES = [PHONES, SWIPE, FRAMEWORKS];
+    const tries = share(PAGES.flatMap((path) => [[1440, 900, true], [1320, 760, true], [1280, 680, false], [900, 800, false]].map((window) => [path, ...window])));
+    for (const path of PAGES) {
+      for (const [, width, height, solid] of tries.filter(([page]) => page === path)) {
         const { context, page, errors, pause, quiet } = await visit({ width, height }, countShifts);
         const name = `${path} ${width}×${height}`;
         await page.goto(SITE + path);
@@ -1612,7 +1618,7 @@ for (const engine of list("ENGINES", "chromium")) {
   }
 
   /* ---------- the apps on those pages, and what one can do with them ---------- */
-  if (PARTS.includes("apps")) {
+  if (PARTS.includes("apps-1")) {
     // A finish picked on another page stays the site's, on the page that offers all of them too.
     for (const [width, height] of [[1440, 900], [390, 844]]) {
       const { context, page, pause } = await visit({ width, height });
@@ -1733,7 +1739,8 @@ for (const engine of list("ENGINES", "chromium")) {
       say(`${name}: a press let go outside of the window is forgotten`, (await now()) === "2: Page 2 of 3", await now());
       await context.close();
     }
-
+  }
+  if (PARTS.includes("apps-2")) {
     // One app in five frameworks: the phone stays, and each app keeps its own count.
     {
       const { context, page, errors, pause, beat, quiet } = await visit();
@@ -1872,7 +1879,8 @@ for (const engine of list("ENGINES", "chromium")) {
       say("a framework that was lost on its way comes when one picks it once more, with one try at a time", without.join() === "html,2" && (await shown()) === "vue" && asked === 3 && wrong.length === 0, [without, await shown(), asked, errors]);
       await context.close();
     }
-
+  }
+  if (PARTS.includes("apps-3")) {
     // The first picture, before any script, has the phone at the size it keeps.
     for (const path of [PHONES, SWIPE, FRAMEWORKS]) {
       const sizes = [];
@@ -2100,7 +2108,7 @@ for (const engine of list("ENGINES", "chromium")) {
 
   /* ---------- room for everything: every phone, however held, in many windows and both views ---------- */
   if (PARTS.includes("room")) {
-    for (const [width, height] of half([[860, 640], [900, 800], [1024, 760], [1100, 760], [1180, 800], [1280, 720], [1366, 768], [1440, 900], [1512, 860], [1728, 1050], [1920, 1080], [2560, 1300]])) {
+    for (const [width, height] of share([[860, 640], [900, 800], [1024, 760], [1100, 760], [1180, 800], [1280, 720], [1366, 768], [1440, 900], [1512, 860], [1728, 1050], [1920, 1080], [2560, 1300]])) {
       // Less motion is asked for, so every change is there at once.
       const { context, page, errors, pause, shot, ready } = await visit({ width, height, reducedMotion: "reduce" });
       await page.goto(SITE);
@@ -2150,7 +2158,7 @@ for (const engine of list("ENGINES", "chromium")) {
 
   /* ---------- sizes of windows, both views, and the contrast of what is written ---------- */
   if (PARTS.includes("sizes")) {
-    for (const [width, height] of half([[1440, 900], [1920, 1080], [1100, 760], [900, 800], [1280, 680]])) {
+    for (const [width, height] of share([[1440, 900], [1920, 1080], [1100, 760], [900, 800], [1280, 680]])) {
       const { context, page, errors, pause, go, drawn, hold, model, shot, ready } = await visit({ width, height });
       const name = `${width}x${height}`;
       await page.goto(SITE);
