@@ -42,7 +42,8 @@ export interface Phone3DOptions {
   readonly second?: HTMLElement | null;
   /**
    * A thin ring of light round the phone's foot, that turns with it and passes behind it. Its colour is
-   * `--phone-sim-ring` on the frame. It goes while the phone is fixed. Default `false`.
+   * `--phone-sim-ring` on the frame; `--phone-sim-ring-cover: 1` makes it ink, for a light page. It goes while the phone is
+   * fixed. Default `false`.
    */
   readonly ring?: boolean;
   /**
@@ -245,7 +246,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       own: frameStateOf(frame)?.preset,
       /** What decides the page's shape. */
       shape: [preset, quarter, part, ...["-viewport-fit", "-status", "-home"].map(said)].join(),
-      colours: [colour("--phone-sim-metal", "#3a3a3d"), colour("--phone-sim-back", "#222224"), colour("--phone-sim-ring", "#fff")] as const,
+      colours: [colour("--phone-sim-metal", "#3a3a3d"), colour("--phone-sim-back", "#222224"), colour("--phone-sim-ring", "#fff"), clamp01(px("--phone-sim-ring-cover", 0.3))] as const,
       scale: px("--phone-sim-scale", 1),
       /** The frame's box and the glass in it, without the border, as they are laid out now. */
       width, height, glass: { x, y, w, h } as Region,

@@ -42,10 +42,11 @@ The 3D body:
   leaves the phone as it was, and `onFrame` is also called when the body goes.
 - `./3d`: `weight: "light"` goes over to the light frame around the same page, and `"3d"` back.
 - `./3d`: the frame fires `phone-sim-shape` with the page's new width, height and safe area once they are in the layout.
+- `./3d`: `--phone-sim-ring-cover: 1` draws the ring as ink rather than light, so that one sees it on a light page.
 - `./3d`: `subscribe()` for more than one listener, and `state.turnable`.
 - `./3d` may weigh 20 KB, script and styles together, for all of this.
 - Fixed: with something selected on the page, a drag turns the phone in WebKit too, instead of dragging the selection.
-- Fixed: a throw of the phone keeps its speed on a slow computer, where few moves arrive in it.
+- Fixed: a throw of the phone is as fast as the hand was, also on a slow computer, where few moves arrive in it.
 - Fixed: `ring()` of a state one still holds no longer throws when the ring has gone.
 - Fixed: no thin dark lines along the page and the sheets of a phone that is taken apart, and a clean edge around the flash
   and the sensor at every size and angle.

@@ -7,8 +7,9 @@ export interface Paint {
   readonly metal: Rgb;
   readonly back: Rgb;
   readonly room: Rgb;
-  /** The ring's light. */
+  /** The ring's light, and how much it covers of what is under it: 1 makes it ink. */
   readonly glow: Rgb;
+  readonly cover: number;
 }
 
 /** How bright the room is. */
@@ -21,8 +22,8 @@ export const linear = (colour: Rgb): Rgb =>
   }) as unknown as Rgb;
 
 /** The paint of a finish's metal and back and of the ring. */
-export function paintOf(metalColour: Rgb, back: Rgb, ring: Rgb): Paint {
+export function paintOf(metalColour: Rgb, back: Rgb, ring: Rgb, cover = 0.3): Paint {
   const metal = linear(metalColour);
   const light = Math.max(metal[0] * 0.2126 + metal[1] * 0.7152 + metal[2] * 0.0722, 0.001);
-  return { metal, back: linear(back), glow: linear(ring), room: mix(metal, [light, light, light], 0.1).map((v) => (v * LIGHT) / light) as unknown as Rgb };
+  return { metal, back: linear(back), glow: linear(ring), cover, room: mix(metal, [light, light, light], 0.1).map((v) => (v * LIGHT) / light) as unknown as Rgb };
 }

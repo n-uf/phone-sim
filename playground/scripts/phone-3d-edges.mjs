@@ -869,6 +869,58 @@ export async function hands({ open, ok, near, turn, done, heard }) {
     await done(folded);
   }
 
+  { // the ring as light, and as ink on a light page
+    const page = await visit("clean&hold=angle", { reducedMotion: "reduce" });
+    await page.addStyleTag({ content: `
+      html, body, .stage { background: var(--ground) !important; }
+      .word, #pool, .several, [data-phone-sim-3d="shadow"] { visibility: hidden !important; }
+      #place { transition: none !important; }` });
+    await page.waitForTimeout(700); // the playground's own colours take their time
+    /** What is under the phone, where only the ring is, pixel by pixel. */
+    const shoot = async (ground, colour, cover) => {
+      const top = await page.evaluate(async ([back, ring, much]) => {
+        document.documentElement.style.setProperty("--ground", back);
+        const { style } = document.getElementById("phone");
+        style.setProperty("--phone-sim-ring", ring);
+        if (much === null) style.removeProperty("--phone-sim-ring-cover");
+        else style.setProperty("--phone-sim-ring-cover", much);
+        await window.edge.rest(window.phone3d.phone);
+        return Math.ceil(document.getElementById("phone").getBoundingClientRect().bottom + 12);
+      }, [ground, colour, cover]);
+      const shot = (await page.screenshot({ clip: { x: 200, y: top, width: 800, height: 850 - top } })).toString("base64");
+      return page.evaluate(async (png) => {
+        const image = Object.assign(new Image(), { src: `data:image/png;base64,${png}` });
+        await image.decode();
+        const c = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d");
+        c.drawImage(image, 0, 0);
+        return [...c.getImageData(0, 0, image.width, image.height).data];
+      }, shot);
+    };
+    const bright = (data) => Array.from({ length: data.length / 4 }, (_, i) => {
+      const [r, g, b] = [0, 1, 2].map((k) => data[i * 4 + k] / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    });
+    const dark = await shoot("#000", "#fff", null);
+    const onDark = bright(dark).map((v) => (v + 0.05) / 0.05);
+    const seen = onDark.map((v, i) => [v, i]).filter(([v]) => v > 1.5).map(([, i]) => i);
+    /** How a black ring stands out on white, against a white one on black: the share of its pixels that do as well, and the mean of both. */
+    const compare = async (cover) => {
+      const light = bright(await shoot("#fff", "#000", cover)).map((v) => 1.05 / (v + 0.05));
+      const mean = (list) => seen.reduce((sum, i) => sum + list[i], 0) / seen.length;
+      return [seen.filter((i) => light[i] >= onDark[i] * 0.97).length / seen.length, mean(light), mean(onDark)].map((v) => Math.round(v * 100) / 100);
+    };
+    const [ink, asLight] = [await compare("1"), await compare(null)];
+    // Some 5 % of the pixels fall a little short; the mean is well above.
+    ok("as ink the ring stands out on white at least as it does on black as light", seen.length > 500 && ink[0] > 0.9 && ink[1] >= ink[2] && asLight[1] < ink[1] / 1.5, { pixels: seen.length, ink, asLight });
+    const [same, none] = [await shoot("#000", "#fff", "0.3"), await shoot("#fff", "#000", "0")].map((data, i) => data.filter((v, k) => v !== (i === 0 ? dark[k] : 255)).length);
+    ok("a cover of 0.3 is what it is without one, and black light with none is nothing", same === 0 && none === 0, [same, none]);
+    const green = await shoot("#fff", "#00a050", "1");
+    let off = Infinity;
+    for (let i = 0; i < green.length; i += 4) off = Math.min(off, Math.max(...[0, 160, 80].map((v, k) => Math.abs(green[i + k] - v))));
+    ok("ink is in its own colour", off < 12, off);
+    await done(page);
+  }
+
   { // another display
     const page = await visit("clean&hold=angle&ring=no", {
       init: () => {
