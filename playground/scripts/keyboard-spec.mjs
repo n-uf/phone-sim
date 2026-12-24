@@ -1417,7 +1417,7 @@ const CHECKS = {
   },
 };
 
-const GPU = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+const GPU = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader-webgl", "--enable-unsafe-swiftshader"];
 const launch = (name) => playwright[name].launch(name === "chromium" ? { args: GPU, executablePath: findChromium() } : {});
 const run = async (name) => {
   results = [];

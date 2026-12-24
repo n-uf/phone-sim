@@ -303,7 +303,7 @@ checks:
     - { name: controls-faults-1, run: [sh, -c, "pnpm build && cd playground && node scripts/controls-spec.mjs --faults --only size,boxes,keys,drags,slant"], timeout: 15m, proving: true }
   controls-faults-2:
     - install
-    - { name: controls-faults-2, run: [sh, -c, "pnpm build && cd playground && node scripts/controls-spec.mjs --faults --only feel,light,models,fonts,rtl,touch,rest,media,end"], timeout: 15m, proving: true }
+    - { name: controls-faults-2, run: [sh, -c, "pnpm build && cd playground && node scripts/controls-spec.mjs --faults --only feel,calm,light,models,fonts,rtl,touch,rest,media,end"], timeout: 15m, proving: true }
 
   # The page in the phone and its keyboard.
   keyboard-chromium:
