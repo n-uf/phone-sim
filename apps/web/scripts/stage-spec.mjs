@@ -1882,7 +1882,7 @@ for (const engine of list("ENGINES", "chromium")) {
         await page.goto(SITE + path);
         await there(page, true);
         await pause(700);
-        gliding.push(...(await page.evaluate(() => [...document.querySelectorAll(".dp *, .phone-choices *, .fw-codes > *")].filter((e) => e.closest("[data-phone-sim-control]") === null && !e.matches("[data-phone-sim], [data-phone-sim] > [data-phone-sim-status-bar], [data-phone-sim-3d]")).filter((e) => Math.max(...getComputedStyle(e).transitionDuration.split(",").map(parseFloat)) > 0.01).map((e) => `${e.tagName}.${e.className}`))));
+        gliding.push(...(await page.evaluate(() => [...document.querySelectorAll(".dp *, .phone-choices *, .fw-codes > *")].filter((e) => e.closest("[data-phone-sim-control]") === null && !e.matches("[data-phone-sim], [data-phone-sim] > :is([data-phone-sim-status-bar], [data-phone-sim-home-indicator]), [data-phone-sim-3d]")).filter((e) => Math.max(...getComputedStyle(e).transitionDuration.split(",").map(parseFloat)) > 0.01).map((e) => `${e.tagName}.${e.className}`))));
       }
       say("with less motion asked for, nothing of the pages' own glides", gliding.length === 0, [...new Set(gliding)].slice(0, 8));
       await context.close();
