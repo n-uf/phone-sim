@@ -1391,6 +1391,13 @@ const CHECKS = {
     await page.mouse.move(hx, y, { steps: 6 });
     await page.mouse.up();
     ok("sliding too", (await look(page, "email")).value === "ah" && (await look(page)).focus === "email", await look(page, "email"));
+    // These draw other keys as they are let go of, so the pressed one is gone before the tap has ended.
+    for (const [k, comes] of [["numbers", "numbers"], [" ", "letters"], ["numbers", "numbers"], ["letters", "letters"]]) {
+      await tap(page, k);
+      await pause(page);
+      const at = await look(page);
+      ok(`a key that draws other keys (${k.trim() || "space"}): the keys stay, and the field keeps the focus`, at.open && at.focus === "email" && at.page === comes, at);
+    }
     await done(page);
   },
 

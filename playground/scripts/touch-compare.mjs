@@ -35,6 +35,7 @@ const EXPECTED = {
   selectstart: "The finger never starts a selection, and Chromium asks for one on every tap on text: not compared.",
   twice: "A double tap on a label's text selects a word under real touch, which asks for a menu and leaves the field without the focus; the finger selects nothing, and the label works. Only the clicks and the checkbox are compared.",
   webkitLabels: "WebKit sends a label's field its click itself, uncounted and before the focus, and gives a checkbox no focus: its own way, also without the finger. What the field hears, and the focus of a checkbox, are not compared there.",
+  gone: "Chromium tells an element that has the focus of its loss when a page takes it out; Firefox and WebKit say nothing, also without the finger. That one `blur` is not asked of them.",
   curves: "Real touch itself flicks differently from system to system: up to about 1 px/ms a flick runs equally far, but at 1.42 px/ms Chromium runs 291 px on a Mac and 391 on Linux. The finger runs as on the Mac (280). So no flick faster than 1.2 px/ms is compared; what a hard one does is checked on its own.",
   caught: "A press that stops a flick is no click, as the contract says and as phones do; headless Chromium's touch input still clicks there. The mouse events, focus and click are not compared.",
   fields: "A press on a text field is left to the browser as a mouse press (caret, selection), as the contract says: the page hears the mouse there. Only the focus and the click are compared.",
@@ -245,6 +246,95 @@ const CASES = [
       return [await d.scrolled()];
     },
   },
+  {
+    name: "tap that wanders onto the next row",
+    scene: "list",
+    async run(d) {
+      const p = await d.page.evaluate(() => {
+        const r = document.querySelector("#list .row:nth-child(4)").getBoundingClientRect();
+        window.got = [];
+        for (const type of ["mousedown", "click"]) document.querySelector("#list").addEventListener(type, (e) => window.got.push(`${e.target.textContent} ${type} ${Math.round(e.clientY - r.bottom)}px from its end`));
+        return [Math.round(r.left + 100), Math.round(r.bottom - 3)];
+      });
+      await d.down(p);
+      await wait(30);
+      await d.move([p[0], p[1] + 9]);
+      await wait(30);
+      await d.up();
+      await wait(150);
+      d.got = await d.page.evaluate(() => window.got);
+    },
+  },
+  // The page changes what lies under the finger in the middle of the tap: who gets the mouse events, the focus and the click?
+  ...[
+    ["replaced", "pointerup"],
+    ["replaced", "touchend"],
+    ["removed", "pointerup"],
+    ["removed", "touchend"],
+    ["covered", "pointerup"],
+    ["covered", "touchend"],
+    ["replaced", "mousedown"],
+    ["covered", "mousedown"],
+    ["replaced", "pointerdown"],
+    ["covered", "mousemove"],
+    ["replaced", "mouseup"],
+    ["covered", "mouseup"],
+    ["replaced", "pointerup", "whose parent keeps the focus"],
+    ["replaced", "pointerup", "whose parent prevents pointerdown"],
+    ["replaced", "touchend", "each time of two"],
+  ].map(([what, when, more]) => ({
+    name: `tap on an element that is ${what} at ${when}${more ? `, ${more}` : ""}`,
+    scene: "replaced",
+    async run(d) {
+      await d.page.focus("#name");
+      await d.page.evaluate(
+        ([how, type, kept, twice]) => {
+          const tray = document.querySelector("#tray");
+          const old = document.querySelector("#old");
+          window.got = [];
+          // Also what an element hears that has left the page.
+          const hear = (el) => {
+            for (const name of ["mouseover", "mousemove", "mousedown", "mouseup", "click", "dblclick", "focus", "blur"]) el.addEventListener(name, (e) => e.target === el && window.got.push(`${el.id} ${name}${e.detail > 1 ? ` ${e.detail}` : ""}`));
+            return el;
+          };
+          hear(tray);
+          hear(old);
+          const made = (id) => hear(Object.assign(document.createElement("button"), { id, type: "button", className: "row", textContent: id }));
+          if (kept) tray.addEventListener(kept, (e) => e.preventDefault());
+          let here = old;
+          let count = 0;
+          tray.addEventListener(
+            type,
+            () => {
+              count += 1;
+              if (how === "replaced") {
+                const next = made(count === 1 ? "new" : "newer");
+                here.replaceWith(next);
+                here = next;
+              } else if (how === "removed") old.remove();
+              else {
+                const cover = made("cover");
+                cover.style.cssText = "position:absolute;inset:0";
+                tray.append(cover);
+              }
+            },
+            { once: !twice },
+          );
+        },
+        [what, when, { "whose parent keeps the focus": "mousedown", "whose parent prevents pointerdown": "pointerdown" }[more], more === "each time of two"],
+      );
+      await d.clear();
+      const p = await d.at("#old");
+      for (let i = 1; i <= (more === "each time of two" ? 2 : 1); i += 1) {
+        await d.down(p, i);
+        await wait(30);
+        await d.up(i);
+        await wait(60);
+      }
+      await wait(260);
+      d.got = await d.page.evaluate(() => window.got);
+    },
+  })),
   // A label gives its field the focus with the browser's own click on it.
   ...["around", "for", "box", "shut"].flatMap((id) =>
     ["text", "inside", "text, twice"].map((where) => ({
@@ -524,7 +614,7 @@ async function result(browser, kind, item) {
     }
     const positions = (await item.run(d)) ?? [];
     const heard = await d.heard();
-    return { heard, positions, focus: await d.focus(), clicks: heard.filter((e) => e.type === "click").length, errors: d.errors };
+    return { heard, positions, got: d.got ?? null, focus: await d.focus(), clicks: heard.filter((e) => e.type === "click").length, errors: d.errors };
   } finally {
     await d.close();
   }
@@ -537,8 +627,9 @@ function compare(engine, item, real, mouse) {
   const name = `${engine}: ${item.name}`;
   check(`${name}: no error in the page`, mouse.errors.length === 0, mouse.errors);
   const own = engine === "webkit" && item.label !== undefined;
+  const gone = engine !== "chromium" && item.scene === "replaced";
   if (item.field !== true && item.label !== "twice") {
-    const skip = own ? (e) => e.target.endsWith("-field") : item.skip;
+    const skip = own ? (e) => e.target.endsWith("-field") : gone ? (e) => e.type === "focusout" && /^#(old|new)$/.test(e.target) : item.skip;
     const a = lines(real.heard, skip);
     const b = lines(mouse.heard, skip);
     const at = a.findIndex((line, i) => line !== b[i]);
@@ -550,6 +641,11 @@ function compare(engine, item, real, mouse) {
     const free = item.label === "twice" || (own && real.focus === "box-field");
     if (!free) check(`${name}: focus`, real.focus === mouse.focus, { real: real.focus, mouse: mouse.focus });
     check(`${name}: clicks`, real.clicks === mouse.clicks, { real: real.clicks, mouse: mouse.clicks });
+  }
+  if (real.got !== null) {
+    if (verbose) console.log(`     real touch: ${real.got.join(", ")}; the focus: ${real.focus || "nowhere"}`);
+    const got = gone ? real.got.filter((line) => !/^(old|new) blur$/.test(line)) : real.got;
+    check(`${name}: what each element hears`, JSON.stringify(got) === JSON.stringify(mouse.got), { real: got, mouse: mouse.got });
   }
   const near = (a, b) => Math.abs(a - b) <= Math.max(NEAR, (item.tolerance ?? 0) * Math.abs(a));
   const same = real.positions.every((scrollers, i) => Object.entries(scrollers).every(([id, [x, y]]) => near(x, mouse.positions[i]?.[id]?.[0]) && near(y, mouse.positions[i]?.[id]?.[1])));
