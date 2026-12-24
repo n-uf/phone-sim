@@ -38,9 +38,18 @@ import MediaCard from "./MediaCard.astro";
 
   for (const host of document.querySelectorAll<HTMLElement>('[data-demo="docs-preview"]')) {
     const frame = host.querySelector("[data-phone-sim]") as HTMLElement;
+    const inner = host.querySelector("iframe") as HTMLIFrameElement;
+    /** The page in the iframe takes its colour when it loads; one that is there already hears of another. */
+    const colour = (): void => {
+      const now = document.documentElement.dataset.colour;
+      const there = inner.contentDocument?.documentElement;
+      if (now !== undefined && there) there.dataset.colour = now;
+    };
+    inner.addEventListener("load", colour);
     // The element is defined with the phone's own script; on a small screen the styles do without it.
     startDemo(host, (shown) => {
       for (const [name, value] of Object.entries(shown)) frame.setAttribute(name, String(value));
+      if (shown.finish !== undefined) colour();
     });
   }
 </script>
@@ -162,12 +171,15 @@ import MediaCard from "./MediaCard.astro";
 
   .sees span {
     grid-area: 1 / 1;
-    transition: opacity 0.25s ease;
+    transition:
+      opacity 0.25s ease,
+      visibility 0.25s;
   }
 
   .dp:has([value="iframe"]:checked) .of-direct,
   .dp:has([value="direct"]:checked) .of-iframe {
     opacity: 0;
+    visibility: hidden;
   }
 
   @media (prefers-reduced-motion: reduce) {
