@@ -1,4 +1,4 @@
-/* Several pieces of code of which one is shown, all in one place, as high as the longest, so nothing under them moves. */
+/* Several pieces of code of which one is shown, all in one place, as high as the longest, so nothing under them moves. The page's own rules show the chosen one, which works without a script too. */
 .dp-codes {
   display: grid;
   max-width: 720px;
@@ -14,11 +14,6 @@
   transition:
     opacity 0.25s ease,
     visibility 0.25s;
-}
-
-.dp-codes > [data-on] {
-  opacity: 1;
-  visibility: visible;
 }
 
 .dp-codes .astro-code {

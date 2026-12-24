@@ -32,6 +32,25 @@ const phone3d = attachPhone3D(phone, { pose: "angle", ring: true });
 
 The code of each control above uses these two, `phone` and `phone3d`. Import only the controls you need: a bundler leaves the others out.
 
+The picker also needs the positions to show, each with a word of yours. `posturesFor(preset, weight)` lists the ways to hold a phone: four for most phones, seven for `iphone-duo`.
+
+```js
+import { posturesFor } from "@n-uf/phone-sim/controls";
+
+const words = {
+  front: "Front",
+  angle: "Upright",
+  landscape: "On its side",
+  layers: "Layers",
+};
+const items = posturesFor("iphone-18-pro", "3d").map((way) => ({
+  ...way,
+  label: words[way.id],
+}));
+```
+
+Each position has an `id`, a `fold` and an `orientation` for the frame, and a `pose` for the 3D body. With `"light"` as the second argument, those that need the 3D body are marked `disabled`.
+
 ## The controls
 
 | Control | What it does | Without the 3D body |
@@ -41,8 +60,6 @@ The code of each control above uses these two, `phone` and `phone3d`. Import onl
 | `tiltArc` | Tips the phone up and down. | waits, dimmed |
 | `foldArc` | Opens and closes a phone that folds. | works |
 | `modelSwitch` | Lets people choose one of two views, such as 2D and 3D. | works |
-
-`posturesFor(preset, weight)` lists the ways to hold a phone, as data for the picker: four for most phones, seven for `iphone-duo`. Each has an `id`, a `fold`, an `orientation` and a `pose`. With `"light"` as the second argument, those that need the 3D body are marked `disabled`.
 
 ## Keep controls in step
 
@@ -73,6 +90,7 @@ const items = posturesFor("iphone-duo", "3d").map((way) => ({
 phone.preset = "iphone-duo";
 
 const picker = posturePicker(document.querySelector("#postures"), {
+  label: "How to hold it",
   items,
   value: "open",
   onPick(id) {
@@ -108,7 +126,7 @@ In Chrome on Android the phone in your hand also ticks. `haptic: false` turns th
 
 ## Use the keyboard
 
-The picker and the switch are radio groups. The grip and the arcs are sliders. All of them take the arrow keys, Home and End. What can't be used now is dimmed in its place and keeps the focus.
+The picker and the switch are radio groups and take the arrow keys. The grip and the arcs are sliders and take the arrow keys, Home and End. What can't be used now is dimmed in its place and keeps the focus.
 
 ## Colors and size
 

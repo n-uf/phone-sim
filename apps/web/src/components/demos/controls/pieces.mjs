@@ -1,5 +1,6 @@
 // The five controls of the docs page and the lines that make each. The page runs the same calls (./controls-client.ts).
 
+/** What the code of the pieces uses is in the text of the page: `phone`, `phone3d` and `items`. */
 /** @typedef {"postures" | "ring" | "tilt" | "fold" | "switch"} PieceId */
 
 /** @type {readonly { readonly id: PieceId, readonly label: string, readonly snippet: string }[]} */
@@ -7,24 +8,11 @@ export const PIECES = Object.freeze([
   {
     id: "postures",
     label: "Positions",
-    snippet: `import {
-  posturePicker,
-  posturesFor,
-} from "@n-uf/phone-sim/controls";
-
-const words = {
-  front: "Front",
-  angle: "Upright",
-  landscape: "On its side",
-  layers: "Layers",
-};
-const items = posturesFor("iphone-18-pro", "3d").map((way) => ({
-  ...way,
-  label: words[way.id],
-}));
+    snippet: `import { posturePicker } from "@n-uf/phone-sim/controls";
 
 posturePicker(document.querySelector("#postures"), {
-  items,
+  label: "How to hold it",
+  items, // the positions and your words for them, see below
   value: "angle",
   onPick(id) {
     const way = items.find((item) => item.id === id);
