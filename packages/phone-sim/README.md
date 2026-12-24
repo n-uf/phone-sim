@@ -358,7 +358,8 @@ const bridge = connectPage(iframe, phone, {
   [above](#body-and-screen) are all a page needs.
 - Escape goes to the page first, then to an open keyboard, then to `onEscape`. A page keeps it by `preventDefault()`.
 - A link to another origin is not loaded in the frame, where most sites refuse to show: `onLeave` gets its address, and
-  without one it opens in a new tab. Links with a `target` of their own do what they always do.
+  without one it opens in a new tab. Links with a `target` of their own do what they always do. A `download` from another
+  origin is no download to a browser but a page in the frame, so it goes to `onLeave` too.
 - `wait: true` hides each page until its `<html>` has `data-phone-sim-ready`, for 2500 ms after its `load` at most; a number
   is another time.
 - `bridge.state` is `"loading"`, `"ready"` or `"foreign"` (lost), and `bridge.page` the window. A page of another origin is left
