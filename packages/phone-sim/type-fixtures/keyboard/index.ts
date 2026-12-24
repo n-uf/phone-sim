@@ -7,7 +7,10 @@ const options: PhoneKeyboardOptions = { push: "pan", words };
 const keyboard: PhoneKeyboard = attachKeyboard(frame, options);
 const end: () => void = keyboard.watch(window);
 const other: () => void = keyboard.watch(document.createElement("main"));
-frame.addEventListener("phone-sim-keyboard", (event) => console.log((event as CustomEvent<KeyboardState>).detail.height));
+frame.addEventListener("phone-sim-keyboard", ({ detail }) => {
+  const state: KeyboardState = detail;
+  console.log(state.open, detail.height);
+});
 const { open, height }: KeyboardState = keyboard.state;
 keyboard.hide();
 end();
