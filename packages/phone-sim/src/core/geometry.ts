@@ -151,8 +151,10 @@ export function resolvePhoneGeometry(preset: DevicePresetId | DevicePreset, opti
   const cover = fold !== null && fold < 90 ? outer : undefined;
   const face = cover ?? p;
   const c = face.cutout;
-  const radius = cover?.cornerRadius ?? p.cornerRadius;
-  const hinge = cover?.hingeRadius ?? radius;
+  // Half the shorter side at most, as CSS draws it.
+  const half = Math.min(face.width, face.height) / 2;
+  const radius = Math.min(half, cover?.cornerRadius ?? p.cornerRadius);
+  const hinge = Math.min(half, cover?.hingeRadius ?? radius);
 
   // Without a finish the border lies inside the preset's size; the body's band lies outside it, in whole px as borders are.
   const finish = resolvePhoneFinish(options.finish);

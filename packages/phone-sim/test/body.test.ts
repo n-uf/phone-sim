@@ -137,6 +137,34 @@ describe("the body's picture", () => {
     });
   });
 
+  it("corners that take up a whole side, or ask for more: half the shorter side at most, and slices that never overlap", () => {
+    const pill = (cornerRadius: number, orientation: (typeof ORIENTATIONS)[number] = "portrait", width = 300) => {
+      const g = resolvePhoneGeometry(defineDevicePreset({ id: "pill", width, height: 600, cornerRadius }), { finish: "silver", orientation });
+      const v = toPhoneStyleVars(g) as Record<string, string>;
+      return { g, v, svg: decodeURIComponent(v["--phone-sim-body"] ?? ""), slice: Number(v["--phone-sim-slice"]) };
+    };
+    for (const radius of [120, 146, 150, 151, 350]) {
+      for (const orientation of ORIENTATIONS) {
+        for (const width of [300, 301]) {
+          const { g, slice, svg } = pill(radius, orientation, width);
+          const short = Math.min(g.width, g.height);
+          expect(Math.max(...g.corners), `${radius}`).toBeLessThanOrEqual(short / 2);
+          expect(2 * slice, `${radius}`).toBeLessThanOrEqual(short + 6);
+          expect(slice, `${radius}: the whole corner`).toBeGreaterThanOrEqual(Math.floor(Math.max(...g.corners) + 3));
+          expect(svg).not.toMatch(/NaN|undefined|Infinity/);
+        }
+      }
+    }
+    // More than a half is a half, for the picture as for the circle in its place, and for what the page keeps clear of.
+    expect(pill(350).v).toEqual(pill(150).v);
+    // Antenna lines: two on each side, but none on one without a straight part.
+    const lines = (radius: number, orientation?: (typeof ORIENTATIONS)[number]) => {
+      const d = /d="([^"]*)" stroke="#777"/.exec(pill(radius, orientation).svg)?.[1] ?? "";
+      return [d.match(/v/g)?.length ?? 0, d.match(/h/g)?.length ?? 0];
+    };
+    expect([lines(40), lines(150), lines(150, "landscape"), lines(350)]).toEqual([[4, 4], [0, 4], [4, 0], [0, 4]]);
+  });
+
   it("has nothing outside the body without buttons", () => {
     const { body, ...preset } = DEVICE_PRESETS["iphone-se"];
     const own = defineDevicePreset({ ...preset, id: "plain", body: { width: (body?.width ?? 0), height: (body?.height ?? 0), cornerRadius: body?.cornerRadius ?? 0 } });

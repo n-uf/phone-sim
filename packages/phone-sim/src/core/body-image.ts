@@ -54,7 +54,9 @@ export function bodyImage(geometry: PhoneGeometry, band: PhoneBand): readonly [i
   };
   const outline = (inset: number): string => `M${corners.map(corner(inset)).join("L")}Z`;
 
-  const reach = radius + 9;
+  // The whole corner with the lines beside it, but no more than half the shorter side: opposite slices never overlap.
+  const slice = Math.min(Math.ceil(radius) + 12, Math.min(width, height) / 2 + 3);
+  const reach = slice - 3;
   const turn = TURNS[orientation];
   /** The buttons as lines `out` px outside the body, `more` px longer at both ends. */
   const buttons = (out: number, more: number): string =>
@@ -76,7 +78,9 @@ export function bodyImage(geometry: PhoneGeometry, band: PhoneBand): readonly [i
   const path = (d: string, stroke: string, width: number, alpha = 1): string => `<path d='${d}' stroke='${stroke}' stroke-width='${short(width)}' stroke-opacity='${alpha}'/>`;
 
   const mark = radius + 6;
-  const marks = [mark, size - mark].map((a) => [0, size - metal].map((b) => `M${a} ${b}v${metal}M${b} ${a}h${metal}`).join("")).join("");
+  // None on a side whose straight part is too short for them.
+  const room = 2 * mark + 5;
+  const marks = [mark, size - mark].map((a) => [0, size - metal].map((b) => (width > room ? `M${a} ${b}v${metal}` : "") + (height > room ? `M${b} ${a}h${metal}` : "")).join("")).join("");
   const svg =
     `<svg xmlns='http://www.w3.org/2000/svg' width='${size + 6}' height='${size + 6}' viewBox='-3 -3 ${size + 6} ${size + 6}' fill='none'>` +
     SIDES.map(([, fade, line], i) => `<linearGradient id='s${i}' gradientUnits='userSpaceOnUse' ${line.replace("1'", `${size}'`)}>${[metal, metal / 2 + radius * fade].map((at, k) => `<stop offset='${Math.round((at * 1000) / size) / 1000}' stop-opacity='${1 - k}'/>`).join("")}</linearGradient>`).join("") +
@@ -107,5 +111,5 @@ export function bodyImage(geometry: PhoneGeometry, band: PhoneBand): readonly [i
     path(outline((metal + bezelWidth + 1.5) / 2), "#0d0d0d", bezelWidth - metal + 1.5) +
     path(outline(metal + 0.45), "#1f1f1f", 0.9) +
     "</svg>";
-  return [`url('data:image/svg+xml, ${svg.replace(/'/g, "%22").replace(/#/g, "%23")}')`, Math.ceil(radius) + 12];
+  return [`url('data:image/svg+xml, ${svg.replace(/'/g, "%22").replace(/#/g, "%23")}')`, slice];
 }
