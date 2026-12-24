@@ -13,7 +13,7 @@ export const RENDERERS = [
   import "@n-uf/phone-sim/element/register";
 </script>
 
-<phone-sim preset="iphone">
+<phone-sim preset="iphone-18-pro">
   <nav slot="header">Menu</nav>
   <main>…</main>
 </phone-sim>`,
@@ -24,7 +24,7 @@ export const RENDERERS = [
     snippet: `import { PhoneSim } from "@n-uf/phone-sim/react";
 
 <PhoneSim
-  preset="iphone"
+  preset="iphone-18-pro"
   active={active}
   header={<nav>Menu</nav>}
 >
@@ -39,7 +39,7 @@ import { PhoneSim } from "@n-uf/phone-sim/vue";
 </script>
 
 <template>
-  <PhoneSim preset="iphone" :active="active">
+  <PhoneSim preset="iphone-18-pro" :active="active">
     <template #header><nav>Menu</nav></template>
     <App />
   </PhoneSim>
@@ -53,7 +53,7 @@ import { PhoneSim } from "@n-uf/phone-sim/vue";
   let active = $state(true);
 </script>
 
-<PhoneSim preset="iphone" {active}>
+<PhoneSim preset="iphone-18-pro" {active}>
   {#snippet header()}<nav>Menu</nav>{/snippet}
   <App />
 </PhoneSim>`,
@@ -65,7 +65,7 @@ import { PhoneSim } from "@n-uf/phone-sim/vue";
 import PhoneSim from "@n-uf/phone-sim/astro";
 ---
 
-<PhoneSim preset="iphone" interactive={false}>
+<PhoneSim preset="iphone-18-pro" interactive={false}>
   <nav slot="header">Menu</nav>
   <main>…</main>
 </PhoneSim>`,

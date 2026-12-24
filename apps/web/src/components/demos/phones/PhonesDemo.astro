@@ -54,6 +54,16 @@ const packing = ["Raincoat", "Good shoes", "Swimsuit", "Small change", "Camera"]
 <form class="phone-choices" data-choices autocomplete="off">
   {
     [...new Set(CONTROLS.map(({ legend }) => legend))].map((row) => (
+      <Fragment>
+      {/* The colors may follow from the finish, so that comes first. */}
+      {row === "Colors" && (
+        <fieldset>
+          <legend>{STAGE.finish}</legend>
+          <div class="dp-words finishes">
+            {PHONE_FINISHES.map(({ id, label, metal }) => <label title={label} style={`--m:${metal}`}><input type="radio" name="finish" value={id} aria-label={label} checked={id === DEFAULT_FINISH} /><i></i></label>)}
+          </div>
+        </fieldset>
+      )}
       <fieldset>
         <legend>{row}</legend>
         <div class="ways">
@@ -66,14 +76,9 @@ const packing = ["Raincoat", "Good shoes", "Swimsuit", "Small change", "Camera"]
           ))}
         </div>
       </fieldset>
+      </Fragment>
     ))
   }
-  <fieldset>
-    <legend>{STAGE.finish}</legend>
-    <div class="dp-words finishes">
-      {PHONE_FINISHES.map(({ id, label, metal }) => <label title={label} style={`--m:${metal}`}><input type="radio" name="finish" value={id} aria-label={label} checked={id === DEFAULT_FINISH} /><i></i></label>)}
-    </div>
-  </fieldset>
   <pre class="markup" tabindex="0" aria-label="The markup of this phone"><code data-snippet>{elementSnippet(DEFAULT_STATE, DEFAULT_FINISH)}</code></pre>
 </form>
 

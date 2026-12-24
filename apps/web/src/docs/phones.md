@@ -1,4 +1,4 @@
-Pick one of nine phones, turn it on its side, change its colors, or describe a phone of your own. Try the options here; the line under the demo shows the markup for what you picked.
+Pick one of nine phones, turn it on its side, change its colors, or describe a phone of your own. Try the options here; the line under them shows the markup for what you picked.
 
 ## The phones
 
