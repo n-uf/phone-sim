@@ -1579,6 +1579,16 @@ for (const engine of list("ENGINES", "chromium")) {
         const at = await look(page);
         say(`${name}: the phone stands whole in the window, ${solid ? "one body beside a text of 560 px" : "the light frame in the text"}`, whole(at) && at.bodies === (solid ? 1 : 0) && at.text >= 560, at);
         say(`${name}: nothing jumps while it loads`, (await page.evaluate(() => window.shifts)) < 0.01, await page.evaluate(() => window.shifts));
+        if (path === PHONES) {
+          // Each row's name on the left, its choices beside it from the first line on, and more than one of them in a line.
+          const rows = await page.evaluate(() => [...document.querySelectorAll(".phone-choices fieldset")].map((row) => {
+            const name = row.querySelector("legend").getBoundingClientRect();
+            const words = [...row.querySelectorAll(".dp-words label")].map((e) => e.getBoundingClientRect()).filter(({ width }) => width > 0);
+            const [first, second] = words;
+            return { name: row.querySelector("legend").textContent, beside: first.left - name.right, down: Math.abs(first.top + first.height / 2 - name.top - name.height / 2), line: second.top === first.top };
+          }));
+          say(`${name}: the choices stand beside the name of their row`, rows.length === 7 && rows.every(({ beside, down, line }) => beside > 8 && down < 4 && line), rows);
+        }
         const before = await placesOf(page);
         const [broken, moved, wide] = [[], [], []];
         /** Picks something, and looks at what has moved for it and whether the phone still stands whole. */
