@@ -21,7 +21,22 @@ const engine = flag("--engine", "chromium");
 const playwright = createRequire(import.meta.url)(process.env.PW ?? "playwright-core");
 const gpu = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 const server = await startPlayground(flag("--url", null));
-const browser = await playwright[engine].launch(engine === "chromium" ? { args: gpu, executablePath: findChromium() } : {});
+const launch = () => playwright[engine].launch(engine === "chromium" ? { args: gpu, executablePath: findChromium() } : {});
+let browser = await launch();
+/** Without WebGL2 there is no 3D phone to control. Firefox on a machine without a graphics card refuses it now and then. */
+for (let tries = 1; ; tries += 1) {
+  const page = await browser.newPage();
+  const draws = await page.evaluate(() => document.createElement("canvas").getContext("webgl2") !== null);
+  await page.close();
+  if (draws) break;
+  console.log(`      ${engine} gives no WebGL2, start ${tries}`);
+  await browser.close();
+  if (tries === 5) {
+    console.log("FAIL  no WebGL2 on this machine: nothing was checked");
+    process.exit(1);
+  }
+  browser = await launch();
+}
 
 /** A runner without a graphics card draws the phone in software: a quarter of the pixels, and more patience. */
 const SLOW = process.platform !== "darwin";
