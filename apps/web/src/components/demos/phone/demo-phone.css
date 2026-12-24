@@ -27,6 +27,7 @@
   --phone-sim-control: var(--site-accent);
   --phone-sim-control-ink: var(--site-ink);
   --phone-sim-control-metal: var(--metal);
+  --phone-sim-3d-shadow: var(--site-shadow);
   --tab: var(--site-copy);
   --tab-on: var(--site-ink);
 
@@ -45,7 +46,7 @@
 }
 
 .dp [data-phone-sim] {
-  --phone-sim-ring: var(--site-accent);
+  --phone-sim-ring: var(--site-ring);
 }
 
 .dp-side {

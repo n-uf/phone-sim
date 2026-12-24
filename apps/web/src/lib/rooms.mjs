@@ -20,12 +20,19 @@ export const DEFAULT_FINISH = "burgundy";
 /** What a comment in code has, on white and on the dark ground: a quieter step of the same hue. @param {{ hue: number, chroma: number }} colour */
 export const commentColours = ({ hue, chroma }) => ({ "comment-light": hex(0.54, 0.075 * chroma, hue), "comment-dark": hex(0.68, 0.075 * chroma, hue) });
 
+/**
+ * CSS filters that give a grey picture the hue: what a phone's shadow on white is tinted with. Sepia is a hue of some 60
+ * degrees, from which it is turned to the room's.
+ * @param {{ hue: number, chroma: number }} colour
+ */
+const shadeOf = ({ hue, chroma }) => `sepia(1) saturate(${Number((3.4 * chroma).toFixed(2))}) hue-rotate(${hue - 60}deg)`;
+
 /** Every custom property of one finish. @param {string} id */
 export function roomOf(id) {
   const finish = PHONE_FINISHES.find((known) => known.id === id);
   if (finish === undefined || !(id in ROOMS)) throw new Error(`no room for the finish ${id}`);
   const colour = ROOMS[/** @type {keyof typeof ROOMS} */ (id)];
-  return { ...room(colour), ...commentColours(colour), metal: finish.metal };
+  return { ...room(colour), ...commentColours(colour), metal: finish.metal, shade: shadeOf(colour) };
 }
 
 /** The stylesheet for every finish but the default one, which tokens.css holds. */
