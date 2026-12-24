@@ -533,6 +533,27 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
     { reducedMotion: "reduce" },
   );
 
+  // A page that is busy for most of the time hears the mouse seldom: a normal flick has to turn a page there too. It goes
+  // less than half a page, so that without its speed it would fall back.
+  await scene("pager", "&at=busy", async (d) => {
+    await d.page.evaluate(() => {
+      window.moves = [];
+      document.querySelector("#pager").addEventListener("touchmove", (e) => window.moves.push(Math.round(e.timeStamp)));
+      const work = () => {
+        const until = performance.now() + 65;
+        while (performance.now() < until);
+        if (window.idle !== true) setTimeout(work, 0);
+      };
+      work();
+    });
+    const from = await d.at("#pager", 0.8);
+    await d.drag(from, [-130, 0], { steps: 13, ms: 16, hold: 0, flick: true });
+    await d.page.evaluate(() => (window.idle = true));
+    await wait(1500);
+    const left = await d.page.evaluate(() => Math.round(document.querySelector("#pager").scrollLeft));
+    check("on a busy page a normal flick turns the page", left === 360, { left, moves: await d.page.evaluate(() => window.moves) });
+  });
+
   // Escape gives up any press, moved or not, and `pressed` says what the button does.
   const pressed = (d) => d.page.evaluate(() => window.touchLab.finger().pressed);
   const clicks = (heard) => heard.filter((e) => /^(click|auxclick|contextmenu|dblclick)$/.test(e.type)).length;
