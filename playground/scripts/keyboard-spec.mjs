@@ -23,6 +23,8 @@ let results = [];
 let fault = null;
 const ok = (name, pass, got = "") => results.push([name, Boolean(pass), typeof got === "string" ? got : JSON.stringify(got)]);
 const near = (a, b, by) => Math.abs(a - b) <= by;
+/** What a check says where the browser gives no WebGL2, as Firefox sometimes does without a graphics card. */
+const NO_3D = "(this browser gives no WebGL2 now)";
 
 /** Puts the page's own tools where the checks find them. */
 const open = async (query = "", { width = 1000, height = 960, touch = false, both = false, ...context } = {}) => {
@@ -346,6 +348,32 @@ const CHECKS = {
   },
 
   async "let go of in the middle"() {
+    // In a page that is the frame's children the field is in the very document that a keyboard without a page looks at.
+    for (const act of ["end", "destroy"]) {
+      const page = await open("bare&view=own");
+      await page.evaluate(() => {
+        const { attachKeyboard, phone } = window.lab;
+        window.lab.keyboard = attachKeyboard(phone);
+        window.lab.end = window.lab.keyboard.watch(document.querySelector(".page"));
+      });
+      await page.locator("#first").click();
+      await pause(page);
+      const was = await page.evaluate((act) => {
+        const { keyboard, end, phone } = window.lab;
+        const { open } = keyboard.state;
+        const field = document.getElementById("first");
+        field.blur();
+        field.focus();
+        if (act === "end") end();
+        else keyboard.destroy();
+        phone.setAttribute("orientation", "landscape");
+        return open;
+      }, act);
+      await pause(page, 800);
+      const at = await page.evaluate(() => [window.lab.keyboard.state.open, document.querySelector("[data-phone-sim-keyboard][data-open]") !== null, document.activeElement.id]);
+      ok(`${act}(), with a look at the focus to come and a turn after it: it stays away`, was && at.join() === "false,false,first", [was, at]);
+      await done(page);
+    }
     const start = async (view = "form") => {
       const page = await open(`bare&view=${view}`);
       await page.waitForFunction(() => window.lab.iframe.contentDocument?.querySelector("input"));
@@ -390,9 +418,17 @@ const CHECKS = {
       document.getElementById("name").addEventListener("input", () => window.parent.lab.keyboard.destroy(), { once: true });
     });
     await held.mouse.move(...(await keyAt(held, "back")));
+    // The clock of the repeats: 420 ms, and then every 70.
+    await held.evaluate(() => {
+      window.repeats = [];
+      const own = window.setTimeout.bind(window);
+      window.setTimeout = (run, ms, ...more) => (ms === 420 || ms === 70 ? window.repeats.push(ms) : 0, own(run, ms, ...more));
+    });
     await held.mouse.down();
     await held.waitForTimeout(1400);
     const strokes = (await heard(held)).filter((line) => line.startsWith("keydown"));
+    const repeats = await held.evaluate(() => window.repeats);
+    ok("and leaves no clock running", repeats.length === 0, repeats);
     await held.mouse.up();
     ok("a delete held down ends with it", strokes.length === 1 && (await (await inner(held)).evaluate(() => document.getElementById("name").value)) === "abcdefg", strokes);
     await done(held);
@@ -1347,7 +1383,10 @@ const CHECKS = {
 
   async "in 3D"() {
     const page = await open("view=own&weight=3d", { width: 1100 });
-    if (await page.evaluate(() => window.lab.body.state.weight !== "3d")) return done(page); // no WebGL2 here
+    if (await page.evaluate(() => window.lab.body.state.weight !== "3d")) {
+      ok(NO_3D, true);
+      return done(page);
+    }
     await page.evaluate(() => window.lab.body.set({ pose: { yaw: -28, pitch: 24 } }));
     await pause(page, 1800);
     await page.evaluate(() => {
@@ -1401,7 +1440,12 @@ for (engine of engines) {
     for (const [what, check, file, from, to, of = engine] of FAULTS) {
       if (of !== engine || !`${what} ${check}`.includes(only)) continue;
       fault = [file, from, to];
-      const seen = (await run(check)).filter(([, pass]) => !pass);
+      const all = await run(check);
+      if (all.some(([name]) => name === NO_3D)) {
+        console.log(`left out  ${engine}  ${what}: ${NO_3D}`);
+        continue;
+      }
+      const seen = all.filter(([, pass]) => !pass);
       const missed = seen.length === 0 || seen.some(([name]) => name === "the fault fits the file");
       if (missed) failed += 1;
       else caught += 1;
