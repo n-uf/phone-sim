@@ -330,8 +330,11 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
    * Set while the weight changes: whatever would reach the page then waits here until all is done. It may answer with
    * another wish, or with the end of it all.
    */
-  let hushed = false;
+  let hushed = 0;
   const later: (() => unknown)[] = [];
+  /** An error of the page's own goes where its others go, and stops nothing here. */
+  const complain = (error: unknown): unknown =>
+    hushed ? later.push(() => complain(error)) : typeof reportError === "function" ? reportError(error) : setTimeout(() => { throw error; });
   /** Tells whoever listens how the phone is now. An error of one of them is the page's, and nobody else's. */
   const report = (): void => {
     if (hushed && !later.includes(report)) later.push(report);
@@ -341,8 +344,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       try {
         run?.(is);
       } catch (error) {
-        if (typeof reportError === "function") reportError(error);
-        else setTimeout(() => { throw error; });
+        complain(error);
       }
     };
     tell(given.onFrame);
@@ -780,7 +782,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   };
 
   /* ---------- light and 3D ---------- */
-  const markCanvas = document.createElement("canvas");
+  let markCanvas = document.createElement("canvas");
   /** The picture that is waited for. */
   let coming: Phone3DOptions["mark"] = null;
   const mark = (): void => {
@@ -794,8 +796,16 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
         wake();
       }, { once: true, signal: life.signal });
     }
-    drawMark(markCanvas, of);
-    if (!gl.lost) gl.paint(markCanvas);
+    try {
+      drawMark(markCanvas, of);
+      if (!gl.lost) gl.paint(markCanvas);
+    } catch (error) {
+      // A picture from another origin, or a broken one: no mark, then, and a canvas that has never seen it.
+      markCanvas = document.createElement("canvas");
+      given = { ...given, mark: null };
+      if (of !== null) mark();
+      complain(error);
+    }
   };
   /** How much of what is ours is there, over the light frame, and the next picture of a fade. */
   let shown = 0;
@@ -895,30 +905,33 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     if (said("") !== "inactive") frame.setAttribute("data-phone-sim-weight", next);
     if (next === "light") entering = false;
     faced = next === "light" && given.weight === "light";
-    hushed = true;
-    shows(fades);
-    clearPapers();
-    wall?.el.remove();
-    wall = null;
-    if (next === "3d") {
-      stand();
-      entering = false;
-      allowTurning();
-      if (entered) {
-        go(true);
-        wake();
+    hushed += 1;
+    try {
+      shows(fades);
+      clearPapers();
+      wall?.el.remove();
+      wall = null;
+      if (next === "3d") {
+        stand();
+        entering = false;
+        allowTurning();
+        if (entered) {
+          go(true);
+          wake();
+        }
+      } else {
+        last = 0;
+        takeApart(false);
+        frame.removeAttribute(ACROSS);
+        clean(frame);
+        // Under the body that fades it has its corners and its rim at once, rather than on the way from none.
+        if (fades && changed) for (const one of movesOf(frame)) one.finish();
+        now = read();
+        if (changed && sized() && said("") !== "inactive") tellShape();
       }
-    } else {
-      last = 0;
-      takeApart(false);
-      frame.removeAttribute(ACROSS);
-      clean(frame);
-      // Under the body that fades it has its corners and its rim at once, rather than on the way from none.
-      if (fades && changed) for (const one of movesOf(frame)) one.finish();
-      now = read();
-      if (changed && sized() && said("") !== "inactive") tellShape();
+    } finally {
+      hushed -= 1;
     }
-    hushed = false;
     // From here on the page has the word: a change it asks for now begins where this one has ended.
     say();
     while (!hushed && later.length > 0) later.shift()?.();
