@@ -1,7 +1,7 @@
-// The colours of code on the site, for both themes: the steps of the site's own hue (./colour.mjs) instead of a rainbow.
-// Keywords carry the accent, strings a quieter step, names and punctuation the ink. The page's theme picks one of the
-// two in src/styles/site.css.
-import { hex, SITE_COLOUR } from "./colour.mjs";
+// The colours of code on the site, for both themes: the steps of the site's own hue instead of a rainbow. Keywords carry
+// the accent, strings a quieter step, names and punctuation the ink. They are custom properties, so code follows the
+// finish picked on the phone like everything else (./rooms.mjs); the page's theme picks one of the two in
+// src/styles/site.css.
 
 /** @param {{ name: string, type: "light" | "dark", ground: string, ink: string, keyword: string, string: string, comment: string }} colours */
 const theme = ({ name, type, ground, ink, keyword, string, comment }) => ({
@@ -20,9 +20,7 @@ const theme = ({ name, type, ground, ink, keyword, string, comment }) => ({
   ],
 });
 
-export const CODE_COMMENT = { light: hex(0.54, 0.075, 12), dark: hex(0.68, 0.075, 12) };
-
 export const CODE_THEMES = {
-  light: theme({ name: "site-light", type: "light", ground: "#ffffff", ink: SITE_COLOUR.deep, keyword: SITE_COLOUR.strong, string: SITE_COLOUR.line, comment: CODE_COMMENT.light }),
-  dark: theme({ name: "site-dark", type: "dark", ground: SITE_COLOUR.panel, ink: SITE_COLOUR.tint, keyword: SITE_COLOUR.vivid, string: SITE_COLOUR.soft, comment: CODE_COMMENT.dark }),
+  light: theme({ name: "site-light", type: "light", ground: "#ffffff", ink: "var(--deep)", keyword: "var(--strong)", string: "var(--line)", comment: "var(--comment-light)" }),
+  dark: theme({ name: "site-dark", type: "dark", ground: "var(--panel)", ink: "var(--tint)", keyword: "var(--vivid)", string: "var(--soft)", comment: "var(--comment-dark)" }),
 };

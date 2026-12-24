@@ -1,6 +1,7 @@
 /*
- * The site's colours. Nine steps of one hue, burgundy, from src/lib/colour.mjs (scripts/colour.test.mjs compares them),
- * and the finish of its phones. Everything else on the site is one of these or pure white.
+ * The site's colours. Nine steps of one hue, burgundy, from src/lib/colour.mjs, two for comments in code, and the finish
+ * of its phones, all as src/lib/rooms.mjs has them (scripts/colour.test.mjs compares them). A finish picked on the phone
+ * sets `data-colour`, which brings the same eleven in its own hue. Everything else is one of these or pure white.
  */
 :root {
   --lit: #8f1b39;
@@ -12,12 +13,15 @@
   --soft: #e1aeb3;
   --vivid: #fa7f91;
   --strong: #b51446;
+  --comment-light: #955c63;
+  --comment-dark: #c2858c;
   --metal: #7c3b49;
 }
 
 /* What each step does, light and dark. The theme follows the system until the header's toggle sets `data-theme`. */
 :root {
   --site-bg: #ffffff;
+  --site-top: #ffffff;
   --site-sky: none;
   --site-elev: #ffffff;
   --site-stage: #ffffff;
@@ -41,6 +45,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --site-bg: var(--panel);
+    --site-top: var(--deep);
     --site-sky: linear-gradient(var(--deep), var(--panel) 560px);
     --site-elev: var(--deep);
     --site-stage: radial-gradient(70% 80% at 50% 44%, var(--lit), color-mix(in oklab, var(--lit) 45%, var(--wall)) 40%, var(--wall) 72%, var(--panel));
@@ -62,6 +67,7 @@
 
 :root[data-theme="dark"] {
   --site-bg: var(--panel);
+  --site-top: var(--deep);
   --site-sky: linear-gradient(var(--deep), var(--panel) 560px);
   --site-elev: var(--deep);
   --site-stage: radial-gradient(70% 80% at 50% 44%, var(--lit), color-mix(in oklab, var(--lit) 45%, var(--wall)) 40%, var(--wall) 72%, var(--panel));

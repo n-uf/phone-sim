@@ -3,8 +3,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CODE_COMMENT } from "../src/lib/code-theme.mjs";
-import { contrast, hex, room, SITE_COLOUR } from "../src/lib/colour.mjs";
+import { PHONE_FINISHES } from "@n-uf/phone-sim";
+import { CODE_THEMES } from "../src/lib/code-theme.mjs";
+import { contrast, hex, room } from "../src/lib/colour.mjs";
+import { DEFAULT_FINISH, roomOf, ROOMS, roomsCss } from "../src/lib/rooms.mjs";
 
 const css = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const blocks = [...css.matchAll(/([^{}]+)\{([^{}]+)\}/g)].map(([, selector, body]) => ({
@@ -21,8 +23,13 @@ const resolve = (vars, name) => {
   return inner ? resolve(vars, inner[1]) : value;
 };
 
-test("tokens.css holds the nine steps of the site's hue", () => {
-  for (const [name, value] of Object.entries(SITE_COLOUR)) assert.equal(roots[`--${name}`], value, name);
+/** The custom properties of a finish, by name. */
+const varsOf = (id) => Object.fromEntries(Object.entries(roomOf(id)).map(([name, value]) => [`--${name}`, value]));
+
+test("tokens.css holds the room of the site's own finish, and the pages carry one for every other", () => {
+  for (const [name, value] of Object.entries(varsOf(DEFAULT_FINISH))) assert.equal(roots[name], value, name);
+  assert.deepEqual(Object.keys(ROOMS), PHONE_FINISHES.map(({ id }) => id));
+  assert.deepEqual([...roomsCss().matchAll(/data-colour="([^"]+)"/g)].map((m) => m[1]), Object.keys(ROOMS).filter((id) => id !== DEFAULT_FINISH));
 });
 
 test("the system's dark and the toggle's dark are the same", () => {
@@ -30,19 +37,23 @@ test("the system's dark and the toggle's dark are the same", () => {
   assert.deepEqual(system, dark);
 });
 
-test("text reaches 4.5 to 1 on its ground, light and dark", () => {
-  for (const [theme, vars] of [["light", roots], ["dark", { ...roots, ...dark }]]) {
-    const grounds = { page: resolve(vars, "--site-bg"), screen: resolve(vars, "--site-elev"), surface: resolve(vars, "--site-surface") };
-    // the dark pages start darker at the top, and a demo's stage is brightest in its middle
-    if (theme === "dark") Object.assign(grounds, { sky: roots["--deep"], stage: roots["--lit"] });
-    for (const [ground, colour] of Object.entries(grounds)) {
-      for (const text of ["--site-ink", "--site-copy", "--site-muted", "--site-accent-ink"]) {
-        const ratio = contrast(resolve(vars, text), colour);
-        assert.ok(ratio >= 4.5, `${theme}: ${text} on ${ground} is ${ratio.toFixed(2)}`);
+test("text and code reach 4.5 to 1 on their ground, light and dark, in every finish", () => {
+  for (const id of Object.keys(ROOMS)) {
+    const own = { ...roots, ...varsOf(id) };
+    for (const [theme, vars] of [["light", own], ["dark", { ...own, ...dark }]]) {
+      const reads = (text, ground, what) => {
+        const ratio = contrast(text, ground);
+        assert.ok(ratio >= 4.5, `${id}, ${theme}: ${what} is ${ratio.toFixed(2)}`);
+      };
+      const grounds = { page: resolve(vars, "--site-bg"), screen: resolve(vars, "--site-elev"), surface: resolve(vars, "--site-surface") };
+      // the dark pages start darker at the top, and the wall behind the phone is brightest in its middle
+      if (theme === "dark") Object.assign(grounds, { sky: own["--deep"], stage: own["--lit"] });
+      for (const [ground, colour] of Object.entries(grounds)) {
+        for (const text of ["--site-ink", "--site-copy", "--site-muted", "--site-accent-ink"]) reads(resolve(vars, text), colour, `${text} on ${ground}`);
       }
-    }
-    for (const [text, ground] of [[resolve(vars, "--site-on-accent"), resolve(vars, "--site-accent")], [resolve(vars, "--site-accent"), grounds.page], [CODE_COMMENT[theme], grounds.page]]) {
-      assert.ok(contrast(text, ground) >= 4.5, `${theme}: ${text} on ${ground} is ${contrast(text, ground).toFixed(2)}`);
+      reads(resolve(vars, "--site-on-accent"), resolve(vars, "--site-accent"), "text on the accent");
+      reads(resolve(vars, "--site-accent"), grounds.page, "the accent on the page");
+      for (const { settings } of CODE_THEMES[theme].settings) reads(resolve({ ...vars, code: settings.foreground }, "code"), grounds.page, `code in ${settings.foreground}`);
     }
   }
 });

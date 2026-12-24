@@ -34,9 +34,13 @@ export function hex(lightness, chroma, hue) {
  */
 export function room({ hue, chroma }) {
   const step = (/** @type {number} */ lightness, /** @type {number} */ c, neutral = lightness) => hex(chroma === 0 ? neutral : lightness, c * chroma, hue);
+  const soft = step(0.8, 0.06);
+  // Words stand on the lit wall, and a green or blue one is brighter than a red one of the same lightness.
+  let light = 0.43;
+  while (contrast(soft, step(light, 0.15, 0.27)) < 4.55) light -= 0.005;
   return {
     /** the wall where the lamp hits it */
-    lit: step(0.43, 0.15, 0.27),
+    lit: step(light, 0.15, 0.27),
     wall: step(0.25, 0.1, 0.12),
     /** the darkest step: the far corners, and text on white */
     deep: step(0.135, 0.055, 0),
@@ -45,7 +49,7 @@ export function room({ hue, chroma }) {
     line: step(0.4, 0.09),
     /** the lightest step: text on the dark ones, hairlines on white */
     tint: step(0.92, 0.045),
-    soft: step(0.8, 0.06),
+    soft,
     /** the accent on dark, and on white */
     vivid: step(0.74, 0.15, 0.85),
     strong: step(0.5, 0.19, 0.3),
