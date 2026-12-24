@@ -1758,7 +1758,13 @@ for (const engine of list("ENGINES", "chromium")) {
       const faces = [await turned()];
       await slider.focus();
       await page.keyboard.press("End");
-      faces.push(await turned(), await change("react"));
+      faces.push(await turned());
+      // Two changes at once: while the light of the new phone's ring still comes, the phone itself stands.
+      await choose("astro");
+      await shown("astro");
+      await there(page, true);
+      await beat(120);
+      faces.push(await change("react"));
       await slider.focus();
       await page.keyboard.press("Home");
       faces.push(await turned(), await change("svelte"));
@@ -1818,20 +1824,25 @@ for (const engine of list("ENGINES", "chromium")) {
 
     // A framework whose script is lost on the way, and Astro's second try with it: picked once more, it comes.
     {
-      const { context, page, pause } = await visit({ width: 900, height: 800, cuts: /VuePhone/ });
-      let lost = true;
-      await page.route(/VuePhone/, (route) => (lost ? route.abort() : route.continue()));
+      const { context, page, errors, pause, beat } = await visit({ width: 900, height: 800, cuts: /VuePhone/ });
+      let [lost, asked] = [true, 0];
+      await page.route(/VuePhone/, (route) => { asked += 1; return lost ? route.abort() : route.continue(); });
       await page.goto(SITE + FRAMEWORKS);
       await there(page, false);
       const word = page.locator(".fw-words label").filter({ hasText: "Vue" });
       const shown = () => page.evaluate(() => document.querySelector("[data-fw]:not([hidden])").dataset.fw);
       await word.click();
+      await beat(200);
+      await word.click(); // while Astro still waits for its own second try: there is no other one beside it
       await pause(3000);
-      const without = await shown();
+      const without = [await shown(), asked];
       lost = false;
       await word.click();
       await page.waitForFunction(() => document.querySelector("[data-fw]:not([hidden])").dataset.fw === "vue", undefined, { timeout: 8000 }).catch(() => {});
-      say("a framework that was lost on its way comes when one picks it once more", without === "html" && (await shown()) === "vue", [without, await shown()]);
+      await pause(500);
+      // Astro says of the loss that it was one; nothing else is wrong.
+      const wrong = errors.filter((text) => !text.startsWith("[astro-island] Error hydrating"));
+      say("a framework that was lost on its way comes when one picks it once more, with one try at a time", without.join() === "html,2" && (await shown()) === "vue" && asked === 3 && wrong.length === 0, [without, await shown(), asked, errors]);
       await context.close();
     }
 
