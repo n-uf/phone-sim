@@ -336,8 +336,10 @@ const bridge = connectPage(iframe, phone, {
 });
 ```
 
-- `onPage` is called once for each document, when its DOM is ready and not only at `load`, and again for one the browser
-  brings back. A page that is there already is given at once, before `connectPage` returns.
+- `onPage` is called once for each document, when its DOM is ready and its module scripts have run, not only at `load`, and
+  again for one the browser brings back. A page that is there already is given at once, before `connectPage` returns.
+- `onLost` is called when there is no page to reach: an error page of the browser, a page of another origin, or none within
+  10 s. One that comes later all the same is given to `onPage`.
 - The framed `<html>` gets `--phone-sim-safe-*`, `--phone-sim-fold`, `data-phone-sim-orientation`, `-posture` and `-hinge`,
   and hears `phone-sim-change`, `phone-sim-shape` and `phone-sim-keyboard`. The lines for the safe area
   [above](#body-and-screen) are all a page needs.
@@ -346,7 +348,8 @@ const bridge = connectPage(iframe, phone, {
   without one it opens in a new tab. Links with a `target` of their own do what they always do.
 - `wait: true` hides each page until its `<html>` has `data-phone-sim-ready`, for 2500 ms after its `load` at most; a number
   is another time.
-- `bridge.state` is `"loading"`, `"ready"` or `"foreign"`, and `bridge.page` the window. A page of another origin is left alone.
+- `bridge.state` is `"loading"`, `"ready"` or `"foreign"` (lost), and `bridge.page` the window. A page of another origin is left
+  alone.
 - While the frame is not `active`, Escape and links are the page's own, and nothing is hidden.
 
 ## The keyboard
@@ -365,7 +368,8 @@ keyboard.destroy();
 ```
 
 - **The push.** What scrolls around the field does so, as little as needed. What is left, for a fixed bar or a page that
-  doesn't scroll, the phone shifts under its glass (`--phone-sim-pan` on the root), as a phone does. When the keys go, what was
+  doesn't scroll, the phone shifts under its glass (`--phone-sim-pan` on the root), as a phone does, until the page's end lies
+  on the keys and no further. When the keys go, what was
   pushed comes back; a page somebody has scrolled since stays. `{ push: "none" }` leaves the page alone.
 - **The keys fit the field:** `inputmode`, else its type; the last key's word from `enterkeyhint`; the first capital from
   `autocapitalize`. `words` replaces the words on the keys. There is one alphabet, the Latin one.
