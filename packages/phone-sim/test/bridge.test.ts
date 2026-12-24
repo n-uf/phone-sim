@@ -19,6 +19,7 @@ afterEach(() => {
 function framed(url = "https://phone.test/page", body = ""): Window & typeof globalThis {
   const win = new OtherWindow({ url });
   win.document.body.innerHTML = body;
+  Object.defineProperty(win.document, "readyState", { value: "complete", configurable: true });
   return win as unknown as Window & typeof globalThis;
 }
 
@@ -88,6 +89,63 @@ describe("the page", () => {
     expect([bridge.state, onPage.mock.calls.length]).toEqual(["ready", 1]);
     show(null);
     expect([bridge.state, bridge.page]).toEqual(["foreign", null]);
+  });
+
+  it("that never comes is given up after 10 s, told once, and still taken when it comes later", () => {
+    vi.useFakeTimers();
+    const [onPage, onLost] = [vi.fn(), vi.fn()];
+    const { bridge, phone, show } = scene(framed("about:blank"), { onPage, onLost, wait: true });
+    vi.advanceTimersByTime(9900);
+    expect([bridge.state, onLost.mock.calls.length, phone.hasAttribute("data-phone-sim-wait")]).toEqual(["loading", 0, true]);
+    vi.advanceTimersByTime(200);
+    expect([bridge.state, onLost.mock.calls.length, phone.hasAttribute("data-phone-sim-wait"), vi.getTimerCount()]).toEqual(["foreign", 1, false, 0]);
+    vi.advanceTimersByTime(60_000);
+    show(framed());
+    expect([bridge.state, onPage.mock.calls.length, onLost.mock.calls.length]).toEqual(["ready", 1, 1]);
+    show(null);
+    show(null);
+    expect([bridge.state, onLost.mock.calls.length]).toEqual(["foreign", 2]);
+  });
+
+  it("another address after a lost one is waited for, and lost again if it fails too", async () => {
+    const [onPage, onLost] = [vi.fn(), vi.fn()];
+    const { bridge, iframe, show } = scene(null, { onPage, onLost });
+    const turn = () => new Promise((next) => setTimeout(next, 5));
+    for (const lost of [1, 2]) {
+      expect([bridge.state, onLost.mock.calls.length]).toEqual(["foreign", lost]);
+      for (const address of ["a", "b"]) {
+        // This test's browser would load it at once, and say so.
+        iframe.dispatchEvent = () => true;
+        iframe.setAttribute("srcdoc", address);
+        await turn();
+        delete (iframe as Partial<HTMLIFrameElement>).dispatchEvent;
+        expect(bridge.state).toBe("loading");
+      }
+      show(null);
+    }
+    show(framed());
+    expect([bridge.state, onPage.mock.calls.length, onLost.mock.calls.length]).toEqual(["ready", 1, 3]);
+  });
+
+  it("is not ready while its module scripts are still to run", () => {
+    const page = framed();
+    let state = "interactive";
+    Object.defineProperty(page.document, "readyState", { get: () => state });
+    let end = 0;
+    Object.defineProperty(page.performance, "timing", { get: () => ({ domContentLoadedEventEnd: end }), configurable: true });
+    const [onPage, onLost] = [vi.fn(), vi.fn()];
+    vi.useFakeTimers();
+    const { bridge } = scene(page, { onPage, onLost });
+    expect([bridge.state, onPage.mock.calls.length]).toEqual(["loading", 0]);
+    // One that never gets there is lost too.
+    vi.advanceTimersByTime(10_001);
+    expect([bridge.state, onLost.mock.calls.length, vi.getTimerCount()]).toEqual(["foreign", 1, 0]);
+    end = 1;
+    expect(scene(page).bridge.state).toBe("ready");
+    page.document.dispatchEvent(new page.Event("DOMContentLoaded"));
+    state = "complete";
+    page.dispatchEvent(new page.Event("load"));
+    expect([bridge.state, onPage.mock.calls.length]).toEqual(["ready", 1]);
   });
 
   it("may destroy the bridge from inside onPage", () => {

@@ -5,10 +5,16 @@ export type PageBridgeState = "loading" | "ready" | "foreign";
 
 export interface PageBridgeOptions {
   /**
-   * Called once for each document, when its DOM is ready, and again for one the browser brought back. What it returns is
-   * called when that document goes. A page that is there already is given at once, before `connectPage` returns.
+   * Called once for each document, when its DOM is ready and its module scripts have run, and again for one the browser
+   * brought back. What it returns is called when that document goes. A page that is there already is given at once, before
+   * `connectPage` returns.
    */
   readonly onPage?: (page: Window & typeof globalThis) => (() => void) | void;
+  /**
+   * Called when the state becomes `"foreign"`: an error page of the browser, a page of another origin, or none at all
+   * within 10 s. One that comes later all the same is given to `onPage`.
+   */
+  readonly onLost?: () => void;
   /** Escape, pressed in the page, that neither the page nor an open keyboard used. */
   readonly onEscape?: (event: KeyboardEvent) => void;
   /** A clicked link to another origin, which is not loaded in the frame. Default: it opens in a new tab. */
@@ -23,7 +29,7 @@ export interface PageBridgeOptions {
 export interface PageBridge {
   /** The framed window, once its DOM is ready; `null` while it loads and for a page of another origin. */
   readonly page: (Window & typeof globalThis) | null;
-  /** `"foreign"`: the page is of another origin, and the bridge leaves it alone. */
+  /** `"foreign"`: there is no page the bridge can reach; see `onLost`. */
   readonly state: PageBridgeState;
   /** Takes everything back out of the page. May be called twice. */
   destroy(): void;
@@ -34,8 +40,9 @@ const PROPERTIES = ["safe-top", "safe-right", "safe-bottom", "safe-left", "fold"
 const EVENTS = ["change", "shape", "keyboard"].map((name) => `phone-sim-${name}`);
 const WAIT = "data-phone-sim-wait";
 const READY = "data-phone-sim-ready";
-/** How often to look for the next document while one is on its way (ms). */
+/** How often to look for the next document while one is on its way, and for how long at most (ms). */
 const LOOK = 20;
+const PATIENCE = 10_000;
 /** What the browser itself closes on Escape, without a word to anybody. */
 const CLOSES = ':is(dialog:modal,[popover=""]:popover-open,[popover="auto"]:popover-open)';
 
@@ -43,7 +50,7 @@ let bridges = 0;
 
 /** Connects the page in `iframe` with the phone whose root is `frame`, until `destroy()`. */
 export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, options: PageBridgeOptions = {}): PageBridge {
-  const { onPage, onEscape, onLeave } = options;
+  const { onPage, onLost, onEscape, onLeave } = options;
   const wait = options.wait === true ? 2500 : options.wait || 0;
   /** This bridge's own word among those the frame waits for. */
   const word = `bridge-${++bridges}`;
@@ -56,7 +63,14 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
   let inside = new AbortController();
   let end: (() => void) | void;
   let looking: ReturnType<typeof setTimeout> | undefined;
+  /** The page there, when last looked at, was out of reach. */
+  let closed = false;
+  let patience: ReturnType<typeof setTimeout> | undefined;
   let waiting: ReturnType<typeof setTimeout> | undefined;
+  const rest = (): void => {
+    clearTimeout(looking);
+    clearTimeout(patience);
+  };
 
   const active = (): boolean => frame.getAttribute("data-phone-sim") === "active";
 
@@ -104,7 +118,7 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
 
   const enter = (): void => {
     if (page !== null || doc === null || signal.aborted) return;
-    clearTimeout(looking);
+    rest();
     state = "ready";
     const here = (page = doc.defaultView as Window & typeof globalThis);
     mirror();
@@ -163,17 +177,30 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
       ready.observe(next, { attributes: true, attributeFilter: [READY], subtree: true });
       inside.signal.addEventListener("abort", () => ready.disconnect());
     }
-    if (/^(interactive|complete)$/.test(next.readyState)) enter();
-    else next.addEventListener("DOMContentLoaded", enter, here);
+    // Parsed, a document is "interactive"; its module scripts run only after that, before DOMContentLoaded. The old
+    // `timing` knows of that event for a `srcdoc` too.
+    if (next.readyState === "complete" || (next.readyState === "interactive" && win.performance.timing.domContentLoadedEventEnd > 0)) return enter();
+    next.addEventListener("DOMContentLoaded", enter, here);
+    win.addEventListener("load", enter, here); // found while that event was on its way
+  };
+  /** There is no page to reach, and nothing to wait for behind a hidden one. */
+  const lose = (): void => {
+    rest();
+    if (state === "foreign") return;
+    state = "foreign";
+    release();
+    onLost?.();
   };
 
   /** Looks for a document that wasn't there before. An `<iframe>` is empty at first, and tells of itself only by `load`. */
   const look = (): boolean => {
     clearTimeout(looking);
     const next = iframe.contentDocument;
+    closed = next === null;
     if (iframe.contentWindow === null) {
       // The iframe itself has left the document.
       if (page !== null) leave();
+      rest();
       release();
       return true;
     }
@@ -181,8 +208,7 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
       if (state === "ready") leave();
       inside.abort();
       doc = null;
-      state = "foreign";
-      release();
+      lose();
       return true;
     }
     if (next === doc || next.URL === "about:blank") return false;
@@ -190,17 +216,26 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
     take(next);
     return true;
   };
-  const seek = (): void => {
-    if (!signal.aborted && !look()) looking = setTimeout(seek, LOOK);
+  const again = (): void => {
+    if (!signal.aborted && !look()) looking = setTimeout(again, LOOK);
+  };
+  /** Waits for a page, but not for ever: also one that was found may never be ready. After that only its own events tell. */
+  const seek = (first = again): void => {
+    clearTimeout(patience);
+    patience = setTimeout(lose, PATIENCE);
+    first();
   };
 
   iframe.addEventListener("load", () => {
     look();
     if (wait > 0) waiting = setTimeout(release, wait);
   }, { signal });
-  // The first address may be given later. An empty frame that has none is not waited for.
+  // The first address may be given later, and another one after a page was lost. An empty frame that has none is not waited for.
   const wish = (): void => {
-    if (doc === null && (iframe.hasAttribute("src") || iframe.hasAttribute("srcdoc"))) seek();
+    if (doc !== null || !(iframe.hasAttribute("src") || iframe.hasAttribute("srcdoc"))) return;
+    state = "loading";
+    // A page out of reach is still there: only the `load` of the next one tells that it isn't any more.
+    seek(closed ? () => {} : again);
   };
   const watch = new MutationObserver(wish);
   watch.observe(iframe, { attributes: true, attributeFilter: ["src", "srcdoc"] });
@@ -235,7 +270,7 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
       inside.abort();
       watch.disconnect();
       drawn.disconnect();
-      clearTimeout(looking);
+      rest();
       release();
       mirror();
       leave();
