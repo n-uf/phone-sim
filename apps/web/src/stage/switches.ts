@@ -2,7 +2,9 @@
 // On a reading page they are all that loads; the stage comes when somebody reaches for them.
 import { STAGE } from "../lib/home.mjs";
 import { modelSwitch, type Control, type ModelSwitchOptions } from "./parts";
+import css from "./stage-late.css?inline";
 import type { Stage } from "./stage";
+import { addStyle } from "./style";
 
 export type View = "desktop" | "mobile";
 export type Weight = "light" | "3d";
@@ -21,6 +23,7 @@ const model = (name: string): HTMLElement => {
 
 /** `now`: the phone is in sight, so its stage loads at once. */
 export function startSwitches(now: boolean): void {
+  addStyle(css);
   const box = document.querySelector("#switches") as HTMLElement;
   const [depthHost, viewHost] = box.children as unknown as [HTMLElement, HTMLElement];
   const words = STAGE.view;
@@ -45,6 +48,7 @@ export function startSwitches(now: boolean): void {
     value: "3d",
     onPick: (id) => void bring().then((ready) => ready.draw(id as Weight)),
   });
+  void box.offsetWidth; // drawn once unseen, so they come in softly
   box.dataset.ready = "";
   if (now) void bring();
   else for (const sign of ["pointerenter", "focusin"]) viewHost.addEventListener(sign, () => void bring(), { once: true });

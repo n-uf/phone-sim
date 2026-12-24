@@ -7,7 +7,8 @@
 import type { DevicePresetId } from "@n-uf/phone-sim";
 import { still } from "./page";
 import type { WeightedPhone } from "./parts";
-import "./torch.css";
+import { addStyle } from "./style";
+import css from "./torch.css?inline";
 
 type Vec = readonly [number, number, number];
 
@@ -20,6 +21,7 @@ const [BACK, WALL, UNIT] = [27, 420, 0.873];
 
 /** `place` holds the frame; the pool of light lies behind everything in it. Give what this returns the phone, once it is there. */
 export function createTorch(frame: HTMLElement, place: HTMLElement): (phone: WeightedPhone) => void {
+  addStyle(css);
   const pool = document.createElement("i");
   pool.className = "pool";
   pool.ariaHidden = "true";

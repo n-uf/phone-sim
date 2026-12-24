@@ -1,7 +1,10 @@
 // Stands in for `@n-uf/phone-sim/keyboard` (see ../parts.ts): the phone's on-screen keyboard over a framed page, and the
 // push it gives the page. It lies in the frame's own layer for later entries, so it turns with the phone and never touches
 // the page's markup. A key types where the caret is, through the browser's own editing.
-import "./keyboard.css";
+import { addStyle } from "../style";
+import css from "./keyboard.css?inline";
+
+addStyle(css);
 
 export interface KeyboardState {
   readonly open: boolean;

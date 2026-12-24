@@ -1,8 +1,10 @@
 /*
- * The stage: the phone, its controls, and the two switches. Only from `WIDE` (src/lib/marks.mjs) on, and never in the
- * phone itself. Sizes of its own are in the stage's units (cqw, cqh), so a scrollbar never counts.
+ * The stage before any script: the wall and the phone, in their places with the first picture. What only the script brings
+ * (the controls, the switches, the page in the phone) has its styles in src/stage/stage-late.css, which loads with it. Only
+ * from `WIDE` (src/lib/marks.mjs) on, and never in the phone itself. Sizes are in the stage's units (cqw, cqh), so a
+ * scrollbar never counts.
  *
- *   --gx, --gy, --k   where the phone's middle is, from the window's, and its scale. src/stage/plan.ts says how they come
+ *   --gx, --gy, --k   where the phone's middle is, from the window's, and its scale. src/stage/plan.mjs says how they come
  *                     about, and writes them; until then the same sums stand here, for the first picture.
  *   --rest, --aside   how much of the site, and of the controls the words fly through, is there on the way between the views
  */
@@ -26,19 +28,13 @@
   }
 }
 
+/* The switches come with their script: without it they would do nothing. */
 #stage,
 #switches {
   display: none;
 }
 
 @media (min-width: 860px) and (min-height: 640px) {
-  :root:not([data-framed]) {
-    --ease: cubic-bezier(0.22, 1, 0.36, 1);
-    --phone-sim-control: var(--vivid);
-    --phone-sim-control-ink: var(--tint);
-    --phone-sim-control-metal: var(--metal);
-  }
-
   /* `clip`, not `hidden`: a hidden box can still be scrolled by whatever in it is brought into view. */
   :root:not([data-framed]) #stage {
     position: fixed;
@@ -74,7 +70,7 @@
   }
 
   /*
-   * Where the phone stands before any script: `--_x`, `--_y` and `--_k` are the script's numbers, or what plan.ts would
+   * Where the phone stands before any script: `--_x`, `--_y` and `--_k` are the script's numbers, or what plan.mjs would
    * give for an upright iPhone 18 Pro. `tan(atan2(a, b))` is a over b, as a number.
    */
   #stage > * {
@@ -93,40 +89,12 @@
     #stage > * {
       --_beside: 155px;
     }
-
-    #postures {
-      font-size: 13px;
-    }
-
-    #models .tab {
-      padding-inline: 7px;
-      font-size: 13px;
-    }
-
-    #models small {
-      font-size: 11px;
-    }
   }
 
   /* Beside the words there is no room for the arcs then; in the Mobile view there is. */
   @container (max-width: 1023.9px) {
     :root:not([data-view="mobile"]) #stage > * {
       --_beside: 95px;
-    }
-
-    :root:not([data-view="mobile"]) #stage[data-ready] :is(.fold-bay, .tilt-bay) {
-      opacity: 0;
-      visibility: hidden;
-    }
-
-    #models .tab {
-      padding-inline: 5px;
-      font-size: 12px;
-    }
-
-    .dots-bay #dot-name {
-      width: 66px;
-      font-size: 13px;
     }
   }
 
@@ -152,19 +120,6 @@
     height: 100%;
     scale: var(--_k);
     translate: 0 var(--_y);
-    /* The ring's words stand on it, and keep the size of the page's own. */
-    font-size: 16px;
-  }
-
-  /* A phone that takes more or less room glides to its new size; on the way between the views each picture says its own. */
-  :root:not([data-moving]) #stage[data-ready] #place {
-    transition:
-      scale 0.62s var(--ease),
-      translate 0.62s var(--ease);
-  }
-
-  #phone {
-    --phone-sim-ring: var(--vivid);
   }
 
   /* ---------- the glass ---------- */
@@ -178,20 +133,10 @@
 
   /* The wallpaper, which hides the page while the phone takes another shape: the same as the page's own. */
   .glass,
-  .still,
-  .glass > iframe {
+  .still {
     background:
       radial-gradient(120% 60% at 18% 0%, var(--strong), transparent 70%),
       radial-gradient(90% 50% at 100% 100%, color-mix(in oklab, var(--strong) 70%, var(--vivid)), transparent 75%), linear-gradient(170deg, var(--wall), var(--deep));
-  }
-
-  .still,
-  .glass > iframe {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: clip;
   }
 
   .still {
@@ -200,349 +145,10 @@
     --edge-bottom: var(--phone-sim-safe-bottom, 0px);
     --edge-left: var(--phone-sim-safe-left, 0px);
 
+    position: absolute;
+    inset: 0;
+    overflow: clip;
     pointer-events: none;
-  }
-
-  .glass > iframe {
-    display: block;
-    border: 0;
-    opacity: 0;
-    transition: opacity 0.3s ease;
-  }
-
-  .glass > iframe[data-here] {
-    opacity: 1;
-  }
-
-  /* A reading page has a plain ground, light or dark. */
-  .glass > iframe[data-ground] {
-    background: var(--ground);
-  }
-
-  /* The other half of a folded phone: the site's pages. */
-  .other-half {
-    display: grid;
-    /* Two columns where it lies, and is wide but low. */
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-    align-content: start;
-    column-gap: 40px;
-    box-sizing: border-box;
-    padding: clamp(40px, 9%, 60px) 34px 40px;
-    background: radial-gradient(120% 70% at 90% 100%, var(--strong), transparent 72%), linear-gradient(170deg, var(--wall), var(--deep));
-    font: 17px/1.5 var(--site-sans);
-  }
-
-  .other-half p {
-    grid-column: 1 / -1;
-    margin: 0 0 14px;
-    color: var(--soft);
-  }
-
-  .other-half a {
-    padding: 11px 0;
-    border-top: 1px solid color-mix(in oklab, var(--line) 60%, transparent);
-    color: var(--soft);
-    font-size: 27px;
-    font-weight: 680;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-    text-decoration: none;
-  }
-
-  .other-half a:is(:hover, [aria-current]) {
-    color: var(--tint);
-  }
-
-  /* ---------- the controls: they come once there is something to control ---------- */
-  .bay {
-    position: absolute;
-    top: 46%;
-    z-index: 3;
-    translate: 0 -50%;
-    font-size: 16px;
-    opacity: 0;
-    transition:
-      opacity 0.4s ease,
-      visibility 0.4s;
-  }
-
-  #stage:not([data-ready]) .bay {
-    visibility: hidden;
-  }
-
-  #stage[data-ready] .bay {
-    opacity: 1;
-  }
-
-  /* The words fly through where these two stand, so they step aside and come back behind them. */
-  #stage[data-ready] :is(.shelf-bay, .fold-bay) {
-    opacity: var(--aside, 1);
-  }
-
-  :root[data-moving] .shelf-bay {
-    transition: none;
-  }
-
-  .shelf-bay {
-    left: calc(50% + var(--gx, 0px) + var(--shelf, -470px));
-  }
-
-  .fold-bay {
-    left: calc(50% + var(--gx, 0px) + var(--fold, -384px));
-  }
-
-  #stage[data-ready] .fold-bay[inert] {
-    opacity: 0;
-  }
-
-  .tilt-bay {
-    right: calc(50% - var(--gx, 0px) - var(--tilt, 340px));
-  }
-
-  .dots-bay {
-    right: calc(50% - var(--gx, 0px) - var(--dots, 400px));
-    display: grid;
-    justify-items: center;
-    gap: 8px;
-  }
-
-  #dots {
-    display: grid;
-    gap: 2px;
-  }
-
-  .dot {
-    width: 34px;
-    height: 34px;
-    padding: 5px;
-    border: 0;
-    border-radius: 50%;
-    background: none;
-    box-shadow: inset 0 0 0 2px transparent;
-    cursor: pointer;
-    transition: box-shadow 0.2s ease;
-  }
-
-  .dot i {
-    display: block;
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    background: linear-gradient(140deg, color-mix(in oklab, var(--m) 62%, white), var(--m) 46%, color-mix(in oklab, var(--m) 66%, black));
-  }
-
-  .dot[aria-pressed="true"] {
-    box-shadow: inset 0 0 0 2px var(--tint);
-  }
-
-  #dot-name {
-    width: 84px;
-    color: var(--tint);
-    font-size: 14px;
-    font-weight: 550;
-    line-height: 1.6;
-    text-align: center;
-  }
-
-  .models-bay {
-    top: auto;
-    bottom: 14px;
-    left: calc(50% + var(--gx, 0px));
-    display: flex;
-    gap: 4px;
-    translate: -50% 0;
-  }
-
-  .tab {
-    position: relative;
-    display: grid;
-    justify-items: center;
-    padding: 5px 12px 9px;
-    border: 0;
-    background: none;
-    color: var(--soft);
-    font: 580 14.5px/1.3 var(--site-sans);
-    white-space: nowrap;
-    cursor: pointer;
-    transition: color 0.2s ease;
-  }
-
-  .tab small {
-    font: 500 12px/1.35 var(--site-mono);
-  }
-
-  .tab::after {
-    content: "";
-    position: absolute;
-    left: 12px;
-    right: 12px;
-    bottom: 2px;
-    height: 2px;
-    border-radius: 1px;
-    background: var(--tint);
-    scale: 0 1;
-    transition: scale 0.32s var(--ease);
-  }
-
-  .tab:is(:hover, [aria-pressed="true"]) {
-    color: var(--tint);
-  }
-
-  .tab[aria-pressed="true"]::after {
-    scale: 1 1;
-  }
-
-  #stage :is(a, button):focus-visible {
-    outline: 2px solid var(--vivid);
-    outline-offset: 2px;
-  }
-
-  /* ---------- the keyboard on the glass takes the site's colours ---------- */
-  #phone {
-    --phone-sim-key: color-mix(in oklab, var(--deep) 62%, #a8a8b2);
-    --phone-sim-key-ink: #fff;
-    --phone-sim-key-back: color-mix(in oklab, var(--deep) 82%, #92929c);
-    --phone-sim-key-go: var(--vivid);
-  }
-
-  /* ---------- the switches, in one corner in both views ---------- */
-  #switches {
-    position: fixed;
-    top: 7px;
-    right: 24px;
-    z-index: 9;
-    display: flex;
-    gap: 16px;
-    font: 16px/1.6 var(--site-sans);
-    opacity: 0;
-    transition: opacity 0.4s ease;
-  }
-
-  #switches > * {
-    width: 156px;
-    height: 80px;
-  }
-
-  :root[data-framed] #switches {
-    display: none;
-  }
-
-  #switches[data-ready] {
-    opacity: 1;
-  }
-
-  /* How the phone is drawn only matters while there is one. */
-  #depth {
-    transition:
-      opacity 0.3s ease,
-      visibility 0.3s;
-  }
-
-  :root[data-page="reading"]:not([data-view="mobile"]) #depth {
-    opacity: 0;
-    visibility: hidden;
-  }
-
-  /* On a light page the switch is drawn in dark lines; over the wall it is light again. */
-  :root[data-page="reading"]:not([data-view="mobile"]) #view {
-    --phone-sim-control: var(--site-accent);
-    --phone-sim-control-ink: var(--site-ink);
-  }
-
-  /* The model of a desktop; that of a phone is one of the same kind. */
-  .desk,
-  .hand {
-    position: relative;
-    display: block;
-    width: 74px;
-    height: 46px;
-    perspective: 182px;
-  }
-
-  .desk i,
-  .hand i {
-    position: absolute;
-    left: 50%;
-    top: 20px;
-    width: 17px;
-    height: 35px;
-    margin: -17.5px 0 0 -8.5px;
-    border-radius: 4.5px;
-    background: linear-gradient(140deg, color-mix(in oklab, var(--metal) 48%, white), var(--metal) 45%, color-mix(in oklab, var(--metal) 55%, black));
-    transform: rotateX(8deg) rotateY(-28deg);
-    transition: transform 0.5s var(--ease);
-  }
-
-  .desk i {
-    width: 44px;
-    height: 28px;
-    margin: -15px 0 0 -22px;
-    border-radius: 4px;
-    transform: rotateX(8deg) rotateY(26deg);
-  }
-
-  /* Its screen, and the same one lit. */
-  .desk i::before,
-  .desk i::after,
-  .hand i::before,
-  .hand i::after {
-    content: "";
-    position: absolute;
-    inset: 1.4px;
-    border-radius: 3.2px;
-    background: linear-gradient(160deg, #26262a, #060607);
-  }
-
-  .desk i::after,
-  .hand i::after {
-    background: linear-gradient(155deg, #fff, var(--vivid) 32%, var(--strong));
-    opacity: 0;
-    transition: opacity 0.3s ease;
-  }
-
-  [aria-checked="true"] :is(.desk, .hand) i::after {
-    opacity: 1;
-  }
-
-  /* The foot it stands on. */
-  .desk::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 35px;
-    width: 15px;
-    height: 4px;
-    margin-left: -7.5px;
-    border-radius: 0 0 3px 3px;
-    background: var(--metal);
-  }
-
-  .hand::after {
-    content: "";
-    position: absolute;
-    left: 14px;
-    right: 14px;
-    bottom: 2px;
-    height: 5px;
-    border-radius: 50%;
-    background: rgb(0 0 0 / 0.42);
-    filter: blur(3px);
-  }
-
-  @media (hover: hover) {
-    button:hover .desk i {
-      transform: rotateX(4deg) rotateY(-20deg);
-    }
-
-    button:hover .hand i {
-      transform: rotateX(4deg) rotateY(22deg);
-    }
-  }
-
-  /* ---------- out of the phone and on to another page ---------- */
-  :root[data-leaving] #stage {
-    opacity: 0;
-    transition: opacity 0.24s ease;
   }
 }
 
@@ -560,34 +166,5 @@
 @keyframes arrive {
   from {
     opacity: 0;
-  }
-}
-
-/* ---------- lower windows; the narrower ones are above, by the stage's own width ---------- */
-@media (min-width: 860px) and (min-height: 640px) and (max-height: 800px) {
-  #postures,
-  #tilt,
-  #fold {
-    font-size: 13px;
-  }
-
-  .dot {
-    width: 30px;
-    height: 30px;
-    padding: 4px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root:not([data-moving]) #stage[data-ready] #place,
-  .bay,
-  .glass > iframe,
-  .dot,
-  .tab,
-  .tab::after,
-  #depth,
-  :is(.desk, .hand) i,
-  :is(.desk, .hand) i::after {
-    transition: none;
   }
 }
