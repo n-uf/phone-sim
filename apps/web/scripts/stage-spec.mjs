@@ -1802,7 +1802,10 @@ for (const engine of list("ENGINES", "chromium")) {
       say("the page in the phone has its safe area and its orientation, and they change with it", /orientation="portrait".*safe-top: 62px.*safe-bottom: 34px/.test(upright[0]) && /orientation="landscape".*safe-top: 0px.*safe-right: 62px.*safe-left: 62px/.test(side[0]), [upright, side]);
       say("a link of the site opens in the phone, one to another site in a new tab", next[1] === "onPage   /docs/phones/" && other !== null && left[1] === next[1], [next, left, other !== null]);
       say("a page out of reach is told, and the way back leads to the docs", lost[1] === "onLost" && lost[0].startsWith("bridge.page is null") && lost[2] && again[1] === "onPage   /docs/" && !again[2] && again[3], [lost, again]);
-      say("the whole site's page: no errors", errors.length === 0, errors.slice(0, 5));
+      // WebKit writes down by itself that the page out of reach can't be read, which is how the bridge finds out.
+      const own = /^Blocked a frame with origin "[^"]+" from accessing a frame with origin "null"/;
+      const faults = errors.filter((word) => engine !== "webkit" || !own.test(word));
+      say("the whole site's page: no errors", faults.length === 0, faults.slice(0, 5));
       await context.close();
     }
 
