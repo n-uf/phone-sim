@@ -17,8 +17,7 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
   script; if that is nothing of the target's, nothing is tapped. A tap on an element that stays is as before, with the
   browser's own trusted click.
 - Fixed: `./touch` sends no more events of a press once the page has called `destroy()` in the middle of it, no second
-  `pointercancel` when the page calls `stop()` at the first, and no pointer events to elements outside its target. It works
-  on a target in a closed shadow root.
+  `pointercancel` when the page calls `stop()` at the first, and no pointer events to elements outside its target.
 
 ## 26.12.3 — 2026-12-24
 

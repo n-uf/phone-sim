@@ -188,9 +188,6 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     const el = event.composedPath()[0];
     return isElement(el) ? el : edge;
   };
-  /** The host of the outermost closed shadow root around the target. */
-  let shut: Element | null = null;
-  for (let root = edge.getRootNode() as Partial<ShadowRoot>; root.host !== undefined; root = root.host.getRootNode() as Partial<ShadowRoot>) if (root.mode === "closed") shut = root.host;
   const hush = (event: Event): void => event.stopImmediatePropagation();
   const atRest = (pan: Pan): void => {
     pans.delete(pan);
@@ -215,26 +212,31 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
 
   /** The pointer leaves the page, as a finger's does when it is lifted or taken over. */
   const leave = (p: Press, type: "pointerup" | "pointercancel", at: Element | null): void => {
-    if (at !== null && press === p) sendPointer(at, type, p.last, view);
-    if (p.holder !== null && press === p) sendPointer(p.holder, "lostpointercapture", p.last, view);
+    const send = (el: Element | null, name: string): unknown => el && press === p && sendPointer(el, name, p.last, view);
+    send(at, type);
+    send(p.holder, "lostpointercapture");
     p.holder = null;
-    if (press === p) cross("pointer", p.over, [], p.last, view);
+    go(p, "pointer", p.over, []);
   };
+  /** The boundary events of a press, for as long as it is this one. */
+  const go = (p: Press, kind: "pointer" | "mouse", from: readonly Element[], to: readonly Element[]): void => cross(kind, from, to, p.last, view, () => press === p);
   /**
    * The pointer goes on to another element: one that took it by capture, or where the page let go of it. `null`: to none of
    * the target's.
    */
   const onto = (p: Press, at: Element | null): void => {
     const was = p.over;
+    if (was[0] === at) return;
     p.over = outward(at, edge);
-    if (was[0] !== p.over[0]) cross("pointer", was, p.over, p.last, view);
+    go(p, "pointer", was, p.over);
   };
+  /** The elements on `path`, out to the target. */
+  const upToEdge = (path: readonly EventTarget[]): readonly Element[] => path.slice(0, path.indexOf(edge) + 1).filter(isElement);
   /** The element of the target that `event`, heard on the window, is for. */
-  const within = (p: Press, event: Event): Element | null => {
-    const path = event.composedPath();
-    if (whole || path.includes(edge)) return inner(event);
-    // Of what is in a closed shadow root the window hears the host alone.
-    return path[0] === shut && p.on.isConnected ? p.on : null;
+  const forUs = (p: Press, event: Event): Element | null => {
+    const at = inner(event);
+    // The window doesn't see a target inside a closed shadow root that the pressed element is slotted into.
+    return whole || at === p.on || event.composedPath().includes(edge) ? at : null;
   };
 
   /** Holds the pointer on the target, so a drag that leaves the frame is still followed. */
@@ -252,10 +254,12 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
   const cancel = (p: Press): void => {
     if (p.phase === "spent" || p.phase === "up") return;
     begin(p);
+    if (over(p)) return;
     const panned = p.phase === "pan";
     p.phase = "spent";
     if (!panned) {
       leave(p, "pointercancel", p.holder ?? p.on);
+      if (press !== p) return;
       grab(p);
     }
     sendTouch(p.on, "touchcancel", p.last, view, false);
@@ -366,7 +370,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     lose();
     unwatch();
     const path = event.composedPath();
-    const within = path.slice(0, path.indexOf(edge) + 1);
+    const within = upToEdge(path);
     const on = inner(event);
     const from = local(event);
     if (from === null || matching(within, FIELDS) || onScrollbar(on, event, view)) {
@@ -394,14 +398,14 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       count: 1,
       claimed: false,
       holder: null,
-      over: outward(on, edge),
-      hit: hit(event),
+      over: within,
+      hit: hit(event.clientX, event.clientY),
       pan: null,
       origin: from,
     };
     press = p;
     spot.at(event.clientX, event.clientY, true, on);
-    cross("pointer", [], p.over, event, view);
+    go(p, "pointer", [], within);
     safely(() => on.setPointerCapture(event.pointerId));
     // The mouse swipe listens on the window from its own `pointerdown` on, a capturing one: the finger's listeners go after
     // those. Not capturing here, because on the target itself one more of those would only hear the next press.
@@ -427,7 +431,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
   /** The finger is where `event` says. */
   const follow = (p: Press, event: PointerEvent): void => {
     p.last = event;
-    const at = within(p, event);
+    const at = forUs(p, event);
     const point = local(event);
     if (point !== null && point.pane === p.from.pane) p.point = point;
     spot.at(event.clientX, event.clientY, true, p.on);
@@ -444,7 +448,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       return;
     }
     onto(p, at);
-    if (at !== null && !over(p)) sendPointer(at, "pointermove", event, view);
+    if (at && !over(p)) sendPointer(at, "pointermove", event, view);
     if (over(p)) return;
     if (p.phase === "tap") {
       const screen = { x: event.clientX - p.down.clientX, y: event.clientY - p.down.clientY };
@@ -467,36 +471,43 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     }
   };
 
-  /** What lies at `event`'s point, seen from the target's own root and inside the open ones below it. */
-  const hit = (event: MouseEvent): Element | null => {
-    let el: Element | null = null;
-    for (let root = edge.getRootNode() as Partial<DocumentOrShadowRoot> | null; root?.elementFromPoint !== undefined; root = el.shadowRoot) {
-      const next = root.elementFromPoint(event.clientX, event.clientY);
-      if (next === null || next === el) break;
-      el = next;
-    }
-    return el;
+  /** What lies at a point of the window, inside open shadow roots too. */
+  const hit = (x: number, y: number, root: DocumentOrShadowRoot = doc): Element | null => {
+    const el = root.elementFromPoint(x, y);
+    const own = el?.shadowRoot;
+    // Beside all that is in it, a root answers with its host.
+    return own && own !== root ? (hit(x, y, own) ?? el) : el;
+  };
+  /**
+   * Whether the pressed element has only moved, as a button that sinks or shrinks under the press: a hit test finds it at
+   * the nearest point of its box. One that the page has hidden is not found.
+   */
+  const moved = ({ on, down }: Press): boolean => {
+    const { left, right, top, bottom } = on.getBoundingClientRect();
+    const inside = (from: number, at: number, to: number): number => Math.max(from, Math.min(at, to - 1));
+    return on.contains(hit(inside(left, down.clientX, right), inside(top, down.clientY, bottom)));
   };
 
   /**
    * What a browser does by itself on a tap: the mouse events, the focus and the click. Returns whether the click is the
-   * browser's own to send, a trusted one: it is for the pressed element, as long as that lies where it was pressed. If the
-   * page has put something else there by now, all of it is for that one, and the click is made here. The page is asked
-   * once, and at the point of the press: a finger that lifts a few px on is still on the same element.
+   * browser's own to send, a trusted one: it is for the pressed element, as long as that is there, if only a little moved.
+   * If the page has put something else at the point of the press by now, all of it is for that one, and the click is made
+   * here. The page is asked once, and at that point: a finger that lifts a few px on is still on the same element.
    */
   const tapped = (p: Press): boolean => {
     const { last, count } = p;
-    const now = hit(p.down);
-    // The same answer is enough: an area of an image is pressed, but a hit test names the image.
-    const stays = now === p.hit && p.on.isConnected;
+    const now = hit(p.down.clientX, p.down.clientY);
+    // The same answer is enough: an area of an image is pressed, but a hit test names the image. So is one that holds the
+    // pressed element, which has moved from under the point then.
+    const stays = p.on.isConnected && (now === p.hit || (p.path.includes(now!) && moved(p)));
     const at = stays ? p.on : now;
-    const path = outward(at, doc.documentElement);
+    const path = stays ? p.path : outward(at, doc.documentElement);
     // Nothing of the target's is there any more, or a page of its own, which this one can't tap.
     if (at === null || !path.includes(edge) || (!stays && at.localName === "iframe")) return false;
     const send = (type: string, detail = count): boolean => press === p && sendMouse(at, type, last, view, null, detail);
     const was = hovered;
-    hovered = outward(at, edge);
-    if (was[0] !== at) cross("mouse", was, hovered, last, view);
+    hovered = upToEdge(path);
+    if (was[0] !== at) go(p, "mouse", was, hovered);
     const heard = !matching(path, DISABLED);
     // A page that prevented `pointerdown` hears no more of the mouse than that it is there, and the click.
     if (!p.down.defaultPrevented) {
@@ -512,7 +523,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     return false;
   };
   const focus = (p: Press, path: readonly EventTarget[]): void => {
-    if (press === p && !doc.hasFocus()) view.focus();
+    if (!doc.hasFocus()) view.focus();
     for (const el of path) {
       if (press !== p) return;
       // A scroller takes the focus from a script and from the keyboard, but not from a finger.
@@ -540,12 +551,12 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       const still = p.phase === "tap";
       p.phase = "up";
       // The page may have taken out the one that held the pointer.
-      const at = within(p, event);
+      const at = forUs(p, event);
       onto(p, at);
       leave(p, "pointerup", at);
+      const allowed = press === p && sendTouch(p.on, "touchend", event, view, !p.settled);
       if (press !== p) return;
-      const allowed = sendTouch(p.on, "touchend", event, view, !p.settled);
-      tap = still && allowed && press === p && !p.refused && !p.caught && !p.claimed;
+      tap = still && allowed &&!p.refused && !p.caught && !p.claimed;
       letGo(p);
       tap &&= tapped(p);
     }
@@ -587,7 +598,7 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       if (e.pointerId !== p?.id) return click === null ? undefined : hush(event);
       if (p.phase === "pan" || p.phase === "spent") return hush(event);
       relabel(event);
-      p.holder = type === "gotpointercapture" ? within(p, event) : null;
+      p.holder = type === "gotpointercapture" ? forUs(p, event) : null;
       if (p.holder !== null) onto(p, p.holder);
       return;
     }
@@ -652,7 +663,8 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
         if (pressing && press === p) cancel(p);
       } else if (pressing ? alone(event) : (event.buttons & 1) === 0) {
         lose();
-        if (chord && (pressing || event.buttons === 0)) unwatch();
+        // Also just after a tap, when its click is still looked for: this press will have one of its own.
+        if (pressing || (chord && event.buttons === 0)) unwatch();
       }
     };
     const all = [view, ...around];
@@ -678,9 +690,8 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
 
   /** The same events on the target: hover while no button is down, and a press whose window listeners are not on yet. */
   const onHome = (event: Event): void => {
-    // The finger's own events pass here too, while the mouse swipe has not heard of the press yet. What the mouse does from
-    // one element of a shadow root to another never comes to the window.
-    if ((outer && event.composedPath().includes(view)) || !event.isTrusted) return;
+    // The finger's own events pass here too, while the mouse swipe has not heard of the press yet.
+    if (outer || !event.isTrusted) return;
     if (press !== null) watchPress();
     onEvent(event);
   };

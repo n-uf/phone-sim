@@ -298,6 +298,64 @@ describe("attachFinger", () => {
       expect(log).toEqual(["new mouseover", "new mousedown", "new focus", "new mouseup", "new click"]);
     });
 
+    it.each(["moved", "hidden"])("keeps a pressed element that has only moved from under the point, and not one that is hidden: %s", (what) => {
+      const log: string[] = [];
+      let top = 0;
+      vi.spyOn(button, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, top, 100, 40));
+      vi.spyOn(document, "elementFromPoint").mockImplementation((_x, y) => (what === "hidden" && top > 0 ? surface : y >= top && y < top + 40 ? button : surface));
+      lines(button, "old", log);
+      lines(surface, "surface", log);
+      surface.addEventListener("touchend", () => (top = 4));
+      finger = attachFinger(surface, { spot: false });
+      real("pointerdown", { x: 10, y: 2, t: 0 });
+      real("pointerup", { x: 10, y: 2, t: 40 });
+      expect(click(button, 1, 41, true).defaultPrevented).toBe(what === "hidden");
+      expect(log).toEqual(what === "moved" ? ["old mouseover", "old mousedown", "old focus", "old mouseup", "old click"] : ["surface mouseover", "surface mousedown", "surface mouseup", "surface click"]);
+    });
+
+    it.each(["pointerout", "pointerleave", "touchstart", "pointercancel"])("sends nothing more of a press that is given up when the page lets go of the finger at the `%s`", (when) => {
+      const log: string[] = [];
+      for (const type of ["touchstart", "pointercancel", "pointerout", "pointerleave", "touchcancel"]) button.addEventListener(type, () => log.push(type));
+      let done = false;
+      button.addEventListener(when, () => {
+        if (done) return;
+        done = true;
+        finger?.destroy();
+        log.push("destroyed");
+      });
+      finger = attachFinger(surface, { spot: false });
+      real("pointerdown", { x: 10, y: 10, t: 0 });
+      key(button, "Escape", 20);
+      // Given up from within, a press that had only begun is told to have ended, once.
+      expect(log.slice(log.indexOf("destroyed") + 1)).toEqual([]);
+      expect(log.filter((type) => type === "touchcancel").length).toBe(when === "touchstart" ? 1 : 0);
+    });
+
+    it("stops between the boundary events too", () => {
+      const log: string[] = [];
+      for (const type of ["mouseover", "mouseenter", "mousemove"]) {
+        surface.addEventListener(type, (event) => event.target === surface && log.push(`surface ${type}`));
+        button.addEventListener(type, () => log.push(`old ${type}`));
+      }
+      button.addEventListener("mouseover", () => finger?.destroy());
+      finger = attachFinger(surface, { spot: false });
+      real("pointerdown", { x: 10, y: 10, t: 0 });
+      real("pointerup", { x: 10, y: 10, t: 40 });
+      expect(log).toEqual(["old mouseover"]);
+    });
+
+    it("leaves a press beside the target, right after a tap, its click", () => {
+      const beside = document.createElement("button");
+      document.body.append(beside);
+      finger = attachFinger(surface, { spot: false });
+      vi.spyOn(document, "elementFromPoint").mockImplementation(() => (button.isConnected ? button : surface));
+      surface.addEventListener("touchend", () => button.remove());
+      real("pointerdown", { x: 10, y: 10, t: 0 });
+      real("pointerup", { x: 10, y: 10, t: 40 });
+      real("pointerdown", { x: 300, y: 10, t: 41 }, beside);
+      expect(click(beside, 1, 42, true).defaultPrevented).toBe(false);
+    });
+
     it("leaves the click to the browser where the same element is still there, whatever a hit test calls it", () => {
       const { log, own } = tap("replaced", "never");
       expect(log).toEqual(["old mouseover", "old mousedown", "old focus", "old mouseup", "old click"]);
