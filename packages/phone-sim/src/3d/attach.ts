@@ -155,6 +155,8 @@ const BENT = 166;
 const SHOWN = "data-phone-sim-shown";
 const GROUND = "data-phone-sim-ground";
 const ACROSS = "data-phone-sim-across";
+/** The frame stands between our two points, whatever a framework puts beside it. */
+const BETWEEN = "data-phone-sim-between";
 /** How long the body fades over the light frame, ms. */
 const FADE = 220;
 /** A display that lets less than this through is dark, and one that hides more than the rest hides everything. */
@@ -809,10 +811,15 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     };
     fading = requestAnimationFrame(step);
   };
+  /** Puts what is ours on the page, with the frame between, or takes it off. */
+  const ours = (on: boolean): void => {
+    under.hidden = over.hidden = !on;
+    frame.toggleAttribute(BETWEEN, on);
+  };
   /** Out of sight it costs nothing: no picture is kept. */
   const hide = (): void => {
     cancelAnimationFrame(fading);
-    under.hidden = over.hidden = true;
+    ours(false);
     canvas.width = shade.width = 0;
     reveal(0);
   };
@@ -824,7 +831,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   const shows = (fades = false): boolean => {
     const hidden = (weight === "light" && !entering) || !sized();
     if (!hidden) {
-      under.hidden = over.hidden = false;
+      ours(true);
       if (!entering) reveal(1);
     } else if (fades && !under.hidden) fade(0, hide);
     else hide();

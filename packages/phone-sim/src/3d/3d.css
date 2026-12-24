@@ -200,7 +200,7 @@
  * Between the light frame and the body the phone faces the viewer, where both look alike: the body fades in and out over
  * the light frame, which then stands between the two points as it does in 3D.
  */
-[data-phone-sim="active"]:has(+ [data-phone-sim-3d="under"]:not([hidden])) {
+[data-phone-sim="active"][data-phone-sim-between] {
   z-index: 1;
 }
 :is([data-phone-sim-3d="body"], [data-phone-sim-3d="shadow"], [data-phone-sim-3d="grip"]) {
