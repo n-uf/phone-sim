@@ -1,5 +1,5 @@
 // The frame's geometry as CSS custom properties. A new name goes into style-var-names.ts too.
-import { bodyImage, shineOf } from "./body-image.js";
+import { bodyImage, EDGES, shineOf } from "./body-image.js";
 import { safeOf, type PhoneGeometry } from "./geometry.js";
 
 /** A CSS custom property name of this package. */
@@ -10,8 +10,6 @@ const round = (value: number): number => {
   return Math.round(value * 1000) / 1000;
 };
 const px = (value: number): string => `${round(value)}px`;
-
-const EDGES = ["top", "right", "bottom", "left"] as const;
 
 /** `start` from the near edge, the middle or the far edge of `span`, whichever the box is held at, so a clamped frame keeps it there. */
 const anchored = (start: number, size: number, span: number): string => {
