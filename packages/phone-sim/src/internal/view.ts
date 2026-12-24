@@ -86,9 +86,8 @@ export interface PhoneView {
   readonly rootAttrs: Readonly<Record<string, string>>;
   /** The root's custom properties; empty when inactive. */
   readonly styleVars: Readonly<Record<PhoneStyleVar, string>>;
-  /** The status bar's children, and the same as HTML. */
+  /** The status bar's children. As HTML: {@link statusBarHtml}. */
   readonly statusBar: readonly ChromeNode[];
-  readonly statusBarHtml: string;
   /** The cutout's attributes, or `null` when inactive: then no chrome is drawn at all. */
   readonly cutout: Readonly<Record<string, string>> | null;
 }
@@ -112,7 +111,7 @@ export function overscrollLock(options: PhoneSimOptions): SwipeAxis | "both" | n
   return "x";
 }
 
-const INACTIVE: PhoneView = { geometry: null, rootAttrs: { "data-phone-sim": "inactive" }, styleVars: {}, statusBar: [], statusBarHtml: "", cutout: null };
+const INACTIVE: PhoneView = { geometry: null, rootAttrs: { "data-phone-sim": "inactive" }, styleVars: {}, statusBar: [], cutout: null };
 
 export function resolvePhoneView(options: PhoneSimOptions): PhoneView {
   if (options.active === false) return INACTIVE;
@@ -134,8 +133,11 @@ export function resolvePhoneView(options: PhoneSimOptions): PhoneView {
   };
   if (fold !== null) rootAttrs["data-phone-sim-hinge"] = orientation === "portrait" ? "vertical" : "horizontal";
   if (band !== null) rootAttrs["data-phone-sim-finish"] = band.finish.id;
-  return { geometry, rootAttrs, styleVars: toPhoneStyleVars(geometry), statusBar, statusBarHtml: renderChromeHtml(statusBar), cutout: cutoutAttrs(geometry) };
+  return { geometry, rootAttrs, styleVars: toPhoneStyleVars(geometry), statusBar, cutout: cutoutAttrs(geometry) };
 }
+
+/** The status bar's children as HTML, for the renderers that write it; React and Vue make elements, and don't carry this. */
+export const statusBarHtml = (view: PhoneView): string => renderChromeHtml(view.statusBar);
 
 /** Custom properties as a `style` attribute string. */
 export function styleVarsToString(vars: Readonly<Record<string, string>>): string {

@@ -14,6 +14,7 @@
     STATUS_BAR_ATTRS,
     SYSTEM_LAYER_ATTRS,
     resolvePhoneView,
+    statusBarHtml,
     styleVarsToString,
     type PhoneSimOptions,
   } from "../internal/view.js";
@@ -91,7 +92,7 @@
 </script>
 
 <div bind:this={element} {...rest} {...view.rootAttrs} style={rootStyle}>
-  {#if drawn}<div {...STATUS_BAR_ATTRS}>{@html view.statusBarHtml}</div>{/if}
+  {#if drawn}<div {...STATUS_BAR_ATTRS}>{@html statusBarHtml(view)}</div>{/if}
   {#if drawn && header}<div {...HEADER_ATTRS}>{@render header()}</div>{/if}
   {@render children?.()}
   {#if drawn}<div {...HOME_INDICATOR_ATTRS}></div><div {...SYSTEM_LAYER_ATTRS}></div><div {...view.cutout}></div>{/if}

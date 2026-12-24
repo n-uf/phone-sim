@@ -2,7 +2,7 @@
 // properties, then each chrome child with all its attributes, text and SVG. Consumer content, comments, whitespace and
 // the root's tag (`div` or `phone-sim`) are left out, so every renderer's markup compares with every other's.
 import { Window } from "happy-dom";
-import { HEADER_ATTRS, HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTRS, resolvePhoneView, styleVarsToString, type PhoneSimOptions } from "../../src/internal/view.js";
+import { HEADER_ATTRS, HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTRS, resolvePhoneView, statusBarHtml, styleVarsToString, type PhoneSimOptions } from "../../src/internal/view.js";
 
 const CHROME = ["data-phone-sim-status-bar", "data-phone-sim-header", "data-phone-sim-home-indicator", "data-phone-sim-layer", "data-phone-sim-cutout"];
 /** Marks the client side puts on the root, which no renderer draws. */
@@ -63,7 +63,7 @@ export function expectedStructure(options: PhoneSimOptions, header = false): str
   const view = resolvePhoneView(options);
   const style = styleVarsToString(view.styleVars);
   let html = `<div${attrs(view.rootAttrs)}${style ? ` style="${style}"` : ""}>`;
-  if (view.cutout !== null) html += `<div${attrs(STATUS_BAR_ATTRS)}>${view.statusBarHtml}</div>`;
+  if (view.cutout !== null) html += `<div${attrs(STATUS_BAR_ATTRS)}>${statusBarHtml(view)}</div>`;
   if (view.cutout !== null && header) html += `<div${attrs(HEADER_ATTRS)}>h</div>`;
   html += `<p>content</p>`;
   if (view.cutout !== null) html += [HOME_INDICATOR_ATTRS, SYSTEM_LAYER_ATTRS, view.cutout].map((part) => `<div${attrs(part)}></div>`).join("");

@@ -2,7 +2,7 @@
 // The phone frame for Astro: server-rendered <phone-sim> with its chrome. With `interactive` (the default) a module
 // script defines <phone-sim>, which keeps this markup in place and adds the overscroll lock (and the mouse swipe,
 // once a sink is given). With `interactive={false}` the page gets no script at all. Never imports @n-uf/motion.
-import { HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTRS, resolvePhoneView, styleVarsToString } from "../internal/view.js";
+import { HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTRS, resolvePhoneView, statusBarHtml, styleVarsToString } from "../internal/view.js";
 
 const {
   active = true,
@@ -63,5 +63,5 @@ const hasHeader = Astro.slots.has("header");
 const drawn = view.cutout !== null;
 ---
 
-<phone-sim {...rest} {...config} {...view.rootAttrs} style={rootStyle}>{drawn && <div {...STATUS_BAR_ATTRS} set:html={view.statusBarHtml} />}{hasHeader && <div slot="header" data-phone-sim-header="" data-phone-sim-keep=""><slot name="header" /></div>}<slot />{drawn && <div {...HOME_INDICATOR_ATTRS} />}{drawn && <div {...SYSTEM_LAYER_ATTRS} />}{drawn && <div {...view.cutout} />}</phone-sim>
+<phone-sim {...rest} {...config} {...view.rootAttrs} style={rootStyle}>{drawn && <div {...STATUS_BAR_ATTRS} set:html={statusBarHtml(view)} />}{hasHeader && <div slot="header" data-phone-sim-header="" data-phone-sim-keep=""><slot name="header" /></div>}<slot />{drawn && <div {...HOME_INDICATOR_ATTRS} />}{drawn && <div {...SYSTEM_LAYER_ATTRS} />}{drawn && <div {...view.cutout} />}</phone-sim>
 {interactive !== false && <script>import "../element/register.js";</script>}
