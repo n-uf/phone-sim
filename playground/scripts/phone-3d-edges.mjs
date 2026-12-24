@@ -542,6 +542,23 @@ export async function life({ open, ok, turn, done }) {
     await done(page);
   }
 
+  { // the end, from a listener to a picture in the middle of a turn
+    const page = await visit("clean&hold=front");
+    const out = await page.evaluate(async () => {
+      const { phone } = window.phone3d;
+      const { rest, wait } = window.edge;
+      await rest(phone);
+      phone.subscribe(({ yaw, moving }) => moving && Math.abs(yaw) > 20 && phone.destroy());
+      phone.set({ pose: "back" });
+      await wait(700);
+      const { frames } = window.spy;
+      await wait(200);
+      return [phone.state.weight, phone.state.moving, window.spy.frames - frames].join();
+    });
+    ok("ended in the middle of a turn, it doesn't say that it moves", out === "light,false,0", out);
+    await done(page);
+  }
+
   { // a mark that can't be drawn: a picture of another origin, without its leave
     const page = await visit("clean&hold=back&ring=no", { reducedMotion: "reduce" });
     await page.route("https://elsewhere.example/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20"/></svg>` }));
