@@ -980,11 +980,21 @@ const CHECKS = {
     const page = await open();
     const lit = () => page.evaluate(() => [...window.lab.keyboard.root.querySelectorAll("[data-down]")].map((el) => el.dataset.k).join());
     await focus(page, "email");
+    // Written down by the page itself: a question from outside may come before the light, or after it.
+    await page.evaluate(() => {
+      window.lights = [];
+      new MutationObserver((changes) => {
+        for (const { target } of changes) window.lights.push([target.dataset.k, target.hasAttribute("data-down"), performance.now()]);
+      }).observe(window.lab.keyboard.root, { subtree: true, attributeFilter: ["data-down"] });
+    });
     await page.keyboard.down("k");
-    ok("a key of the real keyboard lights the one on the glass", (await lit()) === "k", await lit());
     await page.keyboard.up("k");
-    await pause(page, 250);
-    ok("for a moment, and types once", (await lit()) === "" && (await look(page, "email")).value === "k", [await lit(), (await look(page, "email")).value]);
+    await page.waitForFunction(() => window.lights.length >= 2, null, { timeout: 5000 }).catch(() => {});
+    const [on, off, ...more] = await page.evaluate(() => window.lights);
+    ok("a key of the real keyboard lights the one on the glass", on?.[0] === "k" && on[1] === true, on);
+    ok("for a moment", off?.[0] === "k" && off[1] === false && off[2] - on[2] > 100 && off[2] - on[2] < 1500 && more.length === 0, [on, off, more]);
+    const { value } = await look(page, "email");
+    ok("and types once", value === "k", value);
     await focus(page, "pass");
     await page.keyboard.down("k");
     ok("not in a password", (await lit()) === "", await lit());

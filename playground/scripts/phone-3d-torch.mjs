@@ -252,7 +252,7 @@ export async function torch({ open, ok, near, turn, done }) {
     await page.mouse.move(at[0] + 1, at[1]);
     const torch = await parts();
     // The blinks are the page's, and come from the event alone.
-    await page.evaluate(() => window.torch.wait(1000));
+    await page.evaluate(async () => (await window.torch.wait(1000), await window.torch.rest())); // a slow machine still dims it then
     const blinks = await page.evaluate(() => window.bright.splice(0));
     const peaks = blinks.filter(([, v], i) => i > 0 && i < blinks.length - 1 && v > 0.4 && v >= blinks[i - 1][1] && v > blinks[i + 1][1]).map(([, v]) => v);
     ok("what is under the pointer is told once for every change", back.join() === "phone back" && torch.join() === "phone torch", [back, torch]);

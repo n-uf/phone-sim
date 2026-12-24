@@ -40,6 +40,7 @@ export const FAULTS = [
   ["WebKit's own word is heard too (WebKit only)", "typing", TYPING, "if (running && event.isTrusted)", "if (false)", "webkit"],
   ["the field is always left", "Enter", TYPING, "if (leaves || !sends)", "if (true)"],
   ["a finger can't slide", "the keys under a hand", ATTACH, "if (key ? isChar(key) : !root.contains(under))", "if (false)"],
+  ["a lit key stays lit", "the real keyboard, and a password", ATTACH, "setTimeout(() => lit !== down && light(lit, false), 130);", ""],
   ["a password is lit", "the real keyboard, and a password", ATTACH, 'dataset.secret === "false"', "true"],
   ["the keys take all of the glass", "on its side", ATTACH, "half * 0.47, half - 120", "half"],
   ["the keys lie under the cutout", "on its side", CSS, "var(--phone-sim-safe-left)", "0px"],

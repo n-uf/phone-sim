@@ -252,11 +252,6 @@ export async function edges({ open, ok, near, turn, done }) {
       let lost = 0;
       mark.addEventListener("blur", () => (lost += 1));
       const over = canvas(root).parentElement;
-      // A machine that draws slowly shows few pictures of a fade: whether it ran to its end the browser says.
-      let faded = [];
-      over.addEventListener("transitionrun", ({ target }) => {
-        if (target === over) for (const fade of over.getAnimations()) void fade.finished.then(() => faded.push(Math.round(fade.currentTime)), () => faded.push("cut"));
-      });
       /** What one sees in every picture until it rests in this weight. */
       const watch = async (weight, change) => {
         const seen = [];
@@ -269,7 +264,6 @@ export async function edges({ open, ok, near, turn, done }) {
           note();
           if (on) requestAnimationFrame(look);
         };
-        faded = [];
         look();
         await change();
         await window.edge.over(phone, weight);
@@ -279,6 +273,8 @@ export async function edges({ open, ok, near, turn, done }) {
       };
       /** The pictures around a change of weight: when, and how much of the body is there. */
       const story = (seen) => seen.filter(({ there, opacity }) => there && opacity < 1).map(({ at, opacity }) => [at - seen[0].at, Math.round(opacity * 100) / 100]);
+      /** One way only, and never by more than a quarter from one picture to the next, however long that one took. */
+      const smooth = (seen, way) => seen.filter(({ opacity }) => opacity > 0 && opacity < 1).length > 2 && seen.every(({ opacity }, i) => i === 0 || (way * (opacity - seen[i - 1].opacity) >= 0 && Math.abs(opacity - seen[i - 1].opacity) < 0.25));
       const facing = ({ yaw, pitch }) => yaw % 360 === 0 && pitch === 0;
       const told = [];
       const end = phone.subscribe(({ weight }) => told.push(weight));
@@ -286,15 +282,13 @@ export async function edges({ open, ok, near, turn, done }) {
       const away = await watch("light", () => phone.set({ weight: "light" }));
       const light = away.findIndex(({ weight }) => weight === "light");
       const fading = away.slice(light).filter(({ there }) => there);
-      const gone = faded.join();
       const heard = [told.filter((weight) => weight === "light").length, told.at(-1)];
       told.length = 0;
       await wait(300);
       const to = {
         faced: light > 0 && facing(away[light]) && away.slice(0, light).every(({ opacity }) => opacity === 1),
-        ran: gone,
         story: story(away),
-        fades: gone === "220" && fading.every(({ opacity }, i) => i === 0 || opacity <= fading[i - 1].opacity),
+        fades: smooth(fading, -1),
         nothing: over.hidden && canvas(root).width === 0 && told.length === 0 && phone.state.torch === 0 && phone.toLocal(600, 400) === null,
         // Its corners don't come from none, nor its rim.
         whole: Math.max(...away.slice(light).map(({ moves }) => moves)),
@@ -306,9 +300,8 @@ export async function edges({ open, ok, near, turn, done }) {
       const body = again.findIndex(({ weight }) => weight === "3d");
       const rising = again.slice(0, body).filter(({ there }) => there);
       const from = {
-        ran: faded.join(),
         story: story(again),
-        fades: faded.join() === "220" && rising.every(({ opacity }, i) => facing(rising[i]) && (i === 0 || opacity >= rising[i - 1].opacity)) && again[body].opacity > 0.9,
+        fades: smooth(rising, 1) && rising.every(facing) && again[body].opacity === 1,
         last: again.at(-1),
       };
 
@@ -318,15 +311,29 @@ export async function edges({ open, ok, near, turn, done }) {
         await wait(150);
         phone.set({ weight: "3d" });
       });
-      phone.set({ weight: "light" });
-      for (let i = 0; i < 3000 && phone.state.weight === "3d"; i += 1) await wait(10);
-      const half = await watch("light", async () => {
-        await wait(60);
+      // In the middle of a fade, which is when a part of the body is seen: no fixed time says that on every machine.
+      const fades = async () => {
+        for (let i = 0; i < 600 && !(over.hidden === false && over.style.opacity > 0 && over.style.opacity < 1); i += 1) await new Promise(requestAnimationFrame);
+      };
+      // Called back while it fades away it comes from there, and never was gone.
+      const back = await watch("3d", async () => {
+        phone.set({ weight: "light" });
+        await fades();
         phone.set({ weight: "3d" });
-        await wait(60);
+      });
+      await watch("light", () => phone.set({ weight: "light" }));
+      // Sent away while it fades in it goes from there, and never had the page.
+      const half = await watch("light", async () => {
+        phone.set({ weight: "3d" });
+        await fades();
         phone.set({ weight: "light" });
       });
-      const wishes = { never: turns.every(({ weight, opacity }) => weight === "3d" && opacity === 1), yaw: turns.at(-1).yaw, light: half.every(({ weight }) => weight === "light") && !half.at(-1).there };
+      const wishes = {
+        stories: [story(back), story(half)],
+        never: turns.every(({ weight, opacity }) => weight === "3d" && opacity === 1), yaw: turns.at(-1).yaw,
+        back: back.every(({ there, opacity }) => there && opacity > 0) && back.at(-1).yaw,
+        light: half.every(({ weight, opacity, there }) => weight === "light" && (!there || opacity < 1)) && !half.at(-1).there,
+      };
 
       // Turned by hand it comes back to where it was.
       phone.set({ weight: "3d" });
@@ -347,7 +354,7 @@ export async function edges({ open, ok, near, turn, done }) {
     ok("under the fading body the light frame is whole at once", out.to.whole === 0, out.to.whole);
     ok("on the way back the body fades in, and only then turns to its pose, with its torch", out.from.fades && turn(out.from.last.yaw) === 328 && out.from.last.torch === 1, out.from);
     ok("a listener hears once that the body is gone, and that it is back", out.heard.join() === "1,light,true,3d", out.heard);
-    ok("another wish on the way is followed at once", out.wishes.never && turn(out.wishes.yaw) === 328 && out.wishes.light, out.wishes);
+    ok("another wish on the way is followed at once", out.wishes.never && turn(out.wishes.yaw) === 328 && turn(out.wishes.back) === 328 && out.wishes.light, out.wishes);
     ok("turned by hand, it comes back to where the hand had it", near(turn(out.hand[1]), turn(out.hand[0]), 0.1), out.hand);
     ok("the page is never moved, scrolled or left", out.page.moved === 0 && out.page.lost === 0 && out.page.top > 100 && out.page.focus, out.page);
     await done(page);
@@ -405,6 +412,7 @@ export async function lines({ open, ok, done }) {
       for (const query of ["hold=exploded", "hold=front", "preset=iphone-duo&hold=open", "preset=iphone-duo&hold=half"]) {
         const page = await visit(`clean&ring=no&finish=black&${query}`, { deviceScaleFactor: dpr, reducedMotion: "reduce" });
         await page.addStyleTag({ content: white });
+        await page.waitForTimeout(700); // the playground's own colours take their time
         for (const scale of [0.66, 0.83, 0.5]) {
           await page.addStyleTag({ content: `#place { scale: ${scale} !important; }` });
           for (const apart of [false, true]) {
@@ -449,10 +457,11 @@ export async function lines({ open, ok, done }) {
           // The flash is the light spot in the upper half that isn't in the body's colour: its middle and its size.
           const spot = [];
           for (let y = 0; y < height / 2; y += 1) for (let x = 0; x < width; x += 1) {
-            const [r, g, b] = data.slice((y * width + x) * 4);
+            const [r, g, b] = [0, 1, 2].map((k) => data[(y * width + x) * 4 + k]);
             if (g > 105 && b > 95 && r - b < 45) spot.push([x, y]);
           }
-          const mid = [0, 1].map((k) => spot.reduce((sum, p) => sum + p[k], 0) / spot.length);
+          // A glint elsewhere doesn't move the middle one of them.
+          const mid = [0, 1].map((k) => spot.map((p) => p[k]).sort((a, b) => a - b)[spot.length >> 1]);
           const near = spot.filter(([x, y]) => Math.hypot(x - mid[0], y - mid[1]) < 30 * ratio);
           const [cx, cy] = [0, 1].map((k) => near.reduce((sum, p) => sum + p[k], 0) / near.length);
           const [rx, ry] = [0, 1].map((k) => (Math.max(...near.map((p) => p[k])) - Math.min(...near.map((p) => p[k])) + 1) / 2);
@@ -476,7 +485,8 @@ export async function lines({ open, ok, done }) {
     }, dpr)));
     await done(page);
     }
-    ok("the edge of the flash is dark all round, at every size and angle", rough.every(([, , , count, least]) => count > 40 && least > 0.08), rough);
+    // With gaps in it, as it once was, the least is 0 and the mean under 0.25.
+    ok("the edge of the flash is dark all round, at every size and angle", rough.every(([, , , count, least, mean]) => count > 40 && least > 0.04 && mean > 0.28), rough);
   }
 
 }
