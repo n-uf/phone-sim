@@ -60,10 +60,12 @@ const facts = [[kilobytes(sizes.frame, 0), HERO.facts.size], HERO.facts.dependen
             </table>
             <button type="button" class="pill turn" id="turn"><span>{SIZES.turn.side}</span><span aria-hidden="true">{SIZES.turn.upright}</span></button>
           </div>
-          <div class="light">
-            <PhoneSim id="light" preset="iphone-18-pro" finish={DEFAULT_FINISH} surface="dark" viewportFit="cover" fit="scale" interactive={false}>
-              <div class="light-page"><b>{SIZES.screen.title}</b><span>{SIZES.screen.text}</span></div>
-            </PhoneSim>
+          <div class="light-room">
+            <div class="light">
+              <PhoneSim id="light" preset="iphone-18-pro" finish={DEFAULT_FINISH} surface="dark" viewportFit="cover" fit="scale" interactive={false}>
+                <div class="light-page"><b>{SIZES.screen.title}</b><span>{SIZES.screen.text}</span></div>
+              </PhoneSim>
+            </div>
           </div>
         </div>
       </section>

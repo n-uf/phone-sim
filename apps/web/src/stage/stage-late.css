@@ -35,6 +35,8 @@
 
   /* ---------- the page in the phone, on the same wallpaper as the still picture under it ---------- */
   .glass > iframe {
+    /* The page in it hears of this what the system wishes, light or dark, whatever the page around it is. */
+    color-scheme: light dark;
     position: absolute;
     inset: 0;
     display: block;

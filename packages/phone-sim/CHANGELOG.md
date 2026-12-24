@@ -10,6 +10,7 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
   drag leaves the phone as it was, and `onFrame` is also called when the body goes.
 - New entry `./controls`, with its stylesheet `controls.css`: postures as small models, a grip on the ring, arcs for tilt and
   fold, and a switch of two models.
+- Fixed in `./3d`: the `ring` of a state one still held threw once the phone had no ring any more.
 
 ## 26.12.2 — 2026-12-23
 

@@ -1,7 +1,8 @@
 // Every page: the Light/Dark toggles, the copy buttons, where a reader who left the phone goes on, and the two switches,
 // which bring the stage. The saved theme is applied before the first paint by components/ThemeBoot.astro.
 import { KEYS } from "../lib/marks.mjs";
-import { framed, here, isDark, isHome, still, wide, type Spot } from "../stage/page";
+import { fade } from "../stage/fade";
+import { framed, here, isDark, isHome, wide, type Spot } from "../stage/page";
 
 const THEME = "phone-sim-theme";
 const root = document.documentElement;
@@ -20,12 +21,10 @@ window.addEventListener("storage", () => window.setTimeout(report));
 for (const toggle of toggles) {
   toggle.addEventListener("click", () => {
     const next = isDark() ? "light" : "dark";
-    const apply = (): void => {
+    void fade(() => {
       root.dataset.theme = next;
       report();
-    };
-    if (still.matches || typeof document.startViewTransition !== "function") apply();
-    else document.startViewTransition(apply);
+    });
     try {
       localStorage.setItem(THEME, next);
     } catch {
