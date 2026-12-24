@@ -1706,7 +1706,38 @@ for (const engine of list("ENGINES", "chromium")) {
       await context.close();
     }
 
-    // A real phone: no frame, with a script or without, and nothing of the phone loads. A finger turns the pages.
+    // A finger on a real phone turns the pages of the app, which has no frame there. (Only Chromium lets a check be a finger.)
+    if (engine === "chromium") {
+      const { context, page, errors, pause, beat } = await visit({ width: 390, height: 844, isMobile: true, hasTouch: true });
+      await page.goto(SITE + SWIPE);
+      await page.locator("[data-demo-paragraph]").scrollIntoViewIfNeeded();
+      await pause(1200);
+      const box = await page.locator("[data-demo-paragraph]").boundingBox();
+      const finger = await context.newCDPSession(page);
+      const touch = (type, x) => finger.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: box.y + box.height / 2 }] });
+      await touch("touchStart", 300);
+      for (let x = 290; x >= 90; x -= 20) { await touch("touchMove", x); await beat(16); }
+      await touch("touchEnd");
+      await pause(900);
+      const on = await page.evaluate(() => [[...document.querySelectorAll("[data-demo-dot]")].findIndex((e) => e.ariaPressed === "true"), document.querySelector('[data-demo-page="0"]').inert, document.querySelector(".dp [data-phone-sim-status-bar]").getClientRects().length]);
+      say("a finger on a real phone turns the pages too", on.join() === "1,true,0" && errors.length === 0, [on, errors]);
+      await context.close();
+    }
+
+    // The name doesn't break after its hyphen, and is copied with a plain one.
+    {
+      const { context, page } = await visit({ width: 390, height: 844 });
+      const broken = [];
+      for (const path of ["/", SWIPE, "/docs/", "/use-cases/react-device-mockup/"]) {
+        await page.goto(SITE + path);
+        const [all, bad] = await page.evaluate(() => { const names = [...document.querySelectorAll("#site no-break")].filter((e) => e.getClientRects().length > 0); return [names.length, names.filter((e) => e.getClientRects().length > 1 || e.textContent !== "phone-sim").length]; });
+        if (all === 0 || bad > 0) broken.push([path, all, bad]);
+      }
+      say("the name stays on one line, on every kind of page", broken.length === 0, broken);
+      await context.close();
+    }
+
+    // A real phone: no frame, with a script or without, and nothing of the phone loads.
     for (const path of [PHONES, SWIPE, FRAMEWORKS]) {
       for (const javaScriptEnabled of [true, false]) {
         const { context, page, errors, pause } = await visit({ width: 390, height: 844, javaScriptEnabled });
