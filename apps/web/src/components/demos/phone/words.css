@@ -57,6 +57,15 @@
   transition: box-shadow 0.2s ease;
 }
 
+/* A fine edge, or silver would be lost on white and black on the dark ground. */
+.dp-words i::after {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--site-ink) 50%, transparent);
+}
+
 .dp-words :checked + i {
   box-shadow: 0 0 0 2px var(--site-ink);
 }
