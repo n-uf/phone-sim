@@ -7,8 +7,10 @@
 //
 //   PW       a Playwright package (default: the playground's playwright-core, which finds its own Chromium)
 //   ENGINES  chromium, firefox, webkit; a list (default: chromium)
-//   PARTS    which parts to run, a list (default: all): home, phones, torch, routes, plain, room, sizes, load
+//   PARTS    which parts to run, a list (default: all): home, phones, torch, feel, routes, faults, plain, room,
+//            sizes, load
 //   SHOTS    a folder for pictures (default: none are taken)
+//   DIST     another built site, with its vercel.json beside it (default: apps/web/dist)
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -17,27 +19,39 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 const app = fileURLToPath(new URL("..", import.meta.url));
-const dist = join(app, "dist");
+const dist = resolve(process.env.DIST ?? join(app, "dist"));
 const pw = process.env.PW ? createRequire(import.meta.url)(process.env.PW) : createRequire(resolve(app, "../../playground/package.json"))("playwright-core");
 const list = (name, all) => (process.env[name] ?? all).split(",").filter(Boolean);
-const PARTS = list("PARTS", "home,phones,torch,routes,plain,room,sizes,load");
+const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,plain,room,sizes,load");
 const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
-/* ---------- the site, served as it is hosted: folders with a slash, compressed ---------- */
+/* ---------- the site, served as it is hosted: folders with a slash, compressed, with the headers of vercel.json ---------- */
+const HEADERS = JSON.parse(readFileSync(join(dist, "../vercel.json"), "utf8")).headers;
+const headersFor = (path) => Object.fromEntries(HEADERS.filter(({ source }) => new RegExp(`^${source}$`).test(path)).flatMap(({ headers }) => headers.map(({ key, value }) => [key.toLowerCase(), value])));
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".xml": "application/xml", ".txt": "text/plain; charset=utf-8" };
-const server = createServer((request, response) => {
+/** `bare`: without the headers, as another host might send it. */
+const serve = (bare) => createServer((request, response) => {
   const path = decodeURIComponent(new URL(request.url, "http://x").pathname);
   const file = join(dist, path.endsWith("/") ? `${path}index.html` : path);
   if (!file.startsWith(dist) || !existsSync(file)) return response.writeHead(404, { "content-type": "text/plain" }).end("not here");
   if (statSync(file).isDirectory()) return response.writeHead(308, { location: `${path}/` }).end();
   const body = readFileSync(file);
   const text = /\.(html|js|css|svg|xml|txt)$/.test(file);
-  const headers = { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": path.startsWith("/_astro/") ? "public, max-age=31536000, immutable" : "public, max-age=0, must-revalidate" };
+  const headers = { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "public, max-age=0, must-revalidate", ...(bare ? {} : headersFor(path)) };
   response.writeHead(200, text ? { ...headers, "content-encoding": "gzip" } : headers).end(text ? gzipSync(body) : body);
 });
-await new Promise((done) => server.listen(0, "127.0.0.1", done));
-const SITE = `http://127.0.0.1:${server.address().port}`;
+/** Another site, which shows ours in a frame and calls it as our own phone does. */
+const stranger = createServer((request, response) => {
+  const src = new URL(request.url, "http://x").searchParams.get("src") ?? "about:blank";
+  response.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><title>another site</title><iframe name="phone-sim-site" src="${src}" width="1200" height="800"></iframe>`);
+});
+const listen = async (one) => {
+  await new Promise((done) => one.listen(0, "127.0.0.1", done));
+  return `http://127.0.0.1:${one.address().port}`;
+};
+const servers = [serve(false), serve(true), stranger];
+const [SITE, BARE, STRANGER] = [await listen(servers[0]), await listen(servers[1]), await listen(servers[2])];
 const ROUTES = [...readFileSync(join(dist, "sitemap-0.xml"), "utf8").matchAll(/<loc>https:\/\/[^/]+([^<]*)<\/loc>/g)].map((m) => m[1]);
 
 let bad = 0;
@@ -58,6 +72,20 @@ for (const engine of list("ENGINES", "chromium")) {
       window.asked += 1;
       return ask(run);
     };
+    const later = window.setTimeout.bind(window);
+    window.timed = 0;
+    window.setTimeout = (...given) => {
+      window.timed += 1;
+      return later(...given);
+    };
+    // What each page in the phone was when it was there: the page to play with, or the whole one.
+    document.addEventListener("DOMContentLoaded", () => {
+      try {
+        if (window.parent !== window) (window.parent.booted ??= []).push(`${location.pathname} ${document.documentElement.dataset.play === undefined ? "whole" : "play"}`);
+      } catch {
+        // another site's
+      }
+    });
   };
 
   /** A page with the helpers every part needs. */
@@ -605,6 +633,250 @@ for (const engine of list("ENGINES", "chromium")) {
     await keys.context.close();
   }
 
+  /* ---------- what answers to the hand: the tilt and the ring hold at the centre and tick once ---------- */
+  if (PARTS.includes("feel")) {
+    const { context, page, errors, pause, go, hold, ready } = await visit({}, (p) =>
+      p.addInitScript(() => {
+        window.ticks = [];
+        Object.defineProperty(Navigator.prototype, "vibrate", { configurable: true, value: (ms) => { window.ticks.push(ms); return true; } });
+      }));
+    await page.goto(SITE);
+    await ready();
+    await go("mobile");
+    await hold("Upright");
+    const ticks = () => page.evaluate(() => window.ticks.splice(0));
+    const middle = async (q) => { const b = await page.locator(q).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    /** Where the tilt's bead is, in degrees about its circle: 0 is the middle. */
+    const bead = () => page.evaluate(() => parseFloat(document.querySelector('#tilt [data-phone-sim-part="bead"]').style.rotate) || 0);
+    let [x, y] = await middle('#tilt [data-phone-sim-part="bead"]');
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 50; i += 1) { await page.mouse.move(x, y - i); await pause(8); }
+    await pause(120);
+    await page.mouse.up();
+    await pause(900);
+    await ticks();
+    [x, y] = await middle('#tilt [data-phone-sim-part="bead"]');
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    const beads = [];
+    for (let i = 1; i <= 100; i += 1) { await page.mouse.move(x, y + i); await pause(9); beads.push(await bead()); }
+    const told = await ticks();
+    await page.mouse.up();
+    await pause(900);
+    const still = beads.filter((v) => Math.abs(v) < 0.02).length;
+    say("the tilt holds at the middle for some px, and ticks once", still >= 8 && still <= 18 && told.length === 1, { still, told, from: beads[0], to: beads.at(-1) });
+    await hold("Upright");
+    await ticks();
+    const ring = page.getByRole("slider", { name: "Turn the phone" });
+    const [nx, ny] = await middle('[data-phone-sim-part="nub"]');
+    await page.mouse.move(nx, ny - 14);
+    await page.mouse.down();
+    const yaws = [];
+    for (let i = 1; i <= 130; i += 1) { await page.mouse.move(nx + i, ny - 14); await pause(9); yaws.push(Number(await ring.getAttribute("aria-valuenow"))); }
+    await pause(150);
+    const rung = await ticks();
+    await page.mouse.up();
+    await pause(900);
+    say("the ring holds at the front, and ticks once", yaws.filter((v) => v === 0).length >= 5 && rung.length === 1, { zero: yaws.filter((v) => v === 0).length, rung, from: yaws[0], to: yaws.at(-1) });
+    await ticks();
+    for (const word of ["On its side", "Front", "Upright"]) await hold(word);
+    const none = await ticks();
+    say("a posture picked from the shelf ticks nothing", none.length === 0, none);
+    say("no errors", errors.length === 0, errors.slice(0, 5));
+    await context.close();
+  }
+
+  /* ---------- what goes wrong: pages that don't come, ways that cross, another site around this one ---------- */
+  if (PARTS.includes("faults")) {
+    /** The page in the phone is the one to play with, and shown. */
+    const plays = (page) => page.evaluate(() => { const f = document.querySelector("#phone iframe"); const d = f?.contentDocument; return [document.documentElement.dataset.view, location.pathname, f?.dataset.here !== undefined, d?.location.pathname, d?.documentElement.dataset.play !== undefined].join(); });
+    const RIGHT = "desktop,/,true,/,true";
+    const inPhone = (page) => (route) => (route.request().isNavigationRequest() && route.request().frame() !== page.mainFrame());
+
+    // A page that is refused, and one that never answers.
+    for (const [name, answer, time] of [["is refused", (route) => route.abort(), 4000], ["never answers", () => {}, 14500]]) {
+      const { context, page, pause, go, at, seen } = await visit();
+      const mine = inPhone(page);
+      await page.route("**/*", (route) => (mine(route) ? answer(route) : route.continue()));
+      await page.goto(SITE);
+      await page.waitForSelector("#switches[data-ready]");
+      await go("mobile", false);
+      await pause(time);
+      const state = await page.evaluate(() => [document.documentElement.dataset.view, document.documentElement.dataset.moving === undefined, document.querySelector("#site").inert, getComputedStyle(document.querySelector("#site")).visibility, document.querySelector('[role="status"].notice')?.dataset.on !== undefined && document.querySelector(".notice").textContent.length > 10].join());
+      say(`a page that ${name}: one is back on the Desktop, and a word says why`, state === "desktop,true,false,visible,true", state);
+      const timed = () => page.evaluate(() => window.timed);
+      const from = await timed();
+      await pause(1000);
+      say(`a page that ${name}: nothing goes on asking for it`, (await timed()) - from <= 2, (await timed()) - from);
+      await page.unroute("**/*");
+      await go("mobile", false);
+      const again = await at("mobile").then(() => page.waitForSelector("#phone iframe[data-here]", { state: "attached", timeout: 8000 })).then(async () => { await pause(600); return seen(); }).catch((error) => error.message.split("\n")[0]);
+      say(`a page that ${name}: the next wish tries again`, again.view === "mobile" && again.path === "/", again);
+      await context.close();
+    }
+
+    // Another site around this one.
+    {
+      const { context, page, pause } = await visit();
+      const got = (await page.goto(SITE)).headers();
+      say("the headers keep other sites from framing this one", got["content-security-policy"] === "frame-ancestors 'self'" && got["x-frame-options"] === "SAMEORIGIN" && got["x-content-type-options"] === "nosniff" && got["referrer-policy"] === "strict-origin-when-cross-origin", got);
+      const look = async (src) => {
+        await page.goto(`${STRANGER}/?src=${encodeURIComponent(src)}`);
+        await pause(1200);
+        return page.frames()[1]?.evaluate(() => (document.querySelector("#site") === null ? "nothing" : document.documentElement.dataset.framed === undefined ? "whole" : "stripped")).catch(() => "nothing");
+      };
+      say("and the browser holds to them", (await look(`${SITE}/`)) === "nothing", await look(`${SITE}/`));
+      say("a name given by another site strips nothing", (await look(`${BARE}/`)) === "whole", await look(`${BARE}/`));
+      await context.close();
+    }
+
+    // 2D and 3D, faster than either comes: what was asked for last is there.
+    {
+      const { context, page, pause, ready, draw } = await visit();
+      await page.goto(SITE);
+      await ready();
+      const wrong = [];
+      for (const ms of [0, 60, 130, 200, 320, 450, 600]) {
+        for (const last of ["3d", "light"]) {
+          await draw(last === "3d" ? "light" : "3d");
+          await pause(ms);
+          await draw(last);
+          await pause(2300);
+          const now = await page.evaluate(() => [document.querySelector("#phone").dataset.phoneSimWeight, document.querySelectorAll("#place canvas").length > 0 ? "body" : "none"].join());
+          if (now !== (last === "3d" ? "3d,body" : "light,none")) wrong.push(`${last} after ${ms} ms: ${now}`);
+        }
+      }
+      say("2D and 3D in quick succession end as asked for", wrong.length === 0, wrong);
+      await context.close();
+    }
+
+    // On the Desktop the phone holds the page to play with, whatever way one came.
+    {
+      const { context, page, pause, inner, go, ready, seen, errors } = await visit();
+      const path = (to) => page.waitForFunction((p) => document.querySelector("#phone iframe")?.contentWindow.location.pathname === p, to, { timeout: 10000 }).then(() => pause(700), () => {});
+      await page.goto(SITE);
+      await ready();
+      await go("mobile");
+      await page.evaluate(() => { document.querySelector("#phone iframe").contentWindow.location.assign("/examples/media-demo/"); });
+      await path("/examples/media-demo/");
+      await go("desktop");
+      await pause(800);
+      say("over a page that is none of the site's: the page to play with", (await plays(page)) === RIGHT, await plays(page));
+
+      await go("mobile");
+      await inner.locator(".site-nav a").first().click();
+      await path("/docs/");
+      await page.goBack();
+      await path("/");
+      await go("desktop");
+      await page.goForward();
+      await pause(2200);
+      say("over Back, Desktop, Forward: the page to play with", (await plays(page)) === RIGHT, await plays(page));
+
+      await page.goto(SITE);
+      await ready();
+      await go("mobile");
+      await page.route("**/docs/", async (route) => { await new Promise((ready) => setTimeout(ready, 1600)); await route.continue().catch(() => {}); });
+      await inner.locator(".site-nav a").first().click({ noWaitAfter: true });
+      await pause(100);
+      await go("desktop");
+      await pause(2600);
+      say("over a link that was still loading: the page to play with", (await plays(page)) === RIGHT, await plays(page));
+      await page.unroute("**/docs/");
+
+      // Too small and wide again, in the middle of another page.
+      await go("mobile");
+      await inner.locator(".site-nav a").first().click();
+      await path("/docs/");
+      await page.setViewportSize({ width: 700, height: 800 });
+      await page.waitForFunction(() => location.pathname === "/docs/" && document.documentElement.dataset.page === "reading", undefined, { timeout: 8000 }).catch(() => {});
+      await pause(600);
+      const small = await page.evaluate(() => [location.pathname, document.querySelector("h1").textContent, document.querySelector("h1").getClientRects().length > 0].join());
+      say("a window made too small shows the page one was reading", small === "/docs/,Install phone-sim,true", small);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await pause(1500);
+      const large = await page.evaluate(() => [document.documentElement.dataset.view ?? "desktop", location.pathname, getComputedStyle(document.querySelector("#stage")).visibility, getComputedStyle(document.querySelector("#site")).visibility].join());
+      say("and made large again, it is the Desktop view of that page", large === "desktop,/docs/,hidden,visible", large);
+
+      // The whole address, and a way back.
+      await page.goto(SITE);
+      await ready();
+      await go("mobile");
+      await page.evaluate(() => { document.querySelector("#phone iframe").contentWindow.location.assign("/docs/3d/?from=here#fold-a-phone"); });
+      await path("/docs/3d/");
+      const address = () => page.evaluate(() => location.pathname + location.search + location.hash);
+      say("the address is the whole one of the page in the phone", (await address()) === "/docs/3d/?from=here#fold-a-phone", await address());
+      await go("desktop", false);
+      await page.waitForFunction(() => document.documentElement.dataset.page === "reading", undefined, { timeout: 8000 }).catch(() => {});
+      await pause(900);
+      say("out of the phone it stays that", (await address()) === "/docs/3d/?from=here#fold-a-phone" && (await page.evaluate(() => window.sitePage.spot().id)) === "fold-a-phone", await address());
+      await page.goBack();
+      await pause(2500);
+      say("and Back leads to the page one had come from", (await address()) === "/" && (await page.evaluate(() => document.documentElement.dataset.page)) === "home" && (await plays(page)) === RIGHT, [await address(), await plays(page)]);
+      say("no errors", errors.length === 0, errors.slice(0, 5));
+      await seen();
+      await context.close();
+    }
+
+    // Opened for the Mobile view, before the page to play with was there.
+    {
+      const { context, page, pause, go, at } = await visit();
+      const mine = inPhone(page);
+      await page.route("**/*", async (route) => { if (mine(route)) await new Promise((ready) => setTimeout(ready, 1500)); await route.continue().catch(() => {}); });
+      await page.goto(SITE);
+      await page.waitForSelector("#switches[data-ready]");
+      await go("mobile", false);
+      await at("mobile");
+      await page.waitForSelector("#phone iframe[data-here]", { state: "attached", timeout: 10000 }).catch(() => {});
+      await pause(500);
+      const booted = await page.evaluate(() => window.booted.at(-1));
+      say("a page opened for the Mobile view is the whole one from its first picture", booted === "/ whole", booted);
+      await context.close();
+    }
+
+    // Without motion, and by keys.
+    {
+      const { context, page, pause, go, ready, seen } = await visit({ reducedMotion: "reduce" });
+      await page.goto(SITE);
+      await ready();
+      await page.evaluate(() => document.querySelector('[data-spot="frameworks"]').scrollIntoView({ block: "center", behavior: "instant" }));
+      await pause(400);
+      await go("mobile");
+      say("without motion too, the phone opens where one was reading", (await seen()).spot === "frameworks", await seen());
+      await page.locator(".skip").focus();
+      await page.keyboard.press("Enter");
+      await pause(200);
+      const content = await page.evaluate(() => [document.activeElement?.tagName, document.querySelector("#phone iframe").contentDocument.activeElement?.id].join());
+      say("in Mobile, Skip to content goes to the content in the phone", content === "IFRAME,content", content);
+      await page.goto(`${SITE}/docs/phones/`);
+      await page.waitForSelector("#switches[data-ready]");
+      const theme = page.locator(".site-head [data-theme-toggle]");
+      const names = [await theme.getAttribute("aria-label")];
+      await theme.click();
+      await pause(300);
+      names.push(await theme.getAttribute("aria-label"));
+      say("the theme button says by its name alone which theme is on", names.join() === "Theme: dark,Theme: light" && (await theme.getAttribute("aria-pressed")) === null, [names, await theme.getAttribute("aria-pressed")]);
+      await go("mobile");
+      await ready();
+      await page.locator(".dot").nth(2).focus();
+      await page.keyboard.press("Escape");
+      await pause(500);
+      const focus = await page.evaluate(() => [document.documentElement.dataset.view, document.activeElement?.textContent?.trim()].join());
+      say("Escape from a control on a reading page leaves the focus on the switch", focus === "desktop,Desktop", focus);
+      await context.close();
+    }
+
+    // A real phone without a script.
+    {
+      const { context, page } = await visit({ width: 390, height: 844, javaScriptEnabled: false });
+      await page.goto(SITE);
+      const dead = await page.locator('#site button:visible, #site [role="switch"]:visible').count();
+      say("without a script a phone shows no button that does nothing", dead === 0, dead);
+      await context.close();
+    }
+  }
+
   /* ---------- without scripts, without WebGL2, without motion; on a real phone ---------- */
   if (PARTS.includes("plain")) {
     const sizes = [[1440, 900], [1920, 1080], [1100, 760], [900, 800], [1280, 680]];
@@ -810,6 +1082,11 @@ for (const engine of list("ENGINES", "chromium")) {
 
   /* ---------- what loads, and when ---------- */
   if (PARTS.includes("load") && engine === "chromium") {
+    for (const path of ["/", "/docs/"]) {
+      const text = readFileSync(join(dist, path, "index.html"), "utf8");
+      const heavy = ["data-phone-sim-keyboard", "--phone-sim-3d-transform", "[data-phone-sim-part", ".other-half"].filter((style) => text.includes(style));
+      say(`${path}: the page carries no styles that only the stage's script needs`, heavy.length === 0, heavy);
+    }
     for (const [name, path, size] of [["home", "/", {}], ["docs", "/docs/", {}], ["home on a phone", "/", { width: 390, height: 844, isMobile: true, hasTouch: true }]]) {
       const { context, page, pause } = await visit(size, (p) =>
         p.addInitScript(() => {
@@ -836,6 +1113,6 @@ for (const engine of list("ENGINES", "chromium")) {
   }
   await browser.close();
 }
-server.close();
+for (const one of servers) one.close();
 console.log(bad ? `${bad} of ${done} failed` : `all ${done} good`);
 process.exit(bad ? 1 : 0);
