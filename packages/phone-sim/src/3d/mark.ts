@@ -14,7 +14,7 @@ export function drawMark(canvas: HTMLCanvasElement, mark: PhoneMark | null | und
   canvas.height = HEIGHT;
   const c = canvas.getContext("2d") as CanvasRenderingContext2D;
   if (typeof mark === "string") {
-    const font = (size: number): string => `600 ${size}px ui-sans-serif, system-ui, sans-serif`;
+    const font = (size: number): string => `600 ${size}px system-ui, sans-serif`;
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.font = font(190);

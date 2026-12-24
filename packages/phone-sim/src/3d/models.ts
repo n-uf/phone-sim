@@ -143,6 +143,13 @@ export function modelOf(preset: string, glass: Glass, own?: DevicePreset): Phone
   };
 }
 
+/** The middle of the torch, which is the flash, in the axes of the part with the cameras, and its radius; `null` without one. */
+export function torchOf({ folds, w, h, d, plate: [px, py, pw, ph, , high], flash: [x, y, r] }: PhoneModel): readonly [at: Vec3, r: number] | null {
+  if (r < 1) return null;
+  const off = Math.abs(x - px) > pw || Math.abs(y - py) > ph; // beside the plate
+  return [[(folds ? w : w / 2) - x, y - h / 2, (folds ? -d : -d / 2) - (off ? 0 : high)], r];
+}
+
 /** `f` of every number in `a` and its fellow in `b`: numbers, lists and records of them; anything else is `b`'s. */
 function walk<T>(a: T, b: T | undefined, f: (a: number, b: number) => number): T {
   if (typeof a === "number") return f(a, b as number) as T;

@@ -17,6 +17,10 @@ void main() {
   gl_Position = vec4(w.x * P / H.x, -w.y * P / H.y, (b + a) / (b - a) * k - 2. * a * b / (b - a), k);
 }`;
 
+/**
+ * What stands between two @ is only for a torch that is lit: a program of its own has it. Even unused, it would change
+ * a pixel here and there, as the compiler puts the rest together in another way.
+ */
 export const FRAGMENT = `#version 300 es
 precision highp float;
 in vec3 vP, vN, vW; in vec2 vL; flat in float vM;
@@ -28,7 +32,8 @@ uniform float rB;                // the back display's radius at the hinge
 uniform vec3 port;               // the middle of the edge; has a port; has antenna lines
 uniform vec2 open;               // how far the front and the back display let the page through
 uniform sampler2D mark;
-uniform vec3 glow; uniform float halo; // the ring's light, and how much of it is there
+uniform vec3 glow; uniform float halo; // the ring's light, and how much of it or of the torch's bloom is there
+@uniform vec4 torch;@            // how bright the torch is, and where on its part
 out vec4 o;
 
 // A soft box of light, and a panel of it in the room, seen along d.
@@ -38,7 +43,7 @@ float light(vec3 d, vec3 c, vec2 h, float s) {
   vec3 u = normalize(cross(vec3(0., 1., .013), c)), v = cross(c, u);
   float z = dot(d, c);
   vec2 q = vec2(dot(d, u), dot(d, v)) / max(z, .06);
-  return step(.0, z) * soft(q.x, h.x, s) * soft(q.y, h.y, s) * smoothstep(0., .25, z);
+  return step(0., z) * soft(q.x, h.x, s) * soft(q.y, h.y, s) * smoothstep(0., .25, z);
 }
 // The room along d, blurred by r.
 vec3 env(vec3 d, float r) {
@@ -73,10 +78,15 @@ vec4 ring() {
   a *= near > .5 ? mix(.62, 1., here) : .30;
   return vec4(glow * a * (1. + .5 * here), a * .30) * halo;
 }
+// The torch's bloom: white in the middle, warmer outwards. Seen from the side it is wider, and the sheet it lies on flatter.
+@vec4 bloom() {
+  float side = dot(normalize(vN), normalize(vec3(0., 0., P) - vW)), d = dot(vL, vL) * (1. + .5 * side), e = exp(-d * 15.);
+  return vec4(1., .74 + .23 * e, .44 + .46 * e, .6) * clamp((exp(-d * 60.) + .5 * e + .2 * exp(-d * 4.)) * (1. - d) * min(side * 5., 1.) * halo, 0., 1.);
+}@
 
 void main() {
-  if (vM > 9.5) { o = ring(); return; }
-  vec3 n = normalize(vN), V =normalize(vec3(0., 0., P) - vW);
+  if (vM > 9.5) { o = @vM > 11. ? bloom() : @ring(); return; }
+  vec3 n = normalize(vN), V = normalize(vec3(0., 0., P) - vW);
   if (dot(n, V) < 0.) n = normalize(n - V * dot(n, V) * 1.01);
   vec3 r = normalize(reflect(-V, n) + vec3(vW.xy, 0.) * 2.1 / P), ln = normalize(n + vec3(vW.xy, 0.) * 1.5 / P);
   float f5 = pow(1. - max(dot(n, V), 0.), 5.), a = 1.;
@@ -120,17 +130,21 @@ void main() {
     vec3 v = transpose(R) * V;
     vec2 par = v.xy / max(-v.z, .25), q0 = vL / 39.4, q1 = q0 + par * .16, q2 = q0 + par * .34;
     float d1 = length(q1), d2 = length(q2), in2 = 1. - smoothstep(.50, .53, d2);
-    c = .006 + vec3(.026, .027, .032) * (1. - smoothstep(.0, .03, abs(d1 - .80) - .012)) + .01 * smoothstep(.62, .80, d1) * (1. - smoothstep(.80, .82, d1));
+    c = .006 + vec3(.026, .027, .032) * (1. - smoothstep(0.,.03, abs(d1 - .80) - .012)) + .01 * smoothstep(.62, .80, d1) * (1. - smoothstep(.80, .82, d1));
     vec3 rr = reflect(-V, normalize(R * normalize(vec3(q2 * 1.15, -1.))));
     vec3 coat = mix(vec3(.30, .22, .95), vec3(.10, .55, .75), smoothstep(-.4, .5, q2.y + q2.x * .5));
     c += in2 * (env(rr, .05) * coat * .045 + vec3(.002, .002, .007));
-    c += in2 * vec3(.35, .28, .9) * .07 * (1. - smoothstep(.0, .11, length(q2 - vec2(.13, -.15))));
-    c += vec3(.03, .03, .045) * (1. - smoothstep(.0, .02, abs(d2 - .51) - .006));
+    c += in2 * vec3(.35, .28, .9) * .07 * (1. - smoothstep(0.,.11, length(q2 - vec2(.13, -.15))));
+    c += vec3(.03, .03, .045) * (1. - smoothstep(0.,.02, abs(d2 - .51) - .006));
     c *= 1. - .85 * (1. - smoothstep(.16, .24, d2));
     c += env(r, .02) * (.010 + .95 * f5);
+    // The torch glints in the glass, on the side it is on.
+    @vec2 to = torch.yz - vP.xy, e = normalize(to), g = vec2(dot(q0, e) * 16. - 10., (q0.x * e.y - q0.y * e.x) * 4.);
+    c += vec3(290., 250., 190.) * torch.x * exp(-dot(g, g)) / length(to);@
   } else if (vM < 5.5) { // the flash
     float d = length(vL) / 17.;
     c = mix(vec3(.62, .58, .50), vec3(.95, .93, .88), smoothstep(.75, .2, d)) * (env(n, .9) * .55 + .10) + env(r, .05) * .10;
+    @c += 9. * torch.x;@
   } else c = .004 + env(r, .1) * (.03 + .5 * f5); // black: the rims, the sensor, the gaps around the buttons
   vec3 t = tone(c);
   t += (hash(gl_FragCoord.xy) - .5) / 255.;

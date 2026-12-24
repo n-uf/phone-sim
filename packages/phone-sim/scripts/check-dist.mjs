@@ -333,7 +333,7 @@ function defineComponentUses(text) {
   const parts = [
     ["the light frame", "react.js", "useMouseSwipe", "styles.css", 15_000],
     ["./touch", "touch.js", "attachFinger", null, 8 * 1024],
-    ["./3d", "3d.js", "attachPhone3D", "3d.css", 17 * 1024],
+    ["./3d", "3d.js", "attachPhone3D", "3d.css", 18 * 1024],
     ["./controls", "controls.js", "modelSwitch", "controls.css", 7 * 1024],
   ];
   const zipped = (text) => gzipSync(text, { level: 9 }).length;
@@ -365,7 +365,7 @@ function defineComponentUses(text) {
   for (const entry of ["index.js", "dom.js", "touch.js", "motion.js", "element/register.js", "react.js", "vue.js", "svelte/index.js"]) {
     if ([...reach([join(dist, entry)]).seen].map(inside).some(of3d)) fail(`${entry} reaches the 3D entry`);
   }
-  const pure = ["hinge", "matrix", "mesh", "models", "paint", "plane", "poses", "ring", "springs"];
+  const pure = ["hinge", "matrix", "mesh", "models", "paint", "plane", "poses", "ring", "springs", "tap"];
   const DOM = /\b(HTML\w*Element|Element|Document|Window|WebGL\w*|Canvas\w*|window|document|navigator|getComputedStyle|requestAnimationFrame|matchMedia)\b/;
   for (const file of pure.flatMap((name) => [`3d/${name}.js`, `3d/${name}.d.ts`])) {
     const hit = stripComments(read(join(dist, file))).match(DOM);

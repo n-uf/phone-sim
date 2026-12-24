@@ -31,7 +31,7 @@ export function letLayout(frame: HTMLElement): void {
 /** An empty copy of an element, with what the stylesheets and the 3D body need of its attributes. */
 export function copyOf(el: HTMLElement, name: string): HTMLElement {
   const copy = make("div", name);
-  for (const { name: attribute, value } of el.attributes) if (/^(data-phone-sim|style)/.test(attribute) && attribute !== OURS) copy.setAttribute(attribute, value);
+  for (const { name: attribute, value } of el.attributes) if (/^(data-phone-sim(?!-3d)|style)/.test(attribute)) copy.setAttribute(attribute, value);
   return copy;
 }
 

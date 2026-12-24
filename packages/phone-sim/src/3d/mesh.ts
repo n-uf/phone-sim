@@ -1,6 +1,6 @@
 // The body's triangles. Everything solid is one primitive: a rounded outline swept along a profile. Pure; no DOM.
-import type { PhoneModel } from "./models.js";
-import type { Vec3 } from "./matrix.js";
+import { torchOf, type PhoneModel } from "./models.js";
+import { apply, rotate, type Vec3 } from "./matrix.js";
 
 // What a vertex is made of; the shader tells them apart by these numbers.
 const metal = 0;
@@ -10,12 +10,15 @@ const lens = 3;
 const flash = 5;
 const black = 6;
 const light = 10;
+const bloom = 12;
 
 /** The outline's corner exponent: 2 is a circle, higher runs into the straight side more gently. */
 export const CORNER = 2.45;
 /** Steps around a corner, and around the ring. */
 const STEPS = 18;
 const RING = 120;
+/** How far the torch's light reaches over the back. */
+export const BLOOM = 170;
 /** Numbers per vertex: position, normal, place on its own slab, material. */
 export const STRIDE = 9;
 /** Triangles smaller than this (px²) are left out: a sharp corner folds its steps into one point. */
@@ -61,8 +64,12 @@ const round = (z: number, up: 1 | -1, rx: number, rz: number, steps: number, out
     return [rx * (1 - Math.sin(t)), z - up * rz * (1 - Math.cos(t)), Math.sin(t) / rx, (up * Math.cos(t)) / rz, metal];
   });
 
-/** The whole phone: one part for a slab; the left half, the right half and the spine for a foldable. The last part is the ring. */
-export function buildMesh({ folds, w, h, d, r: radius, hr, ef, eb, plate, lens: cameras, flash: lamp, lidar, panel, buttons }: PhoneModel): MeshData {
+/**
+ * The whole phone: one part for a slab; the left half, the right half and the spine for a foldable. The last two parts
+ * are light: the ring, and the torch's bloom, which is empty for a phone without one.
+ */
+export function buildMesh(model: PhoneModel): MeshData {
+  const { folds, w, h, d, r: radius, hr, ef, eb, plate, lens: cameras, flash: lamp, lidar, panel, buttons } = model;
   const vertices: number[] = [];
   const indices: number[] = [];
   const starts: number[] = [];
@@ -188,11 +195,19 @@ export function buildMesh({ folds, w, h, d, r: radius, hr, ef, eb, plate, lens: 
   part();
   for (let i = 0; i <= RING; i++) {
     const t = (i * 360) / RING;
-    const x = Math.sin((t * Math.PI) / 180);
-    const z = Math.cos((t * Math.PI) / 180);
+    const [x, , z] = apply(rotate(1, t), [0, 0, 1]);
     const at = vertices.length / STRIDE;
     for (const y of [0, 1]) vertices.push(x, y, z, x, 0, z, t, y, light);
     if (i > 0) indices.push(at - 2, at - 1, at, at, at - 1, at + 1);
+  }
+  // The torch's bloom: a sheet close over it, which the cameras stand out of, with its own axes for the shader.
+  part();
+  const torch = torchOf(model);
+  if (torch !== null) {
+    const [[tx, ty, tz]] = torch;
+    const at = vertices.length / STRIDE;
+    for (const [x, y] of QUADRANTS) vertices.push(tx + x * BLOOM, ty + y * BLOOM, tz - 1.2, 0, 0, -1, x, y, bloom);
+    indices.push(at, at + 1, at + 2, at, at + 2, at + 3);
   }
   return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices), parts: starts.map((start, i) => [start, (starts[i + 1] ?? indices.length) - start]) };
 }

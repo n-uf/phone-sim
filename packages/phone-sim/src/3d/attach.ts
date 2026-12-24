@@ -6,14 +6,15 @@ import { biasOf, hinge } from "./hinge.js";
 import { chromeOf, copyOf, holdLayout, letLayout, make, OURS, wallpaperOf } from "./layers.js";
 import { drawMark, type PhoneMark } from "./mark.js";
 import { add, apply, mul, rotate, type Mat3 } from "./matrix.js";
-import { buildMesh } from "./mesh.js";
-import { mix, modelOf, type Display, type PhoneModel } from "./models.js";
+import { BLOOM, buildMesh } from "./mesh.js";
+import { mix, modelOf, torchOf, type Display, type PhoneModel } from "./models.js";
 import { paintOf, type Rgb } from "./paint.js";
 import { faces, placePlane, project, toMatrix3d, unproject, type Face, type Plane, type Region } from "./plane.js";
 import { anglesOf, type PhoneAngles, type PhonePose } from "./poses.js";
 import { joinRenderer, type Uniforms } from "./renderer.js";
 import { ringOf, type Ring } from "./ring.js";
-import { advance, jump, spring, type Spring } from "./springs.js";
+import { advance, jump, shine, spring, type Spring } from "./springs.js";
+import { partAt, torchSeen, type Drawn, type PhoneTapPart } from "./tap.js";
 import { attachTurning, createHand, type Hand } from "./turning.js";
 
 export interface Phone3DOptions {
@@ -38,8 +39,28 @@ export interface Phone3DOptions {
    * `--phone-sim-ring` on the frame. It goes while the phone is fixed. Default `false`.
    */
   readonly ring?: boolean;
-  /** Called with the state after every picture that was drawn. */
+  /**
+   * Lights the flash next to the cameras. Default `false`. A phone without a flash stays dark. A tap on it doesn't turn it
+   * on by itself: that is up to the page, which hears `phone-sim-tap`.
+   */
+  readonly torch?: boolean;
+  /** Called with the state after every picture that was drawn, and when there is no body any more to draw. */
   readonly onFrame?: (state: Phone3DState) => void;
+}
+
+/** What `phone-sim-tap` says, which the frame's root fires and which bubbles. */
+export interface PhoneTapDetail {
+  /**
+   * What of the body was pressed and let go without a drag, turnable or not. Also `"torch"` for Enter, while the body has
+   * the focus and its back faces the viewer. A tap on the glass is the page's own click.
+   */
+  readonly part: PhoneTapPart;
+}
+
+declare global {
+  interface HTMLElementEventMap {
+    "phone-sim-tap": CustomEvent<PhoneTapDetail>;
+  }
 }
 
 export type PhonePaneId = "main" | "second";
@@ -55,6 +76,8 @@ export interface Phone3DState {
   readonly pitch: number;
   /** How far a foldable is open now, on its way to the frame's `fold`. */
   readonly fold: number;
+  /** How bright the torch is now, 0 to 1: for a page that lights its room with it. */
+  readonly torch: number;
   /**
    * Where a point of the ring's near side appears: `degrees` to the right of its middle, `y` from 0 at its top to 1 at its
    * foot. In the frame's px from the top left corner of its box, as an element beside the frame is placed. `null` while
@@ -214,6 +237,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     // How far the wallpaper hides the page, how far the second pane is there, the ring, and the whole phone while one
     // kind gives way to the other.
     veil: spring(0, 900), beside: spring(0, 1400), halo: spring(0, 90), show: spring(1, 420),
+    torch: spring(0, 400),
   };
   /** Sends a spring somewhere; with reduced motion it is there. */
   const send = (one: Spring, x: number): void => {
@@ -226,8 +250,11 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     linkFrame(frame, gone ? null : { weight, pose: given.pose ?? { yaw: s.yaw.x, pitch: s.pitch.x }, toLocal: weight === "3d" ? toLocal : undefined });
 
   let ring: Ring | null = null;
+  /** The body as it was drawn last; `null` while there is none. */
+  let body: Drawn | null = null;
   const state = (): Phone3DState => ({
     weight, webgl: gl === null ? "none" : gl.lost ? "lost" : "ready", moving, yaw: s.yaw.x, pitch: s.pitch.x, fold: s.fold.x,
+    torch: body === null ? 0 : clamp01(s.torch.x),
     ring: ring === null ? null : (degrees, y) => {
       const [px, py] = (ring as Ring).at(degrees, y);
       return { x: px + s.x.x + (now.width * laid.scale) / 2, y: py + s.y.x + (now.height * laid.scale) / 2, light: s.halo.x };
@@ -322,7 +349,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     const { folds, cover, inner } = to;
     const goals: Partial<Record<keyof typeof s, number>> = {
       roll: quarter * 90, fold, bias: biasOf(fold, quarter), lift: given.exploded === true ? 1 : 0, unit: scale / (part === 0 ? cover : inner).q, x: 0, y: 0,
-      halo: given.ring === true && !fixed() ? 1 : 0,
+      halo: given.ring === true && !fixed() ? 1 : 0, torch: given.torch === true && torchOf(to) !== null ? 1 : 0,
     };
     if (look && given.pose !== undefined) {
       const { yaw, pitch } = anglesOf(given.pose, quarter !== 0, folds ? fold : null);
@@ -330,6 +357,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       goals.pitch = pitch;
     }
     if (fixed()) s.yaw.held = s.pitch.held = false; // it leaves the hand it is in
+    shine(s.torch, goals.torch === 1);
     for (const [name, x] of Object.entries(goals)) {
       const one = s[name as keyof typeof s];
       if (atOnce) jump(one, x);
@@ -447,6 +475,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     // Seen from the front the glass lies in the frame's own plane, so there the page is where the light frame has it.
     const front = folds ? d * clamp01(1 - s.fold.x / 90) : d / 2;
     const T = add([s.x.x, s.y.x, -front * unit], bend === null ? [0, 0, 0] : apply(root, bend.shift), unit);
+
+    body = { model, turns, T, unit, depth };
 
     /** Each display: the solid part it is on, its measures and its place there; the hinge is at its left (-1) or right (1). */
     const places = {
@@ -567,7 +597,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
         reachY = Math.max(reachY, Math.abs(p[1] * k));
       }
     });
-    const [c, n] = [Math.abs(Math.cos((s.roll.x * Math.PI) / 180)), Math.abs(Math.sin((s.roll.x * Math.PI) / 180))];
+    const [c, n] = rotate(2, s.roll.x).map(Math.abs); // how far it stands and how far it lies
     const wide = (bend?.width ?? w) / 2;
     ring = s.halo.x > 0.004 ? ringOf(wide * c + (h / 2) * n, (h / 2) * c + wide * n, s.yaw.x, unit, depth) : null;
     const place = (el: HTMLElement, hw: number, hh: number, move = 0): void =>
@@ -580,10 +610,13 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       place(on.canvas, hw, hh, move);
       gl.draw({ ...all, H: [hw, hh] }, uniforms, on);
     };
-    place(grip, reachX + AROUND, reachY + AROUND);
+    const around = grip.tabIndex < 0 ? 0 : AROUND;
+    place(grip, reachX + around, reachY + around);
 
     const closed = 1 - clamp01(lift * 4);
+    const bright = s.torch.x; // a little over 1 for a moment
     const all: Uniforms = {
+      torch: [bright, ...(torchOf(model)?.[0] ?? [0, 0, 0])],
       ...mix(paintFrom, paint, clamp01(s.paint.x)),
       T, S: unit, P: depth, crease: folds ? 1 : 0,
       scA: [0, folds ? inner.w : inner.w / 2, inner.h / 2, inner.r], scB: [-w / 2, cover.w / 2, cover.h / 2, cover.r], rB: cover.hr,
@@ -599,7 +632,14 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     if (ring !== null) {
       reachX = Math.max(reachX, ring.reach[0] + Math.abs(s.x.x));
       reachY = Math.max(reachY, ring.reach[1] + Math.abs(s.y.x));
-      parts.push({ R: ring.R, T: add(ring.T, [s.x.x, s.y.x, 0]), S: 1, halo: clamp01(s.halo.x) });
+    }
+    parts.push(ring === null ? { halo: 0 } : { R: ring.R, T: add(ring.T, [s.x.x, s.y.x, 0]), S: 1, halo: clamp01(s.halo.x) });
+    const beam = bright > 0 ? torchSeen(body) : null;
+    if (beam !== null) {
+      // Its light goes over the body's edge.
+      reachX = Math.max(reachX, Math.abs(beam[0]) + BLOOM * unit);
+      reachY = Math.max(reachY, Math.abs(beam[1]) + BLOOM * unit);
+      parts.push({ R: turns[folds ? 1 : 0], T, S: unit, halo: bright });
     }
     halfW = Math.ceil((reachX + 8) / STEP) * STEP;
     const halfH = Math.ceil((reachY + 8) / STEP) * STEP;
@@ -654,6 +694,10 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       panes = {};
       ring = null;
       second?.removeAttribute(SHOWN);
+      const was = body;
+      body = null;
+      moving = false;
+      if (was !== null && !gone) given.onFrame?.(state()); // so its light goes from the page's room too
     }
     return !hidden;
   };
@@ -676,7 +720,6 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       draw();
     } else {
       last = 0;
-      moving = false;
       takeApart(false);
       frame.removeAttribute(ACROSS);
       clean(frame);
@@ -756,7 +799,22 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     given = { ...given, pose: undefined };
     wake();
   });
-  const allow = attachTurning(grip, s, hand);
+  /** What of the body is under the pointer. */
+  const partUnder = ({ clientX, clientY }: PointerEvent): PhoneTapPart | null => {
+    const [x0, y0, k] = middle();
+    return body === null ? null : partAt((clientX - x0) / k, (clientY - y0) / k, body, 1 / k);
+  };
+  /** The side buttons will have an event of their own, `phone-sim-button`; until then they are part of the side. */
+  const tell = (part: PhoneTapPart | null): unknown => part && frame.dispatchEvent(new CustomEvent("phone-sim-tap", { bubbles: true, detail: { part } }));
+  const allow = attachTurning(
+    grip, s, hand,
+    (event) => {
+      wake(); // it was held for as long as it was pressed
+      tell(event && partUnder(event));
+    },
+    (event) => void (grip.style.cursor = event && partUnder(event) === "torch" ? "pointer" : ""),
+    () => tell(body && torchSeen(body) && "torch"),
+  );
   /** Not left to the next picture: out of view there is none, and the keys are the page's at once. */
   const allowTurning = (): void => allow(given.turnable !== false, given.pose !== undefined);
   allowTurning();

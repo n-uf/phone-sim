@@ -15,7 +15,7 @@ export interface Body {
   paint(mark: HTMLCanvasElement): void;
   /**
    * Draws onto `target`'s canvas, at its size: `all` for the whole picture, and for each part, in the mesh's order, what
-   * differs. Parts left out at the end aren't drawn; one with `halo` is light.
+   * differs. Parts left out at the end aren't drawn; one with `halo` is light, and isn't drawn at 0.
    */
   draw(all: Uniforms, parts: readonly Uniforms[], target: CanvasRenderingContext2D): void;
   free(): void;
@@ -32,18 +32,26 @@ function open(): void {
   const gl = canvas.getContext("webgl2");
   if (gl === null) return;
   const members = new Set<() => void>();
+  /** Without a torch, and with one: made when the first is lit. */
+  let programs: (WebGLProgram | undefined)[] = [];
   let program: WebGLProgram;
 
+  const use = (lit: 0 | 1): void => {
+    if (!programs[lit]) {
+      const made = (programs[lit] = gl.createProgram());
+      [VERTEX, FRAGMENT.replace(/@([^@]*)@/g, lit ? "$1" : "")].forEach((source, i) => {
+        const shader = gl.createShader(gl.VERTEX_SHADER - i) as WebGLShader; // the fragment shader's number is the one below
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        gl.attachShader(made, shader);
+      });
+      gl.linkProgram(made);
+    }
+    gl.useProgram((program = programs[lit] as WebGLProgram));
+  };
   const setUp = (): boolean => {
-    program = gl.createProgram();
-    [VERTEX, FRAGMENT].forEach((source, i) => {
-      const shader = gl.createShader(gl.VERTEX_SHADER - i) as WebGLShader; // the fragment shader's number is the one below
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      gl.attachShader(program, shader);
-    });
-    gl.linkProgram(program);
-    gl.useProgram(program);
+    programs = [];
+    use(0);
     gl.enable(gl.DEPTH_TEST);
     return gl.getProgramParameter(program, gl.LINK_STATUS) as boolean;
   };
@@ -112,8 +120,10 @@ function open(): void {
         gl.viewport(0, 0, width, height);
         gl.depthMask(true); // or the depth isn't cleared
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        use((all.torch as readonly number[])[0] > 0 ? 1 : 0);
         set(all);
         turns.forEach((uniforms, i) => {
+          if (uniforms.halo === 0) return;
           set(uniforms);
           // Light is laid over what is there and hides nothing; the solid parts are drawn before it.
           const light = "halo" in uniforms;
