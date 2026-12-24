@@ -3,7 +3,7 @@
 // perspective place both. The frame says which phone it is and how it is held; this module only looks at it.
 import { frameStateOf, linkFrame } from "../internal/registry.js";
 import { biasOf, hinge } from "./hinge.js";
-import { chromeOf, copyOf, holdLayout, letLayout, make, OURS, wallpaperOf } from "./layers.js";
+import { chromeOf, copyOf, ended, holdLayout, letLayout, make, OURS, wallpaperOf } from "./layers.js";
 import { drawMark, type PhoneMark } from "./mark.js";
 import { add, apply, mul, rotate, type Mat3 } from "./matrix.js";
 import { BLOOM, buildMesh } from "./mesh.js";
@@ -18,6 +18,12 @@ import { partAt, torchSeen, type Drawn } from "./tap.js";
 import { attachTurning, createHand, type Hand, type PhoneTapPart } from "./turning.js";
 
 export interface Phone3DOptions {
+  /**
+   * The body, or the light frame around the same page. Default `"3d"`. On the way to `"light"` the phone turns to face the
+   * viewer, where both look alike, and the body fades; on the way back it fades in and turns to its pose. This is the wish:
+   * {@link Phone3DState.weight} says which one is there.
+   */
+  readonly weight?: "light" | "3d";
   /** How one looks at the phone. Default `"angle"`. */
   readonly pose?: PhonePose | PhoneAngles;
   /** Takes the page, the frame's chrome and the glass apart. Default `false`. */
@@ -79,7 +85,7 @@ declare global {
 export type PhonePaneId = "main" | "second";
 
 export interface Phone3DState {
-  /** What is drawn now: `"light"` without WebGL2 and while its context is lost. */
+  /** What is drawn now: `"light"` also without WebGL2 and while its context is lost. */
   readonly weight: "light" | "3d";
   /** `"lost"`: the browser took the context; the phone comes back by itself. */
   readonly webgl: "ready" | "lost" | "none";
@@ -136,6 +142,7 @@ const BENT = 166;
 const SHOWN = "data-phone-sim-shown";
 const GROUND = "data-phone-sim-ground";
 const ACROSS = "data-phone-sim-across";
+const AWAY = "data-phone-sim-away";
 /** A display that lets less than this through is dark, and one that hides more than the rest hides everything. */
 const DARK = 0.03;
 
@@ -179,6 +186,14 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   let given: Phone3DOptions = { pose: "angle", ...options };
   let weight: Phone3DState["weight"] = "light";
   let gone = false;
+  /** The body fades in over the light frame, which still has the page. */
+  let entering = false;
+  /** Nothing is left to do on the way to the light frame. */
+  let faced = given.weight === "light";
+  /** Counts the changes of weight, so that one whose fade is waited for knows when it is no longer wanted. */
+  let changes = 0;
+  /** Both look alike only while the phone faces the viewer, flat or shut: there one becomes the other. */
+  const facing = (): boolean => given.weight === "light" || entering;
   /** Its signal takes every listener that isn't on an element of ours away with `destroy()`. */
   const life = new AbortController();
   let moving = false;
@@ -383,20 +398,26 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     moving ||= Object.values(s).some((one) => one.x !== one.to && !one.held);
     last = moving ? time : 0;
     if (moving) wake();
-    else if (!s.yaw.held && !s.pitch.held) say(); // a hand has turned it: now it is known where to
+    else if (given.weight === "light") {
+      faced = true;
+      settle();
+    } else if (!s.yaw.held && !s.pitch.held) say(); // a hand has turned it: now it is known where to
   };
 
-  const fixed = (): boolean => given.pose === "front" && given.turnable === false;
+  const fixed = (): boolean => facing() || (given.pose === "front" && given.turnable === false);
   /** Aims every spring at what the frame and the options ask for; `look` turns the phone to its pose too. */
   const go = (look: boolean, atOnce = still()): void => {
-    const { fold, quarter, scale, part } = now;
+    const { quarter, scale, part } = now;
     const { folds, cover, inner } = to;
+    const front = facing();
+    const fold = !front ? now.fold : part === 0 ? 0 : FLAT;
     const goals: Partial<Record<keyof typeof s, number>> = {
-      roll: quarter * 90, fold, bias: biasOf(fold, quarter), lift: given.exploded === true ? 1 : 0, unit: scale / (part === 0 ? cover : inner).q, x: 0, y: 0,
-      halo: given.ring === true && !fixed() ? 1 : 0, torch: given.torch === true && torchOf(to) !== null ? 1 : 0,
+      roll: quarter * 90, fold, bias: biasOf(fold, quarter), lift: given.exploded === true && !front ? 1 : 0, unit: scale / (part === 0 ? cover : inner).q, x: 0, y: 0,
+      halo: given.ring === true && !fixed() ? 1 : 0, torch: given.torch === true && !front && torchOf(to) !== null ? 1 : 0,
     };
-    if (look && given.pose !== undefined) {
-      const { yaw, pitch } = anglesOf(given.pose, quarter !== 0, folds ? fold : null);
+    const pose = front ? "front" : given.pose;
+    if (look && pose !== undefined) {
+      const { yaw, pitch } = anglesOf(pose, quarter !== 0, folds ? fold : null);
       goals.yaw = yaw + 360 * Math.round((s.yaw.x - yaw) / 360); // the short way round
       goals.pitch = pitch;
     }
@@ -408,6 +429,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       else one.to = x;
     }
   };
+  /** Whether the second pane has the other half. The light frame knows none, so there that half is dark. */
+  const paired = (): boolean => second !== null && now.part === 1 && !facing();
   /** One kind of phone can't be mixed into the other: the old one has faded out, the new one fades in. */
   const swap = (): void => {
     lay(false);
@@ -416,7 +439,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     jump(s.morph, 1);
     paint = paintFrom = paintOf(...now.colours);
     go(true, true);
-    const pair = second !== null && now.part === 1;
+    const pair = paired();
     for (const [one, x] of [[s.veil, false], [s.left, now.part !== 0], [s.cover, now.part === 0], [s.right, pair || now.part === 2], [s.beside, pair]] as const) jump(one, x ? 1 : 0);
     s.show.to = 1;
   };
@@ -544,7 +567,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     const waits = now.shape !== laid.shape && s.show.to !== 0;
     /** It has to go to the other side of the phone: it does when nobody can see it, or when the phone has come to rest. */
     const crosses = waits && folds && (part === 0) !== (now.part === 0);
-    const rests = Math.abs(s.fold.x - now.fold) < 1;
+    const rests = Math.abs(s.fold.x - (s.fold.to ?? 0)) < 1;
     if (waits) {
       const seen = faces(plane, depth);
       if (!seen || !visible || still() || (s.veil.x > 1 - DARK && (!crosses || rests))) {
@@ -572,11 +595,11 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
 
     /* What each display lets through. */
     const flat = folds && part === 2 ? clamp01((s.fold.x - BENT) / (FLAT - BENT)) : 0;
-    const pair = second !== null && now.part === 1;
+    const pair = paired();
     send(s.left, main === "left" ? 1 : 0);
     send(s.cover, main === "cover" ? 1 : 0);
     // One page lies across both halves while they are flat; folded, the other half is the second pane's, or plain glass.
-    send(s.right, part !== 0 && (second !== null || (part === 2 && now.part !== 1)) ? 1 : 0);
+    send(s.right, part !== 0 && ((second !== null && !facing()) || (part === 2 && now.part !== 1)) ? 1 : 0);
     // The second pane comes over the page that reaches across, and goes from over it; behind a dark display it is just there.
     send(s.beside, second !== null && (pair || part === 1 || (part === 0 && s.right.x > DARK && s.beside.to === 1)) ? 1 : 0);
     if (s.right.x < DARK) jump(s.beside, s.beside.to ?? 0);
@@ -692,7 +715,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     paintOnto(target, halfW, halfH, Math.min(devicePixelRatio, MAX_RATIO), parts);
     watch.takeRecords(); // our own
     report();
-    if (now === laid) tellShape();
+    if (now === laid && weight === "3d") tellShape();
   };
 
   /* ---------- between the window and the glass ---------- */
@@ -731,11 +754,29 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     drawMark(markCanvas, of);
     if (!gl.lost) gl.paint(markCanvas);
   };
-  /** Shows what is ours, or hides it while the light frame is there and while the frame has no size: says which. */
-  const shows = (): boolean => {
-    const { w, h } = now.glass;
-    const hidden = weight === "light" || !(w > 0 && h > 0);
-    under.hidden = over.hidden = hidden;
+  /** Fades what is ours, over the light frame. */
+  const away = (gone: boolean): void => [under, over].forEach((el) => el.toggleAttribute(AWAY, gone));
+  /** Out of sight it costs nothing: no picture is kept. */
+  const hide = (): void => {
+    under.hidden = over.hidden = true;
+    canvas.width = shade.width = 0;
+    away(false);
+  };
+  const sized = (): boolean => now.glass.w > 0 && now.glass.h > 0;
+  /**
+   * Shows what is ours, or hides it while the light frame is there and while the frame has no size: says which. `fades`
+   * takes it away by its opacity.
+   */
+  const shows = (fades = false): boolean => {
+    const hidden = (weight === "light" && !entering) || !sized();
+    if (!hidden) {
+      under.hidden = over.hidden = false;
+      if (!entering) away(false);
+    } else if (fades && !under.hidden) {
+      const mine = changes;
+      away(true);
+      void ended(over).then(() => mine === changes && hide());
+    } else hide();
     if (hidden) {
       panes = {};
       ring = null;
@@ -747,30 +788,62 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     }
     return !hidden;
   };
+  /** Draws the phone as it is asked for, at rest, whatever it was before. */
+  const stand = (): void => {
+    mark();
+    swap();
+    jump(s.show, 1);
+    draw();
+  };
+  /** Fades the body in over the light frame, which first ends what it is at. The page is the body's only after that. */
+  const enter = async (): Promise<void> => {
+    const mine = (changes += 1);
+    entering = true;
+    away(true);
+    await ended(frame);
+    if (mine !== changes) return;
+    if (shows()) stand();
+    away(false);
+    await ended(over);
+    if (mine === changes) become("3d");
+  };
   /** Goes over to 3D, or back to the light frame, and says so. */
   const settle = (): void => {
-    const next = !gone && !gl.lost && said("") !== "inactive" ? "3d" : "light";
-    if (next === weight) return;
+    const able = !gone && !gl.lost && said("") !== "inactive";
+    if (able && given.weight !== "light") {
+      if (weight === "3d" || entering) return;
+      if (faced && visible && sized() && !still()) void enter();
+      else become("3d");
+    } else if (entering || (weight === "3d" && (!able || faced))) become("light", able); // else it is on its way
+  };
+  const become = (next: Phone3DState["weight"], fades = false): void => {
+    const [changed, entered] = [next !== weight, entering];
+    changes += 1;
     weight = next;
     letLayout(frame);
     // Before the frame's own word, for the picture that is drawn first; a frame turned off has no weight.
     if (said("") !== "inactive") frame.setAttribute("data-phone-sim-weight", next);
-    shows();
+    if (next === "light") entering = false;
+    faced = next === "light" && given.weight === "light";
+    shows(fades);
     clearPapers();
     wall?.el.remove();
     wall = null;
     if (next === "3d") {
-      mark();
-      swap();
-      jump(s.show, 1);
-      draw();
+      stand();
+      if (entered) {
+        entering = false;
+        allowTurning();
+        go(true);
+        wake();
+      }
     } else {
       last = 0;
       takeApart(false);
       frame.removeAttribute(ACROSS);
       clean(frame);
       now = read();
-      if (now.glass.w > 0 && said("") !== "inactive") tellShape();
+      if (changed && sized() && said("") !== "inactive") tellShape();
     }
     say();
   };
@@ -784,6 +857,11 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     const was = now;
     now = read();
     settle();
+    if (weight === "light") {
+      // The light frame changes by itself first.
+      if (entering && JSON.stringify(now) !== JSON.stringify(was)) void enter();
+      return;
+    }
     const unseen = under.hidden;
     if (!shows()) return;
     if (unseen) {
@@ -838,10 +916,20 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     watch.observe(parent, { childList: true });
     for (const el of [parent, ...parent.children]) sizes.observe(el);
   }
+  /** What is in view of the frame and of the body, of which one may be hidden and the other stick out. */
+  const inView = new Set<Element>();
   const view = new IntersectionObserver((entries) => {
-    visible = entries[entries.length - 1].isIntersecting;
+    for (const { target: el, isIntersecting } of entries) inView[isIntersecting ? "add" : "delete"](el);
+    visible = inView.size > 0;
+    leave();
     wake();
   });
+  /** Out of view nothing moves, so there it is the light frame at once. */
+  const leave = (): void => {
+    if (given.weight !== "light" || (visible && !under.hidden)) return;
+    faced = true;
+    settle();
+  };
 
   const hand = createHand(s, fixed, still, () => {
     given = { ...given, pose: undefined };
@@ -864,7 +952,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     () => tell(body && torchSeen(body) && "torch"),
   );
   /** Not left to the next picture: out of view there is none, and the keys are the page's at once. */
-  const allowTurning = (): void => allow(given.turnable !== false, given.pose !== undefined);
+  const allowTurning = (): void => allow(given.turnable !== false && !facing(), given.pose !== undefined);
   allowTurning();
   /** Another display, or a zoom, has other pixels, and the picture is drawn for them. */
   const sharpen = (): void => {
@@ -879,6 +967,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   /* ---------- start ---------- */
   takeSecond(given.second ?? null);
   view.observe(grip);
+  view.observe(frame);
   settle();
   if (!under.hidden && !still()) {
     // It starts as the light frame it was, and turns from there.
@@ -893,8 +982,11 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     ...hand,
     set(next) {
       if (gone) return;
-      const { mark: old, turnable } = given;
+      const { mark: old, turnable, weight: before } = given;
       given = { ...given, ...next };
+      const goes = (given.weight === "light") !== (before === "light");
+      // Turned by hand it comes back to where it was.
+      if (goes && weight === "3d") given = { ...given, pose: given.pose ?? { yaw: s.yaw.x, pitch: s.pitch.x } };
       allowTurning();
       if (given.mark !== old) mark();
       if (next.second !== undefined) {
@@ -904,7 +996,11 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
           draw();
         }
       }
-      if (s.show.to !== 0) go(next.pose !== undefined);
+      if (s.show.to !== 0) go(next.pose !== undefined || goes);
+      if (goes) {
+        settle();
+        leave();
+      }
       if (next.pose !== undefined) say();
       if (given.turnable !== turnable) report(); // out of view, or without a body, no picture would tell it
       wake();
