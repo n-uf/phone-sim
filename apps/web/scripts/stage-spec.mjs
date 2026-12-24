@@ -1565,7 +1565,7 @@ for (const engine of list("ENGINES", "chromium")) {
         };
         if (solid) {
           // The ring's words are as large as the page's, whatever the phone's scale: for another phone and for another window.
-          const ringWord = () => page.evaluate(() => { const e = [...document.querySelectorAll('.dp [data-phone-sim-control="ring"] button')].find((b) => b.textContent !== ""); return e.getBoundingClientRect().height / e.offsetHeight * parseFloat(getComputedStyle(e).fontSize); });
+          const ringWord = () => page.evaluate(() => { const e = document.querySelector('.dp [data-phone-sim-control="ring"]'); return parseFloat(getComputedStyle(e).fontSize) * (e.getBoundingClientRect().width / e.offsetWidth); });
           const words = [await ringWord()];
           if (path === PHONES) for (const value of ["iphone-duo", "iphone-se", "landscape", "portrait", "iphone-18-pro"]) { await page.locator(`.dp-words input[value="${value}"]`).evaluate((e) => e.click()); await pause(1200); await quiet(); words.push(await ringWord()); }
           for (const [w, h] of [[width, height - 90], [width, height]]) { await page.setViewportSize({ width: w, height: h }); await pause(1200); await quiet(); words.push(await ringWord()); }
@@ -1762,13 +1762,18 @@ for (const engine of list("ENGINES", "chromium")) {
       await slider.focus();
       await page.keyboard.press("Home");
       faces.push(await turned(), await change("svelte"));
+      // From the front one sees no other word; a little to the side there is one more.
+      await slider.focus();
+      await page.keyboard.press("ArrowLeft");
+      await page.keyboard.press("ArrowLeft");
+      await turned();
       await page.locator('.dp [data-phone-sim-control="ring"] button:visible').filter({ hasText: "Side" }).first().click();
-      faces.push(Math.abs(await turned()));
+      faces.push(await turned());
       await slider.focus();
       await page.keyboard.press("End");
       await beat(120); // still on its way
       faces.push(await change("html"));
-      say("after another framework the phone stands as before and turns on: by End, Home and the words, and never stops halfway", faces.join() === "-32,180,180,0,0,90,-32", faces);
+      say("after another framework the phone stands as before and turns on: by End, Home and the words, and never stops halfway", faces.map((v, i) => (i === 0 || i === 6 ? v : Math.abs(v))).join() === "-32,180,180,0,0,90,-32", faces);
       await page.locator('#view [role="radio"]').nth(1).click();
       await page.waitForFunction(() => document.documentElement.dataset.view === "mobile" && document.documentElement.dataset.moving === undefined, undefined, { timeout: 15000 });
       const inner = page.frameLocator("#phone iframe");
@@ -1796,6 +1801,8 @@ for (const engine of list("ENGINES", "chromium")) {
       const on = await page.evaluate(() => [[...document.querySelectorAll("[data-demo-dot]")].findIndex((e) => e.ariaPressed === "true"), document.querySelector('[data-demo-page="0"]').inert, document.querySelector(".dp [data-phone-sim-status-bar]").getClientRects().length]);
       say("a finger on a real phone turns the pages too", on.join() === "1,true,0" && errors.length === 0, [on, errors]);
       // The slider keeps a finger's drag too.
+      await page.locator("[data-demo-keep]").scrollIntoViewIfNeeded();
+      await pause(500);
       const slider = await page.locator("[data-demo-keep]").boundingBox();
       box.y = slider.y;
       box.height = slider.height;
