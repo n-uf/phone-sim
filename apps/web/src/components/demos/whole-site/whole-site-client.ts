@@ -14,8 +14,9 @@ export function startWholeSite(host: HTMLElement, form: HTMLFormElement): void {
   let bridge: PageBridge | null = null;
 
   const say = (words: string): void => {
-    // What comes while the page loads was asked for by nobody, so it isn't read out.
-    if (heard.textContent !== "") heard.ariaLive = "polite";
+    // What comes while the page loads was asked for by nobody, so it isn't read out. A moment later the place is one that is:
+    // it has to be known as such before the next word comes.
+    if (heard.textContent === "") setTimeout(() => (heard.ariaLive = "polite"), 0);
     heard.textContent = words;
   };
   const write = (): void => {

@@ -2020,19 +2020,22 @@ for (const engine of list("ENGINES", "chromium")) {
       await page.evaluate(() => scrollTo({ top: document.querySelector(".dp-view").getBoundingClientRect().top + scrollY - 90, behavior: "instant" }));
       await page.waitForFunction(() => document.querySelector("[data-heard]").textContent.endsWith("/docs/"), undefined, { timeout: 15000 }).catch(() => {});
       const near = await page.evaluate(() => document.querySelector("[data-heard]").textContent);
-      say("a page that waits outside of the window is not called lost, and comes when one is there", away.join() === "true," && near === "onPage   /docs/", [away, near]);
-      const live = await page.evaluate(() => { const got = []; const e = document.querySelector("[data-heard]"); got.push(e.ariaLive); return got.join(); });
+      // A browser may show the top of the page for a moment, before it goes to the place in the address: then the page has come already.
+      say("a page that waits outside of the window is not called lost, and comes when one is there", away[0] && away[1] !== "onLost" && near === "onPage   /docs/", [away, near]);
       await context.close();
 
-      const wide = await visit();
+      // Each word, with what its place was when it came.
+      const wide = await visit({}, (p) => p.addInitScript(() => { window.words = []; new MutationObserver((_, all) => { const e = document.querySelector("[data-heard]"); if (e === null) return; all.disconnect(); new MutationObserver(() => window.words.push(`${e.getAttribute("aria-live") ?? "off"} ${e.textContent}`)).observe(e, { childList: true }); }).observe(document, { subtree: true, childList: true }); }));
       await wide.page.goto(SITE + WHOLE);
       await there(wide.page, true);
       await wide.pause(1500);
+      const live = await wide.page.evaluate(() => [...window.words, document.querySelector("[data-heard]").getAttribute("aria-live")]);
       await wide.page.locator(".toc a").last().focus();
-      await wide.page.keyboard.press("Tab");
+      const tab = engine === "webkit" ? "Alt+Tab" : "Tab";
+      await wide.page.keyboard.press(tab);
       const first = await wide.page.evaluate(() => document.activeElement.textContent.trim());
       await wide.page.keyboard.press("Enter");
-      await wide.page.keyboard.press("Tab");
+      await wide.page.keyboard.press(tab);
       const then = await wide.page.evaluate(() => document.activeElement.name ?? document.activeElement.localName);
       const inside = wide.page.frameLocator(".site iframe");
       await inside.locator('main a[href="/docs/phones/"]').first().evaluate((a) => a.click());
@@ -2042,7 +2045,7 @@ for (const engine of list("ENGINES", "chromium")) {
       await wide.page.waitForFunction(() => document.querySelector("[data-heard]").textContent.endsWith("/docs/"), undefined, { timeout: 8000 }).catch(() => {});
       const back = await wide.page.evaluate(() => document.querySelector("[data-heard]").textContent);
       say("one key leads past the site in the phone, to the choices", /skip/i.test(first) && then === "place", [first, then]);
-      say("what was said while the page loaded isn't read out", live === "" || live === "off", live);
+      say("what was said while the page loaded isn't read out, and its place is ready for the next word", live.join() === "off onPage   /docs/,polite", live);
       say("the choice of a page is the page that is there", chosen === "none" && back === "onPage   /docs/", [chosen, back]);
       // Out of reach, back to the docs, and then the browser's Back: the page out of reach again. WebKit doesn't keep that one
       // in its history, so there it is the docs still.
