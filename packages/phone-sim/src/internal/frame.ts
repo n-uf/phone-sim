@@ -14,6 +14,8 @@ const WEIGHT = "data-phone-sim-weight";
 const MOVED = "data-phone-sim-moved";
 /** A finish has just been taken away. */
 const UNDRESSED = "data-phone-sim-undressed";
+/** `a` and `b` in turn: the body in its finish has just got other corners. */
+const RESHAPED = "data-phone-sim-reshaped";
 
 export interface FrameController {
   /** Brings the root in step with `options`. Cheap when nothing changed. */
@@ -68,7 +70,7 @@ export function createFrameController(root: HTMLElement): FrameController {
   const markDrawn = (active: boolean): void => {
     if (root.hasAttribute(DRAWN) === active) return;
     if (!active) {
-      for (const mark of [DRAWN, MOVED, UNDRESSED]) root.removeAttribute(mark);
+      for (const mark of [DRAWN, MOVED, UNDRESSED, RESHAPED]) root.removeAttribute(mark);
     } else {
       void root.ownerDocument.defaultView?.getComputedStyle(root).opacity;
       root.setAttribute(DRAWN, "");
@@ -77,14 +79,17 @@ export function createFrameController(root: HTMLElement): FrameController {
 
   /** Where the cutout was, and where the time and the icons were, as styles.css places them; "" for what is not drawn. */
   let places: readonly string[] = [];
-  let dressed = false;
+  /** The body's corners; "" without a finish. */
+  let corners = "";
+  /** The other letter starts the animation again. */
+  const mark = (name: string): void => root.setAttribute(name, root.getAttribute(name) === "a" ? "b" : "a");
 
   /** Marks a part that is there before and after, but not in the same place. What only comes or goes fades by itself. */
   const markMoved = (): void => {
     const read = (part: string, names: string): string => names.split(" ").map((name) => root.style.getPropertyValue(`--phone-sim-${part}-${name}`)).join("");
     const before = places;
     places = [read("cutout", "left top width height"), read("status", "height track start end")];
-    if (root.hasAttribute(DRAWN) && places.some((place, i) => place && before[i] && place !== before[i])) root.setAttribute(MOVED, root.getAttribute(MOVED) === "a" ? "b" : "a");
+    if (root.hasAttribute(DRAWN) && places.some((place, i) => place && before[i] && place !== before[i])) mark(MOVED);
   };
 
   /** The container changed size: the frame follows it at once, without the transition a new geometry gets. */
@@ -120,11 +125,13 @@ export function createFrameController(root: HTMLElement): FrameController {
     const now = JSON.stringify([active, detail, options.preset, drawn.band?.finish, drawn.viewportFit]);
     const before = told;
     told = now;
-    // Until the next change: only the one that takes the finish away waits for the metal to go dark.
+    // Until the next change: only one that takes the finish away, or gives its body other corners, waits for the metal to go dark.
     if (before !== now) {
-      const was = dressed;
-      dressed = root.hasAttribute("data-phone-sim-finish");
-      root.toggleAttribute(UNDRESSED, was && !dressed && root.hasAttribute(DRAWN));
+      const was = root.hasAttribute(DRAWN) ? corners : "";
+      corners = root.style.getPropertyValue("--phone-sim-curve");
+      root.toggleAttribute(UNDRESSED, was !== "" && corners === "");
+      if (was !== "" && corners !== "" && was !== corners) mark(RESHAPED);
+      else root.removeAttribute(RESHAPED);
     }
     const view = root.ownerDocument.defaultView as (Window & typeof globalThis) | null;
     if (before !== null && before !== now && view !== null) root.dispatchEvent(new view.CustomEvent("phone-sim-change", { bubbles: true, detail }));
