@@ -73,7 +73,7 @@ test("the stylesheet's sums for the first picture are made for the phone the pag
   const css = read("../src/components/stage/stage.css");
   assert.ok(css.includes(`atan2(var(--_free), ${Math.round((width + 40) * 1.04)}px)`), "width");
   assert.ok(css.includes(`atan2(100cqh - 96px - var(--_low), ${height + 40 + 236}px)`), "height");
-  assert.ok(read("../src/styles/home.css").includes(`atan2(100cqh, ${height}px)`), "the light phone");
+  assert.ok(read("../src/styles/home.css").includes(`atan2(var(--side), ${height}px)`), "the light phone");
 });
 
 test("each part of the library has a size, and the frame's is the 15 KB the page speaks of", async () => {
