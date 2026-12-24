@@ -175,14 +175,35 @@ checks:
     - install
     - web-build
     - { name: site-chromium-phones, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=phones,plain node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
-  site-chromium-room:
+  site-chromium-apps:
     - install
     - web-build
-    - { name: site-chromium-room, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=room node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
-  site-chromium-sizes:
+    - { name: site-chromium-apps, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=apps node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  # Half of the windows each: all of them take longer than a set may.
+  site-chromium-docs-1:
     - install
     - web-build
-    - { name: site-chromium-sizes, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=sizes node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+    - { name: site-chromium-docs-1, run: [sh, -c, "HALF=1 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-docs-2:
+    - install
+    - web-build
+    - { name: site-chromium-docs-2, run: [sh, -c, "HALF=2 PACE=3 ENGINES=chromium PARTS=docs node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-room-1:
+    - install
+    - web-build
+    - { name: site-chromium-room-1, run: [sh, -c, "HALF=1 PACE=3 ENGINES=chromium PARTS=room node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-room-2:
+    - install
+    - web-build
+    - { name: site-chromium-room-2, run: [sh, -c, "HALF=2 PACE=3 ENGINES=chromium PARTS=room node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-sizes-1:
+    - install
+    - web-build
+    - { name: site-chromium-sizes-1, run: [sh, -c, "HALF=1 PACE=3 ENGINES=chromium PARTS=sizes node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-sizes-2:
+    - install
+    - web-build
+    - { name: site-chromium-sizes-2, run: [sh, -c, "HALF=2 PACE=3 ENGINES=chromium PARTS=sizes node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
 
   # Firefox comes into the job's own home, since the runner brings Chromium's shell only. `xvfb-run` gives it a virtual
   # screen: without one it offers no WebGL2 on a machine that has no graphics card.
@@ -200,7 +221,7 @@ checks:
     - install
     - web-build
     - get-firefox
-    - { name: site-firefox-faults, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=faults xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+    - { name: site-firefox-faults, run: [sh, -c, 'PACE=2 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=faults xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
   site-firefox-slow:
     - install
     - web-build
@@ -211,6 +232,21 @@ checks:
     - web-build
     - get-firefox
     - { name: site-firefox-demos, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=demos xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-docs-1:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-docs-1, run: [sh, -c, 'HALF=1 PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=docs xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-docs-2:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-docs-2, run: [sh, -c, 'HALF=2 PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=docs xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-apps:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-apps, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=apps xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
   site-firefox-feel:
     - install
     - web-build
