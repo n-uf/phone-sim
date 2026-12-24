@@ -138,7 +138,9 @@ for (const engine of list("ENGINES", "chromium")) {
     const ways = new Set();
     page.on("request", (request) => request.isNavigationRequest() && ways.add(request.frame()));
     page.on("framenavigated", (frame) => void frame.waitForLoadState("load").catch(() => {}).then(() => ways.delete(frame)));
-    const heard = (text) => (engine === "firefox" && ways.size > 0 && OWN.test(text)) || errors.push(text);
+    /** WebKit writes down by itself that a page out of reach can't be read, which is how the library's bridge finds out. */
+    const FOREIGN = /^Blocked a frame with origin "[^"]+" from accessing a frame with origin "null"/;
+    const heard = (text) => (engine === "firefox" && ways.size > 0 && OWN.test(text)) || (engine === "webkit" && FOREIGN.test(text)) || errors.push(text);
     page.on("pageerror", (error) => heard(error.message));
     page.on("console", (message) => {
       // What the browser says of a file that a check cuts off by itself; an exception of the page is never one of these.
@@ -698,12 +700,15 @@ for (const engine of list("ENGINES", "chromium")) {
     await shot("b-out-on-docs");
     say("the desktop shows that page, where one was reading", out.path === "/docs/phones/" && out.view === "desktop" && out.spot === was.spot && out.site === "1", out);
 
-    // A deep link, into the phone and out again.
-    await page.goto(`${SITE}/docs/3d/#fold-a-phone`);
-    await page.waitForSelector("#switches[data-ready]");
-    await pause(500);
-    const before = await page.evaluate(() => [document.querySelectorAll("#phone iframe").length, getComputedStyle(document.querySelector("#stage")).visibility, performance.getEntriesByType("resource").filter((r) => /\/(stage|phone-3d)\./.test(r.name)).length].join());
-    say("a reading page loads no phone until it is asked for", before === "0,hidden,0", before);
+    // A deep link, into the phone and out again. A page with a phone of its own beside the text has the 3D file for that one.
+    const before = [];
+    for (const [path, files] of [["/docs/", "stage|phone-3d"], ["/docs/3d/#fold-a-phone", "stage"]]) {
+      await page.goto(SITE + path);
+      await page.waitForSelector("#switches[data-ready]");
+      await pause(500);
+      before.push(await page.evaluate((of) => [document.querySelectorAll("#phone iframe").length, getComputedStyle(document.querySelector("#stage")).visibility, performance.getEntriesByType("resource").filter((r) => new RegExp(`/(${of})\\.`).test(r.name)).length].join(), files));
+    }
+    say("a reading page loads no phone until it is asked for", before.every((one) => one === "0,hidden,0"), before);
     await go("mobile", false);
     if (engine === "chromium") {
       await beat(700);
@@ -1802,10 +1807,7 @@ for (const engine of list("ENGINES", "chromium")) {
       say("the page in the phone has its safe area and its orientation, and they change with it", /orientation="portrait".*safe-top: 62px.*safe-bottom: 34px/.test(upright[0]) && /orientation="landscape".*safe-top: 0px.*safe-right: 62px.*safe-left: 62px/.test(side[0]), [upright, side]);
       say("a link of the site opens in the phone, one to another site in a new tab", next[1] === "onPage   /docs/phones/" && other !== null && left[1] === next[1], [next, left, other !== null]);
       say("a page out of reach is told, and the way back leads to the docs", lost[1] === "onLost" && lost[0].startsWith("bridge.page is null") && lost[2] && again[1] === "onPage   /docs/" && !again[2] && again[3], [lost, again]);
-      // WebKit writes down by itself that the page out of reach can't be read, which is how the bridge finds out.
-      const own = /^Blocked a frame with origin "[^"]+" from accessing a frame with origin "null"/;
-      const faults = errors.filter((word) => engine !== "webkit" || !own.test(word));
-      say("the whole site's page: no errors", faults.length === 0, faults.slice(0, 5));
+      say("the whole site's page: no errors", errors.length === 0, errors.slice(0, 5));
       await context.close();
     }
 
