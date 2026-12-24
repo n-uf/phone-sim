@@ -4,6 +4,8 @@ A phone frame for web pages, and mouse drags that swipe as a finger does. Device
 island / notch / punch-hole cutouts and a home indicator; portrait and landscape; plain CSS you theme with custom
 properties. One package, zero dependencies, for vanilla DOM, a light-DOM custom element, React, Vue, Svelte and Astro.
 
+Try it at [phone-sim.n-uf.com](https://phone-sim.n-uf.com), or read the [docs](https://phone-sim.n-uf.com/docs/).
+
 ```sh
 npm install @n-uf/phone-sim
 ```

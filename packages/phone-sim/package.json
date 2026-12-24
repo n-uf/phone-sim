@@ -18,6 +18,7 @@
     "astro"
   ],
   "license": "MIT",
+  "homepage": "https://phone-sim.n-uf.com",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/n-uf/phone-sim.git",
