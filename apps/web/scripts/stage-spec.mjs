@@ -63,6 +63,8 @@ const ROUTES = [...readFileSync(join(dist, "sitemap-0.xml"), "utf8").matchAll(/<
 const PART = /\/phone-3d\.[^/]*\.js/;
 /** Chromium's way to WebGL2: the graphics card on a Mac, its own software drawing on a machine without one. */
 const GPU = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+/** Firefox tries the machine's drawing first, and now and then takes one without a graphics card for one that can't: it may not say no here. */
+const HOW = { chromium: { args: GPU }, firefox: { firefoxUserPrefs: { "webgl.force-enabled": true } } };
 
 let bad = 0;
 let done = 0;
@@ -72,7 +74,7 @@ for (const engine of list("ENGINES", "chromium")) {
     if (!good) bad += 1;
     console.log(`${good ? "ok  " : "FAIL"} ${engine}: ${name}${good ? "" : `  ${JSON.stringify(detail)}`}`);
   };
-  const browser = await pw[engine].launch(engine === "chromium" ? { args: GPU } : {});
+  const browser = await pw[engine].launch(HOW[engine] ?? {});
 
   /** Counts what is asked of the browser for its next picture, in every document, so that rest can be told from motion. */
   const counting = () => {
@@ -1238,7 +1240,11 @@ for (const engine of list("ENGINES", "chromium")) {
         const [pictures, sight, idle] = await Promise.all([told((next) => requestAnimationFrame(next)), told((next) => new IntersectionObserver(next).observe(document.body)), told((next) => (window.requestIdleCallback ?? setTimeout)(next))]);
         const data = { ...document.querySelector(".dp").dataset };
         const parts = performance.getEntriesByType("resource").map((e) => e.name.split("/").at(-1)).filter((name) => /^phone-3d\./.test(name));
-        return { path: location.pathname, hidden: document.hidden, loaded: document.readyState, webgl2: document.createElement("canvas").getContext("webgl2") !== null, pictures, sight, idle, parts, data };
+        const canvas = document.createElement("canvas");
+        let refused = "for no reason given";
+        canvas.addEventListener("webglcontextcreationerror", (event) => (refused = event.statusMessage));
+        const webgl2 = canvas.getContext("webgl2") !== null || refused;
+        return { path: location.pathname, hidden: document.hidden, loaded: document.readyState, webgl2, pictures, sight, idle, parts, data };
       });
       throw new Error(`no 3D body: ${JSON.stringify(why)}`);
     });
