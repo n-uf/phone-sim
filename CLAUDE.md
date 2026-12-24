@@ -17,5 +17,9 @@ real-browser spec. See README.md.
   from a laptop.
 - `pnpm check` runs lint (with the public-words check), build, types, tests and the dist check. `pnpm spec:browser`
   runs the playground in a local headless Chromium.
+- Where browser checks run: on the machines of `nuf.yaml`, whose sets cover Chromium, Firefox and WebKit, for a pushed
+  commit. Where several people or agents work, one of them sends the sets, for the joined commit only, and stops the older
+  commit's runs first. A laptop's browser is for pictures, measurements and hunting one fault: no whole specs beside them,
+  and one checkout at a time.
 - README.md is kept identical in the repository root and `packages/phone-sim` (the dist check compares them), and
   so is LICENSE.
