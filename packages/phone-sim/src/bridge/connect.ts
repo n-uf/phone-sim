@@ -143,15 +143,16 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
     const link = event.composedPath().find((node) => (node as Element).matches?.("a, area")) as Element | undefined;
     const href = link?.getAttribute("href") ?? link?.getAttribute("xlink:href");
     const target = link?.getAttribute("target") ?? doc?.querySelector("base[target]")?.getAttribute("target");
-    // One that opens a tab or window of its own does so.
-    if (link === undefined || href == null || (target && !/^_(self|parent|top)$/i.test(target))) return;
+    // One that names another place to open in does so. A `download` doesn't count: from another origin no browser takes it for
+    // one, and the page would load in the frame.
+    if (link === undefined || href == null || (target && target.toLowerCase() !== "_self")) return;
     let url: URL;
     try {
       url = new URL(href, link.baseURI);
     } catch {
       return; // no address, so the browser goes nowhere either
     }
-    if (!url.protocol.startsWith("http") || url.origin === page?.origin) return;
+    if (!/^https?:$/.test(url.protocol) || url.origin === page?.origin) return;
     event.preventDefault();
     if (onLeave) onLeave(url.href);
     else open(url.href, "_blank", "noopener");
@@ -166,10 +167,15 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
     const here = { signal: inside.signal };
     win.addEventListener("pagehide", () => {
       leave();
+      if (signal.aborted) return; // by the page's own end
       hide();
       seek(later); // an iframe that is being taken out is still there now
+    }, { capture: true, ...here });
+    win.addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      enter();
+      release(); // it has loaded long ago, and says so no more
     }, here);
-    win.addEventListener("pageshow", (event) => event.persisted && enter(), here);
     win.addEventListener("keydown", onKey, { capture: true, ...here });
     win.addEventListener("click", onClick, here);
     if (wait > 0) {
@@ -186,7 +192,7 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
   /** There is no page to reach, and nothing to wait for behind a hidden one. */
   const lose = (): void => {
     rest();
-    if (state === "foreign") return;
+    if (state === "foreign" || signal.aborted) return;
     state = "foreign";
     release();
     onLost?.();
@@ -212,8 +218,10 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
       return true;
     }
     if (next === doc || next.URL === "about:blank") return false;
+    // The last page may have kept its own end to itself.
+    if (page !== null) leave();
     state = "loading";
-    take(next);
+    if (!signal.aborted) take(next);
     return true;
   };
   const again = (): void => {
@@ -231,7 +239,7 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
 
   iframe.addEventListener("load", () => {
     look();
-    if (wait > 0) waiting = setTimeout(release, wait);
+    if (wait > 0 && !signal.aborted) waiting = setTimeout(release, wait);
   }, { signal });
   // The first address may be given later, and another one after a page was lost. An empty frame that has none is not waited for.
   const wish = (): void => {

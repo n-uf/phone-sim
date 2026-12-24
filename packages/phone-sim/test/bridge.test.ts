@@ -81,6 +81,21 @@ describe("the page", () => {
     expect(bridge.page).toBeNull();
   });
 
+  it("that keeps its own end to itself is let go when the next one is found", () => {
+    const [one, two] = [framed(), framed("https://phone.test/two")];
+    // Before any listener of the bridge's.
+    one.addEventListener("pagehide", (event) => event.stopImmediatePropagation(), true);
+    const seen: string[] = [];
+    const { bridge, show } = scene(one, {
+      onPage: (page) => {
+        seen.push(page.location.pathname);
+        return () => seen.push(`${page.location.pathname} gone`);
+      },
+    });
+    show(two);
+    expect([seen, bridge.state, bridge.page === two]).toEqual([["/page", "/page gone", "/two"], "ready", true]);
+  });
+
   it("of another origin is foreign, and nothing throws", () => {
     const onPage = vi.fn();
     const { bridge, show } = scene(null, { onPage, wait: true });
@@ -220,7 +235,8 @@ describe("Escape", () => {
 });
 
 describe("links", () => {
-  const LINKS = `<a id="far" href="https://far.test/a">x</a><a id="near" href="/b">x</a><a id="tab" target="_blank" href="https://far.test/a">x</a><a id="top" target="_top" href="https://far.test/top"><b>x</b></a><a id="mail" href="mailto:a@b.test">x</a><a id="none">x</a><a id="bad" href="https://[">x</a>`;
+  // `httpx:` is an app's own. A `download` from another origin is no download to a browser: it would load in the frame.
+  const LINKS = `<a id="far" href="https://far.test/a">x</a><a id="self" target="_SELF" href="https://far.test/self"><b>x</b></a><a id="get" download href="https://far.test/get">x</a><a id="near" href="/b">x</a><a id="tab" target="_blank" href="https://far.test/a">x</a><a id="top" target="_top" href="https://far.test/top">x</a><a id="parent" target="_parent" href="https://far.test/parent">x</a><a id="app" href="httpx://far.test/a">x</a><a id="mail" href="mailto:a@b.test">x</a><a id="none">x</a><a id="bad" href="https://[">x</a>`;
   it("to another origin are told and not followed; all others are the browser's", () => {
     const page = framed("https://phone.test/page", LINKS);
     Object.defineProperty(page, "origin", { value: "https://phone.test" });
@@ -234,10 +250,10 @@ describe("links", () => {
     });
     const click = (el: Element, init: MouseEventInit = {}): void => void el.dispatchEvent(new page.MouseEvent("click", { bubbles: true, cancelable: true, composed: true, ...init }));
     for (const el of page.document.querySelectorAll("a")) click(el.firstElementChild ?? el);
-    expect(stopped).toEqual({ far: true, near: false, tab: false, top: true, mail: false, none: false, bad: false });
-    expect(onLeave.mock.calls).toEqual([["https://far.test/a"], ["https://far.test/top"]]);
+    expect(stopped).toEqual({ far: true, self: true, get: true, near: false, tab: false, top: false, parent: false, mail: false, app: false, none: false, bad: false });
+    expect(onLeave.mock.calls).toEqual([["https://far.test/a"], ["https://far.test/self"], ["https://far.test/get"]]);
     click(page.document.getElementById("far") as Element, { metaKey: true });
-    expect(onLeave).toHaveBeenCalledTimes(2);
+    expect(onLeave).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -255,6 +271,41 @@ describe("waiting", () => {
     phone.removeAttribute("data-phone-sim-wait");
     bridge.destroy();
     expect(words(phone)).toBeNull();
+  });
+
+  it("shows a page that the browser brings back, which says neither that it is ready nor that it loads", () => {
+    const page = framed();
+    const onPage = vi.fn();
+    const { phone, bridge, iframe } = scene(page, { onPage, wait: true });
+    iframe.dispatchEvent(new Event("load"));
+    page.dispatchEvent(new page.Event("pagehide"));
+    expect([bridge.state, words(phone)]).toEqual(["loading", expect.stringMatching(/bridge/)]);
+    const shown = new page.Event("pageshow");
+    Object.defineProperty(shown, "persisted", { value: true });
+    page.dispatchEvent(shown);
+    expect([bridge.state, onPage.mock.calls.length, words(phone)]).toEqual(["ready", 2, null]);
+  });
+
+  it("leaves nothing hidden and nothing to come when the page's own end destroys the bridge", () => {
+    for (const next of ["another", "foreign", "none"]) {
+      vi.useFakeTimers();
+      const onLost = vi.fn();
+      const onPage = vi.fn(() => () => mine.bridge?.destroy());
+      const mine: { bridge?: PageBridge } = {};
+      const page = framed();
+      const { phone, bridge, iframe, show } = scene(page, { onPage, onLost, wait: true });
+      mine.bridge = bridge;
+      iframe.dispatchEvent(new Event("load"));
+      if (next === "none") page.dispatchEvent(new page.Event("pagehide"));
+      else {
+        // One that stops its own `pagehide`: the bridge learns of it by the next page's load.
+        page.addEventListener("pagehide", (event) => event.stopImmediatePropagation(), true);
+        show(next === "another" ? framed() : null);
+      }
+      expect([next, words(phone), onPage.mock.calls.length]).toEqual([next, null, 1]);
+      vi.advanceTimersByTime(30_000);
+      expect([next, words(phone), onLost.mock.calls.length, vi.getTimerCount()]).toEqual([next, null, 0, 0]);
+    }
   });
 
   it("not for a page that is ready, nor one of another origin, nor without being asked", () => {
