@@ -101,6 +101,16 @@ const finish = async () => {
   process.exit(failed === 0 ? 0 : 1);
 };
 
+{ // Firefox without a graphics card is refused WebGL2 now and then: then every check would look at the light frame
+  const page = await open("clean");
+  const { webgl } = await state(page);
+  await done(page);
+  if (webgl !== "ready") {
+    ok("this browser draws in 3D; it was refused WebGL2, so nothing is checked: run it again", false, webgl);
+    await finish();
+  }
+}
+
 const parts = { "--edges": edges, "--lines": lines, "--hands": hands, "--torch": torch };
 const only = [...Object.keys(parts), "--body"].find((part) => process.argv.includes(part));
 for (const [part, run] of Object.entries(parts)) if (only === undefined || only === part) await run({ open, ok, near, turn, done });
