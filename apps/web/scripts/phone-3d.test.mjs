@@ -15,19 +15,28 @@ registerHooks({
 /** The bodies that are drawn now, and the changes a view transition has been given and not yet made. */
 let bodies = 0;
 let changes = [];
-globalThis.attachBody = () => {
+/** When a body draws its pictures after it was asked for something (ms), and whether it moves in each. */
+let pictures = [[10, false]];
+globalThis.attachBody = (_frame, { onFrame }) => {
   bodies += 1;
   let gone = false;
-  return { state: { weight: "3d", webgl: "ready", moving: false, yaw: 0, pitch: 0, fold: 180, torch: 0, ring: null }, set() {}, destroy() { if (!gone) bodies -= 1; gone = true; } };
+  const state = { weight: "3d", webgl: "ready", moving: false, yaw: 0, pitch: 0, fold: 180, torch: 0, ring: null };
+  return {
+    state,
+    set() { for (const [after, moving] of pictures) setTimeout(() => gone || onFrame({ ...state, moving }), after); },
+    destroy() { if (!gone) bodies -= 1; gone = true; },
+  };
 };
 globalThis.matchMedia = () => ({ matches: false });
+/** The browser skips the fade, as it does in a tab that is hidden just then. */
+let skips = false;
 globalThis.document = {
   hidden: false,
   startViewTransition(change) {
     let done;
     const finished = new Promise((ready) => (done = ready));
     changes.push(() => { change(); done(); });
-    return { finished };
+    return { ready: skips ? Promise.reject(new Error("skipped")) : Promise.resolve(), finished };
   },
 };
 const { attachPhone3D } = await import("../src/stage/parts/phone-3d.ts");
@@ -41,6 +50,41 @@ const paint = async () => {
 beforeEach(() => {
   bodies = 0;
   changes = [];
+  pictures = [[10, false]];
+  skips = false;
+});
+
+test("on a slow computer the body is there until it has turned to the front", async () => {
+  const phone = attachPhone3D({});
+  await pause(20);
+  pictures = [[300, true], [600, false]];
+  phone.set({ weight: "light" });
+  await pause(500);
+  assert.equal(changes.length, 0, "it hasn't faced the viewer yet");
+  await pause(200);
+  assert.equal(changes.length, 1);
+  await paint();
+  assert.equal(phone.state.weight, "light");
+});
+
+test("a body that isn't drawn at all is not waited for", async () => {
+  const phone = attachPhone3D({});
+  await pause(20);
+  pictures = [];
+  phone.set({ weight: "light" });
+  await pause(1700);
+  assert.equal(changes.length, 1);
+  phone.destroy();
+});
+
+// An unhandled rejection fails the test file.
+test("a fade that the browser skips is no fault, and the change is made", async () => {
+  skips = true;
+  const phone = attachPhone3D({});
+  phone.set({ weight: "light" });
+  await pause(200);
+  await paint();
+  assert.deepEqual([bodies, phone.state.weight], [0, "light"]);
 });
 
 test("2D asked for while the body is on its way back ends without a body", async () => {
