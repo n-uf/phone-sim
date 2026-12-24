@@ -224,11 +224,13 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
   // Where it stands goes by the room around it, which tells of itself by its size.
   let stood = isBeside();
   const place = new ResizeObserver(() => {
+    ring?.set({}); // its words keep the size of the page's own, so it has to hear how far the phone is scaled
     if (isBeside() === stood) return;
     stood = !stood;
     void follow();
   });
   for (const el of [host, host.closest(".phone-room")]) if (el !== null) place.observe(el);
+  $(".dp-place").addEventListener("transitionend", (event) => event.target === event.currentTarget && ring?.set({}), { signal });
   // The other phone may be quicker than this one goes.
   addEventListener(BODY_COMES, drop, { signal });
   view.observe($(".dp-view"));

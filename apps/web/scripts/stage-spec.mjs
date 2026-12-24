@@ -1561,6 +1561,14 @@ for (const engine of list("ENGINES", "chromium")) {
           if (far > 0.5) moved.push([word, far]);
           if (!whole(now)) broken.push([word, now]);
         };
+        if (solid) {
+          // The ring's words are as large as the page's, whatever the phone's scale: for another phone and for another window.
+          const ringWord = () => page.evaluate(() => { const e = [...document.querySelectorAll('.dp [data-phone-sim-control="ring"] button')].find((b) => b.textContent !== ""); return e.getBoundingClientRect().height / e.offsetHeight * parseFloat(getComputedStyle(e).fontSize); });
+          const words = [await ringWord()];
+          if (path === PHONES) for (const value of ["iphone-duo", "iphone-se", "landscape", "portrait", "iphone-18-pro"]) { await page.locator(`.dp-words input[value="${value}"]`).evaluate((e) => e.click()); await pause(1200); await quiet(); words.push(await ringWord()); }
+          for (const [w, h] of [[width - 60, height - 90], [width, height]]) { await page.setViewportSize({ width: w, height: h }); await pause(1200); await quiet(); words.push(await ringWord()); }
+          say(`${name}: the ring's words keep their size for another phone and another window`, Math.max(...words) - Math.min(...words) < 0.4 && words[0] > 11 && words[0] < 18, words);
+        }
         const press = page.locator(CHOICES);
         for (let i = (await press.count()) - 1; i >= 0; i -= 1) await pick(press.nth(i));
         if (path === PHONES) {
