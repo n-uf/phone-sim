@@ -236,8 +236,8 @@ export function resolvePhoneGeometry(preset: DevicePresetId | DevicePreset, opti
     homeIndicator,
     safeArea,
     insets: { top: Math.max(turned ? 0 : Math.max(corner, clear), showBar ? barHeight : 0), right: insetRight, bottom: turned ? home : Math.max(corner, home), left: insetLeft },
-    // The page has the half left of the hinge, which a turn to the left puts at the bottom.
-    beside: !folded ? NO_SPACE : orientation === "portrait" ? { ...NO_SPACE, right: screen.width / 2 } : { ...NO_SPACE, [orientation === "landscape" ? "top" : "bottom"]: screen.height / 2 },
+    // The page has the half left of the hinge, which a turn to the left puts at the bottom: whole px, an odd one is the hinge's.
+    beside: folded ? { ...NO_SPACE, [turned ? (orientation === "landscape" ? "top" : "bottom") : "right"]: Math.ceil((turned ? screen.height : screen.width) / 2) } : NO_SPACE,
     band:
       finish === null || body === null
         ? null

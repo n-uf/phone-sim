@@ -74,7 +74,11 @@ export function toPhoneStyleVars(geometry: PhoneGeometry): Record<PhoneStyleVar,
     set("", { [`safe-${edge}`]: cover ? geometry.insets[edge] : 0, [`pad-${edge}`]: room + (cover ? 0 : geometry.safeArea[edge]), [`beside-${edge}`]: room > 0 ? room : undefined });
   }
   // The half of an open foldable's glass that is not the page's once it is folded, as an `inset`; so it fades in there.
-  if (geometry.fold !== null) set("", { glass: { portrait: "0 0 0 50%", landscape: "0 0 50% 0", "landscape-secondary": "50% 0 0 0" }[geometry.orientation] });
+  if (geometry.fold !== null) {
+    const { orientation } = geometry;
+    const half = (orientation === "portrait" ? screen.width : screen.height) % 2 === 0 ? "50%" : "calc(50% - 0.5px)"; // from the page's edge on
+    set("", { glass: { portrait: `0 0 0 ${half}`, landscape: `0 0 ${half} 0`, "landscape-secondary": `${half} 0 0 0` }[orientation] });
+  }
   if (statusBar !== null) {
     const { paddingBottom, paddingTop, start, end, corner } = statusBar;
     set("status-", {

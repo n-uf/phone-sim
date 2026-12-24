@@ -12,6 +12,12 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
   fold, and a switch of two models.
 - Fixed in `./3d`: the `ring` of a state one still held threw once the phone had no ring any more.
 
+### Fixed
+
+- The open `iphone-duo` is 951 × 669 instead of 890 × 626, and half of it 475 × 669 instead of 445 × 626. Closed it stays
+  466 × 678. The phone is as large as before; its body, corners and buttons are measured in the new points. In a foldable
+  of your own with an odd width, a folded page now has whole pixels too: the odd one is the hinge's.
+
 ## 26.12.2 — 2026-12-23
 
 **Landscape on the built-in presets looks different, because it was wrong.** It left a blank band on the cutout's side

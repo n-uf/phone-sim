@@ -229,12 +229,13 @@ for (const hold of HOLDS) {
   });
   const width = () => page.evaluate(() => document.querySelector(".app").clientWidth);
   const seen = [];
-  for (const [fold, expected] of [[122, 445], [90, 445], [89, 466], [0, 466], [180, 890]]) {
+  for (const [fold, expected] of [[122, 475], [90, 475], [89, 466], [0, 466], [180, 951]]) {
     await page.evaluate((v) => window.phone3d.frame.set({ fold: v }), fold);
     await settle(page);
-    seen.push(near(await width(), expected, 1));
-    const shown = await page.evaluate(() => getComputedStyle(document.getElementById("second")).visibility);
-    seen.push(shown === (fold >= 90 && fold < 180 ? "visible" : "hidden"));
+    const folded = fold >= 90 && fold < 180;
+    seen.push((await width()) === expected);
+    const other = await page.evaluate(() => (({ visibility, width }) => [visibility, width])(getComputedStyle(document.getElementById("second"))));
+    seen.push(other[0] === (folded ? "visible" : "hidden") && (!folded || other[1] === "475px"));
   }
   ok("the page's size follows the fold alone, and the other half shows only while folded", seen.every(Boolean), seen);
   const kept = await page.evaluate(() => {

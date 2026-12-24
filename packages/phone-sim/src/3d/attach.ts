@@ -136,8 +136,13 @@ const markGround = (el: Element, by: 1 | -1): void => {
 
 const clamp01 =(v: number): number => Math.min(1, Math.max(0, v));
 const still = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Half of a glass in whole px, as the light frame has it. */
+const halved = (px: number): number => Math.floor(px / 2 + 0.01);
 /** The second pane, whose px are those of the half it lies on, turned by `quarter`. */
-const paneOf = (quarter: number, { w, h, q }: Display): Region => ({ x: 0, y: 0, w: (quarter === 0 ? w : h) / q, h: (quarter === 0 ? h : w) / q });
+const paneOf = (quarter: number, { w, h, q }: Display): Region => {
+  const [across, along] = [halved((2 * w) / q), h / q];
+  return { x: 0, y: 0, w: quarter === 0 ? across : along, h: quarter === 0 ? along : across };
+};
 /** The half of the glass that `half` leaves. */
 const otherHalf = (half: Region, glass: Region): Region => ({ ...half, x: 2 * glass.x + glass.w - half.x - half.w, y: 2 * glass.y + glass.h - half.y - half.h });
 /** Writes `--phone-sim-3d-*` properties, numbers in px; the stylesheet says what they do. */
@@ -504,12 +509,13 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
 
     /* The page lies on the display its layout was made for. */
     const main = folds && part === 0 ? "cover" : "left";
-    // The half that holds the page: the phone's left one, wherever that is now.
+    // The half that holds the page: the phone's left one, wherever that is now. A page of its own has whole px there.
+    const halfOf = part === 1 ? halved : (px: number): number => px / 2;
     const half: Region = !folds || part === 0
       ? glass
       : quarter === 0
-        ? { ...glass, w: glass.w / 2 }
-        : { ...glass, y: glass.y + (quarter < 0 ? glass.h / 2 : 0), h: glass.h / 2 };
+        ? { ...glass, w: halfOf(glass.w) }
+        : { ...glass, y: glass.y + (quarter < 0 ? glass.h - halfOf(glass.h) : 0), h: halfOf(glass.h) };
     const plane = planeOn(main, half, quarter, lift);
     const waits = now.shape !== laid.shape && s.show.to !== 0;
     /** It has to go to the other side of the phone: it does when nobody can see it, or when the phone has come to rest. */

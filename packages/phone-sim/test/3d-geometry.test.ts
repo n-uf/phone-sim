@@ -23,7 +23,7 @@ const PHONES: Readonly<Record<string, PhoneModel>> = {
   "iphone-18-pro-max": modelOf("iphone-18-pro-max", glass(440, 956)),
   "iphone-air": modelOf("iphone-air", glass(420, 912)),
   android: modelOf("android", glass(412, 915)),
-  "iphone-duo": modelOf("iphone-duo", glass(890, 626)),
+  "iphone-duo": modelOf("iphone-duo", glass(951, 669)),
   iphone: modelOf("iphone", glass(390, 844, false, 40)),
   "one of my own": modelOf("mine", glass(300, 500, false, 20)),
   "clamped by its container": modelOf("iphone-18-pro", glass(300, 520)),
@@ -55,7 +55,7 @@ function faceOn(id: keyof typeof PHONE_POSTURES, view: { yaw: number; pitch: num
   const root = mul(mul(rotate(0, view.pitch), rotate(1, view.yaw)), rotate(2, quarter * 90));
   const { turns, shift } = hinge(fold, biasOf(fold, quarter), duo.w);
   const T = apply(root, shift);
-  const put = (name: string, R: Mat3, face: Face): { name: string; plane: Plane } => ({ name, plane: placePlane(mul(root, R), T, 0.8, face, { x: 19, y: 7, w: 445, h: 626 }, -quarter) });
+  const put = (name: string, R: Mat3, face: Face): { name: string; plane: Plane } => ({ name, plane: placePlane(mul(root, R), T, 0.8, face, { x: 19, y: 7, w: 475, h: 669 }, -quarter) });
   const { inner, cover } = duo;
   return [
     put("the left half", turns[0], { at: [-inner.w / 2, 0, 0], out: 1, w: inner.w, h: inner.h }),
@@ -69,7 +69,7 @@ const POSTURES = Object.keys(PHONE_POSTURES) as (keyof typeof PHONE_POSTURES)[];
 describe("a pane in space", () => {
   it.each(POSTURES)("%s: the way back from the window is the inverse of the projection, on every face", async (id) => {
     await fc.assert(
-      fc.property(fc.double({ min: -180, max: 180, noNaN: true }), fc.double({ min: -45, max: 45, noNaN: true }), fc.double({ min: 0, max: 626, noNaN: true }), fc.double({ min: 0, max: 626, noNaN: true }), (yaw, pitch, x, y) => {
+      fc.property(fc.double({ min: -180, max: 180, noNaN: true }), fc.double({ min: -45, max: 45, noNaN: true }), fc.double({ min: 0, max: 669, noNaN: true }), fc.double({ min: 0, max: 669, noNaN: true }), (yaw, pitch, x, y) => {
         for (const { plane } of faceOn(id, { yaw, pitch })) {
           // Not from a view along the glass, where a hair's breadth is the whole page.
           const across = dot(plane.n, [0, 0, 1]);
@@ -86,7 +86,7 @@ describe("a pane in space", () => {
       const m = toMatrix3d(plane, DEPTH, from).slice(9, -1).split(",").map(Number);
       expect(m).toHaveLength(16);
       expect([m[2], m[6], m[14], m[15]]).toEqual([0, 0, 0, 1]);
-      for (const [x, y] of [[0, 0], [445, 0], [120, 626]]) {
+      for (const [x, y] of [[0, 0], [475, 0], [120, 669]]) {
         const w = m[3] * x + m[7] * y + m[15];
         near([(m[0] * x + m[4] * y + m[12]) / w + from[0], (m[1] * x + m[5] * y + m[13]) / w + from[1]], project(plane, DEPTH, x, y), 6);
       }
@@ -343,7 +343,7 @@ describe("phones", () => {
   it("fold if their body has a cover, and are built like the listed foldable", () => {
     const listed = DEVICE_PRESETS["iphone-duo"];
     for (const cover of [false, true]) {
-      const mine = modelOf("mine", cover ? glass(466, 678, true) : glass(890, 626), listed);
+      const mine = modelOf("mine", cover ? glass(466, 678, true) : glass(951, 669), listed);
       expect(mine.folds).toBe(true);
       for (const side of ["w", "h", "d"] as const) expect(Math.abs(mine[side] / duo[side] - 1)).toBeLessThan(0.03);
       expect(Math.abs(mine.inner.w / duo.inner.w - 1)).toBeLessThan(0.03);
@@ -352,6 +352,13 @@ describe("phones", () => {
       mine.buttons.slice(0, 2).forEach(([, at], i) => expect(Math.abs(at - duo.buttons[i][1])).toBeLessThan(12));
       expect(buildMesh(mix(duo, mine, 0.5)).vertices.every(Number.isFinite)).toBe(true);
     }
+  });
+  it("the foldable keeps its size in mm, open and closed, around a page of 951 or 466 points", () => {
+    expect(modelOf("iphone-duo", glass(951, 669))).toBe(duo);
+    expect(modelOf("iphone-duo", glass(466, 678, true))).toBe(duo);
+    near([duo.w / 6.037, duo.h / 6.037, duo.inner.w * 2, duo.inner.h, duo.inner.q], [82.3, 117.8, 951, 669, 1]);
+    // As far from the edge as before, when 890 larger points filled the same glass.
+    expect(Math.abs(duo.inner.w - (445 * 460) / 430)).toBeLessThan(1);
   });
   it("mix into each other within their kind, end to end", () => {
     const [a, b] = [PHONES["iphone-18-pro"], PHONES.android];
