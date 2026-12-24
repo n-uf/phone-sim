@@ -505,6 +505,43 @@ export async function life({ open, ok, turn, done }) {
     await done(page);
   }
 
+  { // a page that answers each change of weight with another, in the middle of it
+    const page = await visit("clean&hold=back&ring=no", { reducedMotion: "reduce" });
+    const at = await page.evaluate(async () => {
+      await window.edge.wait(1000);
+      const box = document.querySelector("[data-phone-sim-3d=grip]").getBoundingClientRect();
+      return [box.x + box.width / 2, box.y + box.height * 0.7];
+    });
+    await page.mouse.move(...at);
+    const out = await page.evaluate(async () => {
+      const { phone } = window.phone3d;
+      const { wait, traces } = window.edge;
+      const root = document.getElementById("phone");
+      const grip = document.querySelector("[data-phone-sim-3d=grip]");
+      const seen = {};
+      // The mouse is on the back: that it is there no longer is told while the body goes.
+      const heard = [];
+      phone.subscribe(({ weight }) => heard.push(weight));
+      document.addEventListener("phone-sim-hover", ({ detail }) => {
+        heard.push(detail.part);
+        if (detail.part === null) phone.set({ weight: "3d" });
+      }, { once: true });
+      phone.set({ weight: "light" });
+      await wait(200);
+      seen.back = [phone.state.weight, root.dataset.phoneSimWeight, getComputedStyle(root).transform.startsWith("matrix3d"), getComputedStyle(root).clipPath !== "none", heard.includes(null), heard.at(-1)].join();
+      // And the end, from the shape of the body that has just come.
+      phone.set({ weight: "light" });
+      await wait(200);
+      root.addEventListener("phone-sim-shape", () => phone.destroy(), { once: true });
+      phone.set({ weight: "3d" });
+      await wait(200);
+      seen.ended = [phone.state.weight, root.dataset.phoneSimWeight, traces(root).filter((one) => one !== "second").length, getComputedStyle(root).transform, grip.isConnected].join();
+      return seen;
+    });
+    ok("a change of weight that a page answers with another, or with the end, leaves neither half done", out.back === "3d,3d,true,true,true,3d" && out.ended === "light,light,0,none,false", out);
+    await done(page);
+  }
+
   { // the fade in: where, over what, and whether the body is a handle by then
     const page = await visit("clean&light");
     const out = await page.evaluate(async () => {

@@ -326,13 +326,16 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   };
 
   const listeners = new Set<{ readonly run: (state: Phone3DState) => void }>();
-  /** Set while the weight changes: then a listener hears of it when all is done, not in the middle. */
+  /**
+   * Set while the weight changes: whatever would reach the page then waits here until all is done. It may answer with
+   * another wish, or with the end of it all.
+   */
   let hushed = false;
-  let owed = false;
+  const later: (() => unknown)[] = [];
   /** Tells whoever listens how the phone is now. An error of one of them is the page's, and nobody else's. */
   const report = (): void => {
-    owed = hushed;
-    if (hushed) return;
+    if (hushed && !later.includes(report)) later.push(report);
+    if (hushed || gone) return;
     const is = state();
     const tell = (run: Phone3DOptions["onFrame"]): void => {
       try {
@@ -345,7 +348,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     tell(given.onFrame);
     for (const { run } of listeners) tell(run);
   };
-  const fire = (name: string, detail: unknown): boolean => frame.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  const fire = (name: string, detail: unknown): unknown =>
+    hushed ? later.push(() => fire(name, detail)) : frame.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
   /** The shape the page was told last. */
   let told = "";
   const tellShape = (): void => {
@@ -847,7 +851,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       const was = body;
       body = null;
       moving = false;
-      if (was !== null && !gone) report(); // so its light goes from the page's room too
+      if (was !== null) report(); // so its light goes from the page's room too
       feel();
     }
     return !hidden;
@@ -914,9 +918,10 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       now = read();
       if (changed && sized() && said("") !== "inactive") tellShape();
     }
-    say();
     hushed = false;
-    if (owed && !gone) report();
+    // From here on the page has the word: a change it asks for now begins where this one has ended.
+    say();
+    while (!hushed && later.length > 0) later.shift()?.();
   };
   onContext = settle;
 
