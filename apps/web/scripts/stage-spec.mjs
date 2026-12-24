@@ -1935,9 +1935,11 @@ for (const engine of list("ENGINES", "chromium")) {
         await page.goto(SITE + path);
         await there(page, true);
         await page.keyboard.press("Tab"); // one uses the keys here
-        const rings = await page.evaluate(() => [...document.querySelectorAll(".dp :is(button, input, pre, [tabindex]), .phone-choices input")].filter((e) => e.getClientRects().length > 0 && !e.closest("[inert], [data-phone-sim-control], [data-of='folded']") && !e.matches("[data-phone-sim-3d]")).map((e) => {
+        const rings = await page.evaluate(() => [...document.querySelectorAll(".dp :is(button, input, pre, [tabindex]), .phone-choices input")].filter((e) => e.getClientRects().length > 0 && !e.closest("[inert], [data-phone-sim-control], [data-of='folded']") && !e.matches("[data-phone-sim-3d]") && getComputedStyle(e).visibility === "visible").map((e) => {
           e.focus({ focusVisible: true, preventScroll: true });
-          const drawn = [e, ...document.querySelectorAll(".dp *, .phone-choices *")].filter((one, i, all) => all.indexOf(one) === i && getComputedStyle(one).outlineStyle !== "none" && parseFloat(getComputedStyle(one).outlineWidth) > 0 && (one === e || one.contains(e) || one.previousElementSibling === e));
+          // Not the rim of the phone, which is an outline too, nor what a radio button has that nobody sees.
+          const seen = (one) => !one.matches("[data-phone-sim]") && getComputedStyle(one).opacity !== "0";
+          const drawn = [e, ...document.querySelectorAll(".dp *, .phone-choices *")].filter((one, i, all) => all.indexOf(one) === i && seen(one) && getComputedStyle(one).outlineStyle !== "none" && parseFloat(getComputedStyle(one).outlineWidth) > 0 && (one === e || one.contains(e) || one.previousElementSibling === e));
           return [e.ariaLabel ?? e.value ?? e.textContent.trim().slice(0, 16), drawn.length, drawn.map((one) => getComputedStyle(one).outlineColor).join(), e.closest(".dp-app, .dp-second") !== null];
         }));
         const accent = await page.evaluate(() => { const i = document.createElement("i"); i.style.color = "var(--site-accent)"; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; });
