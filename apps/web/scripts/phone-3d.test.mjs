@@ -99,11 +99,14 @@ test("the state is the body's own, also between two pictures", async () => {
 });
 
 test("a part that doesn't load is asked for once more", async () => {
-  let asked = 0;
-  assert.equal(await again(async () => { asked += 1; if (asked === 1) throw new TypeError("a module script failed"); return "there"; }, 5), "there");
-  asked = 0;
-  await assert.rejects(again(async () => { asked += 1; throw new TypeError("a module script failed"); }, 5));
-  assert.equal(asked, 2);
+  const fails = async () => { throw new TypeError("Failed to fetch dynamically imported module: data:text/javascript,export const part = 'a stranger'; //x.js"); };
+  const whole = ({ part }) => part !== undefined;
+  // What the second try asks for is the address it was given, whatever the error names.
+  assert.equal((await again(fails, "data:text/javascript,export const part = 'there'; //", whole, 5)).part, "there");
+  assert.equal((await again(async () => ({ part: "at once" }), "data:text/javascript,throw 1 //", whole, 5)).part, "at once");
+  // An answer that isn't the part counts as none, both times.
+  assert.equal((await again(async () => ({}), "data:text/javascript,export const part = 'there'; //", whole, 5)).part, "there");
+  await assert.rejects(again(fails, "data:text/javascript,export const other = 1; //", whole, 5));
 });
 
 // An unhandled rejection fails the test file.
