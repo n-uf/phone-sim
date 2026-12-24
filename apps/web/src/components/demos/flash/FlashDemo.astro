@@ -1,0 +1,142 @@
+---
+// The 3D page's demo: the phone from every side, and its flash. There is nothing to see of it without the 3D body, so it
+// stands beside the text or not at all. The phone around it is the site's (../phone).
+import PhoneSim from "@n-uf/phone-sim/astro";
+import "@n-uf/phone-sim/styles.css";
+import "../phone/choices.css";
+import "../phone/demo-phone.css";
+import "../phone/words.css";
+import { DEFAULT_FINISH } from "../../../lib/rooms.mjs";
+import { FLASHES, POSES, START, setSnippet } from "./logic.mjs";
+---
+
+<div class="beside only-3d">
+  <div class="dp dp-own" data-demo="flash">
+    <div class="dp-view">
+      <div class="dp-place">
+        <PhoneSim preset="iphone-18-pro" finish={DEFAULT_FINISH} surface="dark" viewportFit="cover" fit="none" interactive={false} overscroll="none">
+          <div class="dp-app lamp">
+            <p class="lamp-title">Flash</p>
+            <button type="button" data-light aria-pressed="false" aria-label="Flash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2.5 5 13.6h5.6L9.9 21.5 19 9.8h-6.1z"></path></svg></button>
+            <p>It is on the back of the phone, beside the cameras. You can press it there too.</p>
+          </div>
+        </PhoneSim>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="phone-note not-3d">In a wide window a 3D phone stands beside this text, to turn and to light.</p>
+
+<form class="phone-choices only-3d" data-choices autocomplete="off">
+  {
+    ([["pose", "Seen from", POSES], ["torch", "Flash", FLASHES]] as const).map(([name, legend, all]) => (
+      <fieldset>
+        <legend>{legend}</legend>
+        <div class="dp-words">
+          {all.map(([value, label]) => <label><input type="radio" name={name} value={value} checked={value === START[name]} /><span>{label}</span></label>)}
+        </div>
+      </fieldset>
+    ))
+  }
+  <pre class="markup" tabindex="0" aria-label="The code of this pose and this light"><code data-snippet>{setSnippet(START)}</code></pre>
+</form>
+
+<script>
+  import { startFlash } from "./flash-client";
+
+  startFlash(document.querySelector('[data-demo="flash"]') as HTMLElement, document.querySelector("[data-choices]") as HTMLFormElement);
+</script>
+
+<style>
+  .phone-choices {
+    --lines: 1;
+  }
+
+  /* Beside the text, where the phone has its body (../phone/demo-phone.css). */
+  .beside.only-3d,
+  :root .phone-choices.only-3d.only-3d {
+    display: none;
+  }
+
+  :root:not(#_) .not-3d {
+    display: block;
+  }
+
+  @media (min-height: 600px) {
+    @container phone-room (min-width: 1015px) {
+      :root[data-js]:not([data-framed], #_) .not-3d {
+        display: none;
+      }
+
+      :root[data-js]:not([data-framed]) .beside.only-3d {
+        display: block;
+      }
+
+      /* From the side one edge comes near, and reaches further up and down. */
+      :root:not([data-framed]) .dp .dp-place {
+        --_k: min(0.84, tan(atan2(100cqw, var(--most-w) + 90px)), tan(atan2(100cqh, var(--most-h) + 294px)));
+      }
+
+      :root[data-js]:not([data-framed]) .phone-choices.only-3d {
+        display: grid;
+      }
+    }
+  }
+
+  .lamp {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 40px;
+    padding: calc(var(--top) + 16px) 40px calc(var(--low) + 16px);
+    text-align: center;
+  }
+
+  .lamp p {
+    margin: 0;
+  }
+
+  .lamp-title {
+    font-size: 38px;
+    font-weight: 720;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+  }
+
+  .lamp button {
+    display: grid;
+    place-items: center;
+    width: 200px;
+    height: 200px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.14);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
+    color: #fff;
+    cursor: pointer;
+    transition:
+      background-color 0.3s ease,
+      box-shadow 0.3s ease,
+      color 0.3s ease;
+  }
+
+  .lamp button[aria-pressed="true"] {
+    background: #fff;
+    box-shadow: 0 0 70px rgb(255 255 255 / 0.55);
+    color: var(--strong);
+  }
+
+  .lamp svg {
+    width: 84px;
+    fill: currentColor;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lamp button {
+      transition: none;
+    }
+  }
+</style>
