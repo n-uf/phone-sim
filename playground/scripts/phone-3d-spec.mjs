@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Browser spec of @n-uf/phone-sim/3d, with a real mouse on playground/3d.html.
 //
-//   node scripts/phone-3d-spec.mjs [--url http://localhost:5173] [--engine chromium|firefox|webkit] [--edges | --lines | --hands | --torch | --body]
+//   node scripts/phone-3d-spec.mjs [--url http://localhost:5173] [--engine chromium|firefox|webkit] [--edges] [--life] [--lines] [--hands] [--torch] [--body]
 //
-// One part alone: `--edges`, `--lines` and `--hands` are in phone-3d-edges.mjs, `--torch` in phone-3d-torch.mjs, `--body` is here.
+// Only the parts it names, or all: `--edges`, `--life`, `--lines` and `--hands` are in phone-3d-edges.mjs, `--torch` in
+// phone-3d-torch.mjs, `--body` is here.
 //
 // `--slow 480` starts Chromium without the graphics card, as on a machine that has none, and lets no picture take less
 // than 480 ms (1: as fast as it goes). It says first how long a picture takes there.
@@ -146,15 +147,10 @@ if (slow) {
   await done(page);
 }
 
-// `--edges` holds `--life` too, which can be run alone.
-const parts = { "--edges": async (to) => (await edges(to), await life(to)), "--lines": lines, "--hands": hands, "--torch": torch };
-if (process.argv.includes("--life")) {
-  await life({ open, ok, near, turn, done, heard });
-  await finish();
-}
-const only = [...Object.keys(parts), "--body"].find((part) => process.argv.includes(part));
-for (const [part, run] of Object.entries(parts)) if (only === undefined || only === part) await run({ open, ok, near, turn, done, heard });
-if (only in parts) await finish();
+const parts = { "--edges": edges, "--life": life, "--lines": lines, "--hands": hands, "--torch": torch };
+const only = [...Object.keys(parts), "--body"].filter((part) => process.argv.includes(part));
+for (const [part, run] of Object.entries(parts)) if (only.length === 0 || only.includes(part)) await run({ open, ok, near, turn, done, heard });
+if (only.length > 0 && !only.includes("--body")) await finish();
 
 { // the page is where the light frame had it
   const light = await open("light&clean&hold=front");
