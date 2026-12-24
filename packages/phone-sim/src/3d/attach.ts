@@ -252,14 +252,18 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   let ring: Ring | null = null;
   /** The body as it was drawn last; `null` while there is none. */
   let body: Drawn | null = null;
-  const state = (): Phone3DState => ({
-    weight, webgl: gl === null ? "none" : gl.lost ? "lost" : "ready", moving, yaw: s.yaw.x, pitch: s.pitch.x, fold: s.fold.x,
-    torch: body === null ? 0 : clamp01(s.torch.x),
-    ring: ring === null ? null : (degrees, y) => {
-      const [px, py] = (ring as Ring).at(degrees, y);
-      return { x: px + s.x.x + (now.width * laid.scale) / 2, y: py + s.y.x + (now.height * laid.scale) / 2, light: s.halo.x };
-    },
-  });
+  const state = (): Phone3DState => {
+    // The ring of this state: a page may still ask it for a point when the phone has none any more.
+    const shown = ring;
+    return {
+      weight, webgl: gl === null ? "none" : gl.lost ? "lost" : "ready", moving, yaw: s.yaw.x, pitch: s.pitch.x, fold: s.fold.x,
+      torch: body === null ? 0 : clamp01(s.torch.x),
+      ring: shown === null ? null : (degrees, y) => {
+        const [px, py] = shown.at(degrees, y);
+        return { x: px + s.x.x + (now.width * laid.scale) / 2, y: py + s.y.x + (now.height * laid.scale) / 2, light: s.halo.x };
+      },
+    };
+  };
 
   let onContext = (): void => {};
   const gl = joinRenderer(() => onContext());
