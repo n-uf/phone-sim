@@ -239,8 +239,14 @@ const packing = ["Raincoat", "Good shoes", "Swimsuit", "Small change", "Camera"]
     font-weight: 600;
   }
 
+  /* Number and word on one line: left to the text itself, Safari lifts the larger one. */
+  .notes-days > span {
+    display: flex;
+    align-items: baseline;
+    gap: 0.27em;
+  }
+
   .notes-days output {
-    display: inline-block;
     min-width: 1.4ch;
     font-size: 30px;
     font-weight: 720;
