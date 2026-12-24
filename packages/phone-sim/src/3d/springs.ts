@@ -18,9 +18,9 @@ export interface Spring {
 
 export const spring = (x: number, k: number, rest = 0.0004): Spring => ({ x, v: 0, to: x, k, damping: 1.85, rest, held: false });
 
-/** Sends a light on or off: up in about 90 ms and a little over it, down in about 220 ms. */
-export function shine(s: Spring, on: boolean): void {
-  [s.to, s.k, s.damping] = on ? [1, 1300, 1.4] : [0, 400, 1.85];
+/** Sends a light to a brightness: up in about 90 ms and a little over it, down in about 220 ms. */
+export function shine(s: Spring, to: number): void {
+  if (to !== s.to) [s.to, s.k, s.damping] = to > s.x ? [to, 1300, 1.4] : [to, 400, 1.85];
 }
 
 /** Puts a spring at `x`, at rest. */

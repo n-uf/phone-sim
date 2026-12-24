@@ -68,6 +68,10 @@ const open = async (query = "", { width = 1200, height = 860, init = spy, ...con
 };
 const state = (page) => page.evaluate(() => window.phone3d.phone.state);
 const settle = async (page) => {
+  // It starts to move in the next picture, however long a busy browser takes for that one.
+  await page.evaluate(async () => {
+    for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
+  });
   for (let i = 0; i < 100; i += 1) {
     await page.waitForTimeout(60);
     if (!(await state(page)).moving) return;
@@ -165,17 +169,19 @@ for (const hold of HOLDS) {
   await page.mouse.move(...from);
   ok("the body shows a hand", (await page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, from)) === "grab");
   await page.mouse.down();
-  for (let i = 1; i <= 10; i += 1) {
-    await page.mouse.move(from[0] - i * 14, from[1] + i * 4);
+  const drag = (i) => page.mouse.move(from[0] - i * 14, from[1] + i * 4);
+  for (let i = 1; i < 10; i += 1) {
+    await drag(i);
     await page.waitForTimeout(12);
   }
-  const held = await state(page);
-  await page.mouse.up();
-  await page.waitForTimeout(200);
+  // A flick is let go within 80 ms of its last move: nothing is asked in between, the page notes it by itself.
+  await page.evaluate(() => addEventListener("pointerup", () => (window.held = window.phone3d.phone.state), { capture: true, once: true }));
+  await Promise.all([drag(10), page.mouse.up()]);
+  await settle(page);
+  const held = await page.evaluate(() => ({ yaw: window.held.yaw, pitch: window.held.pitch }));
   const spun = await state(page);
   ok("a drag beside the page turns the phone", near(held.yaw, -50.4, 3) && held.pitch < -5, held);
   ok("a flick runs on", spun.yaw < held.yaw - 5, [held.yaw, spun.yaw]);
-  await settle(page);
   ok("and it comes to rest, level", near((await state(page)).pitch, 4, 0.05), await state(page));
   await page.focus("[data-phone-sim-3d=grip]");
   const { yaw } = await state(page);
@@ -495,8 +501,12 @@ for (const hold of HOLDS) {
     ok(`${name}: its display never goes black`, Math.max(...frames.map(({ dark, seen }) => (seen < 45 ? 0 : dark))) < 0.75, Math.max(...frames.map(({ dark }) => dark)));
     if (duo) ok(`${name}: the cover's camera is only on the cover`, frames.every(({ cutout }, i) => !cutout || i === 0 || frames[i].shape === (name === "shut" ? frames.at(-1) : frames[0]).shape));
     if (duo) ok(`${name}: the home bar goes while the hinge under it bends`, frames.some(({ home }) => home[0] && home[1] === "opacity(0)") && !frames.at(-1).home[0],[...new Set(frames.map(({ home }) => home.join()))]);
-    await page.waitForTimeout(150); // the home bar's way back
-    const left = await page.evaluate(() => [document.querySelectorAll("[data-phone-sim-3d=paper]").length, document.getElementById("phone").getAnimations({ subtree: true }).length]);
+    const left = await page.evaluate(async () => {
+      const phone = document.getElementById("phone");
+      const now = () => phone.getAnimations({ subtree: true }).length;
+      for (let i = 0; i < 40 && now() > 0; i += 1) await new Promise((next) => setTimeout(next, 50)); // the home bar's way back
+      return [document.querySelectorAll("[data-phone-sim-3d=paper]").length, now()];
+    });
     ok(`${name}: nothing is left of it`, left.join() === "0,0", left);
     await done(page);
   }
@@ -708,7 +718,9 @@ for (const hold of HOLDS) {
   const at = await state(page);
   ok("reduced motion starts there", near(turn(at.yaw), 207, 0.01) && !at.moving, at);
   await page.evaluate(() => (window.phone3d.phone.set({ pose: "front" }), window.phone3d.frame.set({ orientation: "landscape" })));
-  await page.waitForTimeout(60);
+  await page.evaluate(async () => {
+    for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
+  });
   ok("and goes straight there", (await state(page)).yaw % 360 === 0 && !(await state(page)).moving, await state(page));
   await done(page);
 }

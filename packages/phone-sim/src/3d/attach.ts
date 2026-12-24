@@ -46,10 +46,11 @@ export interface Phone3DOptions {
    */
   readonly ring?: boolean;
   /**
-   * Lights the flash next to the cameras. Default `false`. A phone without a flash stays dark. A tap on it doesn't turn it
-   * on by itself: that is up to the page, which hears `phone-sim-tap`.
+   * Lights the flash next to the cameras, as bright as a number from 0 to 1 says; `true` is 1. Default `false`. A phone
+   * without a flash stays dark. A tap on it doesn't turn it on by itself: that is up to the page, which hears
+   * `phone-sim-tap` and `phone-sim-hover`. Never more than three flashes in a second, of all phones of a page together.
    */
-  readonly torch?: boolean;
+  readonly torch?: boolean | number;
   /** Called with the state after every picture that was drawn, when there is no body any more to draw, and when `turnable` changes. */
   readonly onFrame?: (state: Phone3DState) => void;
 }
@@ -61,6 +62,15 @@ export interface PhoneTapDetail {
    * the focus and its back faces the viewer. A tap on the glass is the page's own click.
    */
   readonly part: PhoneTapPart;
+}
+
+/**
+ * What `phone-sim-hover` says, which the frame's root fires and which bubbles: once for every change of what is under a
+ * mouse without a pressed button.
+ */
+export interface PhoneHoverDetail {
+  /** `null` beside the body and on its glass, when a drag begins, and when the phone has turned away under the pointer. */
+  readonly part: PhoneTapPart | null;
 }
 
 /**
@@ -78,6 +88,7 @@ export interface PhoneShapeDetail {
 declare global {
   interface HTMLElementEventMap {
     "phone-sim-tap": CustomEvent<PhoneTapDetail>;
+    "phone-sim-hover": CustomEvent<PhoneHoverDetail>;
     "phone-sim-shape": CustomEvent<PhoneShapeDetail>;
   }
 }
@@ -413,7 +424,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     const fold = !front ? now.fold : part === 0 ? 0 : FLAT;
     const goals: Partial<Record<keyof typeof s, number>> = {
       roll: quarter * 90, fold, bias: biasOf(fold, quarter), lift: given.exploded === true && !front ? 1 : 0, unit: scale / (part === 0 ? cover : inner).q, x: 0, y: 0,
-      halo: given.ring === true && !fixed() ? 1 : 0, torch: given.torch === true && !front && torchOf(to) !== null ? 1 : 0,
+      halo: given.ring === true && !fixed() ? 1 : 0, torch: front || torchOf(to) === null ? 0 : clamp01(Number(given.torch ?? 0)),
     };
     const pose = front ? "front" : given.pose;
     if (look && pose !== undefined) {
@@ -422,7 +433,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       goals.pitch = pitch;
     }
     if (fixed()) s.yaw.held = s.pitch.held = false; // it leaves the hand it is in
-    shine(s.torch, goals.torch === 1);
+    shine(s.torch, goals.torch ?? 0);
     for (const [name, x] of Object.entries(goals)) {
       const one = s[name as keyof typeof s];
       if (atOnce) jump(one, x);
@@ -715,6 +726,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     paintOnto(target, halfW, halfH, Math.min(devicePixelRatio, MAX_RATIO), parts);
     watch.takeRecords(); // our own
     report();
+    feel();
     if (now === laid && weight === "3d") tellShape();
   };
 
@@ -785,6 +797,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       body = null;
       moving = false;
       if (was !== null && !gone) report(); // so its light goes from the page's room too
+      feel();
     }
     return !hidden;
   };
@@ -940,6 +953,17 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     const [x0, y0, k] = middle();
     return body === null ? null : partAt((clientX - x0) / k, (clientY - y0) / k, body, 1 / k);
   };
+  /** The mouse, while it rests on the body or moves over it, and what the page was told of it last. */
+  let pointer: PointerEvent | null = null;
+  let felt: PhoneTapPart | null = null;
+  /** Asked when the pointer moves and after every picture: neither happens while both are at rest. */
+  const feel = (): void => {
+    const part = pointer && partUnder(pointer);
+    if (part === felt) return;
+    felt = part;
+    grip.style.cursor = part === "torch" ? "pointer" : "";
+    fire("phone-sim-hover", { part });
+  };
   /** The side buttons will have an event of their own, `phone-sim-button`; until then they are part of the side. */
   const tell = (part: PhoneTapPart | null): unknown => part && fire("phone-sim-tap", { part });
   const allow = attachTurning(
@@ -948,7 +972,10 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       wake(); // it was held for as long as it was pressed
       tell(event && partUnder(event));
     },
-    (event) => void (grip.style.cursor = event && partUnder(event) === "torch" ? "pointer" : ""),
+    (event) => {
+      pointer = event;
+      feel();
+    },
     () => tell(body && torchSeen(body) && "torch"),
   );
   /** Not left to the next picture: out of view there is none, and the keys are the page's at once. */
