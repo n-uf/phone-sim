@@ -31,7 +31,7 @@
   display: none;
 }
 
-@media (min-width: 860px) and (min-height: 600px) {
+@media (min-width: 860px) and (min-height: 640px) {
   :root:not([data-framed]) {
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
     --phone-sim-control: var(--vivid);
@@ -138,7 +138,7 @@
 
   @container (max-width: 1239.9px) {
     :root[data-view="mobile"] #stage > * {
-      --_low: 64px;
+      --_low: 76px;
     }
   }
 
@@ -222,14 +222,18 @@
   /* The other half of a folded phone: the site's pages. */
   .other-half {
     display: grid;
+    /* Two columns where it lies, and is wide but low. */
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
     align-content: start;
+    column-gap: 40px;
     box-sizing: border-box;
-    padding: 74px 34px 40px;
+    padding: clamp(40px, 9%, 60px) 34px 40px;
     background: radial-gradient(120% 70% at 90% 100%, var(--strong), transparent 72%), linear-gradient(170deg, var(--wall), var(--deep));
     font: 17px/1.5 var(--site-sans);
   }
 
   .other-half p {
+    grid-column: 1 / -1;
     margin: 0 0 14px;
     color: var(--soft);
   }
@@ -560,7 +564,7 @@
 }
 
 /* ---------- lower windows; the narrower ones are above, by the stage's own width ---------- */
-@media (min-width: 860px) and (min-height: 600px) and (max-height: 800px) {
+@media (min-width: 860px) and (min-height: 640px) and (max-height: 800px) {
   #postures,
   #tilt,
   #fold {

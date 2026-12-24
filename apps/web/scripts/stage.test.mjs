@@ -11,7 +11,7 @@ import { WIDE } from "../src/lib/marks.mjs";
 import { ARCS, between, plan, roomFor, smooth } from "../src/stage/plan.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const WINDOWS = [[1920, 1080], [1440, 900], [1280, 680], [1100, 760], [900, 800], [860, 600]];
+const WINDOWS = [[1920, 1080], [1440, 900], [1280, 680], [1100, 760], [900, 800], [860, 640]];
 const box = (preset, orientation = "portrait", fold = 180) => resolvePhoneGeometry(preset, { finish: "burgundy", orientation, fold });
 
 test("every phone stands whole between the window's edges, in both views", () => {

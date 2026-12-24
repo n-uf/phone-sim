@@ -637,7 +637,7 @@ h2 {
 }
 
 /* ---------- beside the phone ---------- */
-@media (min-width: 860px) and (min-height: 600px) {
+@media (min-width: 860px) and (min-height: 640px) {
   :root[data-page="home"]:not([data-framed]) {
     & body::before {
       background: none;
@@ -740,9 +740,10 @@ h2 {
       zoom: 1;
     }
 
-    /* Over the last of the story it comes up softly. */
+    /* It comes up softly, after the last of the story and over the veil there. */
     & .ground {
-      isolation: isolate;
+      z-index: 4;
+      margin-top: 140px;
     }
 
     & .ground::before {
@@ -820,7 +821,7 @@ h2 {
   }
 }
 
-@media (min-width: 860px) and (max-width: 1040px) and (min-height: 600px) {
+@media (min-width: 860px) and (max-width: 1040px) and (min-height: 640px) {
   :root[data-page="home"]:not([data-framed]) {
     & .panes {
       zoom: 0.72;
@@ -828,6 +829,15 @@ h2 {
 
     & .scene .lead {
       font-size: 17px;
+    }
+
+    & .install {
+      gap: 14px;
+    }
+
+    & .install code {
+      font-size: 14px;
+      white-space: nowrap;
     }
   }
 }

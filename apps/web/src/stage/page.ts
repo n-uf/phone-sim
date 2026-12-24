@@ -36,6 +36,7 @@ export interface SitePage {
   /** The other side's ears; empty while there is none. */
   told: Partial<Told>;
   spot(): Spot;
+  exact(): Spot;
   lookAt(spot: Spot, glide?: boolean): void;
   finish(id: string): void;
   /** Only on the home page. */
@@ -58,18 +59,24 @@ const parts = (): HTMLElement[] =>
   [...document.querySelectorAll<HTMLElement>(isHome ? "[data-spot]" : "main h1, main .prose :is(h2, h3)[id]")].filter((el) => el.getClientRects().length > 0);
 const nameOf = (el: HTMLElement): string => (isHome ? (el.dataset.spot ?? "") : el.tagName === "H1" ? "" : el.id);
 
+/** The part one is at. On the home page always a whole one: the words of a part fly together. */
 export function spot(): Spot {
   const all = parts();
+  if (!isHome || all.length === 0) return exact();
+  // The one nearest to the eye: the window's middle beside the phone, a little under the header in one column.
+  const eye = alone() ? 110 : innerHeight / 2;
+  const far = (el: HTMLElement): number => {
+    const { top, bottom } = el.getBoundingClientRect();
+    return Math.abs((alone() ? top : (top + bottom) / 2) - eye);
+  };
+  return { id: nameOf(all.reduce((best, el) => (far(el) < far(best) ? el : best))), part: 0 };
+}
+
+/** The very line one is at, under the header: for the same page in another width, or loaded again. */
+export function exact(): Spot {
+  const all = parts();
   if (all.length === 0) return { id: "", part: 0 };
-  if (isHome) {
-    // The one nearest to the eye: the window's middle beside the phone, a little under the header in one column.
-    const eye = alone() ? 110 : innerHeight / 2;
-    const far = (el: HTMLElement): number => {
-      const { top, bottom } = el.getBoundingClientRect();
-      return Math.abs((alone() ? top : (top + bottom) / 2) - eye);
-    };
-    return { id: nameOf(all.reduce((best, el) => (far(el) < far(best) ? el : best))), part: 0 };
-  }
+  if (scrollY < 2) return { id: nameOf(all[0]), part: 0 };
   const line = head() + 24;
   const tops = [...all.map((el) => el.getBoundingClientRect().top), root.getBoundingClientRect().bottom];
   const at = Math.max(0, tops.findLastIndex((top, i) => i < all.length && top <= line));
@@ -85,7 +92,7 @@ export function lookAt({ id, part }: Spot, glide = false): void {
   if (el !== undefined && (at > 0 || part > 0)) {
     const box = el.getBoundingClientRect();
     const next = all[at + 1]?.getBoundingClientRect().top ?? root.getBoundingClientRect().bottom;
-    if (!isHome) top = box.top + (next - box.top) * part - head() - 24;
+    if (!isHome || (alone() && part > 0)) top = box.top + (next - box.top) * part - head() - 24;
     else if (alone()) top = box.top - head() - 4;
     else top = box.top + Math.min(0, box.height - innerHeight) / 2;
     top += scrollY;
@@ -109,5 +116,25 @@ export function setFinish(id: string): void {
 
 export const isDark = (): boolean => (root.dataset.theme === undefined ? matchMedia("(prefers-color-scheme: dark)").matches : root.dataset.theme === "dark");
 
-window.sitePage ??= { home: isHome, dark: isDark, told: {}, spot, lookAt, finish: setFinish };
+window.sitePage ??= { home: isHome, dark: isDark, told: {}, spot, exact, lookAt, finish: setFinish };
 export const here: SitePage = window.sitePage;
+
+/* When the phone is turned, folded or changed, its page gets another width, and one stays at the line one was reading. */
+if (framed) {
+  let line = exact();
+  let turned = -Infinity;
+  const again = (): void => {
+    if (root.dataset.play === undefined) lookAt(line);
+  };
+  addEventListener("scroll", () => {
+    // Not what the browser itself scrolls for the new width.
+    if (performance.now() - turned > 300) line = exact();
+  }, { passive: true });
+  addEventListener("resize", () => {
+    turned = performance.now();
+    again();
+  });
+  // The insets follow the width, and the header's height the insets.
+  const header = document.querySelector(".site-head");
+  if (header !== null) new ResizeObserver(() => performance.now() - turned < 1000 && again()).observe(header);
+}

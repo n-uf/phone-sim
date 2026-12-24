@@ -30,6 +30,13 @@ export const ARCS = 1024;
 const BESIDE = { wide: 158, narrow: 141, bare: 81 };
 /** The controls keep this far from the window's edge, and this far from the words. */
 const [EDGE, WORDS] = [14, 24];
+/**
+ * How much wider and higher than its flat box a phone looks, held at an angle: any way, taken apart, and the two ways in
+ * which a foldable reaches out to the viewer.
+ * @type {Record<string, readonly [number, number]>}
+ */
+const LOOKS = { layers: [1.3, 1.07], laptop: [1.36, 1], standing: [1.2, 1] };
+const LOOK = /** @type {const} */ ([1.04, 1]);
 
 /**
  * How far a phone may reach to either side of its middle, and how much its controls take beyond that.
@@ -48,17 +55,18 @@ export function roomFor(view, width) {
  * @param {0 | 1} view beside the words, or alone
  * @param {{ width: number, height: number }} stage
  * @param {{ width: number, height: number }} phone the frame's own box, the one it is going to have
- * @param {{ layers?: boolean }} [held] taken apart it needs more room
+ * @param {string} [held] the posture it is held in
  * @returns {Place}
  */
-export function plan(view, stage, phone, { layers = false } = {}) {
+export function plan(view, stage, phone, held = "") {
   const { reach, beside } = roomFor(view, stage.width);
+  const [wide, tall] = LOOKS[held] ?? LOOK;
   const w = phone.width + 40;
   const h = phone.height + 40;
   // Room for the switches above it, which a phone in the middle only reaches when it is wide or the window isn't.
-  const low = view === 0 ? 72 : stage.width < 1240 || w > h ? 64 : 0;
+  const low = view === 0 ? 72 : stage.width < 1240 || w > h ? 76 : 0;
   // Under it the ring needs a part of the phone's own height, and the list of phones its own.
-  const k = clamp(Math.min((2 * reach) / (w * (layers ? 1.3 : 1.04)), (stage.height - 96 - low) / (h + 236)), 0.2, 0.94);
+  const k = clamp(Math.min((2 * reach) / (w * wide), (stage.height - 96 - low) / (h * tall + 236)), 0.2, 0.94);
   return { gx: view === 1 ? 0 : 0.21 * stage.width, gy: low / 2 - (46 + 78 * k), k, shelf: -reach - beside, fold: -reach - 68, tilt: reach + 68, dots: reach + beside };
 }
 

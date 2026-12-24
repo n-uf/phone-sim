@@ -8,4 +8,4 @@ export const PLAY_NAME = "phone-sim-play";
 export const KEYS = { colour: "phone-sim-colour", place: "phone-sim-place" };
 
 /** From this size on there is room for the words and the phone beside them; below it the site stands alone. */
-export const WIDE = "(min-width: 860px) and (min-height: 600px)";
+export const WIDE = "(min-width: 860px) and (min-height: 640px)";
