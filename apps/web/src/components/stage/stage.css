@@ -31,7 +31,7 @@
   display: none;
 }
 
-@media (min-width: 860px) and (min-height: 520px) {
+@media (min-width: 860px) and (min-height: 600px) {
   :root:not([data-framed]) {
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
     --phone-sim-control: var(--vivid);
@@ -78,7 +78,10 @@
    * give for an upright iPhone 18 Pro. `tan(atan2(a, b))` is a over b, as a number.
    */
   #stage > * {
-    --_free: calc(58cqw - 290px);
+    --_beside: 172px;
+    --_words: calc(max(0px, (100cqw - 1320px) / 2) + 32px + min(500px, 37cqw));
+    --_side: min(29cqw, 71cqw - var(--_words) - 24px);
+    --_free: calc(2 * min(487px, var(--_side) - var(--_beside)));
     --_low: 72px;
     --_0: clamp(0.2, min(tan(atan2(var(--_free), 493px)), tan(atan2(100cqh - 96px - var(--_low), 1182px))), 0.94);
     --_k: var(--k, var(--_0));
@@ -88,12 +91,47 @@
 
   @container (max-width: 1179.9px) {
     #stage > * {
-      --_free: calc(58cqw - 210px);
+      --_beside: 155px;
+    }
+
+    #postures {
+      font-size: 13px;
+    }
+
+    #models .tab {
+      padding-inline: 7px;
+      font-size: 13px;
+    }
+
+    #models small {
+      font-size: 11px;
+    }
+  }
+
+  /* Beside the words there is no room for the arcs then; in the Mobile view there is. */
+  @container (max-width: 1023.9px) {
+    :root:not([data-view="mobile"]) #stage > * {
+      --_beside: 95px;
+    }
+
+    :root:not([data-view="mobile"]) #stage[data-ready] :is(.fold-bay, .tilt-bay) {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    #models .tab {
+      padding-inline: 5px;
+      font-size: 12px;
+    }
+
+    .dots-bay #dot-name {
+      width: 66px;
+      font-size: 13px;
     }
   }
 
   :root[data-view="mobile"] #stage > * {
-    --_free: calc(min(100cqw, 1256px) - 400px);
+    --_side: min(50cqw, 628px);
     --_low: 0px;
     --_x: var(--gx, 0px);
   }
@@ -219,7 +257,9 @@
     translate: 0 -50%;
     font-size: 16px;
     opacity: 0;
-    transition: opacity 0.4s ease;
+    transition:
+      opacity 0.4s ease,
+      visibility 0.4s;
   }
 
   #stage:not([data-ready]) .bay {
@@ -235,7 +275,7 @@
     opacity: var(--aside, 1);
   }
 
-  :root[data-moving] .bay {
+  :root[data-moving] .shelf-bay {
     transition: none;
   }
 
@@ -245,7 +285,6 @@
 
   .fold-bay {
     left: calc(50% + var(--gx, 0px) + var(--fold, -384px));
-    transition: opacity 0.3s ease;
   }
 
   #stage[data-ready] .fold-bay[inert] {
@@ -520,8 +559,8 @@
   }
 }
 
-/* ---------- lower and narrower windows ---------- */
-@media (min-width: 860px) and (min-height: 520px) and (max-height: 800px) {
+/* ---------- lower windows; the narrower ones are above, by the stage's own width ---------- */
+@media (min-width: 860px) and (min-height: 600px) and (max-height: 800px) {
   #postures,
   #tilt,
   #fold {
@@ -532,33 +571,6 @@
     width: 30px;
     height: 30px;
     padding: 4px;
-  }
-}
-
-@media (min-width: 860px) and (max-width: 1180px) and (min-height: 520px) {
-  #postures {
-    font-size: 13px;
-  }
-
-  .tab {
-    padding-inline: 7px;
-    font-size: 13px;
-  }
-
-  .tab small {
-    font-size: 11px;
-  }
-}
-
-@media (min-width: 860px) and (max-width: 1040px) and (min-height: 520px) {
-  .tab {
-    padding-inline: 5px;
-    font-size: 12px;
-  }
-
-  #dot-name {
-    width: 66px;
-    font-size: 13px;
   }
 }
 

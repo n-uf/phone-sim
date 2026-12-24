@@ -1,6 +1,9 @@
 // Where the phone and its controls stand in the window, as plain sums. Two places: beside the words (0) and alone in the
 // middle (1); on the way between them every number is mixed (./stage.ts). The first picture has the same sums in CSS, in
 // src/components/stage/stage.css. Plain JS, so a test runs it with node.
+//
+// The controls get their places first, from the window and the words alone, and the phone takes what is left between them. So
+// nothing lies on anything else, and no control moves because another phone was chosen.
 
 /**
  * @typedef {object} Place
@@ -21,6 +24,26 @@ export const smooth = (/** @type {number} */ from, /** @type {number} */ to, /**
   return x * x * (3 - 2 * x);
 };
 
+/** Below this there is no room for the arcs between the words and the window's edge: the stylesheet hides them there. */
+export const ARCS = 1024;
+/** What stands beside the phone, from where its room ends: 14 px, an arc of 54, a gap, the postures or the finishes. */
+const BESIDE = { wide: 158, narrow: 141, bare: 81 };
+/** The controls keep this far from the window's edge, and this far from the words. */
+const [EDGE, WORDS] = [14, 24];
+
+/**
+ * How far a phone may reach to either side of its middle, and how much its controls take beyond that.
+ * @param {0 | 1} view
+ * @param {number} width the stage's
+ */
+export function roomFor(view, width) {
+  const beside = width >= 1180 ? BESIDE.wide : view === 1 || width >= ARCS ? BESIDE.narrow : BESIDE.bare;
+  /** Where the words end: the column of src/styles/home.css. */
+  const words = Math.max(0, (width - 1320) / 2) + 32 + Math.min(500, 0.37 * width);
+  const side = view === 1 ? Math.min(width / 2, 628) : Math.min(0.29 * width, 0.71 * width - words - WORDS);
+  return { reach: Math.min(487, side - beside - EDGE), beside, words };
+}
+
 /**
  * @param {0 | 1} view beside the words, or alone
  * @param {{ width: number, height: number }} stage
@@ -29,25 +52,14 @@ export const smooth = (/** @type {number} */ from, /** @type {number} */ to, /**
  * @returns {Place}
  */
 export function plan(view, stage, phone, { layers = false } = {}) {
-  const { width: W, height: H } = stage;
-  const narrow = W < 1180;
+  const { reach, beside } = roomFor(view, stage.width);
   const w = phone.width + 40;
   const h = phone.height + 40;
   // Room for the switches above it, which a phone in the middle only reaches when it is wide or the window isn't.
-  const low = view === 0 ? 72 : W < 1240 || w > h ? 64 : 0;
-  const reach = view === 1 ? W / 2 : 0.29 * W;
-  const free = view === 1 ? Math.min(W, 1256) - 400 : 0.58 * W - (narrow ? 210 : 290);
+  const low = view === 0 ? 72 : stage.width < 1240 || w > h ? 64 : 0;
   // Under it the ring needs a part of the phone's own height, and the list of phones its own.
-  const k = clamp(Math.min(free / (w * (layers ? 1.3 : 1.04)), (H - 96 - low) / (h + 236)), 0.2, 0.94);
-  return {
-    gx: view === 1 ? 0 : 0.21 * W,
-    gy: low / 2 - (46 + 78 * k),
-    k,
-    shelf: Math.max(view === 1 ? -600 : -470, 14 - reach),
-    fold: Math.max(view === 1 ? -500 : -384, (narrow ? 74 : 104) - reach),
-    tilt: Math.min(view === 1 ? 500 : 427, reach - (narrow ? 70 : 92)),
-    dots: Math.min(view === 1 ? 600 : 520, reach - 14),
-  };
+  const k = clamp(Math.min((2 * reach) / (w * (layers ? 1.3 : 1.04)), (stage.height - 96 - low) / (h + 236)), 0.2, 0.94);
+  return { gx: view === 1 ? 0 : 0.21 * stage.width, gy: low / 2 - (46 + 78 * k), k, shelf: -reach - beside, fold: -reach - 68, tilt: reach + 68, dots: reach + beside };
 }
 
 /** Every number of two places mixed. @param {Place} a @param {Place} b @param {number} t @returns {Place} */

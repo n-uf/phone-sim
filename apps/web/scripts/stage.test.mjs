@@ -7,10 +7,11 @@ import { test } from "node:test";
 import { DEVICE_PRESETS, resolvePhoneGeometry } from "@n-uf/phone-sim";
 import { STAGE } from "../src/lib/home.mjs";
 import { kilobytes, measureSizes } from "../src/lib/sizes.mjs";
-import { between, plan, smooth } from "../src/stage/plan.mjs";
+import { WIDE } from "../src/lib/marks.mjs";
+import { ARCS, between, plan, roomFor, smooth } from "../src/stage/plan.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const WINDOWS = [[1920, 1080], [1440, 900], [1280, 680], [1100, 760], [900, 800], [860, 520]];
+const WINDOWS = [[1920, 1080], [1440, 900], [1280, 680], [1100, 760], [900, 800], [860, 600]];
 const box = (preset, orientation = "portrait", fold = 180) => resolvePhoneGeometry(preset, { finish: "burgundy", orientation, fold });
 
 test("every phone stands whole between the window's edges, in both views", () => {
@@ -27,6 +28,35 @@ test("every phone stands whole between the window's edges, in both views", () =>
       }
     }
   }
+});
+
+test("the controls have places of their own: none moves for another phone, and no phone reaches one", () => {
+  for (let width = 860; width <= 2600; width += 20) {
+    for (const view of [0, 1]) {
+      const { reach, beside, words } = roomFor(view, width);
+      const middle = width / 2 + (view === 0 ? 0.21 * width : 0);
+      const at = `${width}, view ${view}`;
+      assert.ok(reach > 100, `${at}: ${reach}`);
+      assert.ok(middle + reach + beside <= width - 13.5 && middle - reach - beside >= (view === 0 ? words + 24 : 14), `${at}: edges`);
+      const places = new Set();
+      for (const preset of Object.keys(DEVICE_PRESETS)) {
+        for (const orientation of ["portrait", "landscape"]) {
+          for (const fold of preset === "iphone-duo" ? [0, 90, 180] : [180]) {
+            const phone = box(preset, orientation, fold);
+            const { k, shelf, fold: arc, tilt, dots } = plan(view, { width, height: 1300 }, phone);
+            places.add([shelf, arc, tilt, dots].join());
+            assert.ok((phone.width * k) / 2 <= reach, `${at}: ${preset}, ${orientation}, ${fold}`);
+          }
+        }
+      }
+      assert.equal(places.size, 1, at);
+    }
+  }
+});
+
+test("the stylesheets and the scripts agree on where the stage begins, and where the arcs do", () => {
+  for (const sheet of ["../src/components/stage/stage.css", "../src/styles/home.css", "../src/styles/site.css"]) assert.ok(read(sheet).includes(`@media ${WIDE} {`), sheet);
+  assert.ok(read("../src/components/stage/stage.css").includes(`@container (max-width: ${ARCS - 0.1}px)`));
 });
 
 test("the way between the views starts and ends at them", () => {

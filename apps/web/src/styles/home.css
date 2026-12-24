@@ -637,7 +637,7 @@ h2 {
 }
 
 /* ---------- beside the phone ---------- */
-@media (min-width: 860px) and (min-height: 520px) {
+@media (min-width: 860px) and (min-height: 600px) {
   :root[data-page="home"]:not([data-framed]) {
     & body::before {
       background: none;
@@ -820,7 +820,7 @@ h2 {
   }
 }
 
-@media (min-width: 860px) and (max-width: 1040px) and (min-height: 520px) {
+@media (min-width: 860px) and (max-width: 1040px) and (min-height: 600px) {
   :root[data-page="home"]:not([data-framed]) {
     & .panes {
       zoom: 0.72;
