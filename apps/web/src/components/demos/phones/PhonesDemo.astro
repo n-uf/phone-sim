@@ -120,11 +120,13 @@ const packing = ["Raincoat", "Good shoes", "Swimsuit", "Small change", "Camera"]
     const vars: Readonly<Record<string, string>> = THEMES[theme].vars;
     for (const name of THEME_VAR_NAMES) host.style.setProperty(name, vars[name] ?? "");
     demo.hold({ preset: preset as DevicePresetId, ...heldAs(state), active });
-    const picked = String(data.get("finish"));
-    if (picked !== finish()) setFinish(picked);
     write();
   };
-  form.addEventListener("change", apply);
+  // The finish is the site's, and may have been picked on another page: only a hand on its dots changes it here.
+  form.addEventListener("change", ({ target }) => {
+    if (target instanceof HTMLInputElement && target.name === "finish") setFinish(target.value);
+    apply();
+  });
   form.addEventListener("submit", (event) => event.preventDefault());
   apply();
 

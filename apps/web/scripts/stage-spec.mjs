@@ -1578,6 +1578,21 @@ for (const engine of list("ENGINES", "chromium")) {
 
   /* ---------- the apps on those pages, and what one can do with them ---------- */
   if (PARTS.includes("apps")) {
+    // A finish picked on another page stays the site's, on the page that offers all of them too.
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      const { context, page, pause } = await visit({ width, height });
+      await page.goto(`${SITE}/docs/`);
+      await page.evaluate(() => sessionStorage.setItem("phone-sim-colour", "glacier"));
+      await page.goto(SITE + PHONES);
+      await pause(1500);
+      const has = () => page.evaluate(() => [document.documentElement.dataset.colour, sessionStorage.getItem("phone-sim-colour"), document.querySelector('[name="finish"]:checked').value, document.querySelector("[data-snippet]").textContent.includes('finish="glacier"')].join());
+      const came = await has();
+      await page.goto(`${SITE}/docs/`);
+      const left = await page.evaluate(() => document.documentElement.dataset.colour);
+      say(`the finish one came with stays, ${width} px wide`, came === "glacier,glacier,glacier,true" && left === "glacier", [came, left]);
+      await context.close();
+    }
+
     // What one chooses is what the element is told, and what the line of markup says.
     {
       const { context, page, pause } = await visit();
