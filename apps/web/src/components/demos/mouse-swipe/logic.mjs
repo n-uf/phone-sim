@@ -27,7 +27,7 @@ export const clampPage = (page) => Math.min(PAGE_COUNT - 1, Math.max(0, Math.tru
 export const pageLabel = (page) => `Page ${clampPage(page) + 1} of ${PAGE_COUNT}`;
 
 /** Before the first press. */
-export const FIRST = "Drag the screen sideways";
+export const FIRST = "Nothing yet. Drag the screen sideways.";
 export const SWIPING = "A swipe…";
 
 /** @typedef {"field" | "keep" | "scroller" | "code" | "button" | "plain"} PressKind */

@@ -20,7 +20,7 @@ export const THEME_VAR_NAMES = Object.freeze(["--phone-sim-bg", "--phone-sim-ink
 
 /** The colours to choose: values for {@link THEME_VAR_NAMES}; `default` sets none, and the app has the finish's. */
 export const THEMES = Object.freeze({
-  default: Object.freeze({ label: "The finish's", vars: Object.freeze({}) }),
+  default: Object.freeze({ label: "From the finish", vars: Object.freeze({}) }),
   graphite: Object.freeze({ label: "Graphite", vars: Object.freeze({ "--phone-sim-bg": "#1c1e24", "--phone-sim-ink": "#f1f2f6", "--phone-sim-cutout-bg": "#000000" }) }),
   sand: Object.freeze({ label: "Sand", vars: Object.freeze({ "--phone-sim-bg": "#f6efe2", "--phone-sim-ink": "#3b3022", "--phone-sim-cutout-bg": "#17130d" }) }),
   ocean: Object.freeze({ label: "Ocean", vars: Object.freeze({ "--phone-sim-bg": "#0f2a3f", "--phone-sim-ink": "#e3f2ff", "--phone-sim-cutout-bg": "#02080d" }) }),
@@ -51,13 +51,13 @@ export const FOLDS = Object.freeze({
 /** @type {Readonly<PhonesState>} */
 export const DEFAULT_STATE = Object.freeze({ preset: "iphone-18-pro", orientation: "portrait", folded: "open", statusBar: true, homeIndicator: "preset", theme: "default", active: true });
 
-/** The choices: field name, legend and `[value, label]`. Two of them share the row "Held", one for each kind of phone. */
+/** The choices: field name, legend and `[value, label]`. Two of them share the row "Position", one for each kind of phone. */
 export const CONTROLS = Object.freeze([
   { name: "preset", legend: "Phone", choices: PRESET_IDS.map((id) => [id, PRESET_NAMES[id] ?? id]) },
-  { name: "orientation", legend: "Held", choices: [["portrait", "Upright"], ["landscape", "On its side"]] },
-  { name: "folded", legend: "Held", choices: Object.entries(FOLDS).map(([id, { label }]) => [id, label]) },
+  { name: "orientation", legend: "Position", choices: [["portrait", "Upright"], ["landscape", "On its side"]] },
+  { name: "folded", legend: "Position", choices: Object.entries(FOLDS).map(([id, { label }]) => [id, label]) },
   { name: "statusBar", legend: "Status bar", choices: [["on", "Shown"], ["off", "Hidden"]] },
-  { name: "homeIndicator", legend: "Home bar", choices: [["preset", "The phone's own"], ["on", "Shown"], ["off", "Hidden"]] },
+  { name: "homeIndicator", legend: "Home bar", choices: [["preset", "Default"], ["on", "Shown"], ["off", "Hidden"]] },
   { name: "theme", legend: "Colors", choices: Object.entries(THEMES).map(([id, theme]) => [id, theme.label]) },
   { name: "active", legend: "Frame", choices: [["on", "On"], ["off", "Off"]] },
 ]);
