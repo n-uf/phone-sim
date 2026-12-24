@@ -166,8 +166,14 @@ const stops = [
     border-radius: 14px;
   }
 
+  /* The bar has the name; the heading itself is there for those who hear the page. */
   .media-head {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .media-text {
@@ -294,6 +300,11 @@ const stops = [
       position: relative;
       display: grid;
       gap: 4px;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
       margin-top: -64px;
       font-size: 20px;
     }
