@@ -307,20 +307,23 @@ const packing = ["Raincoat", "Good shoes", "Swimsuit", "Small change", "Camera"]
   }
 
   fieldset {
-    display: grid;
-    grid-template-columns: 92px minmax(0, 1fr);
-    align-items: baseline;
+    position: relative;
     min-width: 0;
     margin: 0;
-    padding: 3px 0;
+    padding: 3px 0 3px 92px;
     border: 0;
     font-size: 15px;
     line-height: 1.4;
   }
 
-  /* A legend is no grid item of its own accord. */
+  /*
+   * Beside its row, at the height of the first words. Not as a grid's first column: Safari never makes a legend an item of
+   * one, and the words would stand in its place.
+   */
   legend {
-    float: left;
+    position: absolute;
+    top: 3px;
+    left: 0;
     padding: 5px 0;
     color: var(--site-muted);
   }
@@ -350,8 +353,10 @@ const packing = ["Raincoat", "Good shoes", "Swimsuit", "Small change", "Camera"]
     }
   }
 
-  fieldset:has(.finishes) {
-    align-items: center;
+  fieldset:has(.finishes) legend {
+    inset-block: 0;
+    height: fit-content;
+    margin-block: auto;
   }
 
   .dp-words.finishes {
