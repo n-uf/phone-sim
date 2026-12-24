@@ -112,6 +112,10 @@ a:hover {
 :where(a, button, pre, [tabindex]):focus-visible {
   outline: 2px solid var(--site-accent);
   outline-offset: 3px;
+}
+
+/* The ring has soft corners where the thing itself has none; a round button stays as round as it is. */
+:where(a, button, pre, [tabindex]):where(:focus-visible) {
   border-radius: 3px;
 }
 
