@@ -100,6 +100,8 @@ test("the site is built from the repository's root, so the library is built firs
   assert.equal(config.buildCommand, "cd ../.. && pnpm web:build");
   assert.match(scripts["web:build"], /^pnpm build && /);
   assert.deepEqual([config.framework, config.outputDirectory, config.trailingSlash], ["astro", "dist", true]);
+  // The host allows a hundred deployments a day, and one that a rule says no to isn't made at all. One yes is enough there.
+  assert.equal(config.git.deploymentEnabled.main, true);
   const forever = config.headers.filter(({ headers }) => headers.some(({ value }) => value.includes("immutable"))).map(({ source }) => source);
   assert.deepEqual(forever, ["/_astro/(.*)"]);
   const everywhere = Object.fromEntries(config.headers.find(({ source }) => source === "/(.*)").headers.map(({ key, value }) => [key, value]));
