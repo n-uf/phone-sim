@@ -10,6 +10,7 @@ import { BLOOM, buildMesh } from "./mesh.js";
 import { mix, modelOf, torchOf, type Display, type PhoneModel } from "./models.js";
 import { paintOf, type Rgb } from "./paint.js";
 import { faces, placePlane, project, toMatrix3d, unproject, type Face, type Plane, type Region } from "./plane.js";
+import { merged, sound } from "./numbers.js";
 import { anglesOf, type PhoneAngles, type PhonePose } from "./poses.js";
 import { joinRenderer, type Uniforms } from "./renderer.js";
 import { ringOf, type Ring } from "./ring.js";
@@ -196,7 +197,7 @@ const clean = (el: HTMLElement): void => {
  * around it that isn't positioned is marked `data-phone-sim-ground`, which makes it `position: relative`.
  */
 export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}): Phone3D {
-  let given: Phone3DOptions = { pose: "angle", ...options };
+  let given: Phone3DOptions = merged<Phone3DOptions>({ pose: "angle" }, options);
   let weight: Phone3DState["weight"] = "light";
   let gone = false;
   /** The body fades in over the light frame, which still has the page. */
@@ -217,8 +218,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   const read = () => {
     const css = getComputedStyle(frame);
     const px = (name: string, other: number): number => {
-      const v = Number.parseFloat(css.getPropertyValue(name));
-      return Number.isNaN(v) ? other : v;
+      return sound(Number.parseFloat(css.getPropertyValue(name)), other);
     };
     /** A colour in whatever words, as sRGB, over `other`: that is what stays of one that is not set or clear. */
     const colour = (name: string, other: string): Rgb => {
@@ -434,8 +434,9 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     const pose = front ? "front" : given.pose;
     if (look && pose !== undefined) {
       const { yaw, pitch } = anglesOf(pose, quarter !== 0, folds ? fold : null);
-      goals.yaw = yaw + 360 * Math.round((s.yaw.x - yaw) / 360); // the short way round
-      goals.pitch = pitch;
+      const side = sound(yaw, s.yaw.x);
+      goals.yaw = side + 360 * Math.round((s.yaw.x - side) / 360); // the short way round
+      goals.pitch = sound(pitch, s.pitch.x);
     }
     if (fixed()) s.yaw.held = s.pitch.held = false; // it leaves the hand it is in
     shine(s.torch, goals.torch ?? 0);
@@ -1035,7 +1036,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     set(next) {
       if (gone) return;
       const { mark: old, turnable, weight: before } = given;
-      given = { ...given, ...next };
+      given = merged(given, next);
       const goes = (given.weight === "light") !== (before === "light");
       // Turned by hand it comes back to where it was.
       if (goes && weight === "3d") given = { ...given, pose: given.pose ?? { yaw: s.yaw.x, pitch: s.pitch.x } };

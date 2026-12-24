@@ -2,8 +2,9 @@
 // The hand on the 3D body: what a throw keeps of its speed, at whatever rate the moves arrive. The browser spec has the
 // rest (playground/scripts/phone-3d-spec.mjs).
 import { describe, expect, it } from "vitest";
-import { spring } from "../src/3d/springs.js";
-import { attachTurning } from "../src/3d/turning.js";
+import { merged, sound } from "../src/3d/numbers.js";
+import { advance, spring } from "../src/3d/springs.js";
+import { attachTurning, createHand } from "../src/3d/turning.js";
 
 /** A body of its own, and the speeds, degrees per second, with which a hand lets go of it. */
 function body() {
@@ -30,6 +31,60 @@ function body() {
     },
   };
 }
+
+describe("a number that is none", () => {
+  const NONE = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, "x", null, {}] as unknown as number[];
+  /** A hand on two springs, and how many steps of 1/60 s they take to rest; 6000 is never. */
+  const free = () => {
+    const springs = { yaw: spring(0, 80, 0.02), pitch: spring(0, 80, 0.02) };
+    const steps = (): number => {
+      for (let i = 0; i < 6000; i += 1) if (!advance(Object.values(springs), 1 / 60)) return i;
+      return 6000;
+    };
+    return { springs, steps, hand: createHand(springs, () => false, () => false, () => {}) };
+  };
+
+  it.each(NONE.map((v) => [String(v), v] as const))("%s turns nothing, and the phone comes to rest where it was", (_, none) => {
+    for (const axis of ["yaw", "pitch"] as const) {
+      for (const go of [(on: ReturnType<typeof free>["hand"]) => on.turn(axis, none), (on: ReturnType<typeof free>["hand"]) => on.letGo(axis, none), (on: ReturnType<typeof free>["hand"]) => on.letGo(axis, 0, none), (on: ReturnType<typeof free>["hand"]) => on.letGo(axis, none, none)]) {
+        const { springs, steps, hand } = free();
+        hand.turn(axis, 20);
+        const at = springs[axis].x;
+        go(hand);
+        hand.letGo(axis, 0, at);
+        expect([steps() < 600, springs[axis].x]).toEqual([true, at]);
+        go(hand);
+        expect(steps()).toBeLessThan(600);
+        expect(Number.isFinite(springs[axis].x)).toBe(true);
+      }
+    }
+  });
+
+  it("one that is finite but huge comes to rest too", () => {
+    for (const huge of [1e300, -1e300, Number.MAX_VALUE]) {
+      const { springs, steps, hand } = free();
+      for (let i = 0; i < 3; i += 1) hand.turn("yaw", huge);
+      hand.letGo("yaw", huge, huge);
+      expect(steps()).toBeLessThan(6000);
+      expect(Math.abs(springs.yaw.x)).toBeLessThan(1e7);
+      expect(sound(huge, 0) + 360 * Math.round((20 - sound(huge, 0)) / 360)).toBeGreaterThan(-161);
+      expect(sound(huge, 0) + 360 * Math.round((20 - sound(huge, 0)) / 360)).toBeLessThan(201);
+    }
+  });
+
+  it("in the options leaves the last good ones", () => {
+    const given = { pose: { yaw: 10, pitch: 5 }, torch: 0.4 as boolean | number, ring: true };
+    for (const none of NONE) {
+      expect(merged(given, { torch: none } as never)).toEqual(given);
+      expect(merged(given, { pose: { yaw: none, pitch: 0 } } as never)).toEqual(given);
+      expect(merged(given, { pose: { yaw: 0, pitch: none }, torch: 1 } as never)).toEqual({ ...given, torch: 1 });
+    }
+    expect(merged({ pose: "angle" } as { pose?: unknown }, { pose: { yaw: Number.NaN, pitch: 0 } })).toEqual({ pose: "angle" });
+    // What is meant to be taken away or named goes as before.
+    expect(merged(given as { pose?: unknown; torch?: boolean | number }, { pose: "back", torch: undefined })).toEqual({ pose: "back", torch: undefined, ring: true });
+    expect(merged(given as { pose?: unknown }, { pose: undefined }).pose).toBeUndefined();
+  });
+});
 
 it("no browser drags the selection away instead of turning the phone", () => {
   const event = new Event("dragstart", { bubbles: true, cancelable: true });
