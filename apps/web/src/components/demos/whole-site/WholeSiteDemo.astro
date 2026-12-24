@@ -12,6 +12,7 @@ import { PLACES } from "./logic.mjs";
 ---
 
 <div class="beside">
+  <a class="skip-site" href="#pages-in-the-phone">Skip the site in the phone</a>
   <div class="dp dp-own" data-demo="whole-site">
     <div class="dp-view">
       <div class="dp-place">
@@ -31,7 +32,7 @@ import { PLACES } from "./logic.mjs";
 
 <p class="phone-note">In a wide window a phone stands here, with this site in it.</p>
 
-<form class="phone-choices" data-choices autocomplete="off">
+<form id="pages-in-the-phone" class="phone-choices" data-choices autocomplete="off">
   <fieldset>
     <legend>Page</legend>
     <div class="dp-words">
@@ -46,7 +47,7 @@ import { PLACES } from "./logic.mjs";
     </div>
   </fieldset>
   <pre class="markup" tabindex="0" aria-label="What the page in the phone has from it"><code><span data-html></span>
-<b data-heard aria-live="polite"></b></code></pre>
+<b data-heard></b></code></pre>
 </form>
 
 <script>
@@ -95,9 +96,30 @@ import { PLACES } from "./logic.mjs";
   }
 
   /* On its way a page is not seen half done; one that doesn't come leaves its place to the word about it. */
-  iframe:not([data-here]) {
+  :root[data-js] iframe:not([data-here]) {
     opacity: 0;
     visibility: hidden;
+  }
+
+  /* For the keyboard: some forty links are in the phone, before what one chooses with. */
+  .beside {
+    position: relative;
+  }
+
+  .skip-site {
+    position: absolute;
+    top: 48px;
+    left: 0;
+    z-index: 2;
+    padding: 8px 14px;
+    border-radius: 8px;
+    background: var(--site-accent);
+    color: var(--site-on-accent);
+  }
+
+  .skip-site:not(:focus) {
+    clip-path: inset(50%);
+    pointer-events: none;
   }
 
   .site-lost:not([hidden]) {
