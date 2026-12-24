@@ -340,7 +340,10 @@ for (const engine of list("ENGINES", "chromium")) {
     say("in Mobile it is the site, with its words and menu, and no stage of its own", JSON.stringify(await told()) === '{"play":true,"words":true,"menu":true,"stage":false}', await told());
     say("and ready to use, not as the story held it", inside.held === "Upright", inside.held);
     const left = () => page.evaluate(() => [...document.querySelectorAll("#site, #site *")].filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => `${e.tagName}.${e.className}`).slice(0, 4));
-    say("only the controls are left around it", (await left()).length === 0, await left());
+    // The small phone further down fades its icons one within the other, which takes a slow machine longer.
+    let rest = await left();
+    for (let i = 0; i < 40 && rest.length > 0; i += 1) { await pause(250); rest = await left(); }
+    say("only the controls are left around it", rest.length === 0, rest);
     say("the switches didn't move", (await boxes("#switches, #switches [role=radio]")) === switches, [switches, await boxes("#switches, #switches [role=radio]")]);
     const still2 = await rests();
     say("nothing runs in Mobile either", still2 === "true,0,0", still2);
@@ -2128,12 +2131,13 @@ for (const engine of list("ENGINES", "chromium")) {
     };
     /** And that it does its work: by a hand on it, as far as one can lay it on. */
     const WORKS = {
-      "3d": async (page) => {
+      "3d": async (page, quiet) => {
         // The page's last word is half a foldable from behind, with its flash on softly. A press on the flash lights it up, one more puts it out.
         const is = await page.evaluate(() => { const e = document.querySelector("phone-sim"); return [e.getAttribute("finish"), e.fold]; });
         /** How much of the drawn phone is as bright as the flash alone. */
         const bright = async () => {
           await page.waitForTimeout(1500 * PACE);
+          await quiet(); // a slow machine still turns the phone
           return page.evaluate(() => { const canvas = document.querySelector('[data-phone-sim-3d="body"]'); const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height); let n = 0; for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 250 && Math.min(data[i], data[i + 1], data[i + 2]) > 247) n += 1; return n; });
         };
         const lights = [await bright()];
@@ -2178,7 +2182,7 @@ for (const engine of list("ENGINES", "chromium")) {
       },
     };
     for (const { name, html } of WALKS) {
-      const { context, page, errors } = await visit();
+      const { context, page, errors, quiet } = await visit();
       await context.route(`${SITE}/**`, (route) => {
         const { pathname } = new URL(route.request().url());
         const file = join(made, pathname.slice(1));
@@ -2189,7 +2193,7 @@ for (const engine of list("ENGINES", "chromium")) {
       await page.goto(`${SITE}/${name}`);
       const works = await page.waitForFunction(MADE[name], undefined, { timeout: 20000 }).then(() => true, () => false);
       const tiny = await page.evaluate(small);
-      const does = works && (await WORKS[name](page).catch((error) => error.message.split("\n")[0]));
+      const does = works && (await WORKS[name](page, quiet).catch((error) => error.message.split("\n")[0]));
       say(`the code of /docs/${name}/ runs as it is printed, has its size and does its work`, does === true && tiny.length === 0 && errors.length === 0, [works, tiny, does, errors.slice(0, 5)]);
       await context.close();
     }
