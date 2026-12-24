@@ -8,16 +8,17 @@
 //   PW       a Playwright package (default: the playground's playwright-core, which finds its own Chromium)
 //   ENGINES  chromium, firefox, webkit; a list (default: chromium)
 //   PARTS    which parts to run, a list (default: all): home, phones, torch, feel, routes, faults, slow, demos, docs,
-//            apps, plain, room, sizes, load; for a machine that has a time limit, slow, demos and apps come in pieces too:
+//            guides, tools, samples, apps, plain, room, sizes, load; for a machine that has a time limit, slow, demos and apps come in pieces too:
 //            slow-1, slow-2, demos-1, demos-2, apps-1, apps-2, apps-3
 //   PACE     how much longer to wait everywhere (default: 1), for a machine that draws slowly
-//   SHARE    of the windows of `docs`, `room` and `sizes` only every so many, for the same: 2/6 is the second of six shares
+//   SHARE    of the windows of `docs`, `guides`, `room` and `sizes` only every so many, for the same: 2/6 is the second of six shares
 //   HALF     1 or 2: the same as SHARE=1/2 or 2/2
 //   SHOTS    a folder for pictures (default: none are taken)
 //   DIST     another built site, with its vercel.json beside it (default: apps/web/dist)
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -27,7 +28,7 @@ const dist = resolve(process.env.DIST ?? join(app, "dist"));
 const pw = process.env.PW ? createRequire(import.meta.url)(process.env.PW) : createRequire(resolve(app, "../../playground/package.json"))("playwright-core");
 const list = (name, all) => (process.env[name] ?? all).split(",").filter(Boolean);
 const PIECES = { slow: 2, demos: 2, apps: 3 };
-const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,slow,demos,docs,apps,plain,room,sizes,load").flatMap((part) => (part in PIECES ? Array.from({ length: PIECES[part] }, (_, i) => `${part}-${i + 1}`) : part));
+const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,slow,demos,docs,guides,tools,samples,apps,plain,room,sizes,load").flatMap((part) => (part in PIECES ? Array.from({ length: PIECES[part] }, (_, i) => `${part}-${i + 1}`) : part));
 const PACE = Number(process.env.PACE ?? 1);
 const [NTH, SHARES] = (process.env.SHARE ?? (process.env.HALF ? `${process.env.HALF}/2` : "1/1")).split("/").map(Number);
 /** What of a list is this run's to try. */
@@ -1258,7 +1259,8 @@ for (const engine of list("ENGINES", "chromium")) {
       // A page may have several frames, of which one is shown.
       const frame = [...d.querySelectorAll(".dp [data-phone-sim]")].find((e) => e.closest("[hidden]") === null);
       const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
-      const nub = d.querySelector('.dp [data-phone-sim-part="nub"]');
+      // The grip, where the page shows it.
+      const nub = [...d.querySelectorAll('.dp [data-phone-sim-part="nub"]')].find((e) => w.getComputedStyle(e).visibility === "visible") ?? null;
       return {
         state: frame.dataset.phoneSim, weight: frame.dataset.phoneSimWeight ?? null, frame: box(frame), shape: frame.offsetWidth / frame.offsetHeight, nub: nub && box(nub), app: box(frame.querySelector(".dp-app")),
         text: d.querySelector(".prose:not(.lead)").getBoundingClientRect().width, over: d.documentElement.scrollWidth - w.innerWidth, high: w.innerHeight,
@@ -1587,15 +1589,18 @@ for (const engine of list("ENGINES", "chromium")) {
   }
 
   /* ---------- the docs pages with a phone ---------- */
-  const [PHONES, SWIPE, FRAMEWORKS] = ["phones", "mouse-swipe", "frameworks"].map((name) => `/docs/${name}/`);
-  if (PARTS.includes("docs")) {
-    const CHOICES = ".dp-side :is(button, label), .dp-words label";
-    /** Where everything is that one chooses with or reads: nothing of it may move for a choice. */
-    const placesOf = (page) => page.evaluate((all) => [...document.querySelectorAll(`${all}, .phone-choices legend, .markup, .fw-codes, .prose:not(.lead)`)].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height]; }), CHOICES);
+  const [PHONES, SWIPE, FRAMEWORKS, CONTROLS, KEYBOARD, WHOLE, SOLID] = ["phones", "mouse-swipe", "frameworks", "controls", "keyboard", "whole-site", "3d"].map((name) => `/docs/${name}/`);
+  const PAGES = [...(PARTS.includes("docs") ? [PHONES, SWIPE, FRAMEWORKS] : []), ...(PARTS.includes("guides") ? [CONTROLS, KEYBOARD, WHOLE, SOLID] : [])];
+  if (PAGES.length > 0) {
+    const CHOICES = [".dp-words :is(button, label)", ".dp-side :is(button, label):not(.dp-words *)"];
+    /**
+     * Where everything is that one chooses with or reads: nothing of it may move for a choice. On the controls' page (`.pieces`)
+     * one control takes another's place beside the phone, and the text glides along under a shorter or a longer code.
+     */
+    const placesOf = (page) => page.evaluate(() => [...document.querySelectorAll(`body:not(:has(.pieces)) :is(.dp-side :is(button, label), .prose:not(.lead)), .dp-words :is(button, label), .phone-choices legend, .markup, .fw-codes`)].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height]; }));
     /** The furthest that one of them has moved or grown. */
     const farthest = (before, now) => Math.max(...now.flatMap((box, n) => box.map((v, k) => Math.abs(v - before[n][k]))));
-    const PAGES = [PHONES, SWIPE, FRAMEWORKS];
-    const tries = share(PAGES.flatMap((path) => [[1440, 900, true], [1320, 760, true], [1280, 680, false], [900, 800, false]].map((window) => [path, ...window])));
+    const tries = share(PAGES.flatMap((path) => [[1440, 900, true], [1320, 760, true], [1280, 680, false], [900, 800, false]].filter(([, , solid]) => solid || path !== SOLID).map((window) => [path, ...window])));
     for (const path of PAGES) {
       for (const [, width, height, solid] of tries.filter(([page]) => page === path)) {
         const { context, page, errors, pause, quiet } = await visit({ width, height }, countShifts);
@@ -1647,9 +1652,12 @@ for (const engine of list("ENGINES", "chromium")) {
           say(`${name}: the ring's words keep their size for another phone and another window`, Math.max(...words) - Math.min(...words) < 0.4 && words[0] > 11 && words[0] < 18, words);
         }
         // All that can be seen, from the last to the first; the foldable's ways to be held only show once it is chosen.
-        const press = page.locator(CHOICES);
-        const seen = await press.evaluateAll((all) => all.map((e) => getComputedStyle(e).visibility === "visible"));
-        for (let i = seen.length - 1; i >= 0; i -= 1) if (seen[i]) await pick(press.nth(i));
+        // The words first, since what stands beside the phone may go by them.
+        for (const choices of CHOICES) {
+          const press = page.locator(choices);
+          const seen = await press.evaluateAll((all) => all.map((e) => getComputedStyle(e).visibility === "visible" && e.getAttribute("aria-disabled") !== "true"));
+          for (let i = seen.length - 1; i >= 0; i -= 1) if (seen[i]) await pick(press.nth(i));
+        }
         if (path === PHONES) {
           const label = (input) => page.locator(`.dp-words label:has(input${input})`);
           // Then what makes the longest line of markup, all at once.
@@ -1662,6 +1670,216 @@ for (const engine of list("ENGINES", "chromium")) {
         await context.close();
       }
     }
+  }
+
+  /* ---------- the pages about the library's parts: each does what its text says ---------- */
+  if (PARTS.includes("tools")) {
+    const words = (page, name) => page.locator(".dp-words :is(label, button)").getByText(name, { exact: true });
+    const attribute = (page, name) => page.evaluate((of) => document.querySelector(".dp [data-phone-sim]").getAttribute(of), name);
+
+    // Each control, beside the phone it turns.
+    {
+      const { context, page, errors, pause, quiet } = await visit();
+      await page.goto(SITE + CONTROLS);
+      await there(page, true);
+      await pause(1200);
+      await quiet();
+      const rest = async () => { await pause(900); await quiet(); };
+      const level = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-says]")].map((e) => [e.dataset.says, parseInt(e.textContent)])));
+      const shown = () => page.evaluate(() => [...document.querySelectorAll("[data-piece-host], [data-code]")].filter((e) => getComputedStyle(e).visibility === "visible").map((e) => e.dataset.pieceHost ?? e.dataset.code).join());
+      const first = [await level(), await shown()];
+      await page.locator('[data-phone-sim-control="postures"]').getByText("On its side", { exact: true }).click();
+      await rest();
+      const side = [await attribute(page, "orientation"), (await level()).yaw];
+      await page.locator('[data-phone-sim-control="postures"]').getByText("Upright", { exact: true }).click();
+      await words(page, "Ring").click();
+      await rest();
+      const ring = page.locator('[data-phone-sim-control="ring"] [role="slider"]');
+      await ring.focus();
+      await page.keyboard.press("End");
+      await rest();
+      const back = [Math.abs((await level()).yaw), await shown()];
+      await page.keyboard.press("Home");
+      await rest();
+      await words(page, "Tilt").click();
+      await rest();
+      await page.locator('[data-phone-sim-control="tilt"] [role="slider"]').focus();
+      const from = (await level()).pitch;
+      for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowUp");
+      await rest();
+      const tilted = [(await level()).pitch - from, await shown()];
+      await words(page, "Fold").click();
+      await rest();
+      const duo = [await attribute(page, "preset"), (await level()).fold, await page.evaluate(() => getComputedStyle(document.querySelector(".dp-second")).visibility)];
+      await page.locator('[data-phone-sim-control="fold"] [role="slider"]').focus();
+      await page.keyboard.press("Home");
+      await rest();
+      const shut = [await attribute(page, "fold"), await page.evaluate(() => document.querySelector("[data-fold][data-now]")?.dataset.fold)];
+      await words(page, "2D and 3D").click();
+      await rest();
+      await page.locator('.dp [data-phone-sim-control="switch"]').getByText("2D", { exact: true }).click();
+      await rest();
+      const flat = [await attribute(page, "data-phone-sim-weight"), await attribute(page, "preset")];
+      await page.locator('.dp [data-phone-sim-control="switch"]').getByText("3D", { exact: true }).click();
+      await there(page, true);
+      await rest();
+      say("one control at a time stands beside the phone, with its code", first[1] === "postures,postures" && back[1] === "ring,ring" && tilted[1] === "tilt,tilt" && (await shown()) === "switch,switch", [first, back, tilted, await shown()]);
+      say("the level says how the phone is held", first[0].yaw === -32 && first[0].pitch === 6 && side[1] === 16, [first, side]);
+      say("each control turns, tilts and folds the phone, and takes its body away and back", side[0] === "landscape" && back[0] === 180 && Math.abs(tilted[0]) >= 2 && duo.join() === "iphone-duo,122,visible" && shut.join() === "0,closed" && flat.join() === "light,iphone-18-pro", { side, back, tilted, duo, shut, flat });
+      say("the controls' page: no errors", errors.length === 0, errors.slice(0, 5));
+      await context.close();
+    }
+
+    // The keys of a field, and the form that moves up for them.
+    {
+      const { context, page, errors, pause, quiet } = await visit();
+      await page.goto(SITE + KEYBOARD);
+      await there(page, true);
+      await pause(1200);
+      await quiet();
+      const now = () => page.evaluate(() => {
+        const [form, keys, note] = [document.querySelector("[data-form]"), document.querySelector("[data-phone-sim-keyboard]"), document.querySelector('[name="note"]')];
+        const down = (e) => { let y = 0; for (let one = e; one !== form; one = one.offsetParent) y += one.offsetTop; return y - form.scrollTop - (parseFloat(document.querySelector(".dp [data-phone-sim]").style.getPropertyValue("--phone-sim-pan")) || 0); };
+        return { open: keys?.hasAttribute("data-open") ?? false, keys: [...(keys?.querySelectorAll("[data-k]") ?? [])].map((e) => e.dataset.k).join(""), focus: document.activeElement?.name ?? null, note: down(note) + note.offsetHeight, room: form.clientHeight - (keys?.offsetHeight ?? 0), code: document.querySelector("[data-snippet]").textContent };
+      });
+      const before = await now();
+      await words(page, "Seats").click();
+      await pause(900);
+      const seats = await now();
+      await words(page, "Email").click();
+      await pause(900);
+      const email = await now();
+      await words(page, "Note").click();
+      await pause(1200);
+      await quiet();
+      const note = await now();
+      await page.keyboard.press("Escape");
+      await pause(900);
+      const gone = await now();
+      await words(page, "Stays").click();
+      await words(page, "Note").click();
+      await pause(1200);
+      await quiet();
+      const stays = await now();
+      say("a field brings the keys that fit it, and its markup is there to read", !before.open && seats.open && /^123456789/.test(seats.keys) && email.keys.includes("@") && email.code.endsWith('<input name="email" type="email" enterkeyhint="next">'), [before, seats, email]);
+      say("the form moves up so that the last field stands above the keys, and comes back", before.note > note.room && note.note <= note.room && note.focus === "note" && !gone.open && Math.abs(gone.note - before.note) < 1, [before, note, gone]);
+      say("asked to stay, it stays", stays.open && Math.abs(stays.note - before.note) < 1 && stays.code.includes('push: "none"'), stays);
+      say("the keyboard's page: no errors", errors.length === 0, errors.slice(0, 5));
+      await context.close();
+    }
+
+    // The site in the phone: what it has from it, its links, and a page that is out of reach.
+    {
+      const { context, page, errors, pause, quiet } = await visit();
+      await context.route((url) => url.origin !== SITE && /^https?:$/.test(url.protocol), (route) => route.abort());
+      await page.goto(SITE + WHOLE);
+      await there(page, true);
+      await pause(1200);
+      await quiet();
+      const text = () => page.evaluate(() => [document.querySelector("[data-html]").textContent.replaceAll(/\s+/g, " "), document.querySelector("[data-heard]").textContent]);
+      const inside = page.frameLocator(".site iframe");
+      const upright = await text();
+      await words(page, "On its side").click();
+      await pause(1500);
+      await quiet();
+      const side = await text();
+      await words(page, "Upright").click();
+      await pause(1500);
+      await quiet();
+      await inside.locator('main a[href="/docs/phones/"]').first().evaluate((a) => a.click());
+      await page.waitForFunction(() => document.querySelector("[data-heard]").textContent.endsWith("/docs/phones/"), undefined, { timeout: 15000 }).catch(() => {});
+      const next = await text();
+      const popup = context.waitForEvent("page", { timeout: 8000 }).catch(() => null);
+      await inside.locator('a[href^="https://github.com"]').first().evaluate((a) => { a.removeAttribute("target"); a.click(); });
+      const other = await popup;
+      const left = await text();
+      await other?.close();
+      await words(page, "One out of reach").click();
+      await page.locator("[data-lost]").waitFor({ state: "visible", timeout: 15000 * PACE }).catch(() => {});
+      const lost = [...(await text()), await page.locator("[data-lost]").isVisible()];
+      await page.locator("[data-lost] button").click();
+      await page.waitForFunction(() => document.querySelector("[data-heard]").textContent.endsWith("/docs/"), undefined, { timeout: 15000 }).catch(() => {});
+      const again = [...(await text()), await page.locator("[data-lost]").isVisible(), await page.evaluate(() => document.querySelector('[value="docs"]').checked)];
+      say("the page in the phone has its safe area and its orientation, and they change with it", /orientation="portrait".*safe-top: 62px.*safe-bottom: 34px/.test(upright[0]) && /orientation="landscape".*safe-top: 0px.*safe-right: 62px.*safe-left: 62px/.test(side[0]), [upright, side]);
+      say("a link of the site opens in the phone, one to another site in a new tab", next[1] === "onPage   /docs/phones/" && other !== null && left[1].startsWith("onLeave  https://github.com/"), [next, left, other !== null]);
+      say("a page out of reach is told, and the way back leads to the docs", lost[1] === "onLost" && lost[0].startsWith("bridge.page is null") && lost[2] && again[1] === "onPage   /docs/" && !again[2] && again[3], [lost, again]);
+      say("the whole site's page: no errors", errors.length === 0, errors.slice(0, 5));
+      await context.close();
+    }
+
+    // The flash: from the app, from the choices, and by a press on the phone's back.
+    {
+      const { context, page, errors, pause, quiet } = await visit();
+      await page.goto(SITE + SOLID);
+      await there(page, true);
+      await pause(1200);
+      await quiet();
+      const now = () => page.evaluate(() => [document.querySelector("[data-snippet]").textContent, document.querySelector("[data-light]").getAttribute("aria-pressed")]);
+      await page.locator("[data-light]").click();
+      await pause(1500);
+      await quiet();
+      const lit = await now();
+      const box = await page.locator('[data-phone-sim-3d="grip"]').boundingBox();
+      let at = null;
+      for (let y = box.y + 30; y < box.y + 220 && at === null; y += 10) for (let x = box.x + box.width; x > box.x + box.width / 2; x -= 10) {
+        await page.mouse.move(x, y);
+        if (await page.evaluate(() => document.querySelector('[data-phone-sim-3d="grip"]').style.cursor === "pointer")) { at = [x - 3, y + 3]; break; }
+      }
+      if (at !== null) await page.mouse.click(...at);
+      await pause(700);
+      const dark = await now();
+      await words(page, "Soft").click();
+      await words(page, "The side").click();
+      await pause(700);
+      say("the app lights the flash and turns the phone, and a press on the flash puts it out", lit.join() === 'phone3d.set({ pose: "back", torch: 1 });,true' && at !== null && dark.join() === 'phone3d.set({ pose: "back", torch: 0 });,false', [lit, at, dark]);
+      say("the choices are the line of code", (await now()).join() === 'phone3d.set({ pose: "side", torch: 0.35 });,true' && errors.length === 0, [await now(), errors]);
+      await context.close();
+    }
+
+    // Where no phone stands, a word says so, and nothing of it loads; the form is there by itself, and brings no drawn keys.
+    for (const [path, width] of [[CONTROLS, 390], [WHOLE, 390], [SOLID, 390], [SOLID, 900], [KEYBOARD, 390]]) {
+      const { context, page, errors, pause } = await visit({ width, height: 844, ...(width === 390 && { hasTouch: true, ...(engine !== "firefox" && { isMobile: true }) }) });
+      const loaded = [];
+      page.on("request", (request) => loaded.push(new URL(request.url()).pathname));
+      await page.goto(SITE + path);
+      await pause(1200);
+      if (path === KEYBOARD) await page.locator('[name="email"]').tap();
+      await pause(500);
+      const seen = await page.evaluate(() => { const on = (q) => [...document.querySelectorAll(q)].some((e) => e.getClientRects().length > 0); return { note: on(".phone-note"), app: on(".dp-app"), code: on(".dp-codes"), choices: on(".markup"), chrome: on(".dp [data-phone-sim-status-bar]"), keys: on("[data-phone-sim-keyboard][data-open]"), over: document.documentElement.scrollWidth - innerWidth }; });
+      const right = path === KEYBOARD ? seen.app && !seen.note && !seen.chrome && !seen.keys : seen.note && !seen.app && seen.code === (path === CONTROLS);
+      say(`${path} ${width} px wide: ${path === KEYBOARD ? "the form alone, without drawn keys" : "a word instead of the phone"}`, right && !seen.choices && seen.over <= 0 && !loaded.some((url) => /\/(phone-3d|stage)\./.test(url) || (path === WHOLE && url === "/docs/")) && errors.length === 0, [seen, loaded.filter((url) => /\.js$/.test(url)), errors]);
+      await context.close();
+    }
+  }
+
+  /* ---------- the code on the pages, run as it is printed against the library that npm has ---------- */
+  if (PARTS.includes("samples")) {
+    const { WALKS, build } = await import("./samples.mjs");
+    const made = mkdtempSync(join(tmpdir(), "phone-sim-samples-"));
+    await build(Object.fromEntries(WALKS.map(({ name, code }) => [name, code])), made);
+    /** What has to be there once a page's code has run. */
+    const MADE = {
+      "3d": () => document.querySelector("phone-sim").dataset.phoneSimWeight === "3d",
+      controls: () => ["postures", "tilt", "fold", "drawn"].every((id) => document.querySelector(`#${id} [role]`) !== null) && document.querySelector('[data-phone-sim-control="ring"] [role="slider"]') !== null && document.querySelector("phone-sim").dataset.phoneSimWeight === "3d",
+      keyboard: () => { document.querySelector("input").focus(); return document.querySelector("[data-phone-sim-keyboard][data-open]") !== null; },
+      "mouse-as-finger": () => document.querySelector("phone-sim").dataset.phoneSim === "active",
+      "whole-site": () => document.querySelector("iframe").contentDocument.documentElement.dataset.phoneSimOrientation === "portrait",
+    };
+    for (const { name, html } of WALKS) {
+      const { context, page, errors } = await visit();
+      await context.route(`${SITE}/**`, (route) => {
+        const { pathname } = new URL(route.request().url());
+        const file = join(made, pathname.slice(1));
+        if (pathname === `/${name}`) return route.fulfill({ contentType: "text/html", body: `<!doctype html><title>${name}</title><link rel="stylesheet" href="/style.css">${html}<script type="module" src="/${name}.js"></script>` });
+        if (pathname !== "/" && existsSync(file)) return route.fulfill({ contentType: TYPES[extname(file)], body: readFileSync(file) });
+        return route.fulfill({ contentType: "text/html", body: "<!doctype html><title>A page</title><p>A page of the same site" });
+      });
+      await page.goto(`${SITE}/${name}`);
+      const works = await page.waitForFunction(MADE[name], undefined, { timeout: 20000 }).then(() => true, () => false);
+      say(`the code of /docs/${name}/ runs as it is printed`, works && errors.length === 0, [works, errors.slice(0, 5)]);
+      await context.close();
+    }
+    rmSync(made, { recursive: true, force: true });
   }
 
   /* ---------- the apps on those pages, and what one can do with them ---------- */
@@ -1946,7 +2164,7 @@ for (const engine of list("ENGINES", "chromium")) {
     {
       const { context, page, pause } = await visit({ reducedMotion: "reduce" });
       const gliding = [];
-      for (const path of [PHONES, SWIPE, FRAMEWORKS]) {
+      for (const path of [PHONES, SWIPE, FRAMEWORKS, CONTROLS, KEYBOARD, WHOLE, SOLID]) {
         await page.goto(SITE + path);
         await there(page, true);
         await pause(700);
@@ -2000,7 +2218,7 @@ for (const engine of list("ENGINES", "chromium")) {
           });
         }, { texts, picture, name });
       };
-      for (const path of [PHONES, SWIPE, FRAMEWORKS]) {
+      for (const path of [PHONES, SWIPE, FRAMEWORKS, CONTROLS, KEYBOARD]) {
         await page.goto(SITE + path);
         await there(page, false);
         await page.evaluate(() => scrollTo({ top: document.querySelector(".dp-view").getBoundingClientRect().top + scrollY - 90, behavior: "instant" }));
@@ -2024,7 +2242,7 @@ for (const engine of list("ENGINES", "chromium")) {
     {
       const { context, page } = await visit({ colorScheme: "light" });
       const wrong = [];
-      for (const path of [PHONES, SWIPE, FRAMEWORKS]) {
+      for (const path of [PHONES, SWIPE, FRAMEWORKS, CONTROLS, KEYBOARD, WHOLE, SOLID]) {
         await page.goto(SITE + path);
         await there(page, true);
         await page.keyboard.press("Tab"); // one uses the keys here
