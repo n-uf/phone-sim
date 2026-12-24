@@ -16,11 +16,11 @@ faq:
   - q: "How do I show a React component inside a phone frame?"
     a: "Install @n-uf/phone-sim, import its stylesheet once, and wrap your component in PhoneSim from the package's react entry. The preset prop picks the phone. The component inside is the real one: it keeps its state, answers clicks and updates whenever your app does, unlike a screenshot."
   - q: "Can I use my own phone size in the mockup?"
-    a: "Yes. Pass a preset made with defineDevicePreset instead of one of the five names. You give it an id, a width and a height in CSS pixels, and if you like a corner radius and a camera cutout. It throws a RangeError if the parts don't fit in the width."
+    a: "Yes. Pass a preset made with defineDevicePreset instead of one of the nine names. You give it an id, a width and a height in CSS pixels, and if you like a corner radius and a camera cutout. It throws a RangeError if the parts don't fit in the width."
   - q: "Why does my component still show its desktop layout?"
     a: "Because a media query looks at the browser window, not at the frame. The frame makes the space narrower, but the window stays wide. Use container queries for components you own. For a finished page built on media queries, put it in an iframe, which has a width of its own."
 sources:
-  - { title: "phone-sim README, version 26.12.1", url: "https://github.com/n-uf/phone-sim/blob/v26.12.1/README.md", checked: 2026-12-23 }
+  - { title: "phone-sim README, version 26.12.2", url: "https://github.com/n-uf/phone-sim/blob/v26.12.2/README.md", checked: 2026-12-23 }
   - { title: "MDN: CSS container queries", url: "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Containment/Container_queries", checked: 2026-12-23 }
 related: [/use-cases/phone-preview-in-docs/]
 ---
@@ -46,7 +46,7 @@ export function Preview() {
 }
 ```
 
-The package works with React 18 and 19. `preset` takes one of five names:
+The package works with React 18 and 19. `preset` takes one of nine names:
 
 | Preset | Size in CSS pixels | Cutout |
 |---|---|---|
@@ -55,6 +55,12 @@ The package works with React 18 and 19. `preset` takes one of five names:
 | `iphone-notch` | 390 × 844 | notch |
 | `iphone-se` | 375 × 667 | none |
 | `android` | 412 × 915 | punch-hole |
+| `iphone-18-pro` | 402 × 874 | small island |
+| `iphone-18-pro-max` | 440 × 956 | small island |
+| `iphone-air` | 420 × 912 | island |
+| `iphone-duo`, a foldable | 890 × 626 | none when open |
+
+Add a `finish`, such as `finish="burgundy"`, and the phone gets a metal body with side buttons. [Phones, sizes and colors](/docs/phones/) lists the finishes.
 
 Add `orientation="landscape"` to turn the phone on its side. The `fit` prop decides what happens when there's less room than the phone needs:
 
@@ -106,4 +112,4 @@ A media query such as `@media (max-width: 600px)` looks at the browser window, a
 
 ## What the mockup can't tell you
 
-The frame doesn't emulate iOS, Android or a mobile browser, and it doesn't create touch events. Use it to show your work, and test on a real phone.
+The frame doesn't emulate iOS, Android or a mobile browser, and by itself it doesn't create touch events. A page that needs those can [use the mouse as a finger](/docs/finger/). Use the mockup to show your work, and test on a real phone.
