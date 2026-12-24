@@ -53,6 +53,9 @@ describe("the body", () => {
       expect(g.cornerRadius - g.bezelWidth, id).toBeCloseTo(preset.cornerRadius, 5);
       expect((g.band?.metal ?? 0) + (g.band?.rim ?? 0)).toBe(g.bezelWidth);
     }
+    // As wide as the metal of the 3D body: 5 px on a slab, 4 on the thin halves of a foldable, open and closed.
+    const metal = (id: "iphone-18-pro" | "iphone-duo", fold = 180) => resolvePhoneGeometry(id, { finish: "silver", fold }).band?.metal;
+    expect([metal("iphone-18-pro"), metal("iphone-duo"), metal("iphone-duo", 0)]).toEqual([5, 4, 4]);
   });
 
   it("without a finish every preset keeps its size and thin border", () => {
