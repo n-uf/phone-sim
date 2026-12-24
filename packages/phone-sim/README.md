@@ -565,6 +565,7 @@ ancestor:
 | `--phone-sim-border-color` | `currentColor` at 20 % |
 | `--phone-sim-cutout-bg` | `#050506` |
 | `--phone-sim-cutout-ring` | `transparent` (`rgba(255, 255, 255, 0.2)` with `surface="dark"`) |
+| `--phone-sim-ring-cover` | `0.3`: how much the ring of `./3d` covers of what is under it, from 0, light alone, to 1, ink in the colour of `--phone-sim-ring`. On a light page: `1` with a dark colour |
 | `--phone-sim-gap` | `2px` |
 | `--phone-sim-duration` | `450ms`: how long a change of phone, orientation, fold or finish takes |
 | `--phone-sim-easing` | `cubic-bezier(0.32, 0.72, 0, 1)` |

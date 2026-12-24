@@ -33,6 +33,7 @@ uniform vec3 port;               // the middle of the edge; has a port; has ante
 uniform vec2 open;               // how far the front and the back display let the page through
 uniform sampler2D mark;
 uniform vec3 glow; uniform float halo; // the ring's light, and how much of it or of the torch's bloom is there
+uniform float cover;             // how much the ring covers what is under it
 @uniform vec4 torch;@            // how bright the torch is, and where on its part
 out vec4 o;
 
@@ -76,7 +77,10 @@ vec4 ring() {
   float a = top * .95 + low * .22 + (.05 + .16 * here) * (1. - y) * dim;
   a += word * smoothstep(5., 2., w) * dim * (five * step(.60, y) * .5 + ten * step(.34, y) * .7);
   a *= near > .5 ? mix(.62, 1., here) : .30;
-  return vec4(glow * a * (1. + .5 * here), a * .30) * halo;
+  // Up to a cover of .3 it is light, that covers little of what is under it; from there on it turns into ink.
+  // Ink takes a fifth more to stand out on white as light does on black.
+  float ink = clamp((cover - .30) / .70, 0., 1.), full = min(a * (1.2 + .6 * here), 1.);
+  return vec4(mix(glow * a * (1. + .5 * here), pow(glow, vec3(1. / 2.2)) * full, ink), mix(a * min(cover, .30), full, ink)) * halo;
 }
 // The torch's bloom: white in the middle, warmer outwards. Seen from the side it is wider, and the sheet it lies on flatter.
 @vec4 bloom() {
