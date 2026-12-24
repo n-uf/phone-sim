@@ -137,6 +137,8 @@ export function attachTurning(
     hand.letGo("yaw", drag.yaw * flick);
     drag = null;
   });
+  // With something selected on the page WebKit would drag that, and no further move nor the release would come here.
+  grip.addEventListener("dragstart", (event) => event.preventDefault());
   grip.addEventListener("keydown", (event) => {
     const key = KEYS[event.key];
     if (event.altKey || event.ctrlKey || event.metaKey) return;
