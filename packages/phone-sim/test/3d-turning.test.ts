@@ -86,6 +86,17 @@ describe("a number that is none", () => {
   });
 });
 
+it("a press that can't be captured doesn't keep the next ones out", () => {
+  const phone = body();
+  const capture = phone.grip.setPointerCapture;
+  phone.grip.setPointerCapture = () => {
+    throw new DOMException("no such pointer", "NotFoundError");
+  };
+  expect(phone.throw(8)).toEqual({ yaw: 0, pitch: 0 });
+  phone.grip.setPointerCapture = capture;
+  expect(phone.throw(8).yaw).toBeGreaterThan(100);
+});
+
 it("no browser drags the selection away instead of turning the phone", () => {
   const event = new Event("dragstart", { bubbles: true, cancelable: true });
   body().grip.dispatchEvent(event);
