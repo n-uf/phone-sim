@@ -1,0 +1,41 @@
+---
+// The page to play with. It is a part of the home page: the phone beside the words shows only this, and a real phone has
+// it below the words. `still` is a picture of it in plain HTML, which stands in the phone until the live page is there, so
+// nothing in it may be found, read or pressed.
+import { PHONE_FINISHES } from "@n-uf/phone-sim";
+import { PLAY } from "../../lib/home.mjs";
+import { DEFAULT_FINISH } from "../../lib/rooms.mjs";
+
+interface Props {
+  still?: boolean;
+}
+const { still = false } = Astro.props;
+const id = still ? undefined : "mark";
+---
+
+<div class="play wrap" aria-hidden={still ? "true" : undefined} inert={still}>
+  <header>
+    <p class="play-title">{PLAY.title}</p>
+    <p class="in-phone">{PLAY.text}</p>
+    {!still && <p class="on-phone">{PLAY.textOnPhone}</p>}
+  </header>
+  <div class="card tiles" role="group" aria-label={PLAY.finishes}>
+    {PHONE_FINISHES.map(({ id, label, metal, back }) => (
+      <button type="button" class="tile" data-finish={still ? undefined : id} aria-pressed={id === DEFAULT_FINISH ? "true" : "false"} style={`--m:${metal};--b:${back}`}><i></i><span>{label}</span></button>
+    ))}
+  </div>
+  <div class="pager" role="group" tabindex={still ? undefined : "0"} aria-label={PLAY.cards.label}>
+    {PLAY.cards.pages.map(({ title, text }) => <div class="card-page"><b>{title}</b><p>{text}</p></div>)}
+  </div>
+  <div class="card list in-play" role="group" aria-label={PLAY.options.label}>
+    {PLAY.options.items.map(({ attribute, label }) => <button type="button" role="switch" aria-checked="true" data-option={still ? undefined : attribute}><span>{label}</span><i></i></button>)}
+  </div>
+  {/* Low on the page, where a keyboard would cover it: the page has to move up. */}
+  <div class="card engrave in-phone">
+    <label for={id}>{PLAY.mark.label}</label>
+    <div>
+      <input id={id} maxlength="14" value={PLAY.mark.value} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" disabled={still} />
+      <button type="button" class="pill" id={still ? undefined : "over"}>{PLAY.mark.button}</button>
+    </div>
+  </div>
+</div>

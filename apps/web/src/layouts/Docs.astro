@@ -65,7 +65,7 @@ const jsonLd = [organization, website, webPage({ path, name: page.title, descrip
 
   .menu {
     position: sticky;
-    top: 32px;
+    top: calc(var(--head) + var(--edge-top) + 40px);
   }
 
   .menu-title {

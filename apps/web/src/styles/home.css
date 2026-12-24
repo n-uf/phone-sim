@@ -1,0 +1,846 @@
+/*
+ * The home page, always dark. First as it is on a real phone and in the phone on the stage: one column on the phone's
+ * wallpaper. Then, from `WIDE` (src/lib/marks.mjs) on, beside the phone: the words at the left, the stage behind them.
+ */
+:root[data-page="home"] {
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --paper: rgb(255 255 255 / 0.86);
+  background: var(--deep);
+}
+
+:root[data-page="home"] body::before {
+  background:
+    radial-gradient(120% 60% at 18% 0%, var(--strong), transparent 70%),
+    radial-gradient(90% 50% at 100% 100%, color-mix(in oklab, var(--strong) 70%, var(--vivid)), transparent 75%), linear-gradient(170deg, var(--wall), var(--deep));
+}
+
+:root[data-page="home"] {
+  --site-top: var(--wall);
+}
+
+/* The glass links glow past the edge of a narrow page; the page must not follow. */
+#content {
+  overflow-x: clip;
+}
+
+.story .scene {
+  padding-block: 34px;
+}
+
+.story [data-spot="hero"] {
+  padding-block: 18px 14px;
+}
+
+.scene .wrap,
+.quiet .wrap,
+.after .wrap,
+.play.wrap {
+  max-width: 720px;
+}
+
+.col {
+  transform-origin: 0 0;
+}
+
+h1 {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 720;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+h2 {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 680;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+:is(.scene, .after) p {
+  margin: 12px 0 0;
+  color: var(--paper);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--paper);
+  font-size: 16px;
+}
+
+.facts b {
+  color: var(--tint);
+  font-size: 21px;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+}
+
+.install {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.install code {
+  color: var(--tint);
+  font: 500 16px/1.5 var(--site-mono);
+}
+
+.install .copy {
+  flex: none;
+  color: var(--soft);
+  text-align: left;
+}
+
+.install .copy:is(:hover, [data-copied]) {
+  color: #fff;
+}
+
+:root:not([data-js]) .install .copy {
+  visibility: hidden;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  color: #000;
+  font: 620 16px/1 var(--site-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: scale 0.2s var(--spring);
+}
+
+.pill:active {
+  scale: 0.95;
+}
+
+.count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.count .pill span {
+  min-width: 2ch;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Both words share one cell, so the button keeps its size. */
+.turn {
+  display: inline-grid;
+}
+
+.turn > span {
+  grid-area: 1 / 1;
+  transition: opacity 0.2s ease;
+}
+
+.turn > [aria-hidden="true"] {
+  opacity: 0;
+}
+
+/* Without a script these do nothing. */
+:root:not([data-js]) :is(.count, .turn) {
+  display: none;
+}
+
+/*
+ * The two links, as thin panes of glass that stand in space at the phone's own angle. Their boxes stand still; panes and
+ * words move. This is the face of the glass in CSS, where the canvas (src/stage/panes.ts) draws it in full.
+ */
+.panes {
+  position: relative;
+  width: 480px;
+  height: 150px;
+  margin: -8px 0 0 -62px;
+  zoom: 0.8;
+}
+
+.panes canvas {
+  position: absolute;
+  left: -70px;
+  top: -50px;
+  width: 620px;
+  height: 250px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.panes a {
+  position: absolute;
+  top: 48px;
+  left: 64px;
+  width: 164px;
+  height: 54px;
+  perspective: 760px;
+  color: var(--deep);
+  font-size: 17px;
+  font-weight: 620;
+  text-decoration: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.panes a + a {
+  left: 244px;
+  width: 206px;
+  color: var(--tint);
+}
+
+.panes a::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, #fff, var(--tint) 35%, var(--vivid));
+  clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+  transform: rotateX(8deg) rotateY(-24deg);
+  transition: opacity 0.3s ease;
+}
+
+.panes a + a::before {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--tint) 30%, transparent), color-mix(in srgb, var(--vivid) 22%, transparent));
+}
+
+.panes a span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotateX(8deg) rotateY(-24deg);
+}
+
+.panes[data-drawn] canvas {
+  opacity: 1;
+}
+
+.panes[data-drawn] a::before {
+  opacity: 0;
+}
+
+.panes a:focus-visible {
+  outline-offset: 9px;
+}
+
+/* ---------- the page to play with ---------- */
+.play {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 8px 30px;
+}
+
+.play-title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 720;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.play header p + p {
+  margin: 6px 0 0;
+  color: var(--paper);
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.play header {
+  padding: 2px 4px 6px;
+}
+
+.card {
+  padding: 14px;
+  border-radius: 24px;
+  background: rgb(0 0 0 / 0.32);
+}
+
+.play button {
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 6px;
+}
+
+.tile {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.55;
+}
+
+.tile i {
+  width: min(58px, 86%);
+  aspect-ratio: 1;
+  border-radius: 18px;
+  background: linear-gradient(150deg, color-mix(in oklab, var(--m) 60%, white), var(--m) 40%, var(--b));
+  transition:
+    box-shadow 0.25s var(--spring),
+    scale 0.25s var(--spring);
+}
+
+.tile[aria-pressed="true"] i {
+  box-shadow:
+    0 0 0 2px rgb(0 0 0 / 0.5),
+    0 0 0 4.5px #fff;
+}
+
+.tile:active i {
+  scale: 0.94;
+}
+
+.tile:focus-visible {
+  outline: none;
+}
+
+.tile:focus-visible i {
+  outline: 2px solid var(--tint);
+  outline-offset: 6px;
+}
+
+.pager {
+  display: flex;
+  margin-inline: calc(-1 * max(20px, var(--edge-left))) calc(-1 * max(20px, var(--edge-right)));
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.pager::-webkit-scrollbar {
+  display: none;
+}
+
+.pager:focus-visible {
+  outline-offset: -3px;
+}
+
+.card-page {
+  flex: none;
+  width: 100%;
+  padding: 0 max(20px, var(--edge-right)) 0 max(20px, var(--edge-left));
+  scroll-snap-align: start;
+}
+
+.card-page::before {
+  content: "";
+  display: block;
+  height: 104px;
+  margin-bottom: 10px;
+  border-radius: 24px;
+  background: linear-gradient(100deg, #fff, var(--vivid) 34%, var(--strong));
+}
+
+.card-page:nth-child(2)::before {
+  background: linear-gradient(215deg, #fff, var(--vivid) 30%, var(--strong));
+}
+
+.card-page:nth-child(3)::before {
+  background: linear-gradient(330deg, #fff, var(--vivid) 30%, var(--strong));
+}
+
+.card-page b {
+  font-size: 18px;
+}
+
+.card-page p {
+  margin: 0;
+  color: var(--paper);
+  font-size: 15.5px;
+  line-height: 1.4;
+}
+
+.list {
+  padding: 4px 14px;
+}
+
+.list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 17px;
+  text-align: left;
+}
+
+.list button + button {
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+}
+
+.list i {
+  position: relative;
+  width: 50px;
+  height: 30px;
+  border-radius: 15px;
+  background: rgb(255 255 255 / 0.24);
+  transition: background-color 0.22s ease;
+}
+
+.list i::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  transition: translate 0.28s var(--spring);
+}
+
+.list [aria-checked="true"] i {
+  background: #30d158;
+}
+
+.list [aria-checked="true"] i::after {
+  translate: 20px;
+}
+
+.engrave label {
+  display: block;
+  margin: 0 2px 8px;
+  color: var(--tint);
+  font-size: 15px;
+}
+
+.engrave div {
+  display: flex;
+  gap: 8px;
+}
+
+.engrave input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  outline: none;
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+  opacity: 1;
+  font: 18px/1.2 var(--site-sans);
+  transition: box-shadow 0.2s ease;
+}
+
+.engrave input:focus {
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+.play .engrave .pill {
+  color: #000;
+}
+
+/* What only makes sense with a frame around it, and what only without one. */
+:root:not([data-framed]) .play-part .in-phone,
+:root[data-framed] .on-phone,
+.in-play {
+  display: none;
+}
+
+/* Beside the words the phone doesn't repeat them: it shows the page to play with, and nothing else of the site. */
+.still .in-play,
+:root[data-play] .in-play {
+  display: block;
+}
+
+:root[data-play] :is(.site-head, .site-foot, .ground, .scene) {
+  display: none;
+}
+
+.still .play,
+:root[data-play] .play {
+  padding-block: calc(var(--edge-top) + 16px) calc(var(--edge-bottom) + 18px);
+}
+
+.still .play-title,
+:root[data-play] .play-title {
+  font-size: 32px;
+}
+
+/* What slides under the clock is shaded and blurred, as on a phone; Firefox draws the shade alone. */
+:root[data-play] body::after {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 4;
+  height: calc(var(--edge-top) + 14px);
+  background: color-mix(in oklab, var(--wall) 82%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  mask-image: linear-gradient(#000 62%, transparent);
+  -webkit-mask-image: linear-gradient(#000 62%, transparent);
+  opacity: 0;
+  transition: opacity 0.24s ease;
+  pointer-events: none;
+}
+
+:root[data-play][data-scrolled] body::after {
+  opacity: 1;
+}
+
+/* ---------- after the story ---------- */
+.ground {
+  position: relative;
+}
+
+.veil {
+  display: none;
+}
+
+.ground::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(0 0 0 / 0.3);
+}
+
+.after,
+.quiet {
+  padding-block: 44px;
+}
+
+.quiet {
+  padding-top: 0;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 30px;
+}
+
+.sizes {
+  width: 100%;
+  margin: 22px 0 24px;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+
+.sizes :is(th, td) {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.sizes td {
+  font: 550 16px/1.5 var(--site-mono);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sizes small {
+  display: block;
+  color: var(--soft);
+  font-size: 14.5px;
+}
+
+/* A square, so the phone turns about its middle, fits both ways and moves nothing around it. The library scales it there. */
+.light {
+  display: grid;
+  place-content: center;
+  width: min(590px, 100%, 82svh);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  container-type: size;
+}
+
+/* The same scale as the library's, before its script runs or without it: the body is 434 × 906. */
+#light {
+  --phone-sim-scale: min(1, tan(atan2(100cqh, 906px)));
+  transform-origin: center;
+}
+
+.light-page {
+  display: grid;
+  align-content: end;
+  gap: 14px;
+  height: 100%;
+  padding: 30px max(26px, var(--phone-sim-safe-right)) 56px max(26px, var(--phone-sim-safe-left));
+  background: radial-gradient(120% 60% at 18% 0%, var(--strong), transparent 70%), linear-gradient(170deg, var(--wall), var(--deep));
+  color: #fff;
+  font-size: 27px;
+  line-height: 1.4;
+}
+
+.light-page b {
+  font-size: 54px;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.uses {
+  margin: 20px 0 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+.uses .row-link {
+  padding: 16px 0 18px;
+  font-size: 15.5px;
+}
+
+.faq {
+  display: grid;
+  gap: 26px;
+  margin-top: 22px;
+}
+
+.faq h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.faq p {
+  margin: 0;
+  color: var(--soft);
+  font-size: 15.5px;
+}
+
+/* ---------- beside the phone ---------- */
+@media (min-width: 860px) and (min-height: 520px) {
+  :root[data-page="home"]:not([data-framed]) {
+    & body::before {
+      background: none;
+    }
+
+    /* The stage lies behind; only what one can press or read takes the pointer from it. */
+    & #site {
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    & #site :is(a, button, h1, h2, h3, p, li, code, table, .light),
+    & .ground {
+      pointer-events: auto;
+    }
+
+    & main {
+      margin-top: calc(-1 * var(--head));
+    }
+
+    & .site-head::before {
+      content: none;
+    }
+
+    /* Words that scroll under the header fade there: beside the phone, where the wall is at its darkest, and on the ground. */
+    & .veil {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      display: block;
+      height: 0;
+      opacity: var(--rest, 1);
+      pointer-events: none;
+    }
+
+    & .veil::before {
+      content: "";
+      position: absolute;
+      inset: 0 48% auto 0;
+      height: 92px;
+      background: linear-gradient(90deg, var(--deep) 30%, transparent);
+      mask-image: linear-gradient(#000 66%, transparent);
+      -webkit-mask-image: linear-gradient(#000 66%, transparent);
+    }
+
+    & .ground .veil::before {
+      right: 0;
+      background: var(--panel);
+    }
+
+    & :is(.scene, .quiet, .after) .wrap {
+      max-width: 1320px;
+    }
+
+    & .scene {
+      display: flex;
+      align-items: center;
+      min-height: 100vh;
+      padding-block: 0;
+    }
+
+    & .play-part {
+      display: none;
+    }
+
+    & .scene .col {
+      width: min(500px, 37vw);
+    }
+
+    & h1 {
+      font-size: clamp(32px, 3.9vw, 58px);
+    }
+
+    & h2 {
+      font-size: clamp(26px, 2.7vw, 38px);
+    }
+
+    & :is(.scene, .after) p {
+      margin-top: 18px;
+      color: var(--soft);
+      font-size: 18px;
+    }
+
+    & .scene .lead {
+      font-size: 19px;
+    }
+
+    & .facts {
+      gap: 6px 26px;
+      margin-top: 22px;
+      color: var(--soft);
+    }
+
+    & .install {
+      margin-top: 22px;
+    }
+
+    & .panes {
+      margin-top: 2px;
+      zoom: 1;
+    }
+
+    /* Over the last of the story it comes up softly. */
+    & .ground {
+      isolation: isolate;
+    }
+
+    & .ground::before {
+      top: -140px;
+      background: linear-gradient(transparent, var(--panel) 140px);
+      opacity: var(--rest, 1);
+    }
+
+    & .after {
+      display: grid;
+      align-items: center;
+      min-height: 100vh;
+      padding-block: 110px 60px;
+    }
+
+    & .two {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 40px 72px;
+      align-items: center;
+    }
+
+    & .light {
+      opacity: var(--rest, 1);
+    }
+
+    & .light-page {
+      gap: 10px;
+      font-size: 19px;
+    }
+
+    & .light-page b {
+      font-size: 40px;
+    }
+
+    & .quiet {
+      padding-bottom: 90px;
+    }
+
+    & .quiet .col {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 24px 72px;
+      align-items: start;
+    }
+
+    & .uses {
+      margin-top: 0;
+      border-bottom: 0;
+    }
+
+    & .uses .row-link {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 4px 32px;
+      align-items: baseline;
+    }
+
+    & .faq {
+      margin-top: 0;
+    }
+
+    & .site-foot {
+      position: relative;
+      background: var(--panel);
+      opacity: var(--rest, 1);
+    }
+
+    & .col:not([data-flying]) {
+      opacity: var(--rest, 1);
+    }
+  }
+
+  :root[data-page="home"]:not([data-framed]) .site-head {
+    opacity: var(--rest, 1);
+  }
+}
+
+@media (min-width: 860px) and (max-width: 1040px) and (min-height: 520px) {
+  :root[data-page="home"]:not([data-framed]) {
+    & .panes {
+      zoom: 0.72;
+    }
+
+    & .scene .lead {
+      font-size: 17px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill,
+  .tile i,
+  .list i,
+  .list i::after,
+  .turn > span,
+  .panes canvas,
+  .panes a::before,
+  .engrave input {
+    transition: none;
+  }
+}

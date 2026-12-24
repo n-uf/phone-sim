@@ -1,6 +1,7 @@
 ---
 // Runs in <head> before the first paint: applies the saved theme, so nothing flashes or moves. It also follows a change
-// made in another document of this site, such as the page around an example shown in an iframe.
+// made in another document of this site, such as the page around an example shown in an iframe. The home page is dark in
+// both: its markup says so with `data-page="home"`.
 ---
 
 <script is:inline>
@@ -13,6 +14,7 @@
       } catch {}
     };
     root.dataset.js = "";
+    if (root.dataset.page === "home") return;
     apply();
     addEventListener("storage", apply);
   })();

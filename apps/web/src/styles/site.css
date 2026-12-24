@@ -11,21 +11,62 @@
   box-sizing: border-box;
 }
 
-html {
-  -webkit-text-size-adjust: 100%;
-  scroll-padding-top: 24px;
+/*
+ * What the hardware takes at each edge: the phone's own, or what the frame around a page in it says. The names are the
+ * library's; the page in the iframe hears them from the bridge.
+ */
+:root {
+  --edge-top: max(env(safe-area-inset-top, 0px), var(--phone-sim-safe-top, 0px));
+  --edge-right: max(env(safe-area-inset-right, 0px), var(--phone-sim-safe-right, 0px));
+  --edge-bottom: max(env(safe-area-inset-bottom, 0px), var(--phone-sim-safe-bottom, 0px));
+  --edge-left: max(env(safe-area-inset-left, 0px), var(--phone-sim-safe-left, 0px));
+  /* The header's height, without the edge above it. */
+  --head: 48px;
 }
 
-/* A column, so a short page keeps its footer at the bottom of the window. */
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--head) + var(--edge-top) + 20px);
+  background: var(--site-bg);
+}
+
 body {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
   margin: 0;
-  background: var(--site-sky) no-repeat var(--site-bg);
   color: var(--site-ink);
   font: 16px/1.6 var(--site-sans);
   overflow-wrap: break-word;
+}
+
+/* The dark pages start darker at the top. It stays there, so the header has one ground however far one has read. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--site-sky) no-repeat;
+  pointer-events: none;
+}
+
+/* A column, so a short page keeps its footer at the bottom of the window. */
+#site {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+/* In the phone the glass has no scrollbar, and a keyboard that covers the page leaves it room to scroll. */
+html[data-framed] {
+  scrollbar-width: none;
+}
+
+html[data-framed]::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-framed] body {
+  padding-bottom: var(--phone-sim-keyboard-height, 0px);
 }
 
 ::selection {
@@ -35,6 +76,13 @@ body {
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 200ms;
+}
+
+/* From one page to the next, in the phone and out of it. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
 }
 
 a {
@@ -59,9 +107,9 @@ a:hover {
 
 .wrap {
   width: 100%;
-  max-width: 1168px;
+  max-width: 1320px;
   margin-inline: auto;
-  padding-inline: 24px;
+  padding-inline: max(20px, var(--edge-left)) max(20px, var(--edge-right));
 }
 
 .skip {
@@ -80,13 +128,32 @@ a:hover {
   top: 12px;
 }
 
-/* Header and footer. */
+/*
+ * Header and footer. On a phone the header is one line; from `WIDE` (src/lib/marks.mjs) on it is taller and leaves room for
+ * the switches in its right corner.
+ */
+.site-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding-top: var(--edge-top);
+}
+
+/* What scrolls under it fades into the ground. */
+.site-head::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -16px;
+  z-index: -1;
+  background: linear-gradient(var(--site-top) 76%, transparent);
+  pointer-events: none;
+}
+
 .site-head .wrap {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 26px;
-  padding-block: 14px;
+  gap: 16px;
+  height: var(--head);
 }
 
 .brand {
@@ -101,7 +168,7 @@ a:hover {
   align-items: center;
   gap: 10px;
   color: var(--site-ink);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 650;
   letter-spacing: -0.01em;
   text-decoration: none;
@@ -126,8 +193,68 @@ a:hover {
 .site-nav {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 16px;
   font-size: 15px;
+  white-space: nowrap;
+}
+
+/* On a phone these three are in the footer only. */
+.site-head :is(.brand-org, .is-extra, .theme) {
+  display: none;
+}
+
+@media (max-width: 349px) {
+  .site-nav a:last-of-type {
+    display: none;
+  }
+}
+
+@media (min-width: 860px) and (min-height: 520px) {
+  :root:not([data-framed]) {
+    --head: 68px;
+    scrollbar-gutter: stable;
+  }
+
+  :root:not([data-framed]) .wrap {
+    padding-inline: 32px;
+  }
+
+  :root:not([data-framed]) .site-head {
+    & .wrap {
+      gap: 28px;
+    }
+
+    & .brand-home {
+      font-size: 18px;
+    }
+
+    & .site-nav {
+      gap: 22px;
+      margin-right: 352px;
+    }
+
+    & .is-extra {
+      display: inline;
+    }
+
+    /* Beside the view's switch, where the other switch comes once the phone is there. */
+    & .theme {
+      position: absolute;
+      top: 17px;
+      right: 212px;
+      display: inline-flex;
+    }
+  }
+
+  :root:not([data-framed]) .site-foot .theme {
+    display: none;
+  }
+}
+
+@media (min-width: 960px) and (min-height: 520px) {
+  :root:not([data-framed]) .brand-org {
+    display: inline;
+  }
 }
 
 /* A menu's link: a thin line under the one you are on, drawn in from the left. */
@@ -230,8 +357,9 @@ a:hover {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  align-items: center;
   gap: 12px 32px;
-  padding-block: 26px 32px;
+  padding-block: 26px calc(32px + var(--edge-bottom));
 }
 
 .site-foot .wrap::before {
@@ -543,15 +671,6 @@ a:hover {
 }
 
 @media (max-width: 640px) {
-  .wrap {
-    padding-inline: 16px;
-  }
-
-  .site-nav {
-    order: 3;
-    width: 100%;
-  }
-
   .page {
     padding-block: 24px 64px;
   }
