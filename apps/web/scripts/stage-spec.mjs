@@ -882,6 +882,28 @@ for (const engine of list("ENGINES", "chromium")) {
       await context.close();
     }
 
+    // Into the Mobile view while the second try is on its way: it is the same wish, so what comes is taken.
+    if (slow) {
+      const { context, page, pause, beat, go } = await visit();
+      let asked = 0;
+      await page.route(PART, async (route) => {
+        if (!route.request().url().includes("?again")) return route.abort();
+        asked += 1;
+        if (asked > 1) return undefined; // nobody answers a third one
+        await new Promise((ready) => setTimeout(ready, 2500));
+        return route.continue().catch(() => {});
+      });
+      const second = page.waitForRequest((request) => PART.test(request.url()) && request.url().includes("?again"));
+      await page.goto(SITE);
+      await second;
+      await beat(200);
+      await go("mobile", false);
+      const comes = await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "3d", undefined, { timeout: 8000 }).then(() => true, () => false);
+      await pause(500);
+      say("going to Mobile joins the load that is under way", comes && asked === 1, [comes, asked]);
+      await context.close();
+    }
+
     // Something else in the place of the 3D part, and an error that names another address.
     if (slow) {
       const { context, page, shot } = await visit();
@@ -929,7 +951,7 @@ for (const engine of list("ENGINES", "chromium")) {
 
     // Only passed over with the mouse on a reading page, the switch says nothing of a phone nobody sees.
     if (slow) {
-      const { context, page, pause, go } = await visit();
+      const { context, page, pause, beat, go } = await visit();
       await page.route(PART, (route) => route.abort());
       await page.goto(`${SITE}/docs/`);
       await page.waitForSelector("#switches[data-ready]");
@@ -939,6 +961,10 @@ for (const engine of list("ENGINES", "chromium")) {
       await go("mobile", false);
       const word = await page.waitForFunction(() => /3D/.test(document.querySelector(".notice[data-on]")?.textContent ?? ""), undefined, { timeout: 20000 }).then(() => true, () => false);
       say("passed over on a reading page, the switch says nothing; in the Mobile view the word is there", quietly === "" && word, [quietly, word]);
+      await go("desktop", false);
+      await beat(900);
+      const left = await page.evaluate(() => document.querySelector(".notice").textContent);
+      say("and it goes with the phone", left === "", left);
       await context.close();
     }
 

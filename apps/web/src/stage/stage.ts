@@ -120,7 +120,10 @@ export function createStage(switches: Switches): Stage {
   /** 2D or 3D around the very same page. What only the body can show waits, dimmed, in its place. */
   const draw = (next: Weight): void => {
     if (next === weight) return;
-    if (next === "light") before = hold;
+    if (next === "light") {
+      before = hold;
+      coming = null;
+    }
     weight = next;
     switches.depth.set({ value: next });
     root.dataset.depth = next;
@@ -130,12 +133,14 @@ export function createStage(switches: Switches): Stage {
     pose(next === "light" ? hold : before === "front" && hold === "front" ? usual() : before, true);
     remember();
   };
-  /** How often the body was asked for: only the last time counts, whichever comes first. */
-  let asked = 0;
+  /** The load that is under way: a new wish for 3D joins it, and only a wish for 2D gives it up. */
+  let coming: ReturnType<typeof loadPhone3D> | null = null;
   const bring3D = async (): Promise<void> => {
-    const mine = ++asked;
-    const part = await loadPhone3D().catch(() => null);
-    if (mine !== asked || weight !== "3d" || phone !== null) return;
+    if (weight !== "3d" || phone !== null || coming !== null) return;
+    const mine = (coming = loadPhone3D());
+    const part = await mine.catch(() => null);
+    if (mine !== coming) return;
+    coming = null;
     if (part === null) {
       // Somebody only passed over the switch of a reading page: it is asked for again with the Mobile view.
       if (!isHome && want === 0) return;
@@ -601,11 +606,11 @@ export function createStage(switches: Switches): Stage {
     site.inert = want === 1;
     if (weight === "3d") phone?.set({ pose: "front", turnable: false, exploded: false });
     if (want === 1) {
-      if (weight === "3d" && phone === null) void bring3D(); // it may have failed while nobody saw the phone
+      void bring3D(); // it may have failed while nobody saw the phone
       hold = shown(handy());
       put(hold);
       mark(hold);
-    }
+    } else if (!isHome) unsay(STAGE.flat); // of a phone that isn't to be seen any more
     follow();
     if (still.matches) {
       at = want;
