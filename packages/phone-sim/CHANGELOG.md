@@ -8,6 +8,8 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
 - `./3d`: the option `torch` lights the flash on the phone's back, and `state.torch` says how bright it is. The frame fires
   `phone-sim-tap` with the part of the body that was tapped: `"torch"`, `"camera"`, `"back"` or `"side"`. A press that is no
   drag leaves the phone as it was, and `onFrame` is also called when the body goes.
+- New entry `./controls`, with its stylesheet `controls.css`: postures as small models, a grip on the ring, arcs for tilt and
+  fold, and a switch of two models.
 
 ## 26.12.2 — 2026-12-23
 
