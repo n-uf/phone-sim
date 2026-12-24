@@ -19,7 +19,7 @@ faq:
   - q: "Can I add a phone preview to docs without a framework?"
     a: "Yes. Link the stylesheet, import the element's register file, and write a phone-sim tag around your content in plain HTML. The preset attribute picks the phone. You need a build tool or an import map, because browsers can't find an npm package by its name alone."
 sources:
-  - { title: "phone-sim README, version 26.12.1", url: "https://github.com/n-uf/phone-sim/blob/v26.12.1/README.md", checked: 2026-12-23 }
+  - { title: "phone-sim README, version 26.12.2", url: "https://github.com/n-uf/phone-sim/blob/v26.12.2/README.md", checked: 2026-12-23 }
   - { title: "MDN: viewport concepts", url: "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/CSSOM_view/Viewport_concepts", checked: 2026-12-23 }
   - { title: "MDN: position", url: "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/position", checked: 2026-12-23 }
   - { title: "MDN: transform", url: "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/transform", checked: 2026-12-23 }
