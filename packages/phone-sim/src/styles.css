@@ -414,11 +414,12 @@
 
   /*
    * A new one, the other way round: the glass turns opaque and a black band opens, half-way it gets its picture, the buttons
-   * come out, and the metal lights up.
+   * come out, and the metal lights up. From one phone to the next the corners change around the moment the picture does, or
+   * bare metal would show beside the old one's.
    */
   [data-phone-sim-drawn]:where([data-phone-sim-finish]) {
     transition:
-      var(--_frame), color var(--_move), background-color var(--_time) linear, border-image var(--_time) linear,
+      var(--_frame), border-radius calc(var(--_time) / 5) linear calc(var(--_time) * 0.4), color var(--_move), background-color var(--_time) linear, border-image var(--_time) linear,
       border-image-outset calc(var(--_time) / 5) linear calc(var(--_time) / 2), outline-width var(--_dark), outline-color calc(var(--_time) / 2) linear calc(var(--_time) / 2), --phone-sim-screen calc(var(--_time) / 4) linear,
       --phone-sim-presence calc(var(--_time) / 4) linear calc(var(--_time) / 4);
     transition-behavior: allow-discrete;
