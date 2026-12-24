@@ -148,12 +148,24 @@ const drag = async (page, path, { steps = 6, hold = 0, release = true } = {}) =>
   await page.waitForTimeout(hold);
   if (release) await page.mouse.up();
 };
-/** A quick push: its events are sent without waiting for the page to have handled each, as a hand doesn't either. */
-const fling = async (page, [x0, y], [x1], steps = 5) => {
+/**
+ * A quick push: its events are sent without waiting for the page to have handled each, as a hand doesn't either; `every`
+ * ms apart. In Chromium the test tool runs a script in the page before each move, and a release would overtake them: there
+ * the browser is told itself.
+ */
+const fling = async (page, [x0, y], [x1], { steps = 5, every = 0 } = {}) => {
   await page.mouse.move(x0, y);
-  await page.mouse.down();
-  const moves = Array.from({ length: steps }, (_, i) => page.mouse.move(x0 + ((x1 - x0) * (i + 1)) / steps, y));
-  await Promise.all([...moves, page.mouse.up()]);
+  const places = Array.from({ length: steps }, (_, i) => x0 + ((x1 - x0) * (i + 1)) / steps);
+  const cdp = engine === "chromium" ? await page.context().newCDPSession(page) : null;
+  const send = (type, x) => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+  const sent = [cdp ? send("mousePressed", x0) : page.mouse.down()];
+  for (const x of places) {
+    if (every > 0) await new Promise((next) => setTimeout(next, every));
+    sent.push(cdp ? send("mouseMoved", x) : page.mouse.move(x, y));
+  }
+  sent.push(cdp ? send("mouseReleased", x1) : page.mouse.up());
+  await Promise.all(sent);
+  await cdp?.detach();
 };
 
 const DUO = "preset=iphone-duo";
@@ -343,6 +355,13 @@ const sections = {
     const thrown = (await state(page)).yaw;
     await settle(page);
     ok("ring: a throw spins on", (await state(page)).yaw - thrown > 15, [slow, thrown, (await state(page)).yaw]);
+    // As a slow computer sends it.
+    await page.evaluate(() => window.controls.phone.set({ pose: { yaw: -40, pitch: 6 } }));
+    await settle(page);
+    await fling(page, [rx - 60, ry], [rx + 60], { steps: 3, every: 60 });
+    const few = (await state(page)).yaw;
+    await settle(page);
+    ok("ring: a throw of three moves spins on as well", (await state(page)).yaw - few > 40, [few, (await state(page)).yaw]);
     // A word is clicked where it is seen.
     await page.evaluate(() => window.controls.phone.set({ pose: { yaw: -40, pitch: 6 } }));
     await settle(page);
@@ -524,6 +543,34 @@ const sections = {
     heard = await told(page);
     ok("feel: without haptic the page is told and the hand is not", heard.snaps.join() === "45" && heard.ticks.length === 0, heard);
     await done(page);
+
+    // A phone whose state is that of its last picture, and several moves in each picture.
+    const late = await open("late");
+    await listen(late);
+    for (const [id, axis, pose, from, way] of [
+      ["ring", "yaw", { yaw: -26, pitch: 6 }, () => middle(late, "ring"), [1, 0]],
+      ["tilt", "pitch", { yaw: -26, pitch: -20 }, () => bead(late, "tilt"), [0, -1]],
+    ]) {
+      await set(late, pose);
+      await told(late);
+      const [lx, ly] = await from();
+      await late.mouse.move(lx, ly);
+      await late.mouse.down();
+      const seen = [];
+      for (let i = 1; i <= 110; i += 1) {
+        await late.mouse.move(lx + way[0] * i, ly + way[1] * i);
+        if (i % 5 === 0) {
+          await pictures(late, 2);
+          seen.push((await state(late))[axis]);
+        }
+      }
+      heard = await told(late);
+      await late.mouse.up();
+      await settle(late);
+      const back = Math.min(...seen.map((v, i) => (i === 0 ? 0 : v - seen[i - 1])));
+      ok(`feel: ${id} of a phone with a late state goes its way and ticks once`, heard.snaps.join() === "0" && back > -0.1 && seen.at(-1) > 3, { heard, back, seen });
+    }
+    await done(late);
 
     const duo = await open(DUO);
     await listen(duo);
