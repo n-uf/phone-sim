@@ -32,6 +32,8 @@ const EXPECTED = {
   trusted: "Events other than pointerdown, the capture events and click are made by script, so `isTrusted` is false: not compared.",
   moves: "How many moves a drag has depends on the input's rate: runs of one event count as one.",
   selectstart: "The finger never starts a selection, and Chromium asks for one on every tap on text: not compared.",
+  twice: "A double tap on a label's text selects a word under real touch, which asks for a menu and leaves the field without the focus; the finger selects nothing, and the label works. Only the clicks and the checkbox are compared.",
+  webkitLabels: "WebKit sends a label's field its click itself, uncounted and before the focus, and gives a checkbox no focus: its own way, also without the finger. What the field hears, and the focus of a checkbox, are not compared there.",
   caught: "A press that stops a flick is no click, as the contract says and as phones do; headless Chromium's touch input still clicks there. The mouse events, focus and click are not compared.",
   fields: "A press on a text field is left to the browser as a mouse press (caret, selection), as the contract says: the page hears the mouse there. Only the focus and the click are compared.",
 };
@@ -59,10 +61,11 @@ async function open(browser, kind, scene, query = "", contextOptions = {}) {
   await page.goto(`${base}/touch.html?scene=${scene}${kind === "touch" ? "&finger=off" : ""}${query}`);
   await page.waitForFunction(() => window.touchLab?.ready === true);
   const cdp = kind === "touch" || contextOptions.hasTouch ? await context.newCDPSession(page) : null;
-  const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+  // Real touch says when it happened: a busy machine that takes the moves in late, and then all at once, sees no faster flick.
+  const touch = (type, points, at = Date.now()) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y]) => ({ x, y })), timestamp: at / 1000 });
   const input =
     kind === "touch"
-      ? { down: (p) => touch("touchStart", [p]), move: (p) => touch("touchMove", [p]), up: () => touch("touchEnd", []) }
+      ? { down: (p) => touch("touchStart", [p]), move: (p, at) => touch("touchMove", [p], at), up: (_count, at) => touch("touchEnd", [], at) }
       : {
           // Playwright leaves counting the clicks of a double one to its caller.
           down: async (p, clickCount = 1) => (await page.mouse.move(...p), await page.mouse.down({ clickCount })),
@@ -87,16 +90,16 @@ async function open(browser, kind, scene, query = "", contextOptions = {}) {
     async drag(from, [dx, dy], { steps = 12, ms = 16, hold = 150, up = true, flick = false } = {}) {
       await d.down(from);
       const sent = [];
-      const began = performance.now();
+      const began = Date.now();
       for (let i = 1; i <= steps; i += 1) {
         // A flick is sent by the clock, not when the browser has taken the last move: both sides get one speed.
-        await wait(flick ? Math.max(0, began + i * ms - performance.now()) : ms);
-        const move = d.move([from[0] + (dx * i) / steps, from[1] + (dy * i) / steps]);
+        await wait(flick ? Math.max(0, began + i * ms - Date.now()) : ms);
+        const move = d.move([from[0] + (dx * i) / steps, from[1] + (dy * i) / steps], flick ? began + i * ms : undefined);
         if (flick) sent.push(move);
         else await move;
       }
       if (hold > 0) await wait(hold);
-      if (up) sent.push(d.up());
+      if (up) sent.push(d.up(1, flick ? began + steps * ms + 1 : undefined));
       await Promise.all(sent);
     },
     async tap(from) {
@@ -229,6 +232,36 @@ const CASES = [
       return [await d.scrolled()];
     },
   },
+  // A label gives its field the focus with the browser's own click on it.
+  ...["around", "for", "box", "shut"].flatMap((id) =>
+    ["text", "inside", "text, twice"].map((where) => ({
+      name: `label #${id}, its ${where === "inside" ? "inner element" : where}`,
+      scene: "labels",
+      label: where === "text, twice" ? "twice" : "once",
+      async run(d) {
+        const p = await d.page.evaluate(
+          ([name, part]) => {
+            const label = document.querySelector(`#${name}`);
+            const range = document.createRange();
+            range.selectNodeContents(part === "inside" ? label.querySelector("b") : label.firstChild);
+            const r = range.getClientRects()[0];
+            return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];
+          },
+          [id, where],
+        );
+        await d.page.focus("#name");
+        await d.clear();
+        for (let i = 1; i <= (where === "text, twice" ? 2 : 1); i += 1) {
+          await d.down(p, i);
+          await wait(30);
+          await d.up(i);
+          await wait(60);
+        }
+        await wait(150);
+        return [await d.page.evaluate(() => ({ checked: [Number(document.querySelector("#box-field").checked), 0] }))];
+      },
+    })),
+  ),
   {
     name: "tap on text in a line",
     scene: "inline",
@@ -482,16 +515,19 @@ const NEAR = 3;
 function compare(engine, item, real, mouse) {
   const name = `${engine}: ${item.name}`;
   check(`${name}: no error in the page`, mouse.errors.length === 0, mouse.errors);
-  if (item.field !== true) {
-    const a = lines(real.heard, item.skip);
-    const b = lines(mouse.heard, item.skip);
+  const own = engine === "webkit" && item.label !== undefined;
+  if (item.field !== true && item.label !== "twice") {
+    const skip = own ? (e) => e.target.endsWith("-field") : item.skip;
+    const a = lines(real.heard, skip);
+    const b = lines(mouse.heard, skip);
     const at = a.findIndex((line, i) => line !== b[i]);
     const first = at < 0 ? a.length : at;
     check(`${name}: events`, JSON.stringify(a) === JSON.stringify(b), { index: first, real: a.slice(Math.max(0, first - 2), first + 6), mouse: b.slice(Math.max(0, first - 2), first + 6) });
   }
   if (item.expected === "caught") check(`${name}: no click`, mouse.clicks === 0, mouse.clicks);
   else {
-    check(`${name}: focus`, real.focus === mouse.focus, { real: real.focus, mouse: mouse.focus });
+    const free = item.label === "twice" || (own && real.focus === "box-field");
+    if (!free) check(`${name}: focus`, real.focus === mouse.focus, { real: real.focus, mouse: mouse.focus });
     check(`${name}: clicks`, real.clicks === mouse.clicks, { real: real.clicks, mouse: mouse.clicks });
   }
   const near = (a, b) => Math.abs(a - b) <= Math.max(NEAR, (item.tolerance ?? 0) * Math.abs(a));

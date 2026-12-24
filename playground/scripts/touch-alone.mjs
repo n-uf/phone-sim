@@ -702,7 +702,7 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
       { hasTouch: true },
     );
     await scene("list", "&at=bar", async (d) => {
-      await d.page.addStyleTag({ content: "#list::-webkit-scrollbar{width:16px;background:#eee}#list::-webkit-scrollbar-thumb{background:#999}" });
+      await d.page.addStyleTag({ content: "#phone #list{scrollbar-width:auto}#list::-webkit-scrollbar{width:16px;background:#eee}#list::-webkit-scrollbar-thumb{background:#999}" });
       await wait(100);
       const [x, y] = await d.at("#list", 1, 0.02);
       await d.clear();
