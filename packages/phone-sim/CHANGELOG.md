@@ -33,6 +33,8 @@ The phones:
   upright and at both sides on its side.
 - `iphone-max` and `iphone-notch`: with `viewportFit="cover"` the page is told of 34 px at the home bar instead of 21,
   upright. A contained page stays where it was. A home indicator of your own can say the same with `coverSpace`.
+- A phone of your own whose `cornerRadius` is more than half its shorter side gets half of it, as CSS draws it. The margins
+  and the status bar go by that too, and a pill has a whole rim.
 
 The 3D body:
 
