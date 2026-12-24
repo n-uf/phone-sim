@@ -57,9 +57,22 @@ export interface PhoneTapDetail {
   readonly part: PhoneTapPart;
 }
 
+/**
+ * What `phone-sim-shape` says, which the frame's root fires and which bubbles: once for every change of the box, the insets
+ * or the weight, when it is in the layout.
+ */
+export interface PhoneShapeDetail {
+  /** The frame's box in its own px: a body's with a finish, and before `fit="scale"`. */
+  readonly width: number;
+  readonly height: number;
+  /** What the page is told as `--phone-sim-safe-*`. */
+  readonly safe: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
+}
+
 declare global {
   interface HTMLElementEventMap {
     "phone-sim-tap": CustomEvent<PhoneTapDetail>;
+    "phone-sim-shape": CustomEvent<PhoneShapeDetail>;
   }
 }
 
@@ -209,6 +222,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       scale: px("--phone-sim-scale", 1),
       /** The frame's box and the glass in it, without the border, as they are laid out now. */
       width, height, glass: { x, y, w, h } as Region,
+      safe: { top: px("--phone-sim-safe-top", 0), right: px("--phone-sim-safe-right", 0), bottom: px("--phone-sim-safe-bottom", 0), left: px("--phone-sim-safe-left", 0) },
       /** The glass the frame asks for, whose layout may still be held back. */
       asked: [told("--phone-sim-width", width) - 2 * edge, told("--phone-sim-height", height) - 2 * edge] as const,
       radius: Math.max(0, px("--phone-sim-radius", 0) - edge),
@@ -276,9 +290,19 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   const listeners = new Set<{ readonly run: (state: Phone3DState) => void }>();
   /** Tells whoever listens how the phone is now. */
   const report = (): void => {
-    const told = state();
-    given.onFrame?.(told);
-    for (const { run } of listeners) run(told);
+    const is = state();
+    given.onFrame?.(is);
+    for (const { run } of listeners) run(is);
+  };
+  const fire = (name: string, detail: unknown): boolean => frame.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  /** The shape the page was told last. */
+  let told = "";
+  const tellShape = (): void => {
+    const { width, height, safe } = now;
+    const next = JSON.stringify([weight, width, height, safe]);
+    if (next === told) return;
+    told = next;
+    fire("phone-sim-shape", { width, height, safe });
   };
 
   let onContext = (): void => {};
@@ -668,6 +692,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     paintOnto(target, halfW, halfH, Math.min(devicePixelRatio, MAX_RATIO), parts);
     watch.takeRecords(); // our own
     report();
+    if (now === laid) tellShape();
   };
 
   /* ---------- between the window and the glass ---------- */
@@ -744,6 +769,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       takeApart(false);
       frame.removeAttribute(ACROSS);
       clean(frame);
+      now = read();
+      if (now.glass.w > 0 && said("") !== "inactive") tellShape();
     }
     say();
   };
@@ -826,7 +853,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     return body === null ? null : partAt((clientX - x0) / k, (clientY - y0) / k, body, 1 / k);
   };
   /** The side buttons will have an event of their own, `phone-sim-button`; until then they are part of the side. */
-  const tell = (part: PhoneTapPart | null): unknown => part && frame.dispatchEvent(new CustomEvent("phone-sim-tap", { bubbles: true, detail: { part } }));
+  const tell = (part: PhoneTapPart | null): unknown => part && fire("phone-sim-tap", { part });
   const allow = attachTurning(
     grip, s, hand,
     (event) => {
