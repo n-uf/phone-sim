@@ -26,9 +26,9 @@ that no row fits needs all parts: the stage, the layouts, the styles, the librar
 | `apps/web/src/components/demos/{controls,keyboard,whole-site,flash}/**` | guides, tools, samples, apps-3 | one page's demo |
 | `apps/web/src/components/demos/{phones,mouse-swipe,five-frameworks}/**` | docs, apps | one page's demo |
 | `apps/web/src/components/demos/use-cases/**` | demos | an article's demo |
-| `apps/web/src/components/demos/phone/**` | demos, docs, guides, tools, apps, routes, plain | the phone that all those pages share |
-| `apps/web/src/pages/index.astro`, `apps/web/src/components/home/**`, `apps/web/src/scripts/home.ts`, `apps/web/src/styles/home.css` | home, feel, phones, torch, routes, plain, room, contrast | the home page |
-| `apps/web/src/lib/home.mjs` | home, feel, phones, torch, routes, plain, room, contrast, demos, tools | the words of the home page, and of the controls around every phone |
+| `apps/web/src/components/demos/phone/**` | demos, docs, guides, tools, apps, routes, pocket | the phone that all those pages share |
+| `apps/web/src/pages/index.astro`, `apps/web/src/components/home/**`, `apps/web/src/scripts/home.ts`, `apps/web/src/styles/home.css` | home, feel, phones, torch, routes, plain, pocket, room, contrast | the home page |
+| `apps/web/src/lib/home.mjs` | home, feel, phones, torch, routes, plain, pocket, room, contrast, demos, tools | the words of the home page, and of the controls around every phone |
 
 `docs` and `guides` try each docs page in one window in Chromium, in two in WebKit and in all four in Firefox. So whoever makes
 or changes a page also looks at pictures of it, wide and narrow, light and dark, in all three engines.
