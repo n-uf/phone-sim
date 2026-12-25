@@ -200,7 +200,7 @@ export function startPan({ el, root }: Box, axes: Readonly<Record<Axis, boolean>
   /** Asks the browser where it comes to rest on `axis`, with snapping on for as long as it takes. */
   const rest = (axis: Axis, landing: number): number => {
     const here = at;
-    const where = (v: number): ScrollToOptions => ({ [axis === "x" ? "left" : "top"]: v });
+    const where = (v: number): ScrollToOptions => (axis === "x" ? { left: v } : { top: v });
     snap(true);
     const result = restOf(began[axis], here[axis], landing, (start, by) => {
       scroll("scrollTo", where(start));
