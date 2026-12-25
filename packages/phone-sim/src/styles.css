@@ -310,13 +310,21 @@
   overflow: visible;
 }
 
+/* As high as the ring, and no more in the bar than the time. */
+[data-phone-sim="active"][data-phone-sim-rail][data-phone-sim-status="shown"] > [data-phone-sim-status-bar] > [data-phone-sim-indicators] {
+  height: 40px;
+  margin: -12.5px 0;
+}
+
 /* Folded, they lie on the glass that is not the page's. */
 [data-phone-sim-rail][data-phone-sim-posture="folded"]:not([data-phone-sim-orientation="landscape-secondary"]) > [data-phone-sim-status-bar] {
   color: #fff;
 }
 
+/* The box around them takes the presses: one of them is always unseen. */
 [data-phone-sim-icon] {
   flex: none;
+  pointer-events: none;
 }
 
 /* The three icons and the ring are always there, in one place, so that they take turns while nobody sees them. */
@@ -329,12 +337,10 @@
 [data-phone-sim-icon="ring"],
 [data-phone-sim-rail] > [data-phone-sim-status-bar] [data-phone-sim-icon] {
   opacity: 0;
-  pointer-events: none;
 }
 
 [data-phone-sim-rail] > [data-phone-sim-status-bar] [data-phone-sim-icon="ring"] {
   opacity: 1;
-  pointer-events: auto;
 }
 
 [data-phone-sim="active"] > [data-phone-sim-home-indicator] {

@@ -1131,8 +1131,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   return {
     ...hand,
     set(next) {
-      if (gone) return;
       if (watch.takeRecords().length > 0) follow(); // drawing at once would take them for our own
+      if (gone) return; // also by whoever has just heard of that picture
       const { mark: old, turnable, weight: before } = given;
       given = merged(given, next);
       const goes = (given.weight === "light") !== (before === "light");
