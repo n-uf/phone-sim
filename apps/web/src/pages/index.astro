@@ -35,7 +35,7 @@ const facts = [[kilobytes(sizes.frame, 0), HERO.facts.size], HERO.facts.dependen
             <p class="lead"><Named text={HERO.text} /></p>
             <ul class="facts">{facts.map(([figure, words]) => <li><b>{figure}</b> {words}</li>)}</ul>
             <div class="install"><code>{HERO.command}</code><button class="copy" type="button" data-copy={HERO.command}>Copy</button></div>
-            <div class="panes">{HERO.links.map(({ href, label }, i) => <Pane href={href} lit={i === 0} go={href.startsWith("/") ? "on" : "out"} {...outside(href)}>{label}</Pane>)}</div>
+            <div class="panes">{HERO.links.map(({ href, label }, i) => <Pane href={href} lit={i === 0} {...outside(href)}>{label}</Pane>)}</div>
           </div>
         </div>
       </section>

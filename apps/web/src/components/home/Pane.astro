@@ -1,16 +1,14 @@
 ---
-// A button of the home page: a small phone on its side (src/stage/panes.ts draws its body, src/styles/home.css its face until
-// then). A link with an `href`, else a button.
+// A button of the home page: a pane of glass with two corners cut off (src/stage/panes.ts draws it, src/styles/home.css its
+// face until then). A link with an `href`, else a button.
 interface Props {
   href?: string;
-  /** Its screen is on. */
+  /** It shines; without this it is clear. */
   lit?: boolean;
-  /** An arrow after the words: on to a page of this site, or out to another one. */
-  go?: "on" | "out";
   [attribute: string]: unknown;
 }
-const { href, lit = false, go, ...rest } = Astro.props;
+const { href, lit = false, ...rest } = Astro.props;
 const Tag = href === undefined ? "button" : "a";
 ---
 
-<Tag class="pane" {...href === undefined ? { type: "button" } : { href }} data-lit={lit ? "" : undefined} {...rest}><span class="pane-text"><slot />{go && <svg class="pane-go" data-go={go} viewBox="0 0 16 12" aria-hidden="true"><path d={go === "out" ? "M3.4 10.6 12.8 1.2M5.9 1.2h6.9v6.9" : "M1.2 6h13.4M9.8 1.2 14.6 6 9.8 10.8"} /></svg>}</span></Tag>
+<Tag class="pane" {...href === undefined ? { type: "button" } : { href }} data-lit={lit ? "" : undefined} {...rest}><span class="pane-text"><slot /></span></Tag>
