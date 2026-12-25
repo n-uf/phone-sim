@@ -3,7 +3,8 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["**/dist/**", "**/node_modules/**", "**/.astro/**", "**/.svelte-kit/**", "**/*.svelte", "**/*.astro"] },
+  // public: what is built, as the app in a template
+  { ignores: ["**/dist/**", "**/node_modules/**", "**/.astro/**", "**/.svelte-kit/**", "**/.expo/**", "templates/*/public/**", "apps/web/public/**", "**/*.svelte", "**/*.astro"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -19,7 +20,7 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node } },
   },
   {
-    files: ["playground/scripts/**", "apps/web/scripts/{stage-spec,render-og}.mjs"],
+    files: ["playground/scripts/**", "apps/web/scripts/{stage-spec,render-og}.mjs", "templates/*/src/**"],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 );

@@ -1,0 +1,439 @@
+/*
+ * The landing page. Every color is mixed from `--app-color`, which comes from the app each time it changes; without an app that
+ * tells, it is the one below. `--app-on` is the color of words on it.
+ */
+@font-face {
+  font-family: "Bricolage";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/bricolage-grotesque.woff2") format("woff2");
+}
+
+@property --app-color {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d07c14;
+}
+
+@property --app-on {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1f1002;
+}
+
+:root {
+  --ink: color-mix(in oklab, var(--app-color) 30%, #0d0b08);
+  --paper: color-mix(in oklab, var(--app-color) 4%, #fff);
+  --pale: color-mix(in oklab, var(--app-color) 24%, #fff);
+  --head: 76px;
+  --edge: clamp(20px, 5.5vw, 96px);
+  /* What a real phone keeps for its camera, and what the frame of phone-sim says when this page stands in one. */
+  --safe: max(env(safe-area-inset-top, 0px), var(--phone-sim-safe-top, 0px));
+  --glide: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: light;
+  background: var(--paper);
+  color: var(--ink);
+  scroll-behavior: smooth;
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  overflow-x: clip;
+  font: 400 21px/1.42 "Bricolage", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+#tide {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--pale);
+  pointer-events: none;
+}
+
+/* ---------- the head ---------- */
+header {
+  position: fixed;
+  z-index: 3;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--head);
+  padding-inline: var(--edge);
+  pointer-events: none;
+}
+
+header a {
+  font-weight: 560;
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+header a:last-child:not(.mark) {
+  text-decoration: underline 1.5px;
+  text-underline-offset: 6px;
+}
+
+.mark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+
+.mark svg {
+  width: 34px;
+  height: 34px;
+}
+
+.mark rect {
+  fill: color-mix(in oklab, var(--app-color) 42%, #fff);
+}
+
+.mark path {
+  fill: var(--app-color);
+}
+
+/* ---------- the text ---------- */
+main {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  padding-inline: var(--edge);
+}
+
+.words section {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100vh;
+  padding-block: var(--head) 40px;
+}
+
+h1,
+h2 {
+  font-weight: 600;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+h1 {
+  max-width: 8.6em;
+  font-size: clamp(46px, 6.7vw, 116px);
+}
+
+h2 {
+  max-width: 9em;
+  font-size: clamp(38px, 4.9vw, 84px);
+}
+
+.words p {
+  max-width: 25em;
+  margin-top: 26px;
+  text-wrap: pretty;
+}
+
+.stores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 36px;
+}
+
+.stores a {
+  display: grid;
+  place-items: center;
+  height: 56px;
+  padding-inline: 26px;
+  border-radius: 28px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 560;
+  text-decoration: none;
+  transition: translate 0.3s var(--glide);
+}
+
+@media (hover: hover) {
+  .stores a:hover {
+    translate: 0 -2px;
+  }
+}
+
+/* ---------- the phone ---------- */
+.side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100vh;
+}
+
+.stand {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  margin: calc(var(--head) - 26px) 0 14px;
+  --phone-sim-3d-shadow: brightness(0) blur(34px) opacity(0.2);
+}
+
+/* Where the phone would come up to the link in the head. */
+@media (max-width: 1180px) {
+  .stand {
+    margin-top: calc(var(--head) + 2px);
+  }
+}
+
+/* The frame shrinks towards its top left corner, so its middle is half of what is left of it. */
+#phone {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: calc(-50% * var(--phone-sim-scale, 1)) calc(-50% * var(--phone-sim-scale, 1));
+  --phone-sim-bg: var(--paper);
+  --phone-sim-ink: var(--ink);
+}
+
+#app {
+  display: block;
+  flex: 1;
+  width: 100%;
+  border: 0;
+}
+
+.live {
+  margin-bottom: 26px;
+  font-size: 17px;
+}
+
+.open,
+.close {
+  display: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+/* ---------- the end ---------- */
+footer {
+  position: relative;
+  z-index: 2;
+  margin-top: 90px;
+  padding: 60px var(--edge) calc(34px + env(safe-area-inset-bottom, 0px));
+  background: var(--app-color);
+  color: var(--app-on);
+}
+
+.edge {
+  position: absolute;
+  bottom: calc(100% - 1px);
+  left: 0;
+  width: 100%;
+  height: 90px;
+  fill: var(--app-color);
+}
+
+footer h2 {
+  max-width: none;
+  font-size: clamp(36px, 11.5vw, 190px);
+  letter-spacing: -0.02em;
+}
+
+footer .stores a {
+  background: var(--app-on);
+  color: var(--app-color);
+}
+
+footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 30px;
+  margin-top: clamp(70px, 14vh, 150px);
+  font-size: 17px;
+}
+
+footer nav a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+
+.paper {
+  display: block;
+  max-width: calc(34em + 2 * var(--edge));
+  padding-block: calc(var(--head) + 60px) 90px;
+}
+
+.paper h1 {
+  margin-bottom: 0.5em;
+  font-size: clamp(40px, 5vw, 72px);
+}
+
+.paper p {
+  margin-top: 1em;
+}
+
+/* ---------- no room beside the text: a real phone, also on its side, and a small window ---------- */
+@media (max-width: 860px), (max-height: 430px) {
+  :root {
+    --head: 64px;
+  }
+
+  body {
+    font-size: 19px;
+  }
+
+  header {
+    position: absolute;
+    inset: var(--safe) 0 auto;
+  }
+
+  main:not(.paper) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .words {
+    display: contents;
+  }
+
+  .words section {
+    order: 2;
+    min-height: 0;
+    padding-block: 90px 0;
+  }
+
+  .words .first {
+    order: 0;
+    padding-block: calc(var(--safe) + var(--head) + 26px) 0;
+  }
+
+  .words p {
+    margin-top: 18px;
+  }
+
+  .stores {
+    margin-top: 26px;
+  }
+
+  .stores a {
+    height: 52px;
+    padding-inline: 22px;
+  }
+
+  .side {
+    position: relative;
+    order: 1;
+    display: block;
+    height: clamp(340px, min(118vw, 100svh - 40px), 620px);
+    margin-top: 44px;
+    overflow: clip;
+    border-radius: 30px;
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--app-color) 22%, transparent),
+      0 26px 60px -26px color-mix(in oklab, var(--app-color) 70%, transparent);
+  }
+
+  .stand {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+  }
+
+  #phone {
+    inset: 0;
+    translate: none;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+  }
+
+  .live {
+    display: none;
+  }
+
+  .open {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: block;
+    border-radius: 30px;
+  }
+
+  .open:focus-visible {
+    outline-offset: -4px;
+    border-radius: 30px;
+  }
+
+  [data-app-open] {
+    overflow: hidden;
+
+    & .words .first {
+      margin-bottom: calc(var(--hole) + 44px);
+    }
+
+    & .side {
+      position: fixed;
+      z-index: 9;
+      inset: 0;
+      height: auto;
+      margin: 0;
+      border-radius: 0;
+      background: var(--paper);
+      box-shadow: none;
+    }
+
+    & .open {
+      display: none;
+    }
+
+    & .close {
+      position: absolute;
+      z-index: 1;
+      top: var(--safe);
+      right: 0;
+      display: block;
+      padding: 12px 20px;
+      font-size: 17px;
+      font-weight: 560;
+    }
+
+    /* A line of the page's own above the app, so that nothing of the app lies under the button. */
+    & .stand {
+      top: calc(var(--safe) + 48px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    scroll-behavior: auto;
+  }
+
+  .stores a {
+    transition: none;
+  }
+}

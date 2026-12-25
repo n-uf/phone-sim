@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Teatide",
+    "slug": "teatide",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": { "supportsTablet": false, "bundleIdentifier": "com.example.teatide" },
+    "android": { "package": "com.example.teatide" },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-font"],
+    "experiments": { "baseUrl": "/app" }
+  }
+}
