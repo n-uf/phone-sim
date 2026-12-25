@@ -117,13 +117,14 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
   /** The page has an element that measures the safe area. */
   let measures = false;
   let telling = 0;
-  /** The page hears what it does after a change of its size, with the next picture, if it is still there then. */
+  /** The page hears what it does after a change of its size, with the next picture, unless it is left before. */
   const resized = (): void => {
     const here = page;
     here?.cancelAnimationFrame(telling);
-    telling = here?.requestAnimationFrame(() => {
-      if (page === here) for (const at of [here, here.visualViewport]) at?.dispatchEvent(new here.Event("resize"));
+    const turn: number = here?.requestAnimationFrame(() => {
+      if (telling === turn) for (const at of [here, here.visualViewport]) at?.dispatchEvent(new here.Event("resize"));
     }) ?? 0;
+    telling = turn;
   };
   /**
    * An app made with Expo or Flutter asks for the safe area by an element under the body whose own padding is `env()`, and
@@ -152,7 +153,7 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
     const stop = end;
     end = undefined;
     page = null;
-    telling = 0; // the next window counts its own
+    telling = 0; // what was on its way is not told, and the next window counts its own
     added.disconnect();
     state = "loading";
     stop?.();

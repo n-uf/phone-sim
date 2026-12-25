@@ -252,10 +252,10 @@ const CHECKS = {
     </script>`;
     const load = async (html) => {
       await page.evaluate((srcdoc) => {
-        window.before = window.lab.bridge.page;
+        window.before = window.lab.bridge.page?.document;
         window.lab.iframe.srcdoc = srcdoc;
       }, html);
-      await page.waitForFunction(() => window.lab.bridge.page !== null && window.lab.bridge.page !== window.before);
+      await page.waitForFunction(() => window.lab.bridge.page !== null && window.lab.bridge.page.document !== window.before);
       await pause(page, 300);
       return page.frames().at(-1);
     };
@@ -287,6 +287,7 @@ const CHECKS = {
     await page.evaluate(() => window.lab.bridge.destroy());
     await pause(page, 300);
     const gone = await seen(frame);
+    await frame.evaluate(() => (window.flutter = "not asked"));
     await page.evaluate(() => {
       const { phone, iframe, connectPage } = window.lab;
       window.lab.bridge = connectPage(iframe, phone);
@@ -306,10 +307,11 @@ const CHECKS = {
     await page.evaluate(() => window.lab.phone.setAttribute("active", "true"));
     await pause(page, 400);
     const plain = await load(app.replace('measure("expo", "");', ""));
+    const early = await seen(plain);
     await page.evaluate(() => window.lab.phone.setAttribute("active", "false"));
     await pause(page, 400);
     const last = await seen(plain);
-    ok("a page that measures nothing hears nothing, neither at first nor later", last.heard === 0 && last.says === "0,0,0,0", last);
+    ok("a page that measures nothing hears nothing, neither at first nor later", early.heard === 0 && early.says === first.says && last.heard === 0 && last.says === "0,0,0,0", [early, last]);
     await done(page);
   },
 
