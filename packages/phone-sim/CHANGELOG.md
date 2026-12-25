@@ -14,7 +14,6 @@ Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the r
   so nothing that was typed came in.
 - Fixed: after a tap with the mouse a button has no focus ring, as after one with a real finger. A field keeps its own, also
   one inside an element that hands the focus on to it.
-- Fixed: with `./touch`, a page that is open for writing as a whole, by `designMode`, is the mouse's to write in, as a field is.
 
 ## 26.12.6 — 2026-12-25
 
