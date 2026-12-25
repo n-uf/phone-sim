@@ -230,28 +230,32 @@ const CHECKS = {
 
   async "an app that measures the safe area"() {
     const page = await open();
-    // As Expo's code and Flutter's do it: a hidden element under the body, read when its padding has changed and at `resize`.
+    // As Expo's code and Flutter's do it: a hidden element under the body. Here the one is read only when a transition of its
+    // padding ends, the other only when the visual viewport tells of a new size.
     const app = `<!doctype html><style>p { padding-top: env(safe-area-inset-top) }</style><p>text</p><div id="within"><b></b></div><script>
       window.sizes = 0;
       addEventListener("resize", () => (sizes += 1));
       window.measure = (name, important, into = document.body) => {
         const el = document.createElement("div");
-        el.style.cssText = "position: fixed; visibility: hidden; transition: padding 0.05s";
+        el.style.cssText = "position: fixed; visibility: hidden";
+        if (name === "expo") el.style.transition = "padding 0.05s";
         for (const side of ["top", "right", "bottom", "left"]) el.style.setProperty("padding-" + side, "env(safe-area-inset-" + side + ")", important);
         const read = () => { const s = getComputedStyle(el); window[name] = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat).join(); };
         into.append(el);
-        el.addEventListener("transitionend", read);
-        visualViewport.addEventListener("resize", read);
+        if (name === "expo") el.addEventListener("transitionend", read);
+        else visualViewport.addEventListener("resize", read);
         read();
         return el;
       };
+      document.body.append(document.createElementNS("urn:another", "one"));
       measure("expo", "");
     </script>`;
     const load = async (html) => {
       await page.evaluate((srcdoc) => {
+        window.before = window.lab.bridge.page;
         window.lab.iframe.srcdoc = srcdoc;
       }, html);
-      await page.waitForFunction(() => window.lab.bridge.page?.document.URL === "about:srcdoc" && window.lab.bridge.state === "ready");
+      await page.waitForFunction(() => window.lab.bridge.page !== null && window.lab.bridge.page !== window.before);
       await pause(page, 300);
       return page.frames().at(-1);
     };
@@ -272,13 +276,24 @@ const CHECKS = {
     ok("one that was there with the page has the phone's insets, and heard of it once", first.says.startsWith("62,0,") && first.expo === first.says && first.heard === 1, first);
     await frame.evaluate(() => {
       window.last = window.measure("flutter", "important");
-      window.measure("inner", "", document.querySelector("#within"));
+      window.inner = window.measure("within", "", document.querySelector("#within")).style;
     });
     await pause(page, 300);
     const second = await seen(frame);
-    const kept = await frame.evaluate(() => [window.last.style.getPropertyPriority("padding-top"), window.inner, getComputedStyle(document.querySelector("p")).paddingTop]);
-    ok("one that comes later too, as important as it was", second.flutter === second.says && second.heard === 1 && kept[0] === "important", [second, kept]);
-    ok("an element further in and the page's own styles are left alone", kept[1] === "0,0,0,0" && kept[2] === "0px", kept);
+    const kept = await frame.evaluate(() => [window.last.style.getPropertyPriority("padding-top"), window.last.style.paddingTop.replaceAll(" ", ""), window.inner.paddingTop, getComputedStyle(document.querySelector("p")).paddingTop]);
+    ok("one that comes later too, as important as it was, with env() behind", second.flutter === second.says && second.heard === 1 && kept[0] === "important" && kept[1] === "var(--phone-sim-safe-top,env(safe-area-inset-top))", [second, kept]);
+    ok("an element further in and the page's own styles are left alone", kept[2] === "env(safe-area-inset-top)" && kept[3] === "0px", kept);
+    // Another bridge for the same page, as a component makes that is taken out and put in again.
+    await page.evaluate(() => window.lab.bridge.destroy());
+    await pause(page, 300);
+    const gone = await seen(frame);
+    await page.evaluate(() => {
+      const { phone, iframe, connectPage } = window.lab;
+      window.lab.bridge = connectPage(iframe, phone);
+    });
+    await pause(page, 300);
+    const again = await seen(frame);
+    ok("a bridge that is gone says nothing, and the next one knows the app", gone.heard === 0 && gone.expo === "0,0,0,0" && again.heard === 1 && again.flutter === again.says && again.expo === again.says && again.says === first.says, [gone, again]);
     // The same size, and no insets any more: the frame goes, and the page is just a page.
     await page.evaluate(() => {
       const { phone, iframe } = window.lab;
@@ -287,11 +302,14 @@ const CHECKS = {
     });
     await pause(page, 400);
     const off = await seen(frame);
-    ok("without the frame env() holds again, and the app hears of that", off.says === "0,0,0,0" && off.expo === off.says && off.flutter === off.says && off.heard > 0, off);
+    ok("without the frame env() holds again, and the app hears of that", off.says === "0,0,0,0" && off.expo === off.says && off.flutter === off.says && off.heard === 1, off);
     await page.evaluate(() => window.lab.phone.setAttribute("active", "true"));
+    await pause(page, 400);
     const plain = await load(app.replace('measure("expo", "");', ""));
+    await page.evaluate(() => window.lab.phone.setAttribute("active", "false"));
+    await pause(page, 400);
     const last = await seen(plain);
-    ok("a page that measures nothing hears nothing", last.heard === 0, last);
+    ok("a page that measures nothing hears nothing, neither at first nor later", last.heard === 0 && last.says === "0,0,0,0", last);
     await done(page);
   },
 

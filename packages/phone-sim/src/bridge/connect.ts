@@ -117,26 +117,29 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
   /** The page has an element that measures the safe area. */
   let measures = false;
   let telling = 0;
-  /** The page hears what it does after a change of its size, with the next picture. */
+  /** The page hears what it does after a change of its size, with the next picture, if it is still there then. */
   const resized = (): void => {
     const here = page;
     here?.cancelAnimationFrame(telling);
     telling = here?.requestAnimationFrame(() => {
-      for (const at of [here, here.visualViewport]) at?.dispatchEvent(new here.Event("resize"));
+      if (page === here) for (const at of [here, here.visualViewport]) at?.dispatchEvent(new here.Event("resize"));
     }) ?? 0;
   };
   /**
    * An app made with Expo or Flutter asks for the safe area by an element under the body whose own padding is `env()`, and
-   * nobody who uses them can change that line. There the phone's insets stand in, and `env()` again once they are gone.
+   * nobody who uses them can change that line. There the phone's insets stand in, and `env()` again once they are gone. So
+   * it is left like that, and a page that comes back, or gets another bridge, has it already.
    */
   const measure = (): void => {
     let found = false;
-    for (const { style } of (doc?.body?.children ?? []) as Iterable<HTMLElement>) {
+    for (const { style } of (doc?.body?.children ?? []) as Iterable<Partial<HTMLElement>>) {
       for (const side of SIDES) {
         const name = `padding-${side}`;
-        const value = style.getPropertyValue(name);
+        const value = style?.getPropertyValue(name) ?? "";
+        const ours = `var(--phone-sim-safe-${side},`;
+        measures ||= value.startsWith(ours);
         if (!value.startsWith("env(safe-area-inset-")) continue;
-        style.setProperty(name, `var(--phone-sim-safe-${side},${value})`, style.getPropertyPriority(name));
+        style?.setProperty(name, `${ours}${value})`, style.getPropertyPriority(name));
         found = measures = true;
       }
     }
@@ -149,6 +152,8 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
     const stop = end;
     end = undefined;
     page = null;
+    telling = 0; // the next window counts its own
+    added.disconnect();
     state = "loading";
     stop?.();
   };
@@ -160,6 +165,7 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
     const here = (page = doc.defaultView as Window & typeof globalThis);
     mirror();
     measure();
+    if (measures) resized(); // the insets may have changed while it was away
     if (doc.body) added.observe(doc.body, { childList: true });
     peek();
     const stop = onPage?.(here);
@@ -213,7 +219,6 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
   const take = (next: Document): void => {
     inside.abort();
     inside = new AbortController();
-    added.disconnect();
     measures = false;
     doc = next;
     const win = next.defaultView as Window;
