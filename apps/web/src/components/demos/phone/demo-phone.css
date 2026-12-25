@@ -177,7 +177,7 @@
 
     /* A point a little above the middle, on which the phone is centred and scaled: under it are its ring and the grip. */
     & .dp-place {
-      --_k: min(0.8, tan(atan2(100cqw, var(--most-w) + 24px)), tan(atan2(100cqh - 40px, var(--most-h) + 214px)));
+      --_k: calc(var(--part, 1) * min(0.8, tan(atan2(100cqw, var(--most-w) + 24px)), tan(atan2(100cqh - 40px, var(--most-h) + 214px))));
 
       position: absolute;
       left: 50%;
