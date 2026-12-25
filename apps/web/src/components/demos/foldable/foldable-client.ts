@@ -54,6 +54,8 @@ export function startFoldable(host: HTMLElement, ask: HTMLFormElement, ruler: HT
     fold = angle;
     mark();
     demo.hold({ preset: "iphone-duo", orientation: way.orientation as PhoneOrientation, fold });
+    // The arc folds the frame by itself, of which the demo's phone doesn't know: it may take this for no change at all.
+    if (Number(frame.getAttribute("fold")) !== fold) frame.setAttribute("fold", String(fold));
   };
 
   /* ---------- the glass ---------- */
@@ -88,6 +90,8 @@ export function startFoldable(host: HTMLElement, ask: HTMLFormElement, ruler: HT
       },
     });
     arc.set({ phone });
+  }).catch(() => {
+    // Without it the four widths still hold the phone in every way but half open.
   });
 
   /* ---------- our example ---------- */
