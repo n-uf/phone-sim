@@ -528,9 +528,11 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
       if (press !== p) return;
       // A scroller takes the focus from a script and from the keyboard, but not from a finger. What can be edited does, though it
       // has no `tabIndex`: a page may have opened it under the finger just now.
-      if (!isElement(el) || ((el as HTMLElement).tabIndex < 0 && !el.hasAttribute("tabindex") && !(el as HTMLElement).isContentEditable && el.shadowRoot?.delegatesFocus !== true)) continue;
+      const editable = (el as HTMLElement).isContentEditable || matching([el], FIELDS);
+      if (!isElement(el) || ((el as HTMLElement).tabIndex < 0 && !el.hasAttribute("tabindex") && !editable && el.shadowRoot?.delegatesFocus !== true)) continue;
       const root = el.getRootNode() as Document | ShadowRoot;
-      if (root.activeElement !== el) (el as HTMLElement).focus?.({ preventScroll: true });
+      // A finger draws no ring around a button; a field has one however it got the focus.
+      if (root.activeElement !== el) (el as HTMLElement).focus?.({ preventScroll: true, ...(!editable && { focusVisible: false }) });
       if (el !== doc.body && root.activeElement === el) return;
     }
     (doc.activeElement as HTMLElement | null)?.blur?.();

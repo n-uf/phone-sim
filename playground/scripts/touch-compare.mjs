@@ -137,7 +137,8 @@ async function open(browser, kind, scene, query = "", contextOptions = {}) {
             .map((el) => [el.id, [Math.round(el.scrollLeft), Math.round(el.scrollTop)]]),
         ),
       ),
-    focus: () => page.evaluate(() => (document.activeElement === document.body ? "" : document.activeElement.id || document.activeElement.textContent)),
+    /** Who has the focus, and whether the browser draws its ring there: around a field, but not around a button that was tapped. */
+    focus: () => page.evaluate(() => { const el = document.activeElement; return el === document.body ? "" : `${el.id || el.textContent}${el.matches(":focus-visible") ? ", with a ring" : ""}`; }),
     close: () => context.close(),
   };
   return d;
@@ -771,7 +772,7 @@ function compare(engine, item, real, mouse) {
   if (item.expected === "frames") {
     if (verbose) console.log(`     real touch: ${lines(real.heard).slice(-9).join(", ")}; the focus: ${real.focus || "nowhere"}`);
     check(`${name}: no click`, real.clicks === 0 && mouse.clicks === 0, { real: real.clicks, mouse: mouse.clicks });
-    check(`${name}: nothing else either`, mouse.got.length === 0 && mouse.focus === "name", { got: mouse.got, focus: mouse.focus });
+    check(`${name}: nothing else either`, mouse.got.length === 0 && mouse.focus === "name, with a ring", { got: mouse.got, focus: mouse.focus });
     return true;
   }
   const own = engine === "webkit" && item.label !== undefined;
@@ -787,7 +788,9 @@ function compare(engine, item, real, mouse) {
   if (item.expected === "caught") check(`${name}: no click`, mouse.clicks === 0, mouse.clicks);
   else {
     const free = item.label === "twice" || (own && /^(box|new)-field$/.test(real.focus));
-    if (!free) check(`${name}: focus`, real.focus === mouse.focus, { real: real.focus, mouse: mouse.focus });
+    // A label gives the focus to its field by the browser's own hand, which draws the ring as after a script.
+    const who = (focus) => (item.label ? focus.replace(", with a ring", "") : focus);
+    if (!free) check(`${name}: focus`, who(real.focus) === who(mouse.focus), { real: real.focus, mouse: mouse.focus });
     check(`${name}: clicks`, real.clicks === mouse.clicks, { real: real.clicks, mouse: mouse.clicks });
   }
   if (real.got !== null) {
