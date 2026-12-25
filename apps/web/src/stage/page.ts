@@ -1,16 +1,19 @@
 // One page of the site as the other side sees it: the page around the phone and the one inside it are the same site, and
 // this is what each tells and asks the other (`window.sitePage`). It also knows where in the page one is reading, in words
 // that hold at every width: a part of the page, and how far one is on the way to the next.
-import { KEYS, WIDE } from "../lib/marks.mjs";
+import { KEYS, POCKET, WIDE } from "../lib/marks.mjs";
 
 const root = document.documentElement;
 /** In the phone: the site alone, without the stage. */
 export const framed = root.dataset.framed !== undefined;
 export const isHome = root.dataset.page === "home";
 export const wide = matchMedia(WIDE);
+export const pocket = matchMedia(POCKET);
 export const still = matchMedia("(prefers-reduced-motion: reduce)");
-/** One column: a real phone, or the one on the stage. */
-const alone = (): boolean => framed || !wide.matches;
+/** Whether this page has a stage: beside its words, or, on the home page of a real phone, above them. */
+export const staged = (): boolean => !framed && (wide.matches || (isHome && pocket.matches));
+/** One column of words and nothing else: a low window, the narrow reading pages, or the phone on the stage. */
+const alone = (): boolean => !staged();
 
 export interface Spot {
   /** The part's name: `data-spot` on the home page, a heading's id on the others; `""` is the top. */

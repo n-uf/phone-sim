@@ -2,8 +2,8 @@
  * A phone with a page's own demo on its glass. Three ways, by the room there is:
  *
  *   beside the text   the phone of the home page, whole, in sight while one reads (`--beside`, demo-phone.ts)
- *   in the text       the light frame between two paragraphs
- *   bare              on a real phone, and in the phone of the Mobile view: the app alone, a phone in a phone helps nobody
+ *   in the text       the same between two paragraphs, on a real phone too
+ *   bare              in a low window, and in the phone of the Mobile view: the app alone, a phone in a phone helps nobody
  *
  * The light frame is in the HTML in its place, at its size, before any script. Every phone has the same scale, so a larger one
  * is larger and nothing else moves; only where a page has choices of its own does each phone take the room there is. Around
@@ -103,7 +103,7 @@
 }
 
 /* ---------- bare: also before the script has said so ---------- */
-@media (max-width: 600px), (max-height: 480px) {
+@media (max-height: 480px) {
   .dp [data-phone-sim="active"] {
     width: 100%;
     max-width: 100%;
@@ -152,7 +152,7 @@
 }
 
 /* ---------- in the text ---------- */
-@media (min-width: 601px) and (min-height: 481px) {
+@media (min-height: 481px) {
   :root:not([data-framed]) {
     & .dp-note {
       display: none;
@@ -161,17 +161,27 @@
     & .dp-view {
       position: relative;
       width: 100%;
-      height: clamp(420px, 100svh - 200px, 720px);
+      height: clamp(440px, 100svh - 150px, 760px);
       container-type: size;
     }
 
-    /* A point in the middle, on which the phone is centred and scaled. */
+    /* The lamp of the home page, on this page's ground. */
+    & .dp-view::before {
+      content: "";
+      position: absolute;
+      inset: -40px -20px 0;
+      z-index: -1;
+      background: radial-gradient(closest-side at 50% 46%, var(--site-lamp), transparent);
+      pointer-events: none;
+    }
+
+    /* A point a little above the middle, on which the phone is centred and scaled: under it are its ring and the grip. */
     & .dp-place {
-      --_k: min(tan(atan2(100cqw, var(--most-w) + 24px)), tan(atan2(100cqh, var(--most-h) + 8px)));
+      --_k: min(0.8, tan(atan2(100cqw, var(--most-w) + 24px)), tan(atan2(100cqh - 40px, var(--most-h) + 214px)));
 
       position: absolute;
       left: 50%;
-      top: 50%;
+      top: calc(50% - 20px - 104px * var(--_k));
       display: grid;
       place-content: center;
       width: 0;
@@ -229,9 +239,20 @@
       opacity: 1;
     }
 
+    /* On a narrow page one swipes along them, from edge to edge. */
     & .dp-models {
       display: flex;
+      justify-content: safe center;
       gap: 2px;
+      max-width: calc(100% + 40px);
+      margin-inline: -20px;
+      padding-inline: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    & .dp-models::-webkit-scrollbar {
+      display: none;
     }
 
     & .dp-switch {
@@ -287,6 +308,10 @@
         height: 100%;
       }
 
+      & .dp-view::before {
+        content: none;
+      }
+
       /* Around the phone the ring needs a part of the phone's own size, most of it below. */
       & .dp-place {
         --_k: min(0.86, tan(atan2(100cqw, var(--most-w) + 90px)), tan(atan2(100cqh, var(--most-h) + 264px)));
@@ -305,6 +330,9 @@
       & .dp-models {
         display: grid;
         gap: 6px;
+        margin: 0;
+        padding: 0;
+        overflow: visible;
       }
 
       & .dp-models .tab {

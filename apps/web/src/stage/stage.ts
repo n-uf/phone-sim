@@ -14,9 +14,9 @@ import { PLAY, STAGE } from "../lib/home.mjs";
 import { BODY_COMES, FRAME_NAME, KEYS, PLAY_NAME } from "../lib/marks.mjs";
 import { DOCS, SECTIONS } from "../lib/site.mjs";
 import { PHONE_IDS, phoneTabs } from "./models";
-import { here, isHome, setFinish, still, wide, type SitePage, type Spot } from "./page";
+import { here, isHome, pocket, setFinish, still, wide, type SitePage, type Spot } from "./page";
 import { foldArc, loadPhone3D, postureAt, posturePicker, posturesFor, ringGrip, tiltArc, type Phone3D, type Posture, type PostureId } from "./parts";
-import { between, mix, plan, smooth, type Place } from "./plan.mjs";
+import { between, mix, plan, planPocket, smooth, type Place } from "./plan.mjs";
 import { addStyle } from "./style";
 import type { Switches, View, Weight } from "./switches";
 import { createTorch } from "./torch";
@@ -211,6 +211,8 @@ export function createStage(switches: Switches): Stage {
   const paint = (id: string): void => {
     setFinish(id);
     frame.setAttribute("finish", id);
+    // The room's colours glide there. Once they are, the body has to look again, or its ring keeps the one it saw on the way.
+    setTimeout(() => (frame.dataset.painted = id), 680);
     for (const dot of dots.children) dot.setAttribute("aria-pressed", String((dot as HTMLElement).dataset.finish === id));
     dotName.textContent = PHONE_FINISHES.find((finish) => finish.id === id)?.label ?? "";
   };
@@ -435,6 +437,7 @@ export function createStage(switches: Switches): Stage {
   const placeIn = (view: 0 | 1): Place => {
     const size = resolvePhoneGeometry(preset, { finish: "burgundy", orientation: (frame.getAttribute("orientation") ?? "portrait") as "portrait", fold: Number(frame.getAttribute("fold") ?? 180) });
     const room = { width: stage.clientWidth, height: stage.clientHeight };
+    if (pocket.matches) return planPocket(room, size, hold);
     if (view === 1 || isHome) return plan(view, room, size, hold);
     // A reading page has no phone beside it: it comes from a little below, and goes there again.
     const there = plan(1, room, size, hold);
@@ -628,6 +631,8 @@ export function createStage(switches: Switches): Stage {
   const scene = (again = false): void => {
     if (want !== 0 || at !== 0) return;
     const id = sceneNow();
+    // On a narrow page some controls are there in their own part only.
+    stage.dataset.part = here.spot().id;
     if (id === undefined) return;
     if (page === null && !refused) openWhenReady();
     if (id === told && !again) return;

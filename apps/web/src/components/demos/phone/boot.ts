@@ -1,4 +1,4 @@
-// Starts a phone beside or in the text (demo-phone.css says where). On a real phone, and in the phone of the Mobile view, there
+// Starts a phone beside or in the text (demo-phone.css says where). In a low window, and in the phone of the Mobile view, there
 // is none, and nothing of it loads.
 import type { DevicePresetId, PhoneFinishId, PhoneOrientation } from "@n-uf/phone-sim";
 import type { Phone3D, Phone3DOptions } from "@n-uf/phone-sim/3d";
@@ -35,8 +35,8 @@ export interface Demo {
   end(): void;
 }
 
-/** Room for a phone in the text; the same in demo-phone.css. */
-export const ROOM = "(min-width: 601px) and (min-height: 481px)";
+/** Room for a phone in the text, on a real phone too; the same in demo-phone.css. */
+export const ROOM = "(min-height: 481px)";
 
 export function startDemo(host: HTMLElement, show: (shown: Shown) => void, options: DemoOptions = {}): Demo {
   const room = matchMedia(ROOM);

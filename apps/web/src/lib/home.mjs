@@ -23,6 +23,8 @@ export const PLAY = {
   text: "Real HTML under the glass. Tap it, drag it, type in it.",
   /** On a real phone, where there is no frame to write on. */
   textOnPhone: "Pick a finish and the whole site takes its color. Drag the cards sideways.",
+  /** On a narrow page, below the phone. */
+  textBelowPhone: "Tap it, scroll it, type in it. Drag the grip to turn the phone, or pick another one.",
   finishes: "Finish",
   cards: {
     label: "Cards, drag sideways",

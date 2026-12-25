@@ -569,6 +569,12 @@ h2 {
   font-size: 32px;
 }
 
+/* So that it all fits an upright phone: a page that scrolls by a hair would keep the finger that wants to go on. */
+.still .card-page::before,
+:root[data-play] .card-page::before {
+  height: 98px;
+}
+
 /* What slides under the clock is shaded and blurred, as on a phone; Firefox draws the shade alone. */
 :root[data-play] body::after {
   content: "";
@@ -790,6 +796,173 @@ h2 {
   margin: 0;
   color: var(--soft);
   font-size: 15.5px;
+}
+
+/*
+ * ---------- below the phone: a narrow page, as on a real phone ----------
+ *
+ * The phone stands in the upper two thirds and stays there (src/components/stage/stage.css). Each part of the story is a
+ * window high, with its words at the bottom; they rise under the stage's wall, which is this page's own ground in its place.
+ */
+.in-pocket {
+  display: none;
+}
+
+@media (max-width: 859.98px) and (min-height: 480px) {
+  :root[data-page="home"]:not([data-framed]) {
+    --pocket-wall: var(--grain), radial-gradient(150vw 62svh at 50% 35svh, var(--lit), color-mix(in oklab, var(--lit) 45%, var(--wall)) 36%, var(--wall) 64%, var(--deep));
+
+    & body::before {
+      background: var(--pocket-wall);
+    }
+
+    & main {
+      margin-top: calc(-1 * var(--head) - var(--edge-top));
+    }
+
+    & .site-head::before {
+      content: none;
+    }
+
+    & .story .scene,
+    & .play-part {
+      display: flex;
+      align-items: flex-end;
+      min-height: 100svh;
+      padding-block: 0 calc(22px + var(--edge-bottom));
+    }
+
+    & .story .col {
+      width: 100%;
+    }
+
+    /* First its title and the two buttons, at the bottom of the first window; then the rest, a stretch further down. */
+    & [data-spot="hero"] .col {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: calc(100svh - 100px - var(--edge-bottom)) auto;
+    }
+
+    & h1 {
+      align-self: end;
+      font-size: clamp(33px, 9.7vw, 52px);
+    }
+
+    & [data-spot="hero"] .panes {
+      order: 1;
+      margin-top: 24px;
+    }
+
+    & .scene .lead {
+      order: 2;
+      margin-top: 44svh;
+    }
+
+    /* Three figures side by side, each over its words. */
+    & .facts {
+      order: 3;
+      display: grid;
+      grid-template-columns: repeat(3, auto);
+      justify-content: space-between;
+      gap: 0 14px;
+      margin-top: 40svh;
+      font-size: 14.5px;
+      line-height: 1.35;
+    }
+
+    & .facts b {
+      display: block;
+      font-size: 26px;
+      line-height: 1.2;
+    }
+
+    & .install {
+      order: 4;
+      margin-top: 20px;
+    }
+
+    /* As much as fits below the phone at once. */
+    & h2 {
+      font-size: 25px;
+    }
+
+    & .scene p {
+      margin-top: 9px;
+      font-size: 16px;
+      line-height: 1.48;
+    }
+
+    /* There is no other view here to count for. */
+    & .count {
+      display: none;
+    }
+
+    /* The page to play with is on the phone. Here is only what one can do with it, and the phones to choose from. */
+    & .play-part {
+      padding-bottom: calc(82px + var(--edge-bottom));
+    }
+
+    & .play-part .play {
+      display: block;
+      padding-block: 0;
+    }
+
+    & .play-part :is(.play > :not(header), .on-phone) {
+      display: none;
+    }
+
+    & .play-part header {
+      padding: 0;
+    }
+
+    & .play-title {
+      font-size: 25px;
+      font-weight: 680;
+    }
+
+    & .play-part header p + p {
+      font-size: 16px;
+    }
+
+    & .in-pocket {
+      display: block;
+    }
+
+    /* The rest of the page comes up over the stage. */
+    & .ground {
+      z-index: 4;
+      margin-top: 110px;
+    }
+
+    & .ground::before {
+      top: -110px;
+      background: linear-gradient(transparent, var(--panel) 110px);
+    }
+
+    & .ground .veil {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      display: block;
+      height: 0;
+      pointer-events: none;
+    }
+
+    & .ground .veil::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: calc(var(--head) + var(--edge-top) + 22px);
+      background: linear-gradient(var(--panel) 62%, transparent);
+    }
+
+    & .site-foot {
+      position: relative;
+      z-index: 4;
+      margin-top: 0;
+      background: var(--panel);
+    }
+  }
 }
 
 /* ---------- beside the phone ---------- */

@@ -132,7 +132,7 @@ export default function ReactMockupDemo() {
         <div className="dp-models" />
       </div>
       <p className="dp-note">
-        On a small screen, the app stands here without a frame: <code>active={"{false}"}</code>.
+        There's no room for the frame here, so the app stands without it: <code>active={"{false}"}</code>.
       </p>
     </div>
   );

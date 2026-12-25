@@ -10,5 +10,7 @@ export const KEYS = { colour: "phone-sim-colour", place: "phone-sim-place" };
 /** Said in the window just before the stage's phone gets its 3D body: a phone beside the text gives up its own by then. */
 export const BODY_COMES = "phone-sim-body-comes";
 
-/** From this size on there is room for the words and the phone beside them; below it the site stands alone. */
+/** From this size on there is room for the words and the phone beside them. */
 export const WIDE = "(min-width: 860px) and (min-height: 640px)";
+/** A narrow window, as a real phone's: on the home page the phone stands above the words. In a low one the site stands alone. */
+export const POCKET = "(max-width: 859.98px) and (min-height: 480px)";

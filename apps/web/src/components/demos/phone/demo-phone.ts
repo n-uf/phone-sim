@@ -115,7 +115,7 @@ export function createDemoPhone(host: HTMLElement, show: (shown: Shown) => void,
     }
     const wanted = framed && room.matches;
     const beside = isBeside();
-    const solid = wanted && beside && !flat && (asked || (idles && inSight));
+    const solid = wanted && !flat && (asked || (idles && inSight));
     host.dataset.frame = framed ? "on" : "off";
     let stays = false;
     if (change !== null) {

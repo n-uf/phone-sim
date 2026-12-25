@@ -30,7 +30,7 @@ import MediaCard from "./MediaCard.astro";
     </fieldset>
     <div class="dp-models"></div>
   </div>
-  <p class="dp-note">Your screen is narrow already, so <a href="/examples/media-demo/">this small page</a> needs neither a frame nor an iframe here. On a wide screen you can compare the two.</p>
+  <p class="dp-note">There's no room for the frame here, so you see <a href="/examples/media-demo/">this small page</a> alone. In a higher window you can compare the two.</p>
 </div>
 
 <script>
@@ -46,7 +46,7 @@ import MediaCard from "./MediaCard.astro";
       if (now !== undefined && there) there.dataset.colour = now;
     };
     inner.addEventListener("load", colour);
-    // The element is defined with the phone's own script; on a small screen the styles do without it.
+    // The element is defined with the phone's own script; in a low window the styles do without it.
     startDemo(host, (shown) => {
       for (const [name, value] of Object.entries(shown)) frame.setAttribute(name, String(value));
       if (shown.finish !== undefined) colour();
@@ -73,7 +73,7 @@ import MediaCard from "./MediaCard.astro";
     display: none;
   }
 
-  @media (max-width: 600px), (max-height: 480px) {
+  @media (max-height: 480px) {
     .dp {
       --dp-card: auto;
     }
@@ -83,7 +83,7 @@ import MediaCard from "./MediaCard.astro";
     --dp-card: auto;
   }
 
-  @media (min-width: 601px) and (min-height: 481px) {
+  @media (min-height: 481px) {
     :root:not([data-framed]) {
       & :is(.direct, .framed) {
         position: absolute;
