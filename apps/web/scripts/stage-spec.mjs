@@ -2706,7 +2706,7 @@ for (const engine of list("ENGINES", "chromium")) {
       const bend = async () => { await arc.focus(); for (let i = 0; i < 5; i += 1) await page.keyboard.press("ArrowDown"); await rest(); };
       const enter = async (address) => { await page.fill("#address", address); await page.press("#address", "Enter"); await rest(); };
       /** How the phone is held, the size of the page on its glass, and the row of the table that is lit. */
-      const held = () => page.evaluate(() => { const host = document.querySelector(".dp-fold"); const { width, height } = getComputedStyle(host.querySelector("[data-theirs], [data-ours]")); return [host.dataset.box, Number(host.querySelector("[data-phone-sim]").getAttribute("fold")), parseFloat(width), parseFloat(height), document.querySelector("tr[data-now]")?.cells[0].textContent].join(); });
+      const held = () => page.evaluate(() => { const host = document.querySelector(".dp-fold"); const { width, height } = getComputedStyle(host.querySelector("[data-theirs]") ?? host.querySelector("[data-ours]")); return [host.dataset.box, Number(host.querySelector("[data-phone-sim]").getAttribute("fold")), parseFloat(width), parseFloat(height), document.querySelector("tr[data-now]")?.cells[0].textContent].join(); });
       const other = () => page.frames().find((one) => one.url().startsWith("https://walks.test/"));
       return { ...got, start, rest, way, arc, bend, enter, held, other, asked: () => asked };
     };
@@ -2733,7 +2733,7 @@ for (const engine of list("ENGINES", "chromium")) {
       // Whichever way it is let go, one never looks at two dark halves.
       const moves = (on) => page.emulateMedia({ reducedMotion: on || PACE === 1 ? "no-preference" : "reduce" });
       const dark = [];
-      for (const [id, path] of [["open", [0.2, 1, 0.75]], ["open", [0.4, 0.55, 0.62]], ["closed", [0.52, 0.25]]]) {
+      for (const [id, path, end] of [["open", [0.2, 1, 0.75], "closed,0"], ["open", [0.4, 0.55, 0.62], "closed,0"], ["closed", [0.52, 0.25], "folded,90"]]) {
         await way(id);
         await moves(true);
         const { x, y, width, height } = await arc.boundingBox();
@@ -2741,18 +2741,18 @@ for (const engine of list("ENGINES", "chromium")) {
         await page.mouse.move(left, top);
         await page.mouse.down();
         for (const part of path) { await page.mouse.move(left - 10, top + (id === "open" ? 1 : -1) * part * 206, { steps: part === 1 ? 1 : 6 }); await beat(40); }
+        // Held still for a moment, so that it is let go right there, nearly closed, and not thrown on.
+        await pause(200);
+        const from = Number(await arc.getAttribute("aria-valuenow"));
         await page.mouse.up();
-        // Until the angle it was let go for stays the same; the picture of it may still be on its way.
-        for (let was = "", n = 0, same = 0; n < 60 && same < 4; n += 1) {
-          await pause(250);
-          const now = await held();
-          same = now === was ? same + 1 : 0;
-          was = now;
-        }
+        // The page changes over when the body has come there, which takes long without a graphics card.
+        const now = async () => (await held()).split(",").slice(0, 2).join();
+        for (let n = 0; n < 240 && (await now()) !== end; n += 1) await pause(250);
+        await pause(500);
+        const at = await now();
+        if (!(from > 0 && from < 90) || at !== end) dark.push([id, path, from, at]);
         await moves(false);
         await rest();
-        const [box, angle] = (await held()).split(",");
-        if ((angle > 0 && angle < 90) || (box === "closed") !== (angle < 90)) dark.push([id, path, box, angle]);
       }
       say("a foldable that is let go comes to rest where there is a page to be seen", dark.length === 0, dark);
       say("the foldable page comes to rest, without errors", (await rests()) === "true,0,0" && errors.length === 0, [await rests(), errors]);
