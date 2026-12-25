@@ -188,12 +188,13 @@ h2 {
 }
 
 /*
- * The buttons: small phones on their side, of metal and glass, standing at the angle of the one beside the words. A canvas
- * under them (src/stage/panes.ts) draws the bodies; until then, and without WebGL, this is their face in CSS. The boxes stand
- * still; bodies and words move.
+ * The buttons: thick panes of glass with two corners cut off, standing at the angle of the phone beside the words. A canvas under
+ * them (src/stage/panes.ts) draws the glass; until then, and without WebGL, this is their face in CSS. The boxes stand still;
+ * glass and words move.
  */
 .panes {
-  --turn: perspective(760px) rotateX(7deg) rotateY(-19deg);
+  --turn: perspective(760px) rotateX(8deg) rotateY(-24deg);
+  --cut: 15px;
 
   position: relative;
   display: flex;
@@ -219,7 +220,7 @@ h2 {
   display: grid;
   place-items: center;
   height: 54px;
-  padding: 0 25px;
+  padding: 0 33px;
   border: 0;
   background: none;
   color: var(--tint);
@@ -236,39 +237,53 @@ h2 {
   color: var(--deep);
 }
 
-.pane::before {
+.pane::before,
+.pane::after {
   content: "";
   position: absolute;
   inset: 0;
-  border: 1.5px solid var(--metal);
-  border-radius: 17px;
-  background: linear-gradient(100deg, color-mix(in oklab, var(--deep) 70%, black), var(--deep));
-  box-shadow: inset 0 0 0 2px #0a0406;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--tint) 24%, transparent), color-mix(in srgb, var(--vivid) 10%, transparent) 50%, color-mix(in srgb, var(--vivid) 22%, transparent));
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
   transform: var(--turn);
   transition: opacity 0.4s ease;
 }
 
 .pane[data-lit]::before {
-  background: linear-gradient(98deg, #fff, var(--tint) 32%, var(--vivid));
+  background: linear-gradient(115deg, #fff, var(--tint) 35%, var(--vivid));
+}
+
+/* Its near edge: the outline, and the same 1 px further in. */
+.pane::after {
+  --in: calc(var(--cut) + 0.4px);
+
+  background: linear-gradient(170deg, var(--tint), color-mix(in srgb, var(--tint) 45%, transparent));
+  clip-path: polygon(
+    evenodd,
+    var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut), var(--cut) 0,
+    var(--in) 1px, calc(100% - 1px) 1px, calc(100% - 1px) calc(100% - var(--in)), calc(100% - var(--in)) calc(100% - 1px), 1px calc(100% - 1px), 1px var(--in), var(--in) 1px
+  );
 }
 
 .panes[data-drawn] canvas {
   opacity: 1;
 }
 
-.panes[data-drawn] .pane::before {
+.panes[data-drawn] .pane:is(::before, ::after),
+.panes[data-drawn] .pane::before,
+.panes[data-drawn] .pane::after {
   opacity: 0;
 }
 
 .pane-text {
   position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 0.65em;
   transform: var(--turn);
 }
 
-/* On the drawn body the words are twice as large, and the script halves them: Firefox would draw them in space too coarsely. */
+/* Before the drawn glass the words are twice as large, and the script halves them: Firefox would draw them in space too coarsely. */
 .panes[data-drawn] .pane-text {
   position: absolute;
   left: 50%;
@@ -277,34 +292,13 @@ h2 {
   translate: -50% -50%;
 }
 
-/* Its arrow is drawn on the glass then, where it grows with the light; this one keeps the place. */
-.panes[data-drawn] .pane-go {
-  width: 32px;
-  height: 24px;
-  opacity: 0;
-}
-
-/* Without the body the dark one still answers. */
+/* Without the drawn glass the clear one still answers. */
 .panes:not([data-drawn]) .pane:not([data-lit]):is(:hover, :focus-visible)::before {
-  background: linear-gradient(100deg, color-mix(in oklab, var(--strong) 72%, black), var(--strong));
-}
-
-.pane-go {
-  position: relative;
-  top: 1px;
-  width: 16px;
-  height: 12px;
-  overflow: visible;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--tint) 34%, transparent), color-mix(in srgb, var(--vivid) 34%, transparent));
 }
 
 .pane:focus-visible {
-  border-radius: 20px;
-  outline-offset: 7px;
+  outline-offset: 9px;
 }
 
 /* One alone among words is a little smaller. */
@@ -313,13 +307,11 @@ h2 {
 }
 
 .is-small .pane {
-  height: 46px;
-  padding: 0 21px;
-  font-size: 16px;
-}
+  --cut: 13px;
 
-.is-small .pane::before {
-  border-radius: 14px;
+  height: 46px;
+  padding: 0 27px;
+  font-size: 16px;
 }
 
 @media (max-width: 379px) {
@@ -1053,6 +1045,7 @@ h2 {
   .turn-words > span,
   .panes canvas,
   .pane::before,
+  .pane::after,
   .engrave input {
     transition: none;
   }
