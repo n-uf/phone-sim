@@ -33,7 +33,8 @@ interface Moved {
 }
 
 const parentOf = (el: Element): Element | null => el.assignedSlot ?? el.parentElement ?? (el.getRootNode() as Partial<ShadowRoot>).host ?? null;
-const scrollTo = (el: Element, top: number): void => el.scrollTo({ top, behavior: "instant" });
+/** By the browser's own: a page may have put another `scrollTo` on its scroller, as React Native Web does. */
+const scrollTo = (el: Element, top: number): void => Reflect.apply(Element.prototype.scrollTo, el, [{ top, behavior: "instant" }]);
 const scrolls = (el: Element): boolean => {
   const { overflowY } = getComputedStyle(el);
   return el === el.ownerDocument.scrollingElement ? !/hidden|clip/.test(overflowY) : /auto|scroll/.test(overflowY) && el.scrollHeight > el.clientHeight;
