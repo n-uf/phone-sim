@@ -2712,7 +2712,7 @@ for (const engine of list("ENGINES", "chromium")) {
     };
 
     {
-      const { context, page, errors, beat, rest, way, arc, bend, held, rests, shot } = await fold();
+      const { context, page, errors, beat, pause, rest, way, arc, bend, held, rests, shot } = await fold();
       const seen = [await held()];
       for (const id of ["closed", "side", "upright"]) { await way(id); seen.push(await held()); }
       say("the page in the foldable has the four sizes that Safari gives it", seen.join(" ") === "open,180,951,585,Open closed,0,382,580,Closed side,0,594,368,Closed, turned upright,180,669,867,Open, turned", seen);
@@ -2731,16 +2731,25 @@ for (const engine of list("ENGINES", "chromium")) {
       await way("open");
 
       // Whichever way it is let go, one never looks at two dark halves.
-      await page.emulateMedia({ reducedMotion: "no-preference" });
+      const moves = (on) => page.emulateMedia({ reducedMotion: on || PACE === 1 ? "no-preference" : "reduce" });
       const dark = [];
       for (const [id, path] of [["open", [0.2, 1, 0.75]], ["open", [0.4, 0.55, 0.62]], ["closed", [0.52, 0.25]]]) {
         await way(id);
+        await moves(true);
         const { x, y, width, height } = await arc.boundingBox();
         const [left, top] = [x + width / 2, y + height / 2];
         await page.mouse.move(left, top);
         await page.mouse.down();
         for (const part of path) { await page.mouse.move(left - 10, top + (id === "open" ? 1 : -1) * part * 206, { steps: part === 1 ? 1 : 6 }); await beat(40); }
         await page.mouse.up();
+        // Until the angle it was let go for stays the same; the picture of it may still be on its way.
+        for (let was = "", n = 0, same = 0; n < 60 && same < 4; n += 1) {
+          await pause(250);
+          const now = await held();
+          same = now === was ? same + 1 : 0;
+          was = now;
+        }
+        await moves(false);
         await rest();
         const [box, angle] = (await held()).split(",");
         if ((angle > 0 && angle < 90) || (box === "closed") !== (angle < 90)) dark.push([id, path, box, angle]);
