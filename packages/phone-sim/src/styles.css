@@ -329,10 +329,12 @@
 [data-phone-sim-icon="ring"],
 [data-phone-sim-rail] > [data-phone-sim-status-bar] [data-phone-sim-icon] {
   opacity: 0;
+  pointer-events: none;
 }
 
 [data-phone-sim-rail] > [data-phone-sim-status-bar] [data-phone-sim-icon="ring"] {
   opacity: 1;
+  pointer-events: auto;
 }
 
 [data-phone-sim="active"] > [data-phone-sim-home-indicator] {
