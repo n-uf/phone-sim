@@ -343,6 +343,16 @@ for (const hold of HOLDS) {
   await page.mouse.click(...other);
   await page.keyboard.type("hi");
   ok("and takes text", (await page.inputValue("#second .field")) === "hi");
+  const time = [];
+  for (const [fold, orientation] of [[122, "portrait"], [122, "landscape"], [122, "landscape-secondary"], [180, "portrait"]]) {
+    await page.evaluate((v) => window.phone3d.frame.set(v), { fold, orientation });
+    await settle(page);
+    time.push(await page.evaluate(() => {
+      const css = getComputedStyle(document.getElementById("second"));
+      return [document.querySelectorAll("[data-phone-sim-3d=chrome] [data-phone-sim-time]").length, ...["top", "right"].map((side) => css.getPropertyValue(`--phone-sim-safe-${side}`))].join();
+    }));
+  }
+  ok("the time lies on the other half unless that is the lower one, which is told what to keep clear of", time.slice(0, 3).join(" ") === "1,0px,88px 1,72px,0px 0,0px,0px" && time[3].startsWith("0,"), time);
   await done(page);
 }
 

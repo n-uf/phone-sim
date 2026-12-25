@@ -341,7 +341,7 @@ function defineComponentUses(text) {
   const parts = [
     ["the light frame", "react.js", "useMouseSwipe", "styles.css", 17 * 1024],
     ["./touch", "touch.js", "attachFinger", null, 8.5 * 1024],
-    ["./3d", "3d.js", "attachPhone3D", "3d.css", 20 * 1024],
+    ["./3d", "3d.js", "attachPhone3D", "3d.css", 20.5 * 1024],
     ["./controls", "controls.js", "modelSwitch", "controls.css", 8.5 * 1024],
     ["./bridge", "bridge.js", "connectPage", null, 3 * 1024],
     ["./keyboard", "keyboard.js", "attachKeyboard", "keyboard.css", 8 * 1024],

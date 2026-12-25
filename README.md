@@ -455,7 +455,7 @@ and is repainted. `PHONE_POSTURES` lists ways to hold a foldable, each a `fold` 
 | `pose` | how one looks at the phone; default `"angle"` |
 | `turnable` | turn it by dragging the body and by the arrow keys; default `true`. `false` with the pose `"front"` fixes it |
 | `ring` | a ring of light around its foot that turns with it, in the colour `--phone-sim-ring` of the frame |
-| `second` | an element for the other half of a folded phone; a time that lies on it takes the colour of its text |
+| `second` | an element for the other half of a folded phone; a time that lies on it takes the colour of its text, and `--phone-sim-safe-top` and `-right` on it say what to keep clear of |
 | `mark` | text or a picture for the back |
 | `exploded` | takes the page, the frame's chrome and the glass apart |
 | `torch` | lights the flash on the back, on a phone that has one: `true`, or how bright from 0 to 1 |
