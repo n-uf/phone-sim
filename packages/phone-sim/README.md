@@ -375,6 +375,10 @@ const bridge = connectPage(iframe, phone, {
 - The framed `<html>` gets `--phone-sim-safe-*`, `--phone-sim-fold`, `data-phone-sim-orientation`, `-posture` and `-hinge`,
   and hears `phone-sim-change`, `phone-sim-shape` and `phone-sim-keyboard`. The lines for the safe area
   [above](#body-and-screen) are all a page needs.
+- A web build of Expo (react-native-safe-area-context) or Flutter needs no line at all. Such an app measures the safe area on an
+  element that it puts under `<body>`, with `env(safe-area-inset-*)` as its padding; there the phone's insets stand in, and
+  the app hears a `resize` when they change. Nothing else in the page is rewritten. A real phone gives a page insets only if its
+  `<meta name="viewport">` has `viewport-fit=cover`; the frame doesn't check that, so look at your app on a phone too.
 - Escape goes to the page first, then to an open keyboard, then to `onEscape`. A page keeps it by `preventDefault()`.
 - A link to another origin is not loaded in the frame, where most sites refuse to show: `onLeave` gets its address, and
   without one it opens in a new tab. Links with a `target` of their own do what they always do. A `download` from another
