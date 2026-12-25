@@ -24,8 +24,8 @@ changes.
 - New: `rail: { width, top }` for `defineDevicePreset`, on the phone and on its `cover`: the status bar down the side for a phone of
   your own. The root has `data-phone-sim-rail`, `side` or `top`, while there is one. `PHONE_ICONS` has the `ring`.
 - Half open, `./3d` lays the time on the half that isn't the page's: white on the dark glass, in the colour of its text on a pane
-  of yours (`second`).
-- The frame now weighs 16.8 KB, 0.4 KB more than before.
+  of yours (`second`). What such a pane keeps clear of is in its `--phone-sim-safe-top` and `--phone-sim-safe-right`.
+- The frame now weighs 16.8 KB, 0.4 KB more than before, and `./3d` 20.5 KB, 0.3 KB more.
 
 ## 26.12.4 — 2026-12-24
 

@@ -170,8 +170,10 @@
   position: relative;
 }
 
-/* The other half of a foldable. */
+/* The other half of a foldable. What the time takes of it is told as the page is told of the camera and the corners. */
 [data-phone-sim-3d="second"] {
+  --phone-sim-safe-top: var(--phone-sim-3d-top, 0px);
+  --phone-sim-safe-right: var(--phone-sim-3d-right, 0px);
   position: absolute;
   z-index: var(--phone-sim-3d-order, 1);
   box-sizing: border-box;

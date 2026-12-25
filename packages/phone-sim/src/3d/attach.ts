@@ -38,7 +38,8 @@ export interface Phone3DOptions {
   readonly turnable?: boolean;
   /**
    * An element for the other half of a foldable, shown while it is folded with its inner display in use. One that is on
-   * the page already stays where it is in the DOM; otherwise it is put beside the frame.
+   * the page already stays where it is in the DOM; otherwise it is put beside the frame. A time that lies on it has the
+   * colour of its text; what it keeps clear of there is in its `--phone-sim-safe-top` and `-right`.
    */
   readonly second?: HTMLElement | null;
   /**
@@ -247,10 +248,12 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       preset, quarter, fold, part, edge,
       /** The preset itself, where the light frame knows it: one of the page's own says what its body is like. */
       own,
+      /** `side` or `top` while it has its time at the side. */
+      rail: said("-rail"),
       /** What decides the page's shape. A preset of the page's own may keep its name and be another in what the page has of it. */
       shape: [
         preset, quarter, part, ...["-viewport-fit", "-status", "-home"].map(said),
-        JSON.stringify(own && [own.width, own.height, own.cornerRadius, own.bezelWidth, own.insetPadding, own.statusBarHeight, own.cutout, own.homeIndicator, own.landscape, own.body?.cover]),
+        JSON.stringify(own && [own.width, own.height, own.cornerRadius, own.bezelWidth, own.insetPadding, own.statusBarHeight, own.rail, own.cutout, own.homeIndicator, own.landscape, own.body?.cover]),
       ].join(),
       colours: [colour("--phone-sim-metal", "#3a3a3d"), colour("--phone-sim-back", "#222224"), colour("--phone-sim-ring", "#fff"), clamp01(px("--phone-sim-ring-cover", 0.3))] as const,
       scale: px("--phone-sim-scale", 1),
@@ -566,7 +569,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
   let barCopy: HTMLElement | null = null;
   let barSays = "";
   const farBar = (): HTMLElement | null => {
-    const bar = laid.part === 1 && laid.quarter !== 1 ? frame.querySelector<HTMLElement>(":scope[data-phone-sim-rail] > [data-phone-sim-status-bar]") : null;
+    const bar = laid.rail && laid.part === 1 && laid.quarter !== 1 ? frame.querySelector<HTMLElement>(":scope > [data-phone-sim-status-bar]") : null;
     const says = bar === null ? "" : `${laid.quarter} ${second === null} ${bar.textContent}`;
     if (barSays === says) return barCopy;
     barSays = says;
@@ -730,7 +733,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       const lit = folds && s.right.x > DARK && s.beside.x > DARK;
       second.toggleAttribute(SHOWN, lit);
       lie(second, "right", there, [at.secondX, at.secondY], own, [own.w, own.h], secondQuarter, -1, show * clamp01(s.beside.x));
-      put(second, { width: own.w, height: own.h, order: part === 0 ? "0" : "1" });
+      const { rail, statusBarHeight } = (laid.rail && laid.own) || {};
+      put(second, { width: own.w, height: own.h, order: part === 0 ? "0" : "1", top: (secondQuarter < 0 && statusBarHeight) || 0, right: (secondQuarter === 0 && rail?.width) || 0 });
       if (lit) panes.second = { plane: there, region: own };
     }
 
