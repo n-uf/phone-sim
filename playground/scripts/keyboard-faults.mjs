@@ -8,6 +8,11 @@ const CSS = "keyboard.css";
 export const FAULTS = [
   ["no attributes in the page", "the mirror", CONNECT, "html.setAttribute(name, value);", "void 0;"],
   ["insets that come late are missed", "a new shape that is held back", CONNECT, 'startsWith("--phone-sim-safe")', 'startsWith("--none")'],
+  ["an app that is there with the page isn't seen", "an app that measures the safe area", CONNECT, "mirror();\n        measure();", "mirror();"],
+  ["one that comes later isn't seen", "an app that measures the safe area", CONNECT, "added.observe(doc.body, { childList: true });", ""],
+  ["it loses its importance", "an app that measures the safe area", CONNECT, ", style.getPropertyPriority(name));", ");"],
+  ["an app isn't told that the insets went", "an app that measures the safe area", CONNECT, "if (news && measures)", "if (false)"],
+  ["every page is told", "an app that measures the safe area", CONNECT, "if (news && measures)", "if (news)"],
   ["the empty first document counts", "each document once", CONNECT, 'next.URL === "about:blank"', "false"],
   ["pages only at load", "a page that never comes, and one still at its scripts", CONNECT, 'next.addEventListener("DOMContentLoaded", enter, here);', ""],
   ["module scripts are not waited for", "a page that never comes, and one still at its scripts", CONNECT, "&& win.performance.timing.domContentLoadedEventEnd > 0", ""],
