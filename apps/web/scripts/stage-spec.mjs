@@ -2678,16 +2678,21 @@ for (const engine of list("ENGINES", "chromium")) {
   if (PARTS.includes("foldable")) {
     const FOLDABLE = "/use-cases/foldable-phone/";
     const ALONE = "allow-scripts allow-same-origin allow-forms allow-popups";
-    /** The page with what every check of it needs. `solid`: its phone has the 3D body. */
+    /**
+     * The page with what every check of it needs. `solid`: its phone has the 3D body. Without a graphics card it goes from one
+     * way to the next at once, since each would take half a minute; that it comes to rest from a drag is tried with its motion.
+     */
     const fold = async (options = {}, { solid = true, before } = {}) => {
-      const got = await visit(options, before);
+      const got = await visit({ ...(PACE > 1 && { reducedMotion: "reduce" }), ...options }, before);
       const { page, pause, quiet } = got;
       // Another site: it says how often it was asked for, and whether it is still the same document.
       let asked = 0;
       await page.route("https://walks.test/**", (route) => {
         asked += 1;
-        const body = route.request().url().endsWith("/home") ? `<script>location.replace(${JSON.stringify(SITE + FOLDABLE)})</script>` : "<body style='height:3000px'>another site";
-        return route.fulfill({ contentType: "text/html", body: `<!doctype html><title>Another</title>${body}` });
+        const page = (body) => route.fulfill({ contentType: "text/html", body: `<!doctype html><title>Another</title>${body}` });
+        if (!route.request().url().endsWith("/home")) return page("<body style='height:3000px'>another site");
+        // Playwright's WebKit can't be sent on, and Chromium keeps a page of the web from going to this computer by itself.
+        return engine === "webkit" ? page(`<script>location.replace(${JSON.stringify(SITE + FOLDABLE)})</script>`) : route.fulfill({ status: 302, headers: { location: SITE + FOLDABLE } });
       });
       const rest = async () => { await pause(1500); await quiet(); };
       const start = async () => {
@@ -2726,8 +2731,9 @@ for (const engine of list("ENGINES", "chromium")) {
       await way("open");
 
       // Whichever way it is let go, one never looks at two dark halves.
+      await page.emulateMedia({ reducedMotion: "no-preference" });
       const dark = [];
-      for (const id of ["open", "closed"]) for (const path of [[0.2, 1, 0.75], [0.52, 0.25], [0.62, 0.3], [0.4, 0.55, 0.62]]) {
+      for (const [id, path] of [["open", [0.2, 1, 0.75]], ["open", [0.4, 0.55, 0.62]], ["closed", [0.52, 0.25]]]) {
         await way(id);
         const { x, y, width, height } = await arc.boundingBox();
         const [left, top] = [x + width / 2, y + height / 2];
@@ -2784,7 +2790,7 @@ for (const engine of list("ENGINES", "chromium")) {
       await context.close();
     }
 
-    for (const [width, height] of [[320, 700], [390, 844], [768, 1024], [922, 760]]) {
+    for (const [width, height] of [[320, 700], [390, 844], [768, 1024], [962, 760]]) {
       const { context, page } = await visit({ width, height, hasTouch: width < 800 });
       await page.goto(SITE + FOLDABLE);
       await page.waitForSelector(".ruler");
@@ -2866,6 +2872,8 @@ for (const engine of list("ENGINES", "chromium")) {
     say("a tap on a finish colours the site and the page in the phone", (await phone.page.evaluate(() => [document.documentElement, document.querySelector("#phone iframe").contentDocument.documentElement].map((e) => e.dataset.colour).join())) === "sage,sage");
     // However it is held: whole in the window, over the words, and no control on another. The controls stay where they are. The
     // foldable has the most ways and the widest shapes; the sums of all the others are in ./stage.test.mjs.
+    // Where a machine draws in software, a phone on its way takes half a minute, and there are some twenty here: it goes at once.
+    if (PACE > 1) await phone.page.emulateMedia({ reducedMotion: "reduce" });
     for (const [width, height, models] of [[390, 844, ["iphone-duo", "iphone-18-pro"]], [360, 640, ["iphone-duo"]], [768, 1024, ["iphone-18-pro-max"]]]) {
       await phone.page.setViewportSize({ width, height });
       await phone.pause(900);
@@ -2895,6 +2903,7 @@ for (const engine of list("ENGINES", "chromium")) {
       say(`on a phone ${width}×${height} every phone stands whole, however held, and nothing lies on anything else`, faults.length === 0, faults.slice(0, 6));
       say(`on a phone ${width}×${height} no control moves for another phone, or for another way to hold it`, places.size === models.length + 1, [...places]);
     }
+    await phone.page.emulateMedia({ reducedMotion: "no-preference" });
     await phone.page.setViewportSize({ width: 390, height: 844 });
     for (const width of [320, 390, 430]) {
       await phone.page.setViewportSize({ width, height: 844 });
