@@ -464,6 +464,40 @@ const CASES = [
       },
     })),
   ),
+  // A page that opens a field at the end of the tap and gives it the focus, as a drawing does for its text: who has it then?
+  ...["input", "editable"].flatMap((kind) =>
+    [
+      ["over the finger", null],
+      ["beside the finger", null],
+      ["beside the finger", "touchend"],
+      ["beside the finger", "pointerdown"],
+    ].map(([where, kept]) => ({
+      name: `tap that opens ${kind === "input" ? "a field" : "an editable element"} ${where}${kept ? `, with ${kept} prevented` : ""}`,
+      scene: "replaced",
+      async run(d) {
+        const p = await d.page.evaluate(
+          ([what, over, type]) => {
+            const [tray, old] = ["#tray", "#old"].map((q) => document.querySelector(q));
+            const field = document.createElement(what === "input" ? "input" : "div");
+            if (what !== "input") field.contentEditable = "true";
+            field.id = "opened";
+            field.style.cssText = `position: absolute; box-sizing: border-box; left: 0; width: 100%; ${over ? "top: 0; height: 60px" : "top: 70px; height: 40px"}; background: #fbeee0`;
+            old.addEventListener("pointerup", () => {
+              tray.append(field);
+              field.focus();
+            }, { once: true });
+            if (type) tray.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+            const r = old.getBoundingClientRect();
+            return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];
+          },
+          [kind, where === "over the finger", kept],
+        );
+        await d.tap(p);
+        await wait(150);
+        d.note = `the focus is on ${await d.page.evaluate(() => document.activeElement.id || document.activeElement.localName)}`;
+      },
+    })),
+  ),
   {
     name: "tap on text in a line",
     scene: "inline",
