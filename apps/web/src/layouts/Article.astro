@@ -1,8 +1,10 @@
 ---
 // One article (a blog post or a use case). The FAQ on the page and in the JSON-LD come from the same front-matter
 // array. A use case with a live demo has it after the first paragraph, or beside the text where there is room
-// (../components/demos/phone).
+// (../components/demos/phone). The foldable is too wide to stand beside anything: it has the page's width, above the text.
 import { render } from "astro:content";
+import AddressField from "../components/demos/foldable/AddressField.astro";
+import FoldableDemo from "../components/demos/foldable/FoldableDemo.astro";
 import DocsPreviewDemo from "../components/demos/use-cases/DocsPreviewDemo.astro";
 import ReactMockupDemo from "../components/demos/use-cases/ReactMockupDemo";
 import Named from "../components/Named.astro";
@@ -43,14 +45,20 @@ const jsonLd = [
 
 <Base title={data.title} description={data.description} jsonLd={jsonLd} noindex={!isLive(entry)}>
   <main id="content" class="wrap page phone-room">
-    <article class:list={{ "with-phone": demo === "react-device-mockup" || demo === "phone-preview-in-docs" }}>
+    <article class:list={{ "with-phone": demo === "react-device-mockup" || demo === "phone-preview-in-docs", "with-fold": demo === "foldable-phone" }}>
       <nav class="crumbs" aria-label="Breadcrumb">
         <a href="/">Home</a> / <a href={section.path}>{section.title}</a> / <span aria-current="page">{data.h1}</span>
       </nav>
-      {drafts && !isLive(entry) && <p class="scheduled" data-scheduled>Scheduled for <time datetime={day(data.published)}>{day(data.published)}</time></p>}
-      <h1 class="title"><Named text={data.h1} /></h1>
-      <p class="date">Updated <time datetime={day(data.updated)}>{day(data.updated)}</time></p>
-      {lead !== "" && <div class="prose lead" set:html={lead} />}
+      <div class="opening">
+        <div>
+          {drafts && !isLive(entry) && <p class="scheduled" data-scheduled>Scheduled for <time datetime={day(data.published)}>{day(data.published)}</time></p>}
+          <h1 class="title"><Named text={data.h1} /></h1>
+          <p class="date">Updated <time datetime={day(data.updated)}>{day(data.updated)}</time></p>
+          {lead !== "" && <div class="prose lead" set:html={lead} />}
+        </div>
+        {demo === "foldable-phone" && <AddressField />}
+      </div>
+      {demo === "foldable-phone" && <FoldableDemo />}
       {demo === "react-device-mockup" && <div class="beside"><ReactMockupDemo client:visible /></div>}
       {demo === "phone-preview-in-docs" && <div class="beside"><DocsPreviewDemo /></div>}
       <aside class="takeaways prose" aria-labelledby="takeaways">
@@ -79,6 +87,47 @@ const jsonLd = [
   article {
     max-width: 900px;
     margin-inline: auto;
+  }
+
+  /* The question on the left, where one answers it on the right, and the phone under both. The text has its own width. */
+  .with-fold {
+    max-width: 1200px;
+  }
+
+  .with-fold > :global(:not(.crumbs, .opening, .dp-fold, .ruler)) {
+    max-width: 900px;
+    margin-inline: auto;
+  }
+
+  @media (min-width: 861px) and (min-height: 481px) {
+    .with-fold .crumbs {
+      margin-bottom: 12px;
+    }
+
+    .with-fold .opening {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 56px;
+      align-items: end;
+    }
+
+    .with-fold .title {
+      margin-bottom: 8px;
+      font-size: clamp(30px, 2.8vw, 40px);
+    }
+
+    .with-fold .date {
+      margin-bottom: 6px;
+    }
+
+    .with-fold .lead {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .with-fold .lead :global(p) {
+      margin: 0;
+    }
   }
 
   .date {

@@ -1,0 +1,344 @@
+---
+// The page that stands in the foldable phone of /use-cases/foldable-phone/ until one enters an address: an ordinary responsive
+// page, with looks of its own. Half open it is there twice, once on each half, and `window.walks` keeps the two alike. It stays
+// out of search results, the sitemap and llms.txt.
+import { ASSET_VERSION, OG_IMAGE } from "../../lib/site.mjs";
+
+const WALKS = [
+  { name: "The mill", say: "Coffee from seven", km: "0.4 km", route: "M150 420c30-30 70-20 96-46" },
+  { name: "The bridge", say: "Look for the heron", km: "1.2 km", route: "M150 420c60-50 120-10 190-60" },
+  { name: "The long field", say: "Muddy after rain", km: "2.6 km", route: "M120 430c90-80 150-30 220-80s90-20 130-46" },
+  { name: "The ferry", say: "Ring the bell twice", km: "3.1 km", route: "M90 440c60-90 180-30 240-90s140 10 190-50" },
+  { name: "The old orchard", say: "Pears in October", km: "4.0 km", route: "M90 440c100-60 60-110 180-108s120-40 220-30" },
+  { name: "The station", say: "Trains on the hour", km: "5.3 km", route: "M70 450c90-40 100-140 230-116s120-60 240-34" },
+  { name: "The lighthouse", say: "Open at weekends", km: "6.8 km", route: "M60 455c80-60 120-130 250-120s130-80 262-46" },
+];
+const FIRST = 3;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Seven walks</title>
+    <meta name="description" content="A small responsive page about seven walks, shown inside a foldable phone frame on phone-sim.n-uf.com." />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href={`/favicon.svg${ASSET_VERSION}`} type="image/svg+xml" />
+    <meta property="og:image" content={OG_IMAGE} />
+    <meta name="twitter:image" content={OG_IMAGE} />
+  </head>
+  <body>
+    <header>
+      <strong>Seven walks</strong>
+      <span class="now" id="now"></span>
+      <span class="menu" aria-hidden="true"><i>Walks</i><i>Food</i><i>Getting here</i><b></b></span>
+    </header>
+    <main>
+      <div class="view">
+        <svg viewBox="0 0 600 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#2f6f86"></stop><stop offset=".5" stop-color="#8fb6a8"></stop><stop offset=".78" stop-color="#e9cf9c"></stop></linearGradient>
+            <linearGradient id="hill" x2="0" y2="1"><stop stop-color="#2d6350"></stop><stop offset="1" stop-color="#12352b"></stop></linearGradient>
+          </defs>
+          <rect width="600" height="500" fill="url(#sky)"></rect>
+          <circle cx="420" cy="170" r="34" fill="#fff1cf"></circle>
+          <path d="M0 268 96 196l70 46 96-88 128 108 74-40 136 92v118H0z" fill="#4f8683"></path>
+          <path d="M0 330c90-54 170-40 262-10s210 6 338-40v220H0z" fill="url(#hill)"></path>
+          <path d="M0 418c110-40 250-20 330 4s180 10 270-18v96H0z" fill="#0b241d"></path>
+          <path id="route" d={WALKS[FIRST].route}></path>
+        </svg>
+        <div aria-live="polite">
+          <h1 id="name">{WALKS[FIRST].name}</h1>
+          <p id="say">{`${WALKS[FIRST].km}. ${WALKS[FIRST].say}`}</p>
+        </div>
+      </div>
+      <ul class="list">
+        {
+          WALKS.map(({ name, say, km, route }, i) => (
+            <li>
+              <button type="button" aria-pressed={i === FIRST ? "true" : "false"} data-route={route}>
+                <b />
+                <span>
+                  {name}
+                  <small>{say}</small>
+                </span>
+                <i>{km}</i>
+              </button>
+            </li>
+          ))
+        }
+      </ul>
+    </main>
+    <script is:inline>
+      {
+        const $ = (id) => document.getElementById(id);
+        const buttons = [...document.querySelectorAll("button")];
+        const walks = {
+          /** Told by the page around it: called when somebody picks a walk here. */
+          onpick: null,
+          pick(i) {
+            const [name, say, km] = [buttons[i].querySelector("span").firstChild.textContent.trim(), buttons[i].querySelector("small").textContent, buttons[i].querySelector("i").textContent];
+            $("name").textContent = name;
+            $("say").textContent = `${km}. ${say}`;
+            $("route").setAttribute("d", buttons[i].dataset.route);
+            buttons.forEach((one, at) => one.setAttribute("aria-pressed", String(at === i)));
+          },
+        };
+        window.walks = walks;
+        buttons.forEach((button, i) =>
+          button.addEventListener("click", () => {
+            walks.pick(i);
+            walks.onpick?.(i);
+          }),
+        );
+        const now = () => ($("now").textContent = `${innerWidth} px`);
+        addEventListener("resize", now);
+        now();
+      }
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    --ink: #17211c;
+    --soft: #5d6b63;
+    --line: #17211c1f;
+    --page: #f6f4ec;
+    --go: #0c6b4a;
+
+    height: 100%;
+    background: var(--page);
+    color: var(--ink);
+    font: 16px/1.4 ui-sans-serif, system-ui, sans-serif;
+    scrollbar-width: none;
+  }
+
+  :is(html, .list)::-webkit-scrollbar {
+    display: none;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    margin: 0;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 14px 20px;
+  }
+
+  header strong {
+    margin-right: auto;
+    font-size: 20px;
+    letter-spacing: -0.02em;
+  }
+
+  .now {
+    color: var(--go);
+    font: 600 14px/1 ui-monospace, Menlo, monospace;
+    white-space: nowrap;
+  }
+
+  .menu {
+    display: flex;
+    gap: 22px;
+    font-weight: 560;
+  }
+
+  .menu i {
+    display: none;
+    font-style: normal;
+  }
+
+  .menu b {
+    width: 22px;
+    height: 12px;
+    border-block: 2px solid;
+  }
+
+  main {
+    flex: 1;
+    display: grid;
+    align-content: start;
+    min-height: 0;
+  }
+
+  .view {
+    position: relative;
+    height: 236px;
+    overflow: hidden;
+    color: #fff;
+  }
+
+  .view svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .view div {
+    position: absolute;
+    inset: 14px 20px auto;
+    text-shadow: 0 1px 14px #0c1a2499;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 32px;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+
+  .view p {
+    margin: 5px 0 0;
+    font-weight: 560;
+  }
+
+  #route {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 3.4;
+    stroke-linecap: round;
+    stroke-dasharray: 0.1 9;
+  }
+
+  .list {
+    display: grid;
+    align-content: start;
+    column-gap: 30px;
+    margin: 0;
+    padding: 4px 20px 20px;
+    list-style: none;
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 11px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  button span {
+    flex: 1;
+    font-weight: 600;
+  }
+
+  button small {
+    display: block;
+    color: var(--soft);
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  button i {
+    color: var(--soft);
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
+  }
+
+  button b {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px var(--line);
+    transition:
+      background 0.2s,
+      box-shadow 0.2s;
+  }
+
+  button[aria-pressed="true"] b {
+    background: var(--go);
+    box-shadow: none;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--go);
+    outline-offset: -2px;
+  }
+
+  /* A menu in words, and the walks in two columns. */
+  @media (min-width: 560px) {
+    .menu i {
+      display: inline;
+    }
+
+    .menu b {
+      display: none;
+    }
+
+    .list {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  /* A tall page has room for a large picture. */
+  @media (min-width: 560px) and (min-height: 700px) {
+    .view {
+      height: 420px;
+    }
+
+    h1 {
+      font-size: 46px;
+    }
+  }
+
+  /* The list stays beside the picture. */
+  @media (min-width: 900px) {
+    body {
+      height: 100%;
+      padding-bottom: 30px;
+    }
+
+    main {
+      grid-template: "list view" minmax(0, 1fr) / 340px minmax(0, 1fr);
+      align-content: stretch;
+    }
+
+    .view {
+      grid-area: view;
+      height: auto;
+      border-radius: 18px 0 0 18px;
+    }
+
+    .view div {
+      inset: 26px 30px auto;
+    }
+
+    h1 {
+      font-size: 46px;
+    }
+
+    .list {
+      grid-area: list;
+      grid-template-columns: 1fr;
+      padding-right: 24px;
+      overflow: auto;
+      scrollbar-width: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button b {
+      transition: none;
+    }
+  }
+</style>
