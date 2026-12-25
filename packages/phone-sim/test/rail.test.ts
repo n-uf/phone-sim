@@ -22,6 +22,9 @@ describe("a status bar at the side", () => {
       ["open", 180, {}, [17, 88, 21, 0]],
       ["open, upright", 180, { orientation: "landscape" }, [72, 17, 21, 17]],
       ["half open", 120, {}, [17, 0, 21, 0]],
+      // Upright and half open the time is on the upper half: the page's only when the phone was turned to the right.
+      ["half open, turned to the left", 120, { orientation: "landscape" }, [0, 17, 21, 17]],
+      ["half open, turned to the right", 120, { orientation: "landscape-secondary" }, [72, 17, 21, 17]],
     ];
     for (const [name, fold, options, expected] of table) expect([name, ...sides(at(fold, { viewportFit: "cover", ...options }))]).toEqual([name, ...expected]);
   });

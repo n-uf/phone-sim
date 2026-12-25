@@ -67,7 +67,7 @@ export function statusBarChildren(time: string): readonly ChromeNode[] {
     {
       tag: "span",
       attrs: { "data-phone-sim-indicators": "" },
-      children: [icon("signal", PHONE_ICONS.signal), icon("wifi", PHONE_ICONS.wifi), icon("battery", PHONE_ICONS.battery), icon("ring", PHONE_ICONS.ring)],
+      children: Object.entries(PHONE_ICONS).map(([name, data]) => icon(name, data)),
     },
   ];
 }

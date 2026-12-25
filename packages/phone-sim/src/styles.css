@@ -283,41 +283,30 @@
 }
 
 /*
- * Down the side: the time, and under it one ring for the three icons, 48 px from the edge like the camera, on the whole glass. On an
- * open display held upright the two lie at the right end of the top, side by side.
+ * Down the side: the time, and under it one ring for the three icons, their middle 48 px from the edge like the camera's, on the
+ * whole glass. The bar has no height, so it takes no press beside them. On an open display held upright the two lie at the right end
+ * of the top: there the bar is wide enough for both, and they don't wrap.
  */
 [data-phone-sim-rail] > [data-phone-sim-status-bar] {
-  top: 0;
-  left: calc(100% - 96px);
-  width: 96px;
+  top: calc(var(--phone-sim-status-time) - 7.5px);
+  left: auto;
+  right: 25.5px;
+  flex-wrap: wrap;
+  gap: 23px 0;
+  width: 45px;
   height: 0;
-  padding: 0;
 }
 
-[data-phone-sim="active"][data-phone-sim-rail] > [data-phone-sim-status-bar] > * {
-  position: absolute;
-  left: calc(50% - 24px + var(--_aside, 0px));
-  width: 48px;
-  height: auto;
+[data-phone-sim-rail="top"] > [data-phone-sim-status-bar] {
+  width: 90px;
+}
+
+[data-phone-sim="active"][data-phone-sim-rail][data-phone-sim-status="shown"] > [data-phone-sim-status-bar] > * {
+  width: 45px;
+  height: 15px;
   margin: 0;
   padding: 0;
   overflow: visible;
-}
-
-[data-phone-sim-rail] [data-phone-sim-time] {
-  top: calc(var(--_line, var(--phone-sim-status-time)) - 7.5px);
-}
-
-[data-phone-sim-rail] [data-phone-sim-indicators] {
-  top: calc(var(--_line, var(--phone-sim-status-time) + 38px) - 20px);
-}
-
-[data-phone-sim-rail="top"] {
-  --_line: 48px;
-}
-
-[data-phone-sim-rail="top"] [data-phone-sim-time] {
-  --_aside: -45px;
 }
 
 /* Folded, they lie on the glass that is not the page's. */
@@ -326,7 +315,7 @@
 }
 
 [data-phone-sim-icon="ring"],
-[data-phone-sim-rail] [data-phone-sim-icon]:not([data-phone-sim-icon="ring"]) {
+[data-phone-sim-rail] [data-phone-sim-icon] {
   display: none;
 }
 

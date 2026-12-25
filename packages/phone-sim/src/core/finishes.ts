@@ -1,17 +1,19 @@
 import type { PhoneFinish, PhoneFinishId } from "./types.js";
 
-const finish = <Id extends PhoneFinishId>(id: Id, label: string, metal: string, back: string): PhoneFinish & { readonly id: Id } => Object.freeze({ id, label, metal, back });
+/** A finish's id is its label in small letters. */
+const finish = (label: Capitalize<PhoneFinishId>, metal: string, back: string): PhoneFinish & { readonly id: PhoneFinishId } =>
+  Object.freeze({ id: label.toLowerCase() as PhoneFinishId, label, metal, back });
 
 /** The built-in finishes, in catalogue order: all a colour picker needs. */
 export const PHONE_FINISHES: ReadonlyArray<PhoneFinish & { readonly id: PhoneFinishId }> = Object.freeze([
-  finish("burgundy", "Burgundy", "#7c3b49", "#4d232c"),
-  finish("glacier", "Glacier", "#a9b9d6", "#9dadca"),
-  finish("silver", "Silver", "#d9d9d8", "#d4d4d2"),
-  finish("black", "Black", "#3a3a3d", "#222224"),
-  finish("orange", "Orange", "#e8722c", "#e07a3c"),
-  finish("navy", "Navy", "#3a4568", "#2e3754"),
-  finish("sage", "Sage", "#a4b38c", "#a3b28f"),
-  finish("lavender", "Lavender", "#c9b6dc", "#cbbade"),
+  finish("Burgundy", "#7c3b49", "#4d232c"),
+  finish("Glacier", "#a9b9d6", "#9dadca"),
+  finish("Silver", "#d9d9d8", "#d4d4d2"),
+  finish("Black", "#3a3a3d", "#222224"),
+  finish("Orange", "#e8722c", "#e07a3c"),
+  finish("Navy", "#3a4568", "#2e3754"),
+  finish("Sage", "#a4b38c", "#a3b28f"),
+  finish("Lavender", "#c9b6dc", "#cbbade"),
 ]);
 
 /** A string, not only what the pattern reads as one: `["#fff"]` from a page's JSON is no colour. */

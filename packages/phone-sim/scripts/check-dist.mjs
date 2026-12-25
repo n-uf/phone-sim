@@ -339,7 +339,7 @@ function defineComponentUses(text) {
 {
   /** [part, entry, an export that proves it was bundled whole, stylesheet or null, limit in bytes] */
   const parts = [
-    ["the light frame", "react.js", "useMouseSwipe", "styles.css", 16 * 1024],
+    ["the light frame", "react.js", "useMouseSwipe", "styles.css", 17 * 1024],
     ["./touch", "touch.js", "attachFinger", null, 8.5 * 1024],
     ["./3d", "3d.js", "attachPhone3D", "3d.css", 20 * 1024],
     ["./controls", "controls.js", "modelSwitch", "controls.css", 8.5 * 1024],

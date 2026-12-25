@@ -342,8 +342,8 @@ function dropByTrust(view: Window, guard: Guard, dropTrusted: boolean): void {
   else guard.until = Math.max(...Array.from(guard.claims, (c) => c.until));
 }
 
-/** A plain primary left mouse press. */
-const isPrimaryMouse = (event: PointerEvent): boolean => event.pointerType === "mouse" && event.button === 0 && event.isPrimary !== false;
+/** A plain primary left mouse press: the only kind that starts, ends or interrupts a mouse swipe. */
+export const isPrimaryMouse = (event: PointerEvent): boolean => event.pointerType === "mouse" && event.button === 0 && event.isPrimary !== false;
 
 /** Listens for clicks at `boundary` (the window or a shadow root) for `guard`. */
 function listenAt(view: Window, guard: Guard, boundary: EventTarget): void {

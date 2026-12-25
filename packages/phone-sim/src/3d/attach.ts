@@ -563,26 +563,28 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
    * The status bar of a phone that has it at its side, while the phone is folded: then it is on the half that isn't the
    * page's, unless the phone was turned to the right. A copy lies there, made anew when the bar says something else.
    */
-  let barCopy: { readonly el: HTMLElement; readonly says: string } | null = null;
+  let barCopy: HTMLElement | null = null;
+  let barSays = "";
   const farBar = (): HTMLElement | null => {
-    const bar = laid.part === 1 && laid.quarter !== 1 && frame.hasAttribute("data-phone-sim-rail") ? frame.querySelector<HTMLElement>(":scope > [data-phone-sim-status-bar]") : null;
+    const bar = laid.part === 1 && laid.quarter !== 1 ? frame.querySelector<HTMLElement>(":scope[data-phone-sim-rail] > [data-phone-sim-status-bar]") : null;
     const says = bar === null ? "" : `${laid.quarter} ${second === null} ${bar.textContent}`;
-    if (barCopy?.says === says) return barCopy.el;
-    barCopy?.el.remove();
+    if (barSays === says) return barCopy;
+    barSays = says;
+    barCopy?.remove();
     barCopy = null;
     if (bar === null) return null;
-    const [el, copy] = [copyOf(frame, "chrome"), bar.cloneNode(true) as HTMLElement];
-    el.removeAttribute("data-phone-sim-exploded");
+    const copy = bar.cloneNode(true) as HTMLElement;
+    barCopy = copyOf(frame, "chrome");
+    barCopy.removeAttribute("data-phone-sim-exploded");
     // White on the dark glass, as the frame's own stylesheet has it; on a pane with a ground of its own, the ink of its text.
-    for (const one of [second?.firstElementChild, second]) {
-      if (one == null || copy.style.color !== "") continue;
+    for (const one of [second, second?.firstElementChild]) {
+      if (one == null) continue;
       const { backgroundColor, backgroundImage, color } = getComputedStyle(one);
-      if (backgroundImage !== "none" || !/^(transparent|rgba\(.*, 0\))$/.test(backgroundColor)) copy.style.color = color;
+      if (backgroundImage + backgroundColor !== "nonergba(0, 0, 0, 0)") copy.style.color = color;
     }
-    el.append(copy);
-    over.append(el);
-    barCopy = { el, says };
-    return el;
+    barCopy.append(copy);
+    over.append(barCopy);
+    return barCopy;
   };
 
   /* ---------- drawing ---------- */
@@ -710,7 +712,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     lie(frame, main, plane, [cornerX, cornerY], region, [width, height], quarter, side, show);
     panes = { main: { plane, region } };
     takeApart(lift > 0);
-    sheets.forEach((sheet, i) => lie(sheet, main, planeOn(main, half, quarter, lift * (i + 2)), [-at.x, -at.y], region, [width, height], quarter, side, i === 0 ? show * (1 - clamp01(s.veil.x)) : show));
+    const chrome = show * (1 - clamp01(s.veil.x));
+    sheets.forEach((sheet, i) => lie(sheet, main, planeOn(main, half, quarter, lift * (i + 2)), [-at.x, -at.y], region, [width, height], quarter, side, i === 0 ? chrome : show));
     const hang = ({ el, on, quarter: turned, region: own, seen, size }: Paper, opacity: number): void =>
       lie(el, on, planeOn(on, own, turned, lift), [-at.x, -at.y], seen, size, turned, seen === own ? places[on].side : 0, show * opacity);
     for (const paper of papers) hang(paper, clamp01(s.veil.x));
@@ -718,7 +721,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     const bar = farBar();
     if (bar !== null) {
       const there = otherHalf(half, glass);
-      lie(bar, "right", planeOn("right", there, quarter, 2 * lift), [-at.x, -at.y], there, [width, height], quarter, 0, show * (1 - clamp01(s.veil.x)));
+      lie(bar, "right", planeOn("right", there, quarter, 2 * lift), [-at.x, -at.y], there, [width, height], quarter, 0, chrome);
     }
 
     if (second !== null) {
