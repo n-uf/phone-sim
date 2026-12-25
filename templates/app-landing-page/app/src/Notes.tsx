@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
+import { useCalm } from "./calm";
 import { inkOf, paleOf, REGULAR, STRONG } from "./look";
 import { clock, TEAS, type Note } from "./teas";
 
@@ -19,6 +20,8 @@ export function Notes({ open, notes, color, onKeep, onDone }: Props) {
   const safe = useSafeAreaInsets();
   const [text, setText] = useState("");
   const [there, setThere] = useState(open);
+  const [writing, setWriting] = useState(false);
+  const calm = useCalm();
   const field = useRef<ComponentRef<typeof TextInput>>(null);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
   const up = useRef(new Animated.Value(open ? 1 : 0)).current;
@@ -26,16 +29,16 @@ export function Notes({ open, notes, color, onKeep, onDone }: Props) {
   useEffect(() => {
     if (open) setThere(true);
     else field.current?.blur();
-    const move = Animated.timing(up, { toValue: open ? 1 : 0, duration: 550, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: Platform.OS !== "web" });
+    const move = Animated.timing(up, { toValue: open ? 1 : 0, duration: calm.current ? 0 : 550, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: Platform.OS !== "web" });
     move.start(({ finished }) => finished && setThere(open));
     return () => move.stop();
-  }, [open, up]);
+  }, [calm, open, up]);
 
   const keep = (): void => {
     if (text.trim() !== "") onKeep(text.trim());
     setText("");
     field.current?.blur();
-    list.current?.scrollTo({ y: 0, animated: true });
+    list.current?.scrollTo({ y: 0, animated: !calm.current });
   };
   if (!there && !open) return null;
   const ink = inkOf(color);
@@ -48,13 +51,15 @@ export function Notes({ open, notes, color, onKeep, onDone }: Props) {
           <Text style={[styles.strong, { color: ink }]}>Done</Text>
         </Pressable>
       </View>
-      <View style={[styles.write, { backgroundColor: paleOf(color, 0.1) }]}>
+      <View style={[styles.write, { backgroundColor: paleOf(color, 0.1), borderColor: writing ? ink : paleOf(color, 0.1) }]}>
         <TextInput
           ref={field}
           style={[styles.field, { color: ink }]}
           value={text}
           onChangeText={setText}
           onSubmitEditing={keep}
+          onFocus={() => setWriting(true)}
+          onBlur={() => setWriting(false)}
           placeholder="How was it?"
           placeholderTextColor={paleOf(ink, 0.7)}
           aria-label="How was it?"
@@ -90,14 +95,16 @@ export function Notes({ open, notes, color, onKeep, onDone }: Props) {
   );
 }
 
+const web = (style: object): object => (Platform.OS === "web" ? style : {});
+
 const styles = StyleSheet.create({
   sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "#fff", borderTopLeftRadius: 26, borderTopRightRadius: 26, borderTopWidth: 1, overflow: "hidden" },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: 28, paddingRight: 16, paddingTop: 18 },
   title: { fontFamily: STRONG, fontSize: 32, lineHeight: 36, letterSpacing: -0.8 },
   done: { padding: 12 },
   strong: { fontFamily: STRONG, fontSize: 17, lineHeight: 23, letterSpacing: -0.1 },
-  write: { flexDirection: "row", alignItems: "center", height: 52, borderRadius: 26, marginTop: 12, marginHorizontal: 20, marginBottom: 8, paddingLeft: 18, paddingRight: 7 },
-  field: { flex: 1, minWidth: 0, height: 52, fontFamily: REGULAR, fontSize: 17, ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null) },
+  write: { flexDirection: "row", alignItems: "center", height: 52, borderRadius: 26, marginTop: 12, marginHorizontal: 20, marginBottom: 8, paddingLeft: 16.5, paddingRight: 5.5, borderWidth: 1.5, ...web({ transitionProperty: "border-color", transitionDuration: "160ms" }) },
+  field: { flex: 1, minWidth: 0, height: 48, fontFamily: REGULAR, fontSize: 17, ...web({ outlineStyle: "none" }) }, // the line around it says so
   keep: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
   list: { flex: 1, paddingHorizontal: 28 },
   row: { flexDirection: "row", paddingVertical: 15 },
