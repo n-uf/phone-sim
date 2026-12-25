@@ -5,15 +5,20 @@ An Astro site: `pnpm web:build` builds it, `pnpm web:test` runs its unit tests.
 ## Its checks in a browser
 
 `scripts/stage-spec.mjs` tries the built site in Chromium, Firefox and WebKit. It comes in parts, and its head says how to run
-one. The sets `site-…` of [`nuf.yaml`](../../nuf.yaml) run those parts on rented machines, and few changes need all of them:
+one. The sets `site-…` of [`nuf.yaml`](../../nuf.yaml) run those parts on rented machines, six at most for a usual change:
 
 ```sh
 node apps/web/scripts/sets.mjs                          # what this branch has changed since origin/main
 git diff --name-only HEAD~1 | node apps/web/scripts/sets.mjs -
+node apps/web/scripts/sets.mjs --all                    # once, before a release of the package
 ```
 
-It prints the names of the sets, and says why. The table is what it goes by. The first row that fits a file counts, and a file
-that no row fits needs all parts: the stage, the layouts, the styles, the library.
+It prints the names of the sets, and says why. A change of the whole site (the stage, the layouts, the styles, the library) or
+of its home page gets that page and the real phone in the three engines. A change of a page or two gets, in Chromium, the parts
+that the table names for it. The first row that fits a file counts, and a file that no row fits counts for the whole site.
+
+Send them once, for the version that is to be merged, and after a red one that set alone. A version in which only checks or
+texts for people have changed needs none.
 
 | Files | Parts | Why |
 |---|---|---|
@@ -30,8 +35,8 @@ that no row fits needs all parts: the stage, the layouts, the styles, the librar
 | `apps/web/src/pages/index.astro`, `apps/web/src/components/home/**`, `apps/web/src/scripts/home.ts`, `apps/web/src/styles/home.css` | home, feel, phones, torch, routes, plain, pocket, room, contrast | the home page |
 | `apps/web/src/lib/home.mjs` | home, feel, phones, torch, routes, plain, pocket, room, contrast, demos, tools | the words of the home page, and of the controls around every phone |
 
-`docs` and `guides` try each docs page in one window in Chromium, in two in WebKit and in all four in Firefox. So whoever makes
-or changes a page also looks at pictures of it, wide and narrow, light and dark, in all three engines.
+`docs` and `guides` try each docs page in one window in Chromium, and in two in WebKit and Firefox. So whoever makes or
+changes a page also looks at pictures of it, wide and narrow, light and dark, in all three engines.
 
 `room` and `contrast` run in Firefox only on those machines. In Chromium they need a graphics card, and `sets.mjs` prints the
 line for it.

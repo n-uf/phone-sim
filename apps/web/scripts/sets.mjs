@@ -4,6 +4,10 @@
 //
 //   node apps/web/scripts/sets.mjs [base]        what this branch has changed since it left base (default: origin/main)
 //   git diff --name-only … | node apps/web/scripts/sets.mjs -
+//   --all                                        every set that could notice something: once, before a release of the package
+//
+// Without `--all` it is never more than six. All of them for every version was 800 runs in two days, of which most said again
+// what was known.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -52,15 +56,31 @@ export function needs(files, rows = rowsOf(), sets = setsOf()) {
   };
 }
 
+/** What a change of the whole site, or of its home page, gets: that page and the real phone, in every engine. */
+export const CORE = ["home", "pocket"];
+const MOST = 6;
+/** The few of the sets that a usual change runs: the core, or, for a page or two, what is about them in Chromium. */
+export function usual({ sets: wanted, everything }, sets = setsOf()) {
+  const core = sets.filter(({ parts }) => CORE.some((part) => parts.includes(part))).map(({ name }) => name);
+  if (everything.length > 0 || CORE.every((part) => wanted.includes(`site-chromium-${part}`))) return core;
+  const about = wanted.filter((name) => name.startsWith("site-chromium-"));
+  // Of what comes in pieces the first one, where there are too many.
+  const first = about.length <= MOST ? about : about.filter((name) => !/-[2-9]$/.test(name));
+  return first.length <= MOST ? first : core;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [base = "origin/main"] = process.argv.slice(2);
+  const all = process.argv.includes("--all");
+  const [base = "origin/main"] = process.argv.slice(2).filter((word) => word !== "--all");
   const text = base === "-" ? readFileSync(0, "utf8") : execFileSync("git", ["diff", "--name-only", `${base}...HEAD`], { encoding: "utf8", cwd: fileURLToPath(new URL("../../..", import.meta.url)) });
-  const { sets, card, everything, byHand, why } = needs(text.split("\n").filter(Boolean));
+  const found = needs(text.split("\n").filter(Boolean));
+  const { card, everything, byHand, why } = found;
+  const sets = all ? found.sets : usual(found);
   const few = (files) => `${files.slice(0, 3).join(", ")}${files.length > 3 ? ` and ${files.length - 3} more` : ""}`;
-  if (everything.length > 0) console.error(`all parts, for ${few(everything)}`);
+  if (everything.length > 0) console.error(`${all ? "all parts" : "the home page and the real phone"}, for ${few(everything)}`);
   for (const [reason, files] of why) if (files.some((file) => !byHand.includes(file))) console.error(`${reason}: ${few(files)}`);
   if (byHand.length > 0) console.error(`add by hand the parts whose checks or sets have changed: ${few(byHand)}`);
-  if (card.length > 0) console.error(`where there is a graphics card: PARTS=${card.join(",")} node apps/web/scripts/stage-spec.mjs`);
-  console.error(`${sets.length} sets`);
+  if (all && card.length > 0) console.error(`where there is a graphics card: PARTS=${card.join(",")} node apps/web/scripts/stage-spec.mjs`);
+  console.error(`${sets.length} sets${all || sets.length === found.sets.length ? "" : `; ${found.sets.length} with --all, once, before a release of the package`}`);
   console.log(sets.join(" "));
 }

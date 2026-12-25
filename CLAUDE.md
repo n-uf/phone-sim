@@ -18,8 +18,10 @@ real-browser spec. See README.md.
 - `pnpm check` runs lint (with the public-words check), build, types, tests and the dist check. `pnpm spec:browser`
   runs the playground in a local headless Chromium.
 - Where browser checks run: on the machines of `nuf.yaml`, whose sets cover Chromium, Firefox and WebKit, for a pushed
-  commit. Where several people or agents work, one of them sends the sets, for the joined commit only, and stops the older
-  commit's runs first. A laptop's browser is for pictures, measurements and hunting one fault: no whole specs beside them,
+  commit. A change of the site sends what `node apps/web/scripts/sets.mjs` prints, six sets at most, once, for the commit
+  that is to be merged; after a red one that set alone; all of them (`--all`) only before a release. A commit that changes
+  only checks sends none. Where several people or agents work, one of them sends the sets, for the joined commit only, and
+  stops the older commit's runs first. A laptop's browser is for pictures, measurements and hunting one fault: no whole specs beside them,
   and one checkout at a time.
 - README.md is kept identical in the repository root and `packages/phone-sim` (the dist check compares them), and
   so is LICENSE.

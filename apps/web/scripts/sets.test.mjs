@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { PIECES, matcher, needs, rowsOf, setsOf } from "./sets.mjs";
+import { PIECES, matcher, needs, rowsOf, setsOf, usual } from "./sets.mjs";
 
 const spec = readFileSync(new URL("./stage-spec.mjs", import.meta.url), "utf8");
 const [rows, sets] = [rowsOf(), setsOf()];
@@ -49,8 +49,20 @@ test("a text needs the pages that show it, and a test none", () => {
   assert.deepEqual(needs(["apps/web/scripts/light.test.mjs", "README.md", "playground/src/main.ts"]).sets, []);
 });
 
-test("the stage, the library and a file that nobody has thought of need every set", () => {
+test("any set can notice a change of the stage, of the library and of a file that nobody has thought of", () => {
   for (const file of ["apps/web/src/stage/stage.ts", "packages/phone-sim/src/3d/attach.ts", "apps/web/src/something/new.ts"]) assert.equal(needs(["README.md", file]).sets.length, sets.length, file);
+});
+
+test("a usual change runs six sets at most, and a test or a text for people none", () => {
+  const six = ["site-chromium-home", "site-chromium-pocket", "site-firefox-home", "site-firefox-pocket", "site-webkit-home", "site-webkit-pocket"];
+  for (const file of ["apps/web/src/stage/stage.ts", "packages/phone-sim/src/3d/attach.ts", "apps/web/src/pages/index.astro", "apps/web/src/lib/home.mjs"]) assert.deepEqual(usual(needs([file])).sort(), six, file);
+  for (const { files, parts } of rows) {
+    if (!parts?.length) continue;
+    const some = usual({ sets: sets.filter((set) => set.parts.some((part) => parts.includes(part))).map(({ name }) => name), everything: [] });
+    assert.ok(some.length > 0 && some.length <= 6, `${files}: ${some}`);
+  }
+  assert.deepEqual(usual(needs(["apps/web/src/docs/3d.md", "apps/web/src/content/a.md", "apps/web/src/components/demos/phone/boot.ts"])).sort(), six);
+  assert.deepEqual(usual(needs(["README.md", "apps/web/scripts/light.test.mjs", "nuf.yaml"])), []);
 });
 
 test("a changed check is left to a person, and what Chromium can't do there is said", () => {
