@@ -159,6 +159,12 @@ checks:
     - web-build
     - get-webkit
     - { name: site-webkit-apps, run: [sh, -c, 'PACE=2 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=webkit PARTS=apps xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 7m, proving: true }
+  site-webkit-pocket:
+    - webkit-libs
+    - install
+    - web-build
+    - get-webkit
+    - { name: site-webkit-pocket, run: [sh, -c, 'PACE=2 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=webkit PARTS=pocket xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 7m, proving: true }
 
   site-chromium-home:
     - install
@@ -200,6 +206,10 @@ checks:
     - install
     - web-build
     - { name: site-chromium-plain, run: [sh, -c, "PACE=3 ENGINES=chromium PARTS=plain node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-pocket:
+    - install
+    - web-build
+    - { name: site-chromium-pocket, run: [sh, -c, "PACE=2 ENGINES=chromium PARTS=pocket node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
   site-chromium-apps-1:
     - install
     - web-build
@@ -300,6 +310,11 @@ checks:
     - web-build
     - get-firefox
     - { name: site-firefox-phones, run: [sh, -c, 'PACE=3 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=phones,plain xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-pocket:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-pocket, run: [sh, -c, 'PACE=2 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=pocket xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
   site-firefox-room-1:
     - install
     - web-build

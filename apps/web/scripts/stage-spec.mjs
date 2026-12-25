@@ -8,8 +8,8 @@
 //   PW       a Playwright package (default: the playground's playwright-core, which finds its own Chromium)
 //   ENGINES  chromium, firefox, webkit; a list (default: chromium)
 //   PARTS    which parts to run, a list (default: all): home, phones, torch, feel, routes, faults, slow, demos, docs,
-//            guides, tools, samples, apps, plain, room, contrast, pictures (only with SHOTS), load; for a machine that has a
-//            time limit, slow, demos, tools and apps come in pieces too: slow-1, slow-2, demos-1, demos-2, tools-1, tools-2,
+//            guides, tools, samples, apps, plain, pocket (a real phone), room, contrast, pictures (only with SHOTS), load; for
+//            a machine that has a time limit, slow, demos, tools and apps come in pieces too: slow-1, slow-2, demos-1, demos-2, tools-1, tools-2,
 //            apps-1, apps-2, apps-3. Which of them a change needs: ../README.md
 //   PACE     how much longer to wait everywhere (default: 1), for a machine that draws slowly
 //   SHARE    of the windows of `docs`, `guides` and `room` only every so many, for the same: 2/6 is the second of six shares
@@ -30,7 +30,7 @@ const dist = resolve(process.env.DIST ?? join(app, "dist"));
 const pw = process.env.PW ? createRequire(import.meta.url)(process.env.PW) : createRequire(resolve(app, "../../playground/package.json"))("playwright-core");
 const list = (name, all) => (process.env[name] ?? all).split(",").filter(Boolean);
 const PIECES = { slow: 2, demos: 2, tools: 2, apps: 3 };
-const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,slow,demos,docs,guides,tools,samples,apps,plain,room,contrast,pictures,load").flatMap((part) => (part in PIECES ? Array.from({ length: PIECES[part] }, (_, i) => `${part}-${i + 1}`) : part));
+const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,slow,demos,docs,guides,tools,samples,apps,plain,pocket,room,contrast,pictures,load").flatMap((part) => (part in PIECES ? Array.from({ length: PIECES[part] }, (_, i) => `${part}-${i + 1}`) : part));
 const PACE = Number(process.env.PACE ?? 1);
 const [NTH, SHARES] = (process.env.SHARE ?? (process.env.HALF ? `${process.env.HALF}/2` : "1/1")).split("/").map(Number);
 /** What of a list is this run's to try. One of rows, each `row` long, begins one further in each, so that no run gets a column. */
@@ -2665,7 +2665,7 @@ for (const engine of list("ENGINES", "chromium")) {
     for (const path of [PHONES, SWIPE, FRAMEWORKS]) for (const lies of [false, true]) for (const script of [true, false]) await onRealPhone(path, script, lies);
   }
 
-  /* ---------- without scripts, without WebGL2, without motion; on a real phone ---------- */
+  /* ---------- without scripts, without WebGL2, without motion ---------- */
   if (PARTS.includes("plain")) {
     const sizes = [[1440, 900], [1920, 1080], [1100, 760], [900, 800], [1280, 680]];
     for (const [width, height] of sizes) {
@@ -2707,7 +2707,10 @@ for (const engine of list("ENGINES", "chromium")) {
     await calm.beat(120);
     say("with reduced motion the Mobile view is there at once", (await calm.seen()).view === "mobile" && (await calm.page.evaluate(() => document.documentElement.dataset.moving)) === undefined, await calm.seen());
     await calm.context.close();
+  }
 
+  /* ---------- on a real phone: upright, on its side, by finger, by keyboard, and short of memory ---------- */
+  if (PARTS.includes("pocket")) {
     const phone = await visit({ width: 390, height: 844, hasTouch: true, deviceScaleFactor: 2, ...(engine === "firefox" ? {} : { isMobile: true }) });
     await phone.page.goto(SITE);
     await phone.ready();
