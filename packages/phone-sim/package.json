@@ -1,6 +1,6 @@
 {
   "name": "@n-uf/phone-sim",
-  "version": "26.12.5",
+  "version": "26.12.6",
   "description": "A CSS phone frame for live web pages, in 2D or 3D, and a mouse that works as a finger. Zero dependencies; vanilla DOM, a Light-DOM custom element, React, Vue, Svelte and Astro.",
   "keywords": [
     "phone",
