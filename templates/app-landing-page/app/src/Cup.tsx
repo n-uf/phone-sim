@@ -1,8 +1,9 @@
 // The cup: swipe to another tea, drag the tea up or down for its time, press start and it draws.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useReducer, useRef } from "react";
-import { AccessibilityInfo, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
+import { PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
+import { useCalm } from "./calm";
 import { mix } from "./color";
 import { inkOf, LIGHT, paleOf, paperOf, REGULAR, STRONG } from "./look";
 import { tellPage } from "./page";
@@ -32,15 +33,12 @@ export const Cup = forwardRef<CupHandle, Props>(function Cup({ covered, onNotes,
   const safe = useSafeAreaInsets();
   const [, paint] = useReducer((n: number) => n + 1, 0);
 
-  const calm = useRef(false);
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then((on) => (calm.current = on));
-    const heard = AccessibilityInfo.addEventListener("reduceMotionChanged", (on) => (calm.current = on));
-    return () => heard.remove();
-  }, []);
+  const calm = useCalm();
 
   /** Where the cup is, also between two teas; the time of each; and how far the tea has drawn, from 0 to 1. */
-  const cup = useRef({ at: FIRST, seconds: teaAt(FIRST).time, times: TEAS.map((tea) => tea.time), drawn: 1, left: null as number | null, moving: 0, steeping: 0 }).current;
+  const cup = useRef({ at: FIRST, seconds: teaAt(FIRST).time, times: TEAS.map((tea) => tea.time), drawn: 1, left: null as number | null }).current;
+  /** What is to come: the next frame of a way to another tea, of the tea drawing, and of the cup filling up again. */
+  const next = useRef({ moving: 0, steeping: 0, later: undefined as ReturnType<typeof setTimeout> | undefined, filling: 0 }).current;
   const tide = useMemo(() => createTide(COLUMNS, paint, () => calm.current), []);
   useEffect(() => () => tide.stop(), [tide]);
   const size = useRef({ width, height });
@@ -68,7 +66,7 @@ export const Cup = forwardRef<CupHandle, Props>(function Cup({ covered, onNotes,
 
   /* ---------- to another tea, or another time ---------- */
   const glideTo = useCallback((tea: number, seconds = cup.times[tea] ?? SHORTEST, ms = 620) => {
-    cancelAnimationFrame(cup.moving);
+    cancelAnimationFrame(next.moving);
     const from = { at: cup.at, seconds: cup.seconds };
     const start = performance.now();
     const arrive = (): void => {
@@ -86,17 +84,17 @@ export const Cup = forwardRef<CupHandle, Props>(function Cup({ covered, onNotes,
       const e = 1 - (1 - t) ** 3;
       cup.at = lerp(from.at, tea, e);
       cup.seconds = lerp(from.seconds, seconds, e);
-      if (t < 1) cup.moving = requestAnimationFrame(go);
+      if (t < 1) next.moving = requestAnimationFrame(go);
       else arrive();
       show();
     };
-    cup.moving = requestAnimationFrame(go);
-  }, [cup, tide, show]);
+    next.moving = requestAnimationFrame(go);
+  }, [calm, cup, next, tide, show]);
 
   /* ---------- drawing ---------- */
   const stop = useCallback(() => {
-    cancelAnimationFrame(cup.steeping);
-    clearTimeout(cup.steeping);
+    cancelAnimationFrame(next.steeping);
+    clearTimeout(next.later);
     cup.left = null;
     const [from, start] = [cup.drawn, performance.now()];
     const fill = (now: number): void => {
@@ -104,10 +102,10 @@ export const Cup = forwardRef<CupHandle, Props>(function Cup({ covered, onNotes,
       const t = calm.current ? 1 : clamp((now - start) / 700, 0, 1);
       cup.drawn = lerp(from, 1, 1 - (1 - t) ** 3);
       show();
-      if (t < 1) requestAnimationFrame(fill);
+      if (t < 1) next.filling = requestAnimationFrame(fill);
     };
-    requestAnimationFrame(fill);
-  }, [cup, show]);
+    next.filling = requestAnimationFrame(fill);
+  }, [calm, cup, next, show]);
   const steep = useCallback(() => {
     const whole = Math.round(cup.seconds);
     const start = performance.now();
@@ -125,17 +123,16 @@ export const Cup = forwardRef<CupHandle, Props>(function Cup({ covered, onNotes,
       // Clear water pours in within a second; then the tea draws for as long as it takes, quicker at first.
       cup.drawn = gone < 0.9 ? 1 - Math.min(1, gone / 0.9) ** 0.6 : Math.sqrt(clamp((gone - 0.9) / whole, 0, 1));
       show();
-      if (gone < 1.2) cup.steeping = requestAnimationFrame(go);
-      else cup.steeping = setTimeout(go, 100) as unknown as number;
+      if (gone < 1.2) next.steeping = requestAnimationFrame(go);
+      else next.later = setTimeout(go, 100);
     };
     go();
-  }, [cup, tide, show, stop]);
+  }, [cup, next, tide, show, stop]);
   useEffect(() => () => {
-    cancelAnimationFrame(cup.moving);
-    cancelAnimationFrame(cup.steeping);
-    clearTimeout(cup.steeping);
+    for (const frame of [next.moving, next.steeping, next.filling]) cancelAnimationFrame(frame);
+    clearTimeout(next.later);
     cup.left = null;
-  }, [cup]);
+  }, [cup, next]);
 
   useImperativeHandle(ref, () => ({
     pour(tea, seconds) {
@@ -166,7 +163,7 @@ export const Cup = forwardRef<CupHandle, Props>(function Cup({ covered, onNotes,
         return goes;
       },
       onPanResponderGrant: () => {
-        cancelAnimationFrame(cup.moving);
+        cancelAnimationFrame(next.moving);
         Object.assign(drag, { at: cup.at, seconds: cup.seconds, last: 0 });
       },
       onPanResponderMove: (_, { dx, dy, moveX }) => {
@@ -192,7 +189,7 @@ export const Cup = forwardRef<CupHandle, Props>(function Cup({ covered, onNotes,
       onPanResponderTerminate: () => drop(0),
       onPanResponderTerminationRequest: () => false,
     });
-  }, [cup, drag, tide, glideTo, show]);
+  }, [cup, drag, next, tide, glideTo, show]);
 
   useEffect(() => {
     if (Platform.OS !== "web" || covered) return;
@@ -217,6 +214,10 @@ export const Cup = forwardRef<CupHandle, Props>(function Cup({ covered, onNotes,
   const surface = tide.y[COLUMNS / 2] as number;
   const tilt = clamp((((tide.y[26] as number) - (tide.y[16] as number)) / (width / 4.2)) * 40, -9, 9);
   const digits = clamp(height * 0.16, 64, 112);
+  /** On its side a phone has no room for the time under the name: it stands beside it. */
+  const beside = height < 480 && width > height;
+  /** Under the notes nothing is to be reached with the keyboard. */
+  const tabIndex = covered ? -1 : 0;
   // The color sinks down through the clear water.
   const down = surface + (height - surface) * (cup.drawn * 1.5 - 0.25);
   const top = paleOf(color, 0.3 + Math.min(1, cup.drawn * 2.2) * 0.7);
@@ -245,15 +246,15 @@ export const Cup = forwardRef<CupHandle, Props>(function Cup({ covered, onNotes,
           ) : null;
         })}
       </View>
-      <View style={[styles.dots, { top: safe.top + 126, opacity: steeping ? 0.35 : 1 }]} pointerEvents={steeping ? "none" : "auto"}>
+      <View style={[styles.dots, { top: safe.top + 126, opacity: steeping ? 0.35 : 1 }]} pointerEvents={steeping ? "none" : "auto"} role="tablist" aria-label="Teas">
         {TEAS.map((tea, i) => (
-          <Pressable key={tea.id} style={styles.dot} onPress={() => glideTo(i)} aria-label={tea.name} aria-selected={i === near} role="tab">
+          <Pressable key={tea.id} style={styles.dot} onPress={() => glideTo(i)} disabled={steeping} tabIndex={tabIndex} aria-label={tea.name} aria-selected={i === near} role="tab">
             <View style={[styles.bead, { backgroundColor: tea.color, opacity: i === near ? 1 : 0.38, transform: [{ scale: i === near ? 1.45 : 1 }] }]} />
           </Pressable>
         ))}
       </View>
 
-      <View style={[styles.time, { transform: [{ translateY: surface - digits * 0.93 }, { rotate: `${tilt.toFixed(2)}deg` }] }]} pointerEvents="none">
+      <View style={[styles.time, beside && styles.beside, { transform: [{ translateY: surface - digits * 0.93 }, { rotate: `${tilt.toFixed(2)}deg` }] }]} pointerEvents="none">
         <Text style={[styles.digits, { color: ink, fontSize: digits, lineHeight: digits, letterSpacing: digits * -0.025 }]} role="timer" allowFontScaling={false}>
           {clock(cup.left === null ? Math.round(cup.seconds / 5) * 5 : Math.ceil(cup.left))}
         </Text>
@@ -263,13 +264,13 @@ export const Cup = forwardRef<CupHandle, Props>(function Cup({ covered, onNotes,
         <View style={styles.side}>
           <Text style={[styles.word, styles.water, { color: on, opacity: steeping ? 0 : 1 }]}>{teaAt(near).water}</Text>
         </View>
-        <Pressable style={({ pressed }) => [styles.start, { outlineColor: ink, transform: [{ scale: pressed ? 0.94 : 1 }] }]} onPress={() => (cup.left === null ? steep() : stop())} aria-label={steeping ? "Stop" : "Start"} role="button">
+        <Pressable style={({ pressed }) => [styles.start, { outlineColor: ink, transform: [{ scale: pressed ? 0.94 : 1 }] }]} onPress={() => (cup.left === null ? steep() : stop())} tabIndex={tabIndex} aria-label={steeping ? "Stop" : "Start"} role="button">
           <Svg width={30} height={30} viewBox="0 0 30 30">
             <Path d={steeping ? "M7 7H23V23H7Z" : "M9 4.500 25.500 15 9 25.500Z"} fill={ink} />
           </Svg>
         </Pressable>
         <View style={[styles.side, styles.right]}>
-          <Pressable onPress={onNotes} disabled={steeping} role="button" style={[styles.notes, { outlineColor: on }]}>
+          <Pressable onPress={onNotes} disabled={steeping} tabIndex={tabIndex} role="button" style={[styles.notes, { outlineColor: on }]}>
             <Text style={[styles.word, { color: on, opacity: steeping ? 0 : 1 }]}>Notes</Text>
           </Pressable>
         </View>
@@ -287,6 +288,7 @@ const styles = StyleSheet.create({
   dot: { width: 26, height: 32, alignItems: "center", justifyContent: "center" },
   bead: { width: 9, height: 9, borderRadius: 5 },
   time: { position: "absolute", left: 0, right: 0, top: 0, alignItems: "center" },
+  beside: { left: "50%" },
   digits: { fontFamily: LIGHT, fontVariant: ["tabular-nums"] },
   foot: { position: "absolute", left: 0, right: 0, height: 78, flexDirection: "row", alignItems: "center" },
   side: { flex: 1 },
