@@ -7,8 +7,8 @@ import { test } from "node:test";
 import { DEVICE_PRESETS, resolvePhoneGeometry } from "@n-uf/phone-sim";
 import { STAGE } from "../src/lib/home.mjs";
 import { kilobytes, measureSizes } from "../src/lib/sizes.mjs";
-import { WIDE } from "../src/lib/marks.mjs";
-import { ARCS, between, plan, roomFor, smooth } from "../src/stage/plan.mjs";
+import { POCKET, WIDE } from "../src/lib/marks.mjs";
+import { ARCS, between, plan, planPocket, roomFor, smooth, wordsIn } from "../src/stage/plan.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const WINDOWS = [[1920, 1080], [1440, 900], [1280, 680], [1100, 760], [900, 800], [860, 640]];
@@ -52,6 +52,35 @@ test("the controls have places of their own: none moves for another phone, and n
       assert.equal(places.size, 1, at);
     }
   }
+});
+
+test("on a narrow page every phone stands whole between the header, the controls and the words", () => {
+  for (const [width, height] of [[320, 568], [360, 640], [390, 664], [390, 844], [430, 860], [768, 1024], [859, 1180]]) {
+    for (const preset of Object.keys(DEVICE_PRESETS)) {
+      for (const orientation of ["portrait", "landscape"]) {
+        for (const fold of preset === "iphone-duo" ? [0, 90, 180] : [180]) {
+          const phone = box(preset, orientation, fold);
+          const { gx, gy, k } = planPocket({ width, height }, phone);
+          const [w, h, y] = [(phone.width * k) / 2, (phone.height * k) / 2, height / 2 + gy];
+          const at = `${preset}, ${orientation}, ${fold}, ${width}×${height}: ${k.toFixed(3)}`;
+          assert.equal(gx, 0);
+          // The smallest there is, and 0.2 is the smallest a phone is drawn: only there may it reach under the controls.
+          assert.ok(k === 0.2 || 2 * w <= width - 2 * 62 + 0.01, `${at}, wide`);
+          assert.ok(y - h >= 53.9 && y + h + 207 * k + 46 <= height - wordsIn(height) + 0.1, `${at}, high`);
+        }
+      }
+    }
+  }
+});
+
+test("the first picture of a narrow page is made of the same sums", () => {
+  const css = read("../src/components/stage/stage.css");
+  const { width, height } = box("iphone-18-pro");
+  assert.ok(css.includes("--_foot: clamp(186px, 28.5cqh, 290px);"), "the words' part");
+  assert.ok(css.includes(`atan2(100cqw - 124px, ${Math.round(width * 1.04)}px)`), "width");
+  assert.ok(css.includes(`atan2(var(--_zone), ${height + 207}px)`), "height");
+  for (const h of [500, 700, 900, 1200]) assert.equal(wordsIn(h), Math.max(186, Math.min(290, h * 0.285)));
+  for (const sheet of ["../src/components/stage/stage.css", "../src/stage/stage-late.css", "../src/styles/home.css"]) assert.ok(read(sheet).includes(`@media ${POCKET} {`), sheet);
 });
 
 test("the stylesheets and the scripts agree on where the stage begins, and where the arcs do", () => {
