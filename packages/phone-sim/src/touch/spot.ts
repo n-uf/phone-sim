@@ -13,6 +13,7 @@ export const FIELDS =
 const WORKED = 'audio,video,input[type="range"]';
 /** Of these, what has a focus ring also after a touch: what takes text, and a menu. */
 export const RINGED = `:is(${FIELDS}):not(${WORKED})`;
+export const FOCUSABLE = ':is(a[href],button,input,select,textarea,[tabindex],[contenteditable]):not(:disabled,[hidden],[type="hidden"])';
 
 const MARK = "data-phone-sim-finger";
 const CURSORS = `[${MARK}],[${MARK}] *{cursor:none!important}[${MARK}] :is(${FIELDS}),[${MARK}] [contenteditable] *{cursor:text!important}[${MARK}] :is(select,${WORKED}){cursor:default!important}`;

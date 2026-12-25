@@ -35,7 +35,7 @@ const EXPECTED = {
   selectstart: "The finger never starts a selection, and Chromium asks for one on every tap on text: not compared.",
   twice: "A double tap on a label's text selects a word under real touch, which asks for a menu and leaves the field without the focus; the finger selects nothing, and the label works. Only the clicks and the checkbox are compared.",
   webkitLabels: "WebKit sends a label's field its click itself, uncounted and before the focus, and gives a checkbox no focus: its own way, also without the finger. What the field hears, and the focus of a checkbox, are not compared there.",
-  boxes: "A label gives its checkbox the focus by the browser's own hand. After a click that a script sent, the browser draws a ring there, as after a script's `focus()`; after real touch it draws none. Who has the focus is compared, not that ring; a text field has one on both sides.",
+  boxes: "A label gives its checkbox the focus by the browser's own hand. Under the finger the browser draws a ring there, as after a script's `focus()`; after real touch it draws none. Who has the focus is compared, not that ring; a text field has one on both sides.",
   gone: "Chromium tells an element that has the focus of its loss when a page takes it out; Firefox and WebKit say nothing, also without the finger. That one `blur` is not asked of them.",
   wanders: "A finger that moves a few px onto the next element and lifts there: real touch taps the next one in Chromium on a Mac, and the pressed one on Linux. The finger taps what is at the point of the press on both, so it is held to that rule and not to the system's real touch, which is printed.",
   sinks: "A button that sinks or shrinks under the press (`:active`), pressed near the edge that moves away: in Chromium on a Mac real touch taps the button if it moves over some time, and what is behind it if it jumps. Under the finger the button keeps the tap, as it does under a mouse; what real touch did is printed.",
@@ -501,7 +501,7 @@ const CASES = [
     })),
   ),
   // An element of the page's own that hands the focus on to what is in it, tapped beside that: does it have a ring there?
-  ...["input", "textarea", "button", "select", "input type=range"].map((kind) => ({
+  ...["input", "textarea", "button", "select", "input type=range", "button, then an input", "hidden input, then a button"].map((kind) => ({
     name: `tap beside the ${kind} of an element that hands the focus on`,
     scene: "replaced",
     async run(d) {
@@ -509,7 +509,10 @@ const CASES = [
         const host = document.createElement("div");
         host.id = "host";
         host.style.cssText = "display: block; height: 60px; background: #fbeee0";
-        host.attachShadow({ mode: "open", delegatesFocus: true }).innerHTML = `<span style="display: inline-block; width: 90px">Beside</span><${what} style="width: 90px"></${what}>`;
+        host.attachShadow({ mode: "open", delegatesFocus: true }).innerHTML = `<span style="display: inline-block; width: 90px">Beside</span>${{
+          "button, then an input": "<button>Clear</button><input size=8>",
+          "hidden input, then a button": "<input type=hidden><button>Clear</button>",
+        }[what] ?? `<${what} style="width: 90px"></${what}>`}`;
         document.querySelector("#tray").replaceChildren(host);
         const r = host.getBoundingClientRect();
         return [Math.round(r.left + 40), Math.round(r.top + 14)];
