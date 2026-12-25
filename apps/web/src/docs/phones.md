@@ -18,7 +18,7 @@ These are the sizes of the screens: a browser on the phone gives a page less roo
 
 The size includes the frame's thin border. With a `finish`, which draws the phone's metal body, the frame is wider and taller than that, by 16 pixels on each side on most phones. The last column is the default, and `homeIndicator` changes it.
 
-`iphone-duo` folds. `fold` is its angle: 180, the default, is open, 90 is half folded, and 0 is closed. Every other phone ignores it. Its time stands at the right side, and the frame keeps your page clear of it: on the closed phone a page is 382 pixels wide, as in Safari on iPhone Duo, or 594 with the phone on its side.
+`iphone-duo` folds. `fold` is its angle: 180, the default, is open, 90 is half folded, and 0 is closed. Every other phone ignores it. Its time stands at the right side, and the frame keeps your page clear of it: on the closed phone a page is 382 pixels wide, as in Safari on iPhone Duo, or 594 with the phone on its side. Without a `finish` the thin outline takes 2 of those pixels, as on every phone. Closed and on its side the phone shows no time at all, as the real one, even with `statusBar={true}`.
 
 ```tsx
 <PhoneSim preset="android">
@@ -63,7 +63,7 @@ Pass the result as `preset`, as in `preset={compact}`. On `<phone-sim>`, set the
 
 | Option | Default | What it does |
 |---|---|---|
-| `statusBar` | `"auto"` | Shows the time and the icons when the real phone would. `true` always shows them. `false` hides them, and the cutout too unless the phone has a `finish`. |
+| `statusBar` | `"auto"` | Shows the time and the icons when the real phone would. `true` always shows them, except on a closed `iphone-duo` on its side. `false` hides them, and the cutout too unless the phone has a `finish`. |
 | `time` | `"9:41"` | The clock's text. It's fixed, so the server and the browser draw the same thing. |
 | `homeIndicator` | the phone's own | `true` or `false` turns the bar at the bottom on or off. |
 
