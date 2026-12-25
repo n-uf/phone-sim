@@ -16,12 +16,14 @@ import { WAYS } from "./ways.mjs";
   <div class="dp-view">
     <div class="dp-place">
       <PhoneSim preset="iphone-duo" finish={DEFAULT_FINISH} surface="light" viewportFit="cover" fit="none" interactive={false} overscroll="none">
-        <div class="glass">
+        <div class="leaf">
           <div class="bar"><span data-where>{EXAMPLE}</span></div>
-          <div class="window"><iframe data-site title="Our example in the phone" src={EXAMPLE_PATH} loading="lazy"></iframe></div>
+          {/* Another site gets a frame of its own beside this one, from the script. */}
+          <div class="window"><iframe data-ours title="Our example in the phone" src={EXAMPLE_PATH} loading="lazy"></iframe></div>
         </div>
       </PhoneSim>
-      <div class="dp-second glass other" aria-hidden="true">
+      {/* A picture of the other half, which nobody uses: the page itself is on the first. */}
+      <div class="dp-second leaf other" aria-hidden="true" inert>
         <div class="bar"><span data-where>{EXAMPLE}</span></div>
         <div class="window"><iframe data-twin title="" tabindex="-1"></iframe></div>
       </div>
@@ -116,11 +118,35 @@ import { WAYS } from "./ways.mjs";
       & .dp-place > :global([data-phone-sim-hinge]::after) {
         background: var(--other, var(--paper));
       }
+
+      /* As a laptop that other half is the upper one, across the whole phone. */
+      &[data-box="laptop"] .dp-place > .other:not([data-phone-sim-3d]) {
+        place-self: start stretch;
+        width: auto;
+        height: calc(var(--ph) / 2 - var(--edge));
+        margin: var(--edge) var(--edge) 0;
+        border-radius: 54px 54px 0 0;
+
+        --hinge: 0 -26px;
+      }
+
+      /* The hinge's shadow lies over the page, not under it. */
+      &[data-box] .dp-place > .other:not([data-phone-sim-3d]) {
+        box-shadow: none;
+      }
+
+      & .dp-place > .other:not([data-phone-sim-3d])::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        box-shadow: inset var(--hinge, 26px 0) 26px -26px rgb(0 0 0 / 0.55);
+      }
     }
   }
 
   /* ---------- the glass: the page where Safari has it, and the bar in the room that Safari's takes ---------- */
-  .glass {
+  .leaf {
     --l: 0px;
     --t: 84px;
     --w: 951px;
@@ -140,16 +166,22 @@ import { WAYS } from "./ways.mjs";
     position: absolute;
     left: var(--l);
     top: var(--t);
+    display: grid;
     width: var(--w);
     height: var(--h);
   }
 
-  .window iframe {
-    display: block;
+  .window :global(iframe) {
+    grid-area: 1 / 1;
     width: 100%;
     height: 100%;
     border: 0;
     background: var(--paper);
+  }
+
+  /* It stays loaded, and as it was left. */
+  [data-foreign] [data-ours] {
+    visibility: hidden;
   }
 
   .bar {
@@ -173,14 +205,14 @@ import { WAYS } from "./ways.mjs";
     text-overflow: ellipsis;
   }
 
-  [data-box="closed"] .glass {
+  [data-box="closed"] .leaf {
     --t: 17px;
     --w: 382px;
     --h: 580px;
     --bar: 597px;
   }
 
-  [data-box="side"] .glass {
+  [data-box="side"] .leaf {
     --l: 84px;
     --t: 17px;
     --w: 594px;
@@ -188,7 +220,7 @@ import { WAYS } from "./ways.mjs";
     --bar: 385px;
   }
 
-  :is([data-box="upright"], [data-box="laptop"]) .glass {
+  :is([data-box="upright"], [data-box="laptop"]) .leaf {
     --w: 669px;
     --h: 867px;
   }
@@ -213,7 +245,7 @@ import { WAYS } from "./ways.mjs";
     --l: 0px;
   }
 
-  [data-box="laptop"]:not([data-foreign]) .glass:not(.other) {
+  [data-box="laptop"]:not([data-foreign]) .leaf:not(.other) {
     --t: -392px;
     --bar: -476px;
   }
@@ -256,7 +288,7 @@ import { WAYS } from "./ways.mjs";
     font-size: 17px;
   }
 
-  @media (min-height: 481px) and (min-width: 861px) {
+  @media (min-height: 481px) and (min-width: 921px) {
     :root[data-js]:not([data-framed]) .arc {
       display: block;
     }
@@ -436,7 +468,7 @@ import { WAYS } from "./ways.mjs";
     color: var(--site-accent-ink);
   }
 
-  @media (max-width: 860px) {
+  @media (max-width: 920px) {
     :root:not([data-framed]) .dp-fold {
       --beside-it: 8px;
 
@@ -482,6 +514,12 @@ import { WAYS } from "./ways.mjs";
 
     .ruler p {
       margin-top: 14px;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .ruler span {
+      white-space: normal;
     }
   }
 

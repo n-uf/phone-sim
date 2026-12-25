@@ -39,16 +39,27 @@
     display: flex;
     align-items: baseline;
     gap: 16px;
-    border-bottom: 1.5px solid var(--site-border);
-    transition: border-color 0.2s ease;
+    border-bottom: 1.5px solid color-mix(in oklab, var(--site-muted) 66%, var(--site-bg));
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
   }
 
   .field:hover {
-    border-color: color-mix(in srgb, var(--site-accent) 45%, var(--site-border));
+    border-color: var(--site-muted);
   }
 
   .field:has(input:focus-visible) {
     border-color: var(--site-accent);
+    box-shadow: 0 1.5px 0 var(--site-accent);
+  }
+
+  /* There the browser paints over both colours. */
+  @media (forced-colors: active) {
+    .field:has(input:focus-visible) {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
   }
 
   input {
