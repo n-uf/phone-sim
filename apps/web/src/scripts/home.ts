@@ -1,4 +1,4 @@
-// The home page's own pieces: the page to play with, the counter, the light phone and the glass links. The same in the
+// The home page's own pieces: the page to play with, the counter, the light phone and the buttons. The same in the
 // window and in the phone; what is changed in one shows in the other (src/stage/page.ts).
 import { framed, here, setFinish, still } from "../stage/page";
 
@@ -28,7 +28,7 @@ const counter = $("#count");
 let counted = 0;
 const count = (n: number): void => {
   counted = n;
-  (counter.querySelector("span") as HTMLElement).textContent = String(n);
+  (counter.querySelector(".n") as HTMLElement).textContent = String(n);
 };
 here.count = count;
 here.counted = () => counted;
@@ -58,17 +58,18 @@ turn.addEventListener("click", () => {
   void wakeLight().then(() => {
     const lies = light.getAttribute("orientation") !== "landscape";
     light.setAttribute("orientation", lies ? "landscape" : "portrait");
-    [...turn.children].forEach((word, i) => (i === (lies ? 1 : 0) ? word.removeAttribute("aria-hidden") : word.setAttribute("aria-hidden", "true")));
+    [...$(".turn-words").children].forEach((word, i) => (i === (lies ? 1 : 0) ? word.removeAttribute("aria-hidden") : word.setAttribute("aria-hidden", "true")));
   });
 });
 
-/* ---------- the glass links, drawn when they are first in sight ---------- */
-const panes = $(".panes");
-new IntersectionObserver((entries, watch) => {
-  if (!entries.some((entry) => entry.isIntersecting)) return;
-  watch.disconnect();
-  void import("../stage/panes").then(({ drawPanes }) => drawPanes(panes, still));
-}).observe(panes);
+/* ---------- the buttons, drawn when one comes near them ---------- */
+for (const panes of $$(".panes")) {
+  new IntersectionObserver((entries, watch) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    watch.disconnect();
+    void import("../stage/panes").then(({ drawPanes }) => drawPanes(panes, still));
+  }, { rootMargin: "200px" }).observe(panes);
+}
 
 /* ---------- in the phone ---------- */
 if (framed) {

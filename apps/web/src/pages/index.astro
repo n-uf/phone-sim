@@ -3,6 +3,7 @@
 // phone, and in the phone itself, it is one column. The words are in src/lib/home.mjs, the sizes come from the build.
 import PhoneSim from "@n-uf/phone-sim/astro";
 import { sizes } from "virtual:library-sizes";
+import Pane from "../components/home/Pane.astro";
 import Play from "../components/home/Play.astro";
 import Named from "../components/Named.astro";
 import Base from "../layouts/Base.astro";
@@ -30,7 +31,7 @@ const facts = [[kilobytes(sizes.frame, 0), HERO.facts.size], HERO.facts.dependen
             <p class="lead"><Named text={HERO.text} /></p>
             <ul class="facts">{facts.map(([figure, words]) => <li><b>{figure}</b> {words}</li>)}</ul>
             <div class="install"><code>{HERO.command}</code><button class="copy" type="button" data-copy={HERO.command}>Copy</button></div>
-            <div class="panes">{HERO.links.map(({ href, label }) => <a href={href} {...outside(href)}><span>{label}</span></a>)}</div>
+            <div class="panes">{HERO.links.map(({ href, label }, i) => <Pane href={href} lit={i === 0} go={href.startsWith("/") ? "on" : "out"} {...outside(href)}>{label}</Pane>)}</div>
           </div>
         </div>
       </section>
@@ -41,7 +42,7 @@ const facts = [[kilobytes(sizes.frame, 0), HERO.facts.size], HERO.facts.dependen
             <div class="col">
               <h2>{title}</h2>
               <p><Named text={text} /></p>
-              {count && <p class="count"><button type="button" class="pill" id="count">{count.label} <span>0</span></button><span class="hint">{count.hint}</span></p>}
+              {count && <div class="count"><div class="panes is-small"><Pane id="count" lit>{count.label} <span class="n">0</span></Pane></div><p class="hint">{count.hint}</p></div>}
             </div>
           </div>
         </section>
@@ -59,7 +60,7 @@ const facts = [[kilobytes(sizes.frame, 0), HERO.facts.size], HERO.facts.dependen
                 {SIZES.rows.map(({ part, label, note }, i) => <tr><th scope="row">{label}<small>{note}</small></th><td>{i > 0 && "+ "}{kilobytes(sizes[part])}</td></tr>)}
               </tbody>
             </table>
-            <button type="button" class="pill turn" id="turn"><span>{SIZES.turn.side}</span><span aria-hidden="true">{SIZES.turn.upright}</span></button>
+            <div class="panes is-small"><Pane id="turn" lit><span class="turn-words"><span>{SIZES.turn.side}</span><span aria-hidden="true">{SIZES.turn.upright}</span></span></Pane></div>
           </div>
           <div class="light-room">
             <div class="light">

@@ -136,110 +136,182 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 14px 20px;
+  margin-top: 24px;
 }
 
-.count .pill span {
+.count p {
+  margin: 0;
+  font-size: 16px;
+}
+
+.count .n {
   min-width: 2ch;
+  margin-left: -4px;
   text-align: left;
   font-variant-numeric: tabular-nums;
 }
 
 /* Both words share one cell, so the button keeps its size. */
-.turn {
-  display: inline-grid;
+.turn-words {
+  display: grid;
 }
 
-.turn > span {
+.turn-words > span {
   grid-area: 1 / 1;
   transition: opacity 0.2s ease;
 }
 
-.turn > [aria-hidden="true"] {
+.turn-words > [aria-hidden="true"] {
   opacity: 0;
 }
 
 /* Without a script these do nothing. The still picture in the phone keeps its finishes: nobody can press there anyway. */
-:root:not([data-js]) :is(.count, .turn, .play-part .tiles, .play-part .on-phone) {
+:root:not([data-js]) :is(.count, .panes.is-small, .play-part .tiles, .play-part .on-phone) {
   display: none;
 }
 
 /*
- * The two links, as thin panes of glass that stand in space at the phone's own angle. Their boxes stand still; panes and
- * words move. This is the face of the glass in CSS, where the canvas (src/stage/panes.ts) draws it in full.
+ * The buttons: small phones on their side, of metal and glass, standing at the angle of the one beside the words. A canvas
+ * under them (src/stage/panes.ts) draws the bodies; until then, and without WebGL, this is their face in CSS. The boxes stand
+ * still; bodies and words move.
  */
 .panes {
+  --turn: perspective(760px) rotateX(7deg) rotateY(-19deg);
+
   position: relative;
-  width: 480px;
-  height: 150px;
-  margin: -8px 0 0 -62px;
-  zoom: 0.8;
+  display: flex;
+  gap: 18px;
+  width: max-content;
+  margin: 26px 0 0 -4px;
+  zoom: 0.86;
 }
 
 .panes canvas {
   position: absolute;
-  left: -70px;
-  top: -50px;
-  width: 620px;
-  height: 250px;
+  left: -58px;
+  top: -58px;
+  width: calc(100% + 116px);
+  height: calc(100% + 116px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.4s ease;
 }
 
-.panes a {
-  position: absolute;
-  top: 48px;
-  left: 64px;
-  width: 164px;
+.pane {
+  position: relative;
+  display: grid;
+  place-items: center;
   height: 54px;
-  perspective: 760px;
-  color: var(--deep);
-  font-size: 17px;
-  font-weight: 620;
+  padding: 0 25px;
+  border: 0;
+  background: none;
+  color: var(--tint);
+  font: 620 17px/1 var(--site-sans);
+  letter-spacing: -0.005em;
   text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
 }
 
-.panes a + a {
-  left: 244px;
-  width: 206px;
-  color: var(--tint);
+.pane[data-lit] {
+  color: var(--deep);
 }
 
-.panes a::before {
+.pane::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(115deg, #fff, var(--tint) 35%, var(--vivid));
-  clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
-  transform: rotateX(8deg) rotateY(-24deg);
-  transition: opacity 0.3s ease;
+  border: 1.5px solid var(--metal);
+  border-radius: 17px;
+  background: linear-gradient(100deg, color-mix(in oklab, var(--deep) 70%, black), var(--deep));
+  box-shadow: inset 0 0 0 2px #0a0406;
+  transform: var(--turn);
+  transition: opacity 0.4s ease;
 }
 
-.panes a + a::before {
-  background: linear-gradient(115deg, color-mix(in srgb, var(--tint) 30%, transparent), color-mix(in srgb, var(--vivid) 22%, transparent));
-}
-
-.panes a span {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  white-space: nowrap;
-  transform: translate(-50%, -50%) rotateX(8deg) rotateY(-24deg);
+.pane[data-lit]::before {
+  background: linear-gradient(98deg, #fff, var(--tint) 32%, var(--vivid));
 }
 
 .panes[data-drawn] canvas {
   opacity: 1;
 }
 
-.panes[data-drawn] a::before {
+.panes[data-drawn] .pane::before {
   opacity: 0;
 }
 
-.panes a:focus-visible {
-  outline-offset: 9px;
+.pane-text {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  transform: var(--turn);
+}
+
+/* An arrow whose stem grows when one comes near, on the way it points. */
+.pane-go {
+  --by: 3.5px, 0px;
+
+  width: 16px;
+  height: 12px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pane-go.is-out {
+  --by: 2.4px, -2.4px;
+}
+
+.pane-go path {
+  transform-box: view-box;
+  transform-origin: 1px 6px;
+  transition: transform 0.45s var(--spring);
+}
+
+.is-out .stem {
+  transform-origin: 2.6px 10.4px;
+}
+
+.pane:is(:hover, :focus-visible) .head {
+  transform: translate(var(--by));
+}
+
+.pane:is(:hover, :focus-visible) .stem {
+  transform: scale(1.26);
+}
+
+.pane:focus-visible {
+  border-radius: 20px;
+  outline-offset: 7px;
+}
+
+/* One alone among words is a little smaller. */
+.panes.is-small {
+  margin-top: 0;
+}
+
+.is-small .pane {
+  height: 46px;
+  padding: 0 21px;
+  font-size: 16px;
+}
+
+.is-small .pane::before {
+  border-radius: 14px;
+}
+
+@media (max-width: 379px) {
+  .panes {
+    zoom: 0.69;
+  }
 }
 
 /* ---------- the page to play with ---------- */
@@ -744,8 +816,12 @@ h2 {
     }
 
     & .panes {
-      margin-top: 2px;
+      margin-top: 34px;
       zoom: 1;
+    }
+
+    & .panes.is-small {
+      margin-top: 0;
     }
 
     /* It comes up softly, after the last of the story and over the veil there. */
@@ -832,7 +908,7 @@ h2 {
 @media (min-width: 860px) and (max-width: 1040px) and (min-height: 640px) {
   :root[data-page="home"]:not([data-framed]) {
     & .panes {
-      zoom: 0.72;
+      zoom: 0.76;
     }
 
     & .scene .lead {
@@ -855,9 +931,10 @@ h2 {
   .tile i,
   .list i,
   .list i::after,
-  .turn > span,
+  .turn-words > span,
   .panes canvas,
-  .panes a::before,
+  .pane::before,
+  .pane-go > *,
   .engrave input {
     transition: none;
   }
