@@ -42,7 +42,7 @@ This free app landing page template on GitHub is running below, with a made-up t
 ## What's in the template
 
 - An icon, a name and two plain store buttons, without badge art.
-- The live phone, three short parts of text, an end and a privacy page.
+- The live phone, an opening and three short parts of text, an end and a privacy page.
 - Teatide, a timer for six teas, made with Expo, with its source in `app/`. Swipe to another tea, drag the tea up for more time, press start, or write a note.
 
 It is MIT licensed. Its font, Bricolage Grotesque, is under the SIL Open Font License.
@@ -60,7 +60,7 @@ npm run dev
 
 ## Put your own app in
 
-The app needs a web build with an `index.html`, in `public/app/`. Delete `app/` if your app lives somewhere else.
+The app needs a web build with an `index.html`, in `public/app/`. Empty that folder first, and delete `app/` if your app lives somewhere else.
 
 **Expo and React Native.** In your `app.json`, set `"web": { "output": "single" }` and `"experiments": { "baseUrl": "/app" }`. Then, in your app's folder beside `my-landing-page`:
 
@@ -76,7 +76,7 @@ Don't skip `output`: new projects from Expo's default template say `server`, whi
 flutter build web --base-href /app/ -o ../my-landing-page/public/app
 ```
 
-The app's build has its address in it. If your landing page lives at `example.com/tea/`, use `/tea/app` in `baseUrl`, or `/tea/app/` after `--base-href`.
+The app's build has its address in it. If your landing page lives at `example.com/tea/`, use `/tea/app` in `baseUrl`, or `/tea/app/` after `--base-href`, for the build you publish. `npm run dev` has the app at `/app` only.
 
 Parts that need native code don't work in a web build. `Alert.alert()`, for one, does nothing there.
 
@@ -87,7 +87,11 @@ The example app stays clear of the drawn camera and the home bar. Yours may not.
 - A new Expo Router app [gets a safe area of zero on the web](https://docs.expo.dev/versions/latest/sdk/safe-area-context/).
 - A new Flutter project has `viewport-fit=cover` commented out in `web/index.html`. Switch it on. The drawn phone needs it as much as a real one.
 
-For any app there's a way without changing it: set `FIT` to `"contain"` in `src/phone.js`, and the phone keeps the camera and the home bar clear. If you'd rather use the whole screen, read the phone's [safe area](https://github.com/n-uf/phone-sim/blob/v26.12.7/README.md#body-and-screen) with two values, as the package's README shows.
+For any app there's a way without changing it: set `FIT` to `"contain"` in `src/phone.js`, and the phone keeps the camera and the home bar clear. If you'd rather use the whole screen, read the drawn phone's [safe area](https://github.com/n-uf/phone-sim/blob/v26.12.7/README.md#body-and-screen) beside the real one:
+
+```css
+padding-top: max(env(safe-area-inset-top, 0px), var(--phone-sim-safe-top, 0px));
+```
 
 ## Tie the text to the app
 
@@ -98,7 +102,7 @@ Each part of the text names a screen. When a visitor scrolls there, the phone go
 <section data-app="/settings">…</section>     <!-- the app has a router with real paths, as Expo Router -->
 ```
 
-The example uses the first form. We tried the second with an Expo Router app.
+The example uses the first form. We tried the second with an Expo Router app. There the first part names `/`, the screen to come back to.
 
 ## Give the page the app's color
 

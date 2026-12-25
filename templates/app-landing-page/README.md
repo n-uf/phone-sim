@@ -26,7 +26,8 @@ npm run dev
 
 ## Put your own app in
 
-The app has to have a web build. It goes into `public/app/`, with an `index.html`. Delete `app/` if your app lives somewhere else.
+The app has to have a web build. It goes into `public/app/`, with an `index.html`. Empty that folder first, so that nothing of the
+example stays in it, and delete `app/` if your app lives somewhere else.
 
 **Expo and React Native.** In your `app.json`, set `"web": { "output": "single" }` (a new project says `server`, which needs a server
 that runs) and `"experiments": { "baseUrl": "/app" }`. Then, in your app's folder:
@@ -51,8 +52,12 @@ a video there. Compose Multiplatform can build for the web, in Beta; we haven't 
 
 **Does the app lie under the clock?** Then it doesn't know how much room the camera takes. That is so for a new Expo Router app, which gets
 0 on the web, and for Flutter without the line above. Set `FIT` to `"contain"` in `src/phone.js`, and the phone keeps the camera and the
-home bar clear for it. An app that is to have the whole screen reads the phone's
-[safe area](https://github.com/n-uf/phone-sim#body-and-screen) with two values instead of one.
+home bar clear for it. An app that is to have the whole screen reads the drawn phone's
+[safe area](https://github.com/n-uf/phone-sim#body-and-screen) beside the real one:
+
+```css
+padding-top: max(env(safe-area-inset-top, 0px), var(--phone-sim-safe-top, 0px));
+```
 
 ## Tie the text to the app
 
@@ -63,6 +68,8 @@ loaded again, and the browser's Back button isn't filled up.
 <section data-app="#tea/sencha">…</section>   <!-- the app listens to `hashchange`, as the example does -->
 <section data-app="/settings">…</section>     <!-- the app has a router with real paths, as Expo Router -->
 ```
+
+The first part names the screen to come back to: `/` where the app has paths. A part without `data-app` leaves the app as it is.
 
 ## Give the page the app's color
 
@@ -81,6 +88,7 @@ one it stays where it is. Take it out with the `<svg id="tide">` if your app has
 
 The page itself can lie in any folder of your site. The app can't: its build has the address in it. For `example.com/tea/` build it with
 `/tea/app` in `baseUrl`, or `/tea/app/` after `--base-href`. A project site on GitHub Pages is such a folder, with the repository's name.
+`npm run dev` has the app at `/app` only, so build it like that as you go, and with the folder when you publish.
 (`public/.nojekyll` is there for GitHub Pages, which would leave out Expo's folder `_expo` without it.)
 
 ## The phone
@@ -102,5 +110,5 @@ name, the title, the description, the mail address and the privacy page: all of 
 
 ## License
 
-MIT, as [phone-sim](https://github.com/n-uf/phone-sim). The font is Bricolage Grotesque under the SIL Open Font License 1.1; its text lies beside
-the font files.
+MIT, as [phone-sim](https://github.com/n-uf/phone-sim). The font is Bricolage Grotesque under the SIL Open Font License 1.1, whose text is
+`public/OFL.txt`. What the example app is built from has its licenses in `public/app/LICENSES.txt`. Both go along into `dist/`.
