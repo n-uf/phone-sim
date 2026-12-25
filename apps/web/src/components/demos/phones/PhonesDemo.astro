@@ -148,19 +148,19 @@ const packing = ["Raincoat", "Good shoes", "Swimsuit", "Small change", "Camera"]
     color: var(--phone-sim-ink, #fff);
   }
 
-  /* The other half of a folded phone in the light frame, until "To pack" lies on it: no black. */
-  .dp :global([data-phone-sim-hinge]::after) {
-    background: linear-gradient(170deg, var(--wall), var(--deep));
+  /* The other half of a folded phone in the light frame: the page's colours, and the time in its ink. */
+  :root:not([data-framed]) .dp[style*="--phone-sim-bg"] .dp-place > :global([data-phone-sim-hinge]::after) {
+    background: var(--phone-sim-bg);
   }
 
-  .dp[style*="--phone-sim-bg"] :global([data-phone-sim-hinge]::after) {
-    background: var(--phone-sim-bg);
+  .dp[style*="--phone-sim-bg"] :global([data-phone-sim-posture="folded"] > [data-phone-sim-status-bar][data-phone-sim-status-bar]) {
+    color: var(--phone-sim-ink);
   }
 
   .packing {
     display: grid;
     align-content: start;
-    padding: 34px 26px 26px;
+    padding: 34px max(26px, var(--phone-sim-safe-right, 0px)) 26px 26px;
     background: radial-gradient(120% 70% at 90% 100%, var(--strong), transparent 72%), linear-gradient(170deg, var(--wall), var(--deep));
     color: var(--phone-sim-ink, #fff);
     font: 600 21px/1.3 var(--site-sans);

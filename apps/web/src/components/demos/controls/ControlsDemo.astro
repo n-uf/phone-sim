@@ -116,7 +116,7 @@ import { PIECES } from "./pieces.mjs";
     display: grid;
     grid-template-rows: auto 1fr auto;
     place-items: center;
-    padding: calc(var(--top) + 16px) 26px calc(var(--low) + 40px);
+    padding: calc(var(--top) + 16px) max(26px, var(--phone-sim-safe-right, 0px)) calc(var(--low) + 40px) max(26px, var(--phone-sim-safe-left, 0px));
     color: #fff;
   }
 
@@ -172,7 +172,7 @@ import { PIECES } from "./pieces.mjs";
     display: grid;
     align-content: start;
     gap: 18px;
-    padding: 40px 30px;
+    padding: 40px max(30px, var(--phone-sim-safe-right, 0px)) 40px 30px;
     background: radial-gradient(120% 70% at 90% 100%, var(--strong), transparent 72%), linear-gradient(170deg, var(--wall), var(--deep));
     color: #fff;
     font: 600 30px/1.3 var(--site-sans);
