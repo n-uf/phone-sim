@@ -8,7 +8,7 @@
 //   PW       a Playwright package (default: the playground's playwright-core, which finds its own Chromium)
 //   ENGINES  chromium, firefox, webkit; a list (default: chromium)
 //   PARTS    which parts to run, a list (default: all): home, phones, torch, feel, routes, faults, slow, demos, docs,
-//            guides, tools, samples, apps, plain, pocket (a real phone), room, contrast, pictures (only with SHOTS), load; for
+//            guides, tools, samples, apps, foldable, plain, pocket (a real phone), room, contrast, pictures (only with SHOTS), load; for
 //            a machine that has a time limit, slow, demos, tools and apps come in pieces too: slow-1, slow-2, demos-1, demos-2, tools-1, tools-2,
 //            apps-1, apps-2, apps-3. Which of them a change needs: ../README.md
 //   PACE     how much longer to wait everywhere (default: 1), for a machine that draws slowly
@@ -30,7 +30,7 @@ const dist = resolve(process.env.DIST ?? join(app, "dist"));
 const pw = process.env.PW ? createRequire(import.meta.url)(process.env.PW) : createRequire(resolve(app, "../../playground/package.json"))("playwright-core");
 const list = (name, all) => (process.env[name] ?? all).split(",").filter(Boolean);
 const PIECES = { slow: 2, demos: 2, tools: 2, apps: 3 };
-const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,slow,demos,docs,guides,tools,samples,apps,plain,pocket,room,contrast,pictures,load").flatMap((part) => (part in PIECES ? Array.from({ length: PIECES[part] }, (_, i) => `${part}-${i + 1}`) : part));
+const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,slow,demos,docs,guides,tools,samples,apps,foldable,plain,pocket,room,contrast,pictures,load").flatMap((part) => (part in PIECES ? Array.from({ length: PIECES[part] }, (_, i) => `${part}-${i + 1}`) : part));
 const PACE = Number(process.env.PACE ?? 1);
 const [NTH, SHARES] = (process.env.SHARE ?? (process.env.HALF ? `${process.env.HALF}/2` : "1/1")).split("/").map(Number);
 /** What of a list is this run's to try. One of rows, each `row` long, begins one further in each, so that no run gets a column. */
@@ -2674,6 +2674,136 @@ for (const engine of list("ENGINES", "chromium")) {
     for (const path of [PHONES, SWIPE, FRAMEWORKS]) for (const lies of [false, true]) for (const script of [true, false]) await onRealPhone(path, script, lies);
   }
 
+  /* ---------- the foldable page: a site in the phone at Safari's sizes, folded by hand, and other people's sites ---------- */
+  if (PARTS.includes("foldable")) {
+    const FOLDABLE = "/use-cases/foldable-phone/";
+    const ALONE = "allow-scripts allow-same-origin allow-forms allow-popups";
+    /** The page with what every check of it needs. `solid`: its phone has the 3D body. */
+    const fold = async (options = {}, { solid = true, before } = {}) => {
+      const got = await visit(options, before);
+      const { page, pause, quiet } = got;
+      // Another site: it says how often it was asked for, and whether it is still the same document.
+      let asked = 0;
+      await page.route("https://walks.test/**", (route) => {
+        asked += 1;
+        const body = route.request().url().endsWith("/home") ? `<script>location.replace(${JSON.stringify(SITE + FOLDABLE)})</script>` : "<body style='height:3000px'>another site";
+        return route.fulfill({ contentType: "text/html", body: `<!doctype html><title>Another</title>${body}` });
+      });
+      const rest = async () => { await pause(1500); await quiet(); };
+      const start = async () => {
+        await page.waitForFunction((body) => { const phone = document.querySelector(".dp-fold [data-phone-sim]"); return document.querySelector("[data-twin]").contentWindow?.walks !== undefined && document.querySelector('.arc [role="slider"]') !== null && (!body || phone.dataset.phoneSimWeight === "3d"); }, solid);
+        await rest();
+      };
+      await page.goto(SITE + FOLDABLE);
+      await start();
+      const way = async (id) => { await page.locator(`.ruler label:has([value="${id}"])`).click(); await rest(); };
+      const arc = page.locator('.arc [role="slider"]');
+      const bend = async () => { await arc.focus(); for (let i = 0; i < 5; i += 1) await page.keyboard.press("ArrowDown"); await rest(); };
+      const enter = async (address) => { await page.fill("#address", address); await page.press("#address", "Enter"); await rest(); };
+      /** How the phone is held, the size of the page on its glass, and the row of the table that is lit. */
+      const held = () => page.evaluate(() => { const host = document.querySelector(".dp-fold"); const { width, height } = getComputedStyle(host.querySelector("[data-theirs], [data-ours]")); return [host.dataset.box, Number(host.querySelector("[data-phone-sim]").getAttribute("fold")), parseFloat(width), parseFloat(height), document.querySelector("tr[data-now]")?.cells[0].textContent].join(); });
+      const other = () => page.frames().find((one) => one.url().startsWith("https://walks.test/"));
+      return { ...got, start, rest, way, arc, bend, enter, held, other, asked: () => asked };
+    };
+
+    {
+      const { context, page, errors, beat, rest, way, arc, bend, held, rests, shot } = await fold();
+      const seen = [await held()];
+      for (const id of ["closed", "side", "upright"]) { await way(id); seen.push(await held()); }
+      say("the page in the foldable has the four sizes that Safari gives it", seen.join(" ") === "open,180,951,585,Open closed,0,382,580,Closed side,0,594,368,Closed, turned upright,180,669,867,Open, turned", seen);
+
+      // A walk that is picked stays picked, on both halves too, and the page is never loaded again.
+      const walks = () => Promise.all(["ours", "twin"].map((which) => page.evaluate((name) => { const { document: d, kept } = document.querySelector(`[data-${name}]`).contentWindow; return `${d.querySelector("#name").textContent}${kept ? " kept" : ""}`; }, which)));
+      await page.evaluate(() => { for (const which of ["ours", "twin"]) document.querySelector(`[data-${which}]`).contentWindow.kept = true; document.querySelector("[data-ours]").contentDocument.querySelectorAll("button")[1].click(); });
+      await bend();
+      const laptop = await held();
+      await way("upright");
+      const flat = await held();
+      await way("open");
+      await bend();
+      await shot("foldable-half");
+      say("half open our example lies over both halves, and the chosen width flattens the phone again", [laptop, flat, await held()].join(" ") === "laptop,130,669,867,Open, turned upright,180,669,867,Open, turned folded,130,951,585,Open" && (await walks()).join() === "The bridge kept,The bridge kept", [laptop, flat, await held(), await walks()]);
+      await way("open");
+
+      // Whichever way it is let go, one never looks at two dark halves.
+      const dark = [];
+      for (const id of ["open", "closed"]) for (const path of [[0.2, 1, 0.75], [0.52, 0.25], [0.62, 0.3], [0.4, 0.55, 0.62]]) {
+        await way(id);
+        const { x, y, width, height } = await arc.boundingBox();
+        const [left, top] = [x + width / 2, y + height / 2];
+        await page.mouse.move(left, top);
+        await page.mouse.down();
+        for (const part of path) { await page.mouse.move(left - 10, top + (id === "open" ? 1 : -1) * part * 206, { steps: part === 1 ? 1 : 6 }); await beat(40); }
+        await page.mouse.up();
+        await rest();
+        const [box, angle] = (await held()).split(",");
+        if ((angle > 0 && angle < 90) || (box === "closed") !== (angle < 90)) dark.push([id, path, box, angle]);
+      }
+      say("a foldable that is let go comes to rest where there is a page to be seen", dark.length === 0, dark);
+      say("the foldable page comes to rest, without errors", (await rests()) === "true,0,0" && errors.length === 0, [await rests(), errors]);
+      await context.close();
+    }
+
+    {
+      const { context, page, errors, pause, start, way, bend, enter, held, other, asked } = await fold();
+      const words = [];
+      for (const address of ["http://walks.test", "localhost:3000", "127.1", "nonsense"]) { await enter(address); words.push(await page.locator("[data-wrong]").textContent()); }
+      say("an address that can't be shown is said to be none", words[0].startsWith("Only addresses with https://") && words.slice(1).every((one) => one === "That isn't the address of a website.") && (await page.locator("[data-theirs]").count()) === 0, words);
+      await enter("walks.test");
+      await other().evaluate(() => { window.kept = true; scrollTo(0, 400); });
+      const seen = [];
+      for (const id of ["closed", "side", "upright", "open"]) { await way(id); seen.push(await held()); }
+      await bend();
+      const state = await other().evaluate(() => `${window.kept} ${scrollY}`);
+      const [sandbox, hidden] = await page.evaluate(() => [document.querySelector("[data-theirs]").getAttribute("sandbox"), getComputedStyle(document.querySelector("[data-ours]")).visibility]);
+      say("another site has the same sizes, and stays loaded and scrolled as it is folded", seen.map((one) => one.split(",").slice(2, 4).join("x")).join() === "382x580,594x368,669x867,951x585" && state === "true 400" && asked() === 1, [seen, state, asked()]);
+      say("another site is in its sandbox, and our example out of the way", sandbox === ALONE && hidden === "hidden", [sandbox, hidden]);
+      say("no errors with another site in the phone", errors.length === 0, errors);
+      const away = await other().evaluate(() => { try { top.location.href = "https://walks.test/away"; } catch { return "refused"; } return "asked"; });
+      await pause(500);
+      say("another site can't take the visitor away", new URL(page.url()).pathname === FOLDABLE, [away, page.url()]);
+      // The browser may bring back what was in a frame of the page, before a script runs: theirs is none of the page's.
+      await page.reload();
+      await start();
+      const after = [await page.locator("[data-theirs]").count(), page.frames().some((one) => one.url().includes("walks.test")), await held()];
+      say("after a reload our example is there, and no site without its sandbox", after.join() === "0,false,open,180,951,585,Open", after);
+      await enter("walks.test/home");
+      await pause(1500);
+      const back = await page.evaluate(() => [document.querySelectorAll("[data-theirs]").length, document.querySelector(".dp-fold").hasAttribute("data-foreign"), document.querySelector("[data-where]").textContent]);
+      say("a site that leads back here shows our example, not this site in itself", back.join() === "0,false,seven-walks.example", back);
+      await context.close();
+    }
+
+    {
+      const { context, page, way, bend, held, shot } = await fold({}, { solid: false, before: withoutWebgl });
+      await way("upright");
+      await bend();
+      const [box, half] = [await held(), await page.evaluate(() => { const [a, b] = ["[data-phone-sim]", ".other"].map((q) => document.querySelector(`.dp-fold ${q}`).getBoundingClientRect()); return [b.width / a.width, b.height / a.height, (b.top - a.top) / a.height, (b.left - a.left) / a.width]; })];
+      await shot("foldable-flat");
+      say("without WebGL2 it folds too, and as a laptop the other half is the upper one", box.startsWith("laptop,130") && half[0] > 0.9 && Math.abs(half[1] - 0.48) < 0.02 && half[2] < 0.04 && half[3] < 0.05, [box, half]);
+      await context.close();
+    }
+
+    for (const [width, height] of [[320, 700], [390, 844], [768, 1024], [922, 760]]) {
+      const { context, page } = await visit({ width, height, hasTouch: width < 800 });
+      await page.goto(SITE + FOLDABLE);
+      await page.waitForSelector(".ruler");
+      const [over, gaps] = await page.evaluate(() => {
+        const at = [...document.querySelectorAll(".ruler span")].map((one) => { const range = document.createRange(); range.selectNodeContents(one); return range.getBoundingClientRect(); });
+        return [document.documentElement.scrollWidth - innerWidth, at.slice(1).map((one, i) => Math.round(one.left - at[i].right))];
+      });
+      say(`${width}×${height}: nothing of the foldable page reaches out at the side, and the words under it keep apart`, over <= 0 && gaps.every((gap) => gap > 4), [over, gaps]);
+      await context.close();
+    }
+    {
+      const { context, page } = await visit({ width: 900, height: 460 });
+      await page.goto(SITE + FOLDABLE);
+      const there = await page.evaluate(() => [".dp-fold", ".ruler", "[data-ask]", ".phone-note"].map((q) => document.querySelector(q).getClientRects().length > 0));
+      say("in a low window a line stands in place of the foldable", there.join() === "false,false,false,true", there);
+      await context.close();
+    }
+  }
+
   /* ---------- without scripts, without WebGL2, without motion ---------- */
   if (PARTS.includes("plain")) {
     const sizes = [[1440, 900], [1920, 1080], [1100, 760], [900, 800], [1280, 680]];
@@ -2891,7 +3021,16 @@ for (const engine of list("ENGINES", "chromium")) {
       for (let i = 0; i < 60; i += 1) {
         await page.keyboard.press(engine === "webkit" ? "Alt+Tab" : "Tab");
         await pause(60);
-        await page.evaluate(async () => { for (let y = NaN, n = 0, same = 0; n < 200 && same < 8; n += 1) { await new Promise((next) => setTimeout(next, 16)); same = scrollY === y ? same + 1 : 0; y = scrollY; } });
+        // Until the page has scrolled there and the thing itself stands still: by the pictures, which a slow machine draws late.
+        await page.evaluate(async () => {
+          const at = () => { const { x, y } = document.activeElement.getBoundingClientRect(); return `${scrollY} ${x} ${y}`; };
+          for (let was = "", n = 0, same = 0; n < 200 && same < 10; n += 1) {
+            await Promise.race([new Promise(requestAnimationFrame), new Promise((next) => setTimeout(next, 500))]);
+            await new Promise((next) => setTimeout(next, 16));
+            same = at() === was ? same + 1 : 0;
+            was = at();
+          }
+        });
         const one = await page.evaluate(() => {
           const [e, stage] = [document.activeElement, document.querySelector("#stage")];
           if (e === null || e === document.body) return null;
