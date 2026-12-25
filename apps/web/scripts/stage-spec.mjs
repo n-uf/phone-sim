@@ -2720,7 +2720,8 @@ for (const engine of list("ENGINES", "chromium")) {
 
   /* ---------- on a real phone: upright, on its side, by finger, by keyboard, and short of memory ---------- */
   if (PARTS.includes("pocket")) {
-    const phone = await visit({ width: 390, height: 844, hasTouch: true, deviceScaleFactor: 2, ...(engine === "firefox" ? {} : { isMobile: true }) });
+    // As sharp as a phone's screen where there is a graphics card; without one each picture would take seconds.
+    const phone = await visit({ width: 390, height: 844, hasTouch: true, deviceScaleFactor: PACE > 1 ? 1 : 2, ...(engine === "firefox" ? {} : { isMobile: true }) });
     await phone.page.goto(SITE);
     await phone.ready();
     await phone.shot("n-phone-1");
@@ -2733,15 +2734,16 @@ for (const engine of list("ENGINES", "chromium")) {
     await phone.page.locator('.dot[data-finish="sage"]').tap();
     await phone.pause(900);
     say("a tap on a finish colours the site and the page in the phone", (await phone.page.evaluate(() => [document.documentElement, document.querySelector("#phone iframe").contentDocument.documentElement].map((e) => e.dataset.colour).join())) === "sage,sage");
-    // Every phone, however held: whole in the window, over the words, and no control on another. The controls stay where they are.
-    for (const [width, height] of [[390, 844], [360, 640], [768, 1024]]) {
+    // However it is held: whole in the window, over the words, and no control on another. The controls stay where they are. The
+    // foldable has the most ways and the widest shapes; the sums of all the others are in ./stage.test.mjs.
+    for (const [width, height, models] of [[390, 844, ["iphone-duo", "iphone-18-pro"]], [360, 640, ["iphone-duo"]], [768, 1024, ["iphone-18-pro-max"]]]) {
       await phone.page.setViewportSize({ width, height });
       await phone.pause(900);
       await phone.page.evaluate(() => document.querySelector('[data-spot="play"]').scrollIntoView({ block: "end", behavior: "instant" }));
       const faults = [];
       /** Where the finishes are, and each of the two lists of ways to be held. */
       const places = new Set();
-      for (const model of ["iphone-18-pro-max", "android", "iphone-duo", "iphone-18-pro"]) {
+      for (const model of models) {
         await phone.page.locator(`[data-model="${model}"]`).tap();
         await phone.pause(1500);
         const postures = phone.page.locator('#postures [role="radio"]');
@@ -2761,7 +2763,7 @@ for (const engine of list("ENGINES", "chromium")) {
         }
       }
       say(`on a phone ${width}×${height} every phone stands whole, however held, and nothing lies on anything else`, faults.length === 0, faults.slice(0, 6));
-      say(`on a phone ${width}×${height} no control moves for another phone, or for another way to hold it`, places.size === 3, [...places]);
+      say(`on a phone ${width}×${height} no control moves for another phone, or for another way to hold it`, places.size === models.length + 1, [...places]);
     }
     await phone.page.setViewportSize({ width: 390, height: 844 });
     for (const width of [320, 390, 430]) {
