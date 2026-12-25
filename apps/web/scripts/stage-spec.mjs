@@ -2841,6 +2841,7 @@ for (const engine of list("ENGINES", "chromium")) {
       const { context, page, errors, pause, drinks, pick, app, colour, shot } = await land();
       say("the template is there, and has the colour of its app", await drinks("[data-desk]", "oolong"), await colour("[data-desk]"));
       const boxes = () => page.evaluate(() => [...document.querySelectorAll(".tpl-under :is(label, legend), .get :is(button, code)")].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height].map((v) => Math.round(v * 2) / 2).join(); }).join(" "));
+      await page.locator(".tpl-under").scrollIntoViewIfNeeded(); // else the first click does it
       const [before, from] = [await boxes(), await page.evaluate(() => scrollY)];
       await pick("Swipe");
       const swipe = await drinks("[data-desk]", "pea");
@@ -2894,7 +2895,8 @@ for (const engine of list("ENGINES", "chromium")) {
       const full = await open();
       await page.goBack();
       await pause(500);
-      say("on a phone a tap opens the app over the whole screen, and Back closes it", first === "false,350,/examples/app-landing-page/" && full === "true,390,/examples/app-landing-page/" && (await open()) === first && errors.length === 0, [first, full, await open(), errors]);
+      // The card leaves the page's edge at both sides, and in Firefox some px more for a scrollbar.
+      say("on a phone a tap opens the app over the whole screen, and Back closes it", /^false,3[45]\d,\/examples\/app-landing-page\/$/.test(first) && full === "true,390,/examples/app-landing-page/" && (await open()) === first && errors.length === 0, [first, full, await open(), errors]);
       await context.close();
     }
 

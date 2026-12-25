@@ -22,6 +22,18 @@ export const moved = (text, folder) => text.replaceAll('"/app/', `"${folder}app/
 export const asExample = (html) =>
   html.replace("<head>", `<head>\n    <meta name="robots" content="noindex" />${["og:image", "twitter:image"].map((name) => `\n    <meta ${name.startsWith("og") ? "property" : "name"}="${name}" content="${OG_IMAGE}" />`).join("")}`);
 
+/** `astro dev` doesn't look for the page in a folder of public/, as every host does; for astro.config.mjs. */
+export const templateInDev = {
+  name: "template-in-dev",
+  configureServer(/** @type {import("vite").ViteDevServer} */ server) {
+    server.middlewares.use((request, _response, next) => {
+      const [path] = (request.url ?? "").split("?");
+      if (path === TEMPLATE_PATH || path === `${TEMPLATE_PATH}app/`) request.url = `${path}index.html`;
+      next();
+    });
+  },
+};
+
 export async function buildTemplate(out = join(web, "public", TEMPLATE_PATH)) {
   rmSync(out, { recursive: true, force: true });
   await build({
