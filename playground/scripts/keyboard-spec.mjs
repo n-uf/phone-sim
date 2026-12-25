@@ -234,7 +234,7 @@ const CHECKS = {
     // padding ends, the other only when the visual viewport tells of a new size.
     const app = `<!doctype html><style>p { padding-top: env(safe-area-inset-top) }</style><p>text</p><div id="within"><b></b></div><script>
       window.sizes = 0;
-      addEventListener("resize", () => (sizes += 1));
+      addEventListener("resize", (event) => (sizes += event.isTrusted ? 0 : 1));
       window.measure = (name, important, into = document.body) => {
         const el = document.createElement("div");
         el.style.cssText = "position: fixed; visibility: hidden";
@@ -260,8 +260,8 @@ const CHECKS = {
       return page.frames().at(-1);
     };
     /**
-     * What the app believes, what the frame says, and how often the window told of a new size since it was last asked. Not the
-     * visual viewport, on which Flutter's code listens: Firefox and WebKit tell of its first size too.
+     * What the app believes, what the frame says, and how often the bridge told of a new size since it was last asked: what the
+     * browser tells by itself is trusted, and Firefox and WebKit do that where nothing has changed for the app.
      */
     const seen = (frame) =>
       frame.evaluate(() => {
