@@ -71,6 +71,16 @@ for (const panes of $$(".panes")) {
   }, { rootMargin: "200px" }).observe(panes);
 }
 
+/* ---------- the light on the wall leans a little to where the pointer is ---------- */
+if (!framed) {
+  const wall = $(".wall");
+  const lean = (x: number, y: number): void => void (wall.style.translate = still.matches ? "" : `${(x * 26).toFixed(1)}px ${(y * 18).toFixed(1)}px`);
+  addEventListener("pointermove", ({ clientX, clientY, pointerType }) => {
+    if (pointerType === "mouse") lean((clientX / innerWidth) * 2 - 1, (clientY / innerHeight) * 2 - 1);
+  }, { passive: true });
+  root.addEventListener("pointerleave", () => lean(0, 0));
+}
+
 /* ---------- in the phone ---------- */
 if (framed) {
   const mark = $<HTMLInputElement>("#mark");

@@ -10,12 +10,22 @@
 
 :root[data-page="home"] body::before {
   background:
+    var(--grain),
     radial-gradient(120% 60% at 18% 0%, var(--strong), transparent 70%),
     radial-gradient(90% 50% at 100% 100%, color-mix(in oklab, var(--strong) 70%, var(--vivid)), transparent 75%), linear-gradient(170deg, var(--wall), var(--deep));
 }
 
-:root[data-page="home"] {
-  --site-top: var(--wall);
+/*
+ * On the wallpaper the header has no colour of its own: what goes under it is blurred, and the more so the higher it is. A
+ * strip of one colour would lie across the light.
+ */
+:root[data-page="home"] .site-head::before {
+  inset: 0 0 -22px;
+  background: color-mix(in oklab, var(--wall) 34%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  mask-image: linear-gradient(#000 56%, transparent);
+  -webkit-mask-image: linear-gradient(#000 56%, transparent);
 }
 
 /* The glass links glow past the edge of a narrow page; the page must not follow. */
@@ -28,7 +38,7 @@
 }
 
 .story [data-spot="hero"] {
-  padding-block: 18px 14px;
+  padding-block: 18px 34px;
 }
 
 .scene .wrap,
@@ -87,20 +97,22 @@ h2 {
 
 .install {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: 4px 18px;
   margin-top: 18px;
 }
 
 .install code {
   color: var(--tint);
-  font: 500 16px/1.5 var(--site-mono);
+  font: 500 15px/1.5 var(--site-mono);
+  white-space: nowrap;
 }
 
 .install .copy {
   flex: none;
   color: var(--soft);
-  text-align: left;
+  font-size: 14px;
 }
 
 .install .copy:is(:hover, [data-copied]) {
@@ -147,7 +159,7 @@ h2 {
 
 .count .n {
   min-width: 2ch;
-  margin-left: -4px;
+  margin-left: -0.25em;
   text-align: left;
   font-variant-numeric: tabular-nums;
 }
@@ -248,14 +260,34 @@ h2 {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 0.65em;
   transform: var(--turn);
 }
 
-/* An arrow whose stem grows when one comes near, on the way it points. */
-.pane-go {
-  --by: 3.5px, 0px;
+/* On the drawn body the words are twice as large, and the script halves them: Firefox would draw them in space too coarsely. */
+.panes[data-drawn] .pane-text {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-size: 2em;
+  translate: -50% -50%;
+}
 
+/* Its arrow is drawn on the glass then, where it grows with the light; this one keeps the place. */
+.panes[data-drawn] .pane-go {
+  width: 32px;
+  height: 24px;
+  opacity: 0;
+}
+
+/* Without the body the dark one still answers. */
+.panes:not([data-drawn]) .pane:not([data-lit]):is(:hover, :focus-visible)::before {
+  background: linear-gradient(100deg, color-mix(in oklab, var(--strong) 72%, black), var(--strong));
+}
+
+.pane-go {
+  position: relative;
+  top: 1px;
   width: 16px;
   height: 12px;
   overflow: visible;
@@ -264,28 +296,6 @@ h2 {
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.pane-go.is-out {
-  --by: 2.4px, -2.4px;
-}
-
-.pane-go path {
-  transform-box: view-box;
-  transform-origin: 1px 6px;
-  transition: transform 0.45s var(--spring);
-}
-
-.is-out .stem {
-  transform-origin: 2.6px 10.4px;
-}
-
-.pane:is(:hover, :focus-visible) .head {
-  transform: translate(var(--by));
-}
-
-.pane:is(:hover, :focus-visible) .stem {
-  transform: scale(1.26);
 }
 
 .pane:focus-visible {
@@ -644,16 +654,84 @@ h2 {
 }
 
 /*
+ * On each line lies the part's share of all three, and it begins where the one above it ends: that is how they add up. The
+ * light runs along the line when it comes into sight, where the browser knows how; elsewhere it is there.
+ */
+.sizes tr {
+  position: relative;
+}
+
+.sizes .share {
+  position: absolute;
+  bottom: -1px;
+  left: calc(var(--from) * 100%);
+  width: calc(var(--part) * 100%);
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, var(--strong), var(--vivid) 70%, var(--tint));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--vivid) 60%, transparent);
+  transform-origin: 0 50%;
+}
+
+@keyframes along {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .sizes .share {
+      animation: along linear both;
+      animation-timeline: view();
+      animation-range: entry 100% cover 19%;
+    }
+  }
+}
+
+/*
  * A square, so the phone turns about its middle, fits both ways and moves nothing around it. The library scales it there.
  * Both sides are lengths: with `aspect-ratio`, WebKit doesn't keep the phone, which is higher, from stretching it.
  */
 .light-room {
+  position: relative;
   container-type: inline-size;
+}
+
+/* The room's lamp is behind this phone too. */
+.light-room::before {
+  content: "";
+  position: absolute;
+  inset: -9% -4% -7%;
+  /* It falls off as light does, without an edge where it ends. */
+  background:
+    var(--grain),
+    radial-gradient(
+      50% 50% at 50% 47%,
+      color-mix(in oklab, var(--lit) 94%, transparent),
+      color-mix(in oklab, var(--lit) 74%, transparent) 24%,
+      color-mix(in oklab, var(--lit) 40%, transparent) 48%,
+      color-mix(in oklab, var(--lit) 14%, transparent) 72%,
+      color-mix(in oklab, var(--lit) 3%, transparent) 89%,
+      transparent
+    );
+  mask-image: radial-gradient(50% 50%, #000 60%, transparent);
+  -webkit-mask-image: radial-gradient(50% 50%, #000 60%, transparent);
+  pointer-events: none;
 }
 
 .light {
   --side: min(590px, 100cqw, 82svh);
 
+  position: relative;
   display: grid;
   place-content: center;
   width: var(--side);
@@ -693,7 +771,9 @@ h2 {
 }
 
 .uses .row-link {
-  padding: 16px 0 18px;
+  --middle: 29px;
+
+  padding-block: 16px 18px;
   font-size: 15.5px;
 }
 
@@ -742,7 +822,18 @@ h2 {
       content: none;
     }
 
-    /* Words that scroll under the header fade there: beside the phone, where the wall is at its darkest, and on the ground. */
+    /* The words of a part rise as it comes up, one after the other. */
+    @supports (animation-timeline: view()) {
+      @media (prefers-reduced-motion: no-preference) {
+        & .scene:not([data-spot="hero"]) .col > * {
+          animation: rise linear both;
+          animation-timeline: view();
+          animation-range: entry 0% cover 30%;
+        }
+      }
+    }
+
+    /* Words that scroll under the header melt away there: beside the phone, and on the ground. It has no colour of its own. */
     & .veil {
       position: sticky;
       top: 0;
@@ -757,15 +848,16 @@ h2 {
       content: "";
       position: absolute;
       inset: 0 48% auto 0;
-      height: 92px;
-      background: linear-gradient(90deg, var(--deep) 30%, transparent);
-      mask-image: linear-gradient(#000 66%, transparent);
-      -webkit-mask-image: linear-gradient(#000 66%, transparent);
+      height: 104px;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      mask-image: linear-gradient(#000 58%, transparent);
+      -webkit-mask-image: linear-gradient(#000 58%, transparent);
     }
 
     & .ground .veil::before {
       right: 0;
-      background: var(--panel);
+      background: color-mix(in oklab, var(--panel) 72%, transparent);
     }
 
     & :is(.scene, .quiet, .after) .wrap {
@@ -803,6 +895,16 @@ h2 {
 
     & .scene .lead {
       font-size: 19px;
+      text-wrap: balance;
+    }
+
+    & .scene .count {
+      margin-top: 28px;
+    }
+
+    & .scene .hint {
+      margin: 0;
+      font-size: 16px;
     }
 
     & .facts {
@@ -813,6 +915,10 @@ h2 {
 
     & .install {
       margin-top: 22px;
+    }
+
+    & .install code {
+      font-size: 16px;
     }
 
     & .panes {
@@ -833,6 +939,7 @@ h2 {
     & .ground::before {
       top: -140px;
       background: linear-gradient(transparent, var(--panel) 140px);
+      mask-image: linear-gradient(transparent, #000 40px);
       opacity: var(--rest, 1);
     }
 
@@ -880,8 +987,9 @@ h2 {
 
     & .uses .row-link {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 4px 32px;
+      grid-template-columns: minmax(0, 11fr) minmax(0, 10fr);
+      gap: 4px 28px;
+      padding-right: 36px;
       align-items: baseline;
     }
 
@@ -921,7 +1029,6 @@ h2 {
 
     & .install code {
       font-size: 14px;
-      white-space: nowrap;
     }
   }
 }
@@ -934,7 +1041,6 @@ h2 {
   .turn-words > span,
   .panes canvas,
   .pane::before,
-  .pane-go > *,
   .engrave input {
     transition: none;
   }

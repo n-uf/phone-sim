@@ -63,10 +63,18 @@
     overflow: hidden;
   }
 
+  /* A little larger than the window: its light leans to where the pointer is (src/scripts/home.ts). */
   .wall {
     position: absolute;
-    inset: 0;
-    background: radial-gradient(60% 78% at calc(50% + var(--_x)) 41%, var(--lit) 0%, color-mix(in oklab, var(--lit) 45%, var(--wall)) 34%, var(--wall) 60%, var(--deep) 100%);
+    inset: -30px;
+    background: var(--grain), radial-gradient(60% 78% at calc(50% + var(--_x)) 41%, var(--lit) 0%, color-mix(in oklab, var(--lit) 45%, var(--wall)) 34%, var(--wall) 60%, var(--deep) 100%);
+    transition: translate 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wall {
+      transition: none;
+    }
   }
 
   /*
