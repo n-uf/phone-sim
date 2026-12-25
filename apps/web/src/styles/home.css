@@ -188,19 +188,19 @@ h2 {
 }
 
 /*
- * The buttons: thick panes of glass with two corners cut off, standing at the angle of the phone beside the words. A canvas under
- * them (src/stage/panes.ts) draws the glass; until then, and without WebGL, this is their face in CSS. The boxes stand still;
- * glass and words move.
+ * The buttons: thick panes of glass with two corners cut off, which run off towards the phone. A canvas under them
+ * (src/stage/panes.ts) draws the glass; until then, and without WebGL, this is their face in CSS. The boxes stand still; glass
+ * and words move.
  */
 .panes {
-  --turn: perspective(760px) rotateX(8deg) rotateY(-24deg);
+  --turn: perspective(760px) rotateX(-13deg) rotateY(24deg);
   --cut: 15px;
 
   position: relative;
   display: flex;
   gap: 18px;
   width: max-content;
-  margin: 26px 0 0 -4px;
+  margin: 26px 0 0 1px;
   zoom: 0.86;
 }
 
@@ -243,7 +243,7 @@ h2 {
   position: absolute;
   inset: 0;
   background: linear-gradient(115deg, color-mix(in srgb, var(--tint) 24%, transparent), color-mix(in srgb, var(--vivid) 10%, transparent) 50%, color-mix(in srgb, var(--vivid) 22%, transparent));
-  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
   transform: var(--turn);
   transition: opacity 0.4s ease;
 }
@@ -259,8 +259,8 @@ h2 {
   background: linear-gradient(170deg, var(--tint), color-mix(in srgb, var(--tint) 45%, transparent));
   clip-path: polygon(
     evenodd,
-    var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut), var(--cut) 0,
-    var(--in) 1px, calc(100% - 1px) 1px, calc(100% - 1px) calc(100% - var(--in)), calc(100% - var(--in)) calc(100% - 1px), 1px calc(100% - 1px), 1px var(--in), var(--in) 1px
+    0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 0,
+    1px 1px, calc(100% - var(--in)) 1px, calc(100% - 1px) var(--in), calc(100% - 1px) calc(100% - 1px), var(--in) calc(100% - 1px), 1px calc(100% - var(--in)), 1px 1px
   );
 }
 
