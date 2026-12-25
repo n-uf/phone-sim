@@ -8,11 +8,15 @@
   background: var(--deep);
 }
 
-:root[data-page="home"] body::before {
-  background:
+:root[data-page="home"] :is(body, .site-head)::before {
+  --wallpaper:
     var(--grain),
     radial-gradient(120% 60% at 18% 0%, var(--strong), transparent 70%),
     radial-gradient(90% 50% at 100% 100%, color-mix(in oklab, var(--strong) 70%, var(--vivid)), transparent 75%), linear-gradient(170deg, var(--wall), var(--deep));
+}
+
+:root[data-page="home"] body::before {
+  background: var(--wallpaper);
 }
 
 /*
@@ -26,6 +30,17 @@
   -webkit-backdrop-filter: blur(16px);
   mask-image: linear-gradient(#000 56%, transparent);
   -webkit-mask-image: linear-gradient(#000 56%, transparent);
+}
+
+/* In the phone nothing is blurred: a browser can't, on glass that stands in space. There it is the wallpaper itself, in its place. */
+:root[data-page="home"][data-framed] .site-head::before {
+  background: var(--wallpaper);
+  background-size: auto, 100% 100vh, 100% 100vh, 100% 100vh;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
 }
 
 /* The glass links glow past the edge of a narrow page; the page must not follow. */
@@ -608,7 +623,7 @@ h2 {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: rgb(0 0 0 / 0.3);
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.3) 160px);
 }
 
 .after,
