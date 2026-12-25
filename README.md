@@ -191,10 +191,11 @@ A folded page has whole pixels: where the open screen has an odd width, each hal
 between them is the hinge's.
 
 `iphone-duo` has its time at the right side, over one ring for battery, Wi-Fi and signal. The page keeps clear of that strip:
-closed, 84 px of it, so a page gets 382 px, and 594 with the closed phone on its side, as in Safari on iPhone Duo. Open and
-wide it is 88 px; there Safari gives a page the whole width, since its own bar is on top: `statusBar={false}` does that here.
-Open and upright the time is at the right end of the top, half open on the half that isn't the page's, and closed on its
-side there is none.
+closed, 84 px of it, so a page gets 382 px, and 594 with the closed phone on its side, as in Safari on iPhone Duo. (Without a
+`finish` the outline takes 2 of them, as on every phone.) Open and wide it is 88 px; there Safari gives a page the whole width,
+since its own bar is on top: `statusBar={false}` does that here. Open and upright the time is at the right end of the top, and
+closed on its side there is none, whatever `statusBar` says. Half open it lies on the half that isn't the page's; only with
+`landscape-secondary` the page has the upper half, and the time with it.
 
 Names of products only name sizes. `defineDevicePreset({ id, width, height, … })` checks a phone of your own: its cutout,
 status bar and home bar, its `body` (`{ width, height, cornerRadius, buttons }`, and `cover` for a foldable's outer
@@ -455,7 +456,7 @@ and is repainted. `PHONE_POSTURES` lists ways to hold a foldable, each a `fold` 
 | `pose` | how one looks at the phone; default `"angle"` |
 | `turnable` | turn it by dragging the body and by the arrow keys; default `true`. `false` with the pose `"front"` fixes it |
 | `ring` | a ring of light around its foot that turns with it, in the colour `--phone-sim-ring` of the frame |
-| `second` | an element for the other half of a folded phone; a time that lies on it takes the colour of its text, and `--phone-sim-safe-top` and `-right` on it say what to keep clear of |
+| `second` | an element for the other half of a folded phone; a time that lies on it takes the colour of its text (after a change of that colour, call `set({})`), and `--phone-sim-safe-top` and `-right` on it say what to keep clear of |
 | `mark` | text or a picture for the back |
 | `exploded` | takes the page, the frame's chrome and the glass apart |
 | `torch` | lights the flash on the back, on a phone that has one: `true`, or how bright from 0 to 1 |

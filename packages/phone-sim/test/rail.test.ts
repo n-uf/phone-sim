@@ -1,7 +1,7 @@
 // A status bar down the side: the foldable's, and one of your own. What the page keeps clear of is what Safari gives a page
 // on the closed phone: 382 px of width, and 594 on its side (https://webkit.org/blog/18486/webkit-features-for-safari-27-1/).
 import { describe, expect, it } from "vitest";
-import { defineDevicePreset, resolvePhoneGeometry, toPhoneStyleVars, type PhoneGeometryOptions } from "../src/index.js";
+import { defineDevicePreset, resolveDevicePreset, resolvePhoneGeometry, toPhoneStyleVars, type DevicePreset, type PhoneGeometryOptions } from "../src/index.js";
 import { resolvePhoneView } from "../src/internal/view.js";
 
 const at = (fold: number, options: PhoneGeometryOptions = {}) => resolvePhoneGeometry("iphone-duo", { fold, finish: "black", ...options });
@@ -63,5 +63,45 @@ describe("a status bar at the side", () => {
     expect([g.insets.right, g.insets.left, g.statusBar?.rail]).toEqual([70, 0, { along: "side", width: 70, top: 50 }]);
     // One that says nothing of it has its bar along the top, as ever.
     expect(resolvePhoneGeometry(defineDevicePreset({ id: "own", width: 400, height: 700 })).statusBar).toMatchObject({ height: 44 });
+  });
+
+  it("turned, a phone of your own keeps its page clear of the ring at the top, which reaches 68 px down", () => {
+    const own = defineDevicePreset({ id: "own", width: 400, height: 700, rail: { width: 84, top: 50 } });
+    expect(own.statusBarHeight).toBe(72);
+    for (const orientation of ["landscape", "landscape-secondary"] as const) {
+      const g = resolvePhoneGeometry(own, { orientation });
+      expect(Math.min(g.insets.top, g.safeArea.top)).toBeGreaterThanOrEqual(68);
+    }
+  });
+
+  it("refuses a strip or a bar that the time and the ring don't fit in", () => {
+    const own = (rail: { width: number; top: number }, more = {}) => () => defineDevicePreset({ id: "own", width: 400, height: 700, rail, ...more });
+    for (const rail of [{ width: 67, top: 50 }, { width: 200, top: 50 }, { width: 84, top: 7 }, { width: 84, top: 643 }]) expect(own(rail)).toThrow(RangeError);
+    expect(own({ width: 84, top: 50 }, { statusBarHeight: 60 })).toThrow(RangeError);
+    for (const rail of [{ width: 68, top: 8 }, { width: 199, top: 642 }]) expect(own(rail)).not.toThrow();
+  });
+
+  it("a camera that is not in the strip takes its own room", () => {
+    const camera = { kind: "punch-hole", width: 36, height: 36, offset: 30, radius: 18 } as const;
+    const duo = resolveDevicePreset("iphone-duo");
+    const middle = (options: PhoneGeometryOptions) => resolvePhoneGeometry({ ...duo, cutout: camera }, { finish: "black", ...options });
+    for (const options of [{ fold: 180 }, { fold: 122 }, { fold: 180, statusBar: false }]) {
+      const g = middle(options);
+      expect(Math.min(g.insets.top, g.safeArea.top)).toBeGreaterThanOrEqual(66);
+    }
+    // With the time off, the strip is the page's.
+    expect(middle({ statusBar: false }).insets.right).toBe(0);
+    expect(middle({}).insets.right).toBe(88);
+    // On the cover, on its side: the camera is at the left, as deep as it is.
+    const cover = { ...duo, body: { ...duo.body, cover: { ...duo.body?.cover, cutout: camera } } } as DevicePreset;
+    expect(resolvePhoneGeometry(cover, { finish: "black", fold: 0, orientation: "landscape" }).insets).toMatchObject({ left: 78, right: 0 });
+  });
+
+  it("the inset padding is there on every side", () => {
+    const own = defineDevicePreset({ id: "own", width: 400, height: 700, insetPadding: 24, rail: { width: 84, top: 50 } });
+    expect(resolvePhoneGeometry(own).safeArea).toEqual({ top: 24, right: 84, bottom: 24, left: 24 });
+    expect(resolvePhoneGeometry(own, { statusBar: false }).safeArea).toEqual({ top: 24, right: 24, bottom: 24, left: 24 });
+    // Only a page that the frame pads has it.
+    expect(resolvePhoneGeometry(own).insets.left).toBe(0);
   });
 });

@@ -238,7 +238,10 @@
   cursor: grabbing;
 }
 
-/* Taken apart: the page, over it a copy of the frame's chrome, and a sheet of glass. The body lies under them all. */
+/*
+ * Taken apart: the page, over it a copy of the frame's chrome, and a sheet of glass. The body lies under them all. A copy is as
+ * large as the frame is, which its container may have made smaller.
+ */
 [data-phone-sim-exploded] > :is([data-phone-sim-status-bar], [data-phone-sim-home-indicator], [data-phone-sim-layer], [data-phone-sim-cutout]) {
   clip-path: inset(50%);
 }
@@ -246,6 +249,10 @@
   position: absolute;
   left: 0;
   top: 0;
+  width: var(--phone-sim-3d-width);
+  height: var(--phone-sim-3d-height);
+  max-width: none;
+  max-height: none;
   background: none;
   border-color: transparent;
   border-image: none;

@@ -207,13 +207,19 @@ export function resolvePhoneGeometry(preset: DevicePresetId | DevicePreset, opti
   // A corner of radius r is clear of a page's edge 0.293 r in, at both ends of the phone.
   const corner = Math.ceil(0.293 * radius);
   const folded = fold !== null && fold >= 90 && fold < 180;
-  // The strip is the camera's: without one, and with the time off, the page has it.
-  const taken = !folded && (showBar || cutout !== null) ? strip : 0;
-  const beside = (least: number): readonly [number, number] => (strip ? (orientation === "landscape" ? [taken, 0] : [0, taken]) : turned ? sides(least) : [least, least]);
+  // The strip is the camera's too, if it is in there: without one, and with the time off, the page has it. A camera elsewhere
+  // takes its own room, as on every phone.
+  const within = cutout !== null && c.kind !== "none" && c.right !== undefined && c.right + c.width <= strip;
+  const taken = folded ? 0 : turned ? Math.max(within ? strip : 0, clear) : showBar || within ? strip : 0;
+  const top = strip && Math.max(corner, turned || within ? 0 : clear);
+  const beside = (least: number): readonly [number, number] => {
+    const most = Math.max(least, taken);
+    return strip ? (orientation === "landscape" ? [most, least] : [least, most]) : turned ? sides(least) : [least, least];
+  };
   // Folded and upright, the time is on the upper half, which is the page's only when the phone was turned to the right.
   const under = !showBar || (rail && folded && orientation === "landscape") ? 0 : barHeight;
   const [left, right] = beside(inset);
-  const safeArea: PhoneSafeArea = { top: strip ? corner : showBar ? under + inset : turned ? inset : Math.max(inset, clear), right, bottom: Math.max(inset, home), left };
+  const safeArea: PhoneSafeArea = { top: strip ? Math.max(inset, top) : showBar ? under + inset : turned ? inset : Math.max(inset, clear), right, bottom: Math.max(inset, home), left };
 
   let statusBar: PhoneStatusBarBox | null = null;
   if (showBar && rail !== undefined) {
@@ -238,7 +244,7 @@ export function resolvePhoneGeometry(preset: DevicePresetId | DevicePreset, opti
     }
   }
 
-  const [insetLeft, insetRight] = turned || strip ? beside(corner) : [0, 0];
+  const [insetLeft, insetRight] = beside(turned && !strip ? corner : 0);
   const [far, near] = [radius + edge, hinge + edge];
   return {
     presetId: p.id,
@@ -256,7 +262,7 @@ export function resolvePhoneGeometry(preset: DevicePresetId | DevicePreset, opti
     cutout,
     homeIndicator,
     safeArea,
-    insets: { top: Math.max(strip ? corner : turned ? 0 : Math.max(corner, clear), under), right: insetRight, bottom: turned ? home : Math.max(corner, homeIndicator?.coverSpace ?? home), left: insetLeft },
+    insets: { top: Math.max(strip ? top : turned ? 0 : Math.max(corner, clear), under), right: insetRight, bottom: turned ? home : Math.max(corner, homeIndicator?.coverSpace ?? home), left: insetLeft },
     // The page has the half left of the hinge, which a turn to the left puts at the bottom: whole px, an odd one is the hinge's.
     beside: folded ? { ...NO_SPACE, [turned ? (orientation === "landscape" ? "top" : "bottom") : "right"]: Math.ceil((turned ? screen.height : screen.width) / 2) } : NO_SPACE,
     band:

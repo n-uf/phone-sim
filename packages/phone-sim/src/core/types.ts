@@ -78,10 +78,10 @@ export interface PhoneButton {
 
 /**
  * A status bar that runs down the right side instead of along the top: the time, and under it one ring for the battery, Wi-Fi
- * and signal. In CSS px of the display it belongs to.
+ * and signal, both with their middle 48 px from the edge. In CSS px of the display it belongs to.
  */
 export interface PhoneRail {
-  /** What the page keeps clear of at that side. */
+  /** What the page keeps clear of at that side: `68` at least, which is how far the ring reaches in. */
   readonly width: number;
   /** From the top to the middle of the time. */
   readonly top: number;
@@ -140,7 +140,7 @@ export interface DevicePreset {
   readonly bezelWidth: number;
   /** Padding between the border and the content on every side. */
   readonly insetPadding: number;
-  /** Height of the portrait status bar. */
+  /** Height of the portrait status bar; with a `rail`, of the one that such a phone has along the top once it is turned. */
   readonly statusBarHeight: number;
   /** Width of each of the status bar's two sides (time on the left, indicators on the right). */
   readonly trackWidth: number;

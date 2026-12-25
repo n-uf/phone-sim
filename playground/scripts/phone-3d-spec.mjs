@@ -353,6 +353,30 @@ for (const hold of HOLDS) {
     }));
   }
   ok("the time lies on the other half unless that is the lower one, which is told what to keep clear of", time.slice(0, 3).join(" ") === "1,0px,88px 1,72px,0px 0,0px,0px" && time[3].startsWith("0,"), time);
+  // In a container that makes the frame smaller, folded and taken apart.
+  await page.evaluate(() => {
+    const phone = document.getElementById("phone");
+    document.getElementById("place").style.cssText = "width: 700px; height: 500px; grid-template: 500px / 700px";
+    phone.setAttribute("fit", "contain");
+    phone.setAttribute("time", "13:37");
+    window.phone3d.frame.set({ fold: 122, orientation: "portrait" });
+  });
+  await settle(page);
+  const copied = () => page.evaluate(() => {
+    const [phone, copy] = [document.getElementById("phone"), document.querySelector("[data-phone-sim-3d=chrome]")];
+    return [copy?.offsetWidth === phone.offsetWidth && copy.offsetHeight === phone.offsetHeight && phone.offsetWidth <= 700, copy?.querySelector("[data-phone-sim-time]").textContent].join();
+  });
+  const copies = [await copied()];
+  await page.evaluate(() => {
+    window.phone3d.frame.set({ fold: 180 });
+    window.phone3d.phone.set({ exploded: true });
+  });
+  await settle(page);
+  copies.push(await copied());
+  await page.evaluate(() => document.getElementById("phone").setAttribute("time", "7:07"));
+  await settle(page);
+  copies.push(await copied());
+  ok("the copies of the frame's chrome are as large as the frame, and say its time", copies.join(" ") === "true,13:37 true,13:37 true,7:07", copies);
   await done(page);
 }
 
