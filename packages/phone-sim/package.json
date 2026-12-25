@@ -22,7 +22,9 @@
     "react",
     "vue",
     "svelte",
-    "astro"
+    "astro",
+    "astro-component",
+    "withastro"
   ],
   "license": "MIT",
   "homepage": "https://phone-sim.n-uf.com",
