@@ -2,7 +2,7 @@ import { glassOf } from "../internal/registry.js";
 import { cross, hasSwipe, holdBack, isElement, outward, parentOf, relabel, sendMouse, sendPointer, sendTouch } from "./events.js";
 import { chainOf, SCROLLS, startPan, type Pan } from "./pan.js";
 import { isDrag, isSlanted, mayPan, slopOf, speedOf, takerOf, type Axis, type Sample, type Step, type Vec } from "./rules.js";
-import { FIELDS, makeSpot, NO_SPOT } from "./spot.js";
+import { FIELDS, makeSpot, NO_SPOT, RINGED } from "./spot.js";
 
 /** A point on the surface, in the CSS px of the pane it lies on. */
 export interface FingerPoint {
@@ -373,7 +373,8 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     const within = upToEdge(path);
     const on = inner(event);
     const from = local(event);
-    if (from === null || matching(within, FIELDS) || onScrollbar(on, event, view)) {
+    // A whole page may be open for writing, by its `designMode` or around the target.
+    if (from === null || matching(within, FIELDS) || (on as HTMLElement).isContentEditable || onScrollbar(on, event, view)) {
       spot.hide();
       return free();
     }
@@ -526,14 +527,18 @@ export function attachFinger(target: Element | Window, options: AttachFingerOpti
     if (!doc.hasFocus()) view.focus();
     for (const el of path) {
       if (press !== p) return;
-      // A scroller takes the focus from a script and from the keyboard, but not from a finger. What can be edited does, though it
-      // has no `tabIndex`: a page may have opened it under the finger just now.
-      const editable = (el as HTMLElement).isContentEditable || matching([el], FIELDS);
-      if (!isElement(el) || ((el as HTMLElement).tabIndex < 0 && !el.hasAttribute("tabindex") && !editable && el.shadowRoot?.delegatesFocus !== true)) continue;
+      if (!isElement(el)) continue;
+      // A scroller takes the focus from a script and from the keyboard, but not from a finger. What is open for writing does, though
+      // it has no `tabIndex`, but nothing in it: a page may have opened it under the finger just now.
+      const open = (el as HTMLElement).isContentEditable && !el.parentElement?.isContentEditable;
+      const shadow = el.shadowRoot?.delegatesFocus === true && el.shadowRoot;
+      if ((el as HTMLElement).tabIndex < 0 && !el.hasAttribute("tabindex") && !open && !shadow) continue;
+      // A finger draws no ring around a button. A field has one however it got the focus, also from an element that hands it on.
+      const ring = open || el.matches(RINGED) || (shadow && shadow.querySelector(RINGED));
       const root = el.getRootNode() as Document | ShadowRoot;
-      // A finger draws no ring around a button; a field has one however it got the focus.
-      if (root.activeElement !== el) (el as HTMLElement).focus?.({ preventScroll: true, ...(!editable && { focusVisible: false }) });
-      if (el !== doc.body && root.activeElement === el) return;
+      // `<body>` is the active element also where nothing has the focus.
+      if (open || root.activeElement !== el) (el as HTMLElement).focus?.({ preventScroll: true, ...(!ring && { focusVisible: false }) });
+      if ((el !== doc.body || open) && root.activeElement === el) return;
     }
     (doc.activeElement as HTMLElement | null)?.blur?.();
   };

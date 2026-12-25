@@ -10,9 +10,12 @@ type Realm = Window & typeof globalThis;
 /** What keeps the mouse a mouse: text to select and edit, menus, sliders and players. */
 export const FIELDS =
   'input:not([type="checkbox"],[type="radio"],[type="button"],[type="submit"],[type="reset"],[type="image"],[type="file"],[type="color"]),textarea,select,[contenteditable]:not([contenteditable="false"]),audio[controls],video[controls]';
+const WORKED = 'audio,video,input[type="range"]';
+/** Of these, what has a focus ring also after a touch: what takes text, and a menu. */
+export const RINGED = `:is(${FIELDS}):not(${WORKED})`;
 
 const MARK = "data-phone-sim-finger";
-const CURSORS = `[${MARK}],[${MARK}] *{cursor:none!important}[${MARK}] :is(${FIELDS}),[${MARK}] [contenteditable] *{cursor:text!important}[${MARK}] :is(select,audio,video,input[type="range"]){cursor:default!important}`;
+const CURSORS = `[${MARK}],[${MARK}] *{cursor:none!important}[${MARK}] :is(${FIELDS}),[${MARK}] [contenteditable] *{cursor:text!important}[${MARK}] :is(select,${WORKED}){cursor:default!important}`;
 
 const LOOK: Readonly<Record<string, string>> = {
   position: "fixed",
