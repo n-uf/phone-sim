@@ -73,10 +73,19 @@ test("on a narrow page every phone stands whole between the header, the controls
   }
 });
 
+test("on a narrow page the phone keeps clear of the camera and the home bar of a real phone", () => {
+  const phone = box("iphone-18-pro");
+  const edges = { top: 59, bottom: 34 };
+  const [plain, clear] = [planPocket({ width: 402, height: 874 }, phone), planPocket({ width: 402, height: 874 }, phone, "", edges)];
+  const top = ({ gy, k }) => 874 / 2 + gy - (phone.height * k) / 2;
+  assert.ok(top(plain) >= 53.9 && top(clear) >= 54 + edges.top - 0.1, `${top(plain)}, ${top(clear)}`);
+  assert.ok(874 / 2 + clear.gy + (phone.height * clear.k) / 2 + 207 * clear.k + 46 <= 874 - wordsIn(874) - edges.bottom + 0.1);
+});
+
 test("the first picture of a narrow page is made of the same sums", () => {
   const css = read("../src/components/stage/stage.css");
   const { width, height } = box("iphone-18-pro");
-  assert.ok(css.includes("--_foot: clamp(186px, 28.5cqh, 290px);"), "the words' part");
+  assert.ok(css.includes("--_foot: calc(clamp(186px, 28.5cqh, 290px) + var(--edge-bottom));"), "the words' part");
   assert.ok(css.includes(`atan2(100cqw - 124px, ${Math.round(width * 1.04)}px)`), "width");
   assert.ok(css.includes(`atan2(var(--_zone), ${height + 207}px)`), "height");
   for (const h of [500, 700, 900, 1200]) assert.equal(wordsIn(h), Math.max(186, Math.min(290, h * 0.285)));

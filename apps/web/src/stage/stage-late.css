@@ -299,10 +299,10 @@
    * long list begins under the header.
    */
   :is(.shelf-bay, .dots-bay) {
-    --_mid: calc(54px + (var(--_zone) - 207px * var(--_0)) / 2);
+    --_mid: calc(54px + var(--edge-top) + (var(--_zone) - 207px * var(--_0)) / 2);
 
     top: var(--_mid);
-    translate: 0 max(-50%, 56px - var(--_mid));
+    translate: 0 max(-50%, 56px + var(--edge-top) - var(--_mid));
   }
 
   #postures {
@@ -312,7 +312,7 @@
   }
 
   /* A foldable has seven ways to be held. */
-  #stage:has(> #place > [preset="iphone-duo"]) #postures {
+  #stage[data-foldable] #postures {
     --phone-sim-control-count: 7;
 
     font-size: clamp(8.6px, 1.24cqh, 12px);
@@ -366,7 +366,7 @@
 
   /* The phones by name, in the part that is about them. */
   .models-bay {
-    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(14px + var(--edge-bottom));
     left: 0;
     max-width: 100%;
     padding: 0 12px;
@@ -385,7 +385,7 @@
   }
 
   .notice {
-    top: 60px;
+    top: calc(60px + var(--edge-top));
     right: 20px;
   }
 }

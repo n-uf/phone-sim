@@ -105,16 +105,18 @@
     bottom: auto;
     z-index: 2;
     height: 100svh;
+    /* Nothing scrolls here: it is how the script learns what the window's edges take (`placeIn` in stage.ts). */
+    scroll-padding-block: var(--edge-top) var(--edge-bottom);
     pointer-events: none;
   }
 
   #stage > * {
-    --_foot: clamp(186px, 28.5cqh, 290px);
-    --_zone: calc(100cqh - 100px - var(--_foot));
+    --_foot: calc(clamp(186px, 28.5cqh, 290px) + var(--edge-bottom));
+    --_zone: calc(100cqh - 100px - var(--edge-top) - var(--_foot));
     --_0: clamp(0.2, min(tan(atan2(100cqw - 124px, 451px)), tan(atan2(var(--_zone), 1113px))), 0.94);
     --_k: var(--k, var(--_0));
     --_x: var(--gx, 0px);
-    --_y: var(--gy, calc(54px + (var(--_zone) - 207px * var(--_0)) / 2 - 50cqh));
+    --_y: var(--gy, calc(54px + var(--edge-top) + (var(--_zone) - 207px * var(--_0)) / 2 - 50cqh));
   }
 
   .wall {
@@ -126,7 +128,8 @@
     pointer-events: auto;
   }
 
-  :is(#phone, .bay, #place > [data-phone-sim-control]) {
+  /* The phone with all that belongs to it: its body, the ring, and the other half of a foldable. */
+  :is(#place, .bay) {
     pointer-events: auto;
   }
 }
