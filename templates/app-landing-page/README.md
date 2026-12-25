@@ -18,7 +18,8 @@ npm run dev
 |---|---|
 | `index.html` | the text, the links to the stores, and which screen each part shows |
 | `src/page.css` | the look; every color is mixed from one |
-| `src/page.js` | the phone, the app in it, and what ties the text to the app |
+| `src/phone.js` | which phone it is, and whether it keeps the camera clear for the app |
+| `src/page.js` | the app in the phone, and what ties the text to it |
 | `public/app/` | the web build of the app. The page shows whatever lies here |
 | `app/` | the source of the example app |
 | `privacy/` | an example of the privacy page that both stores ask for |
@@ -27,7 +28,8 @@ npm run dev
 
 The app has to have a web build. It goes into `public/app/`, with an `index.html`. Delete `app/` if your app lives somewhere else.
 
-**Expo and React Native.** In your `app.json`, set `"web": { "output": "single" }` and `"experiments": { "baseUrl": "/app" }`. Then:
+**Expo and React Native.** In your `app.json`, set `"web": { "output": "single" }` (a new project says `server`, which needs a server
+that runs) and `"experiments": { "baseUrl": "/app" }`. Then, in your app's folder:
 
 ```sh
 npx expo export --platform web --output-dir ../my-landing-page/public/app
@@ -41,11 +43,15 @@ For the example app that's `npm run app`.
 flutter build web --base-href /app/ -o ../my-landing-page/public/app
 ```
 
-Put `viewport-fit=cover` into the viewport line of `web/index.html`, for real phones with a camera in the screen.
+A new project has a viewport line with `viewport-fit=cover` commented out in `web/index.html`. Switch it on: the drawn phone needs it as
+much as a real one.
 
-**Swift and Kotlin** apps don't run in a browser. Rebuild one screen as a small web page, or put a page with a video there.
+**Swift apps, and Android apps in Kotlin,** don't run in a page as they are. Rebuild one screen as a small web page, or put a page with
+a video there. Compose Multiplatform can build for the web, in Beta; we haven't tried it here.
 
-An Expo or Flutter app keeps clear of the drawn camera and the home bar by itself. In any other web app, read the phone's
+**Does the app lie under the clock?** Then it doesn't know how much room the camera takes. That is so for a new Expo Router app, which gets
+0 on the web, and for Flutter without the line above. Set `FIT` to `"contain"` in `src/phone.js`, and the phone keeps the camera and the
+home bar clear for it. An app that is to have the whole screen reads the phone's
 [safe area](https://github.com/n-uf/phone-sim#body-and-screen) with two values instead of one.
 
 ## Tie the text to the app
@@ -66,14 +72,22 @@ What the app tells the page becomes a CSS variable there: `color` is `--app-colo
 parent.postMessage({ app: { color: "#c0123f", on: "#ffffff" } }, location.origin);
 ```
 
-The page sends the word `hello` once it can hear; answer it with your colors. `app/src/page.ts` does both. An app that tells nothing
+There is a `parent` in a browser only, so an app that also runs on phones has to ask first where it is. The page sends the word
+`hello` once it can hear; answer it with your colors. `app/src/page.ts` does all of this. An app that tells nothing
 gets the two colors at the top of `src/page.css`. The line of tea behind the phone follows `level`, a share of the app's height; without
 one it stays where it is. Take it out with the `<svg id="tide">` if your app has nothing to pour.
 
 ## In a folder
 
 The page itself can lie in any folder of your site. The app can't: its build has the address in it. For `example.com/tea/` build it with
-`/tea/app` in place of `/app`, in `baseUrl` or in `--base-href`.
+`/tea/app` in `baseUrl`, or `/tea/app/` after `--base-href`. A project site on GitHub Pages is such a folder, with the repository's name.
+(`public/.nojekyll` is there for GitHub Pages, which would leave out Expo's folder `_expo` without it.)
+
+## The phone
+
+It is one of no brand, with a round camera and no volume buttons. If you market an app of the App Store, Apple has rules for showing its
+devices, and they rule out drawn ones: read its [marketing guidelines](https://developer.apple.com/app-store/marketing/guidelines/) before you
+put another phone into `src/phone.js`.
 
 ## The stores' badges
 

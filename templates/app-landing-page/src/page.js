@@ -73,8 +73,8 @@ const eye = new IntersectionObserver((seen) => {
 
 /* ---------- the page's color, and the tea around the phone ---------- */
 const COLUMNS = 80;
-const line = $("#tide path");
-const tide = createTide(COLUMNS, (path) => line.setAttribute("d", path(innerWidth, innerHeight)));
+const line = $("#tide path"); // which may have been taken out of the page
+const tide = createTide(COLUMNS, (path) => line?.setAttribute("d", path(innerWidth, innerHeight)));
 /** Where the tea stands in the app, as a share of its height. An app that says nothing of it has a calm line there. */
 let level = 0.656;
 let top = 0;
