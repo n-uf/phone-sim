@@ -190,9 +190,16 @@ The same props, with the same defaults, on every renderer (`<phone-sim>` takes k
 A folded page has whole pixels: where the open screen has an odd width, each half has half of what is left, and the pixel
 between them is the hinge's.
 
+`iphone-duo` has its time at the right side, over one ring for battery, Wi-Fi and signal. The page keeps clear of that strip:
+closed, 84 px of it, so a page gets 382 px, and 594 with the closed phone on its side, as in Safari on iPhone Duo. Open and
+wide it is 88 px; there Safari gives a page the whole width, since its own bar is on top: `statusBar={false}` does that here.
+Open and upright the time is at the right end of the top, half open on the half that isn't the page's, and closed on its
+side there is none.
+
 Names of products only name sizes. `defineDevicePreset({ id, width, height, … })` checks a phone of your own: its cutout,
 status bar and home bar, its `body` (`{ width, height, cornerRadius, buttons }`, and `cover` for a foldable's outer
-display) and what it does on its side (`landscape: { statusBar, insets: "both" | "cutout-side" }`).
+display) and what it does on its side (`landscape: { statusBar, insets: "both" | "cutout-side" }`). `rail: { width, top }`, on
+the phone or on its `cover`, puts the status bar down the right side: how wide the strip is, and how far down the time.
 
 Turning, folding or changing the phone never remounts, moves or blurs the page. The page can follow it:
 
@@ -230,11 +237,13 @@ takes, and the status bar's height while it is shown. These lines are right in t
 ```css
 .app {
   padding-top: max(env(safe-area-inset-top, 0px), var(--phone-sim-safe-top, 0px));
+  padding-right: max(env(safe-area-inset-right, 0px), var(--phone-sim-safe-right, 0px));
   padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--phone-sim-safe-bottom, 0px));
+  padding-left: max(env(safe-area-inset-left, 0px), var(--phone-sim-safe-left, 0px));
 }
 ```
 
-`--phone-sim-safe-left` and `-right` do the same on its side. With `"contain"` the frame pads the page itself and all four
+Left and right matter on a phone on its side, and on a foldable with its time there. With `"contain"` the frame pads the page itself and all four
 are `0px`. The insets are drawn to be realistic; they are not Apple's figures. On a phone, a page reads
 `env(safe-area-inset-*)`, as above.
 
@@ -446,7 +455,7 @@ and is repainted. `PHONE_POSTURES` lists ways to hold a foldable, each a `fold` 
 | `pose` | how one looks at the phone; default `"angle"` |
 | `turnable` | turn it by dragging the body and by the arrow keys; default `true`. `false` with the pose `"front"` fixes it |
 | `ring` | a ring of light around its foot that turns with it, in the colour `--phone-sim-ring` of the frame |
-| `second` | an element for the other half of a folded phone |
+| `second` | an element for the other half of a folded phone; a time that lies on it takes the colour of its text |
 | `mark` | text or a picture for the back |
 | `exploded` | takes the page, the frame's chrome and the glass apart |
 | `torch` | lights the flash on the back, on a phone that has one: `true`, or how bright from 0 to 1 |

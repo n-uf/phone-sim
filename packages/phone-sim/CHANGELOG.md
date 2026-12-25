@@ -3,6 +3,29 @@
 Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the release, and a counter that starts at
 `0` each month.
 
+## 26.12.5 — 2026-12-25
+
+**The `iphone-duo` has its time at the side, and a page gets another layout there.** On the real phone the time runs down the right
+side, over one ring for battery, Wi-Fi and signal. The page keeps clear of that strip:
+
+| `safe` with `viewportFit="cover"`: top, right, left | Until now | Now |
+|---|---|---|
+| closed | 75, 0, 0 | 17, 84, 0 |
+| closed, on its side | 32, 75, 75 | 17, 0, 84 or 17, 84, 0 |
+| half open | 38, 0, 0 | 17, 0, 0 |
+| open | 38, 0, 0 | 17, 88, 0 |
+| open and upright | 32, 17, 17 | 72, 17, 17 |
+
+So a page on the closed phone is 382 px wide instead of 466, and 594 px with the phone on its side, as in Safari on iPhone Duo.
+A page that the frame pads, or that uses all four `--phone-sim-safe-*`, needs no change. One that covers the glass and looks
+at the top alone now runs under the time: add the sides. The camera of the closed phone moves by 2 and 3 px. No other phone
+changes.
+
+- New: `rail: { width, top }` for `defineDevicePreset`, on the phone and on its `cover`: the status bar down the side for a phone of
+  your own. The root has `data-phone-sim-rail`, `side` or `top`, while there is one. `PHONE_ICONS` has the `ring`.
+- Half open, `./3d` lays the time on the half that isn't the page's: white on the dark glass, in the colour of its text on a pane
+  of yours (`second`).
+
 ## 26.12.4 — 2026-12-24
 
 - Fixed: Firefox no longer crashes when a page that `./bridge` connects fades by a view transition under the body of `./3d`.

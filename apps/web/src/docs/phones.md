@@ -18,7 +18,7 @@ These are the sizes of the screens: a browser on the phone gives a page less roo
 
 The size includes the frame's thin border. With a `finish`, which draws the phone's metal body, the frame is wider and taller than that, by 16 pixels on each side on most phones. The last column is the default, and `homeIndicator` changes it.
 
-`iphone-duo` folds. `fold` is its angle: 180, the default, is open, 90 is half folded, and 0 is closed. Every other phone ignores it.
+`iphone-duo` folds. `fold` is its angle: 180, the default, is open, 90 is half folded, and 0 is closed. Every other phone ignores it. Its time stands at the right side, and the frame keeps your page clear of it: on the closed phone a page is 382 pixels wide, as in Safari on iPhone Duo, or 594 with the phone on its side.
 
 ```tsx
 <PhoneSim preset="android">
@@ -55,7 +55,7 @@ export const compact = defineDevicePreset({
 });
 ```
 
-`id`, `width` and `height` are required. Lengths are CSS pixels, for the phone held upright. A cutout's `kind` is `"island"`, `"notch"`, `"punch-hole"` or `"none"`. If the parts don't fit in the width, you get a `RangeError`.
+`id`, `width` and `height` are required. Lengths are CSS pixels, for the phone held upright. A cutout's `kind` is `"island"`, `"notch"`, `"punch-hole"` or `"none"`. `rail: { width: 84, top: 93 }` puts the time down the right side instead of along the top: `width` is the strip your page keeps clear of, `top` is how far down the time stands. If the parts don't fit, you get a `RangeError`.
 
 Pass the result as `preset`, as in `preset={compact}`. On `<phone-sim>`, set the element's `preset` property.
 
