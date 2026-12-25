@@ -963,6 +963,8 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       } else {
         last = 0;
         takeApart(false);
+        barCopy?.remove();
+        barCopy = barFor = null;
         frame.removeAttribute(ACROSS);
         clean(frame);
         // Under the body that fades it has its corners and its rim at once, rather than on the way from none.
@@ -1130,6 +1132,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     ...hand,
     set(next) {
       if (gone) return;
+      if (watch.takeRecords().length > 0) follow(); // drawing at once would take them for our own
       const { mark: old, turnable, weight: before } = given;
       given = merged(given, next);
       const goes = (given.weight === "light") !== (before === "light");

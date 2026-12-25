@@ -139,10 +139,10 @@
  * the light frame is back.
  */
 [data-phone-sim-weight="3d"][data-phone-sim-weight="3d"] > :is([data-phone-sim-status-bar], [data-phone-sim-home-indicator], [data-phone-sim-cutout]),
-[data-phone-sim-weight="3d"][data-phone-sim-weight="3d"] > [data-phone-sim-status-bar] > * {
+[data-phone-sim-weight="3d"][data-phone-sim-weight="3d"] > [data-phone-sim-status-bar] * {
   animation-duration: 0s;
   transition: 0s 130ms;
-  transition-property: inset, width, height, margin, padding, border-radius, opacity, visibility;
+  transition-property: inset, width, height, margin, padding, gap, flex-wrap, border-radius, opacity, visibility;
   transition-behavior: allow-discrete;
 }
 /* While the hinge under it bends, the home bar is away. */
