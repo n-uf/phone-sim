@@ -36,7 +36,8 @@ export interface PageBridge {
 }
 
 const ATTRIBUTES = ["orientation", "posture", "hinge"].map((name) => `data-phone-sim-${name}`);
-const PROPERTIES = ["safe-top", "safe-right", "safe-bottom", "safe-left", "fold"].map((name) => `--phone-sim-${name}`);
+const SIDES = ["top", "right", "bottom", "left"];
+const PROPERTIES = [...SIDES.map((side) => `safe-${side}`), "fold"].map((name) => `--phone-sim-${name}`);
 const EVENTS = ["change", "shape", "keyboard"].map((name) => `phone-sim-${name}`);
 const WAIT = "data-phone-sim-wait";
 const READY = "data-phone-sim-ready";
@@ -104,8 +105,44 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
       if (value === null) html.removeAttribute(name);
       else html.setAttribute(name, value);
     }
-    for (const name of PROPERTIES) html.style.setProperty(name, css?.getPropertyValue(name) ?? "");
+    let news = false;
+    for (const name of PROPERTIES) {
+      const value = css?.getPropertyValue(name) ?? "";
+      news ||= name.includes("safe") && html.style.getPropertyValue(name) !== value;
+      html.style.setProperty(name, value);
+    }
+    if (news && measures) resized();
   };
+
+  /** The page has an element that measures the safe area. */
+  let measures = false;
+  let telling = 0;
+  /** The page hears what it does after a change of its size, with the next picture. */
+  const resized = (): void => {
+    const here = page;
+    here?.cancelAnimationFrame(telling);
+    telling = here?.requestAnimationFrame(() => {
+      for (const at of [here, here.visualViewport]) at?.dispatchEvent(new here.Event("resize"));
+    }) ?? 0;
+  };
+  /**
+   * An app made with Expo or Flutter asks for the safe area by an element under the body whose own padding is `env()`, and
+   * nobody who uses them can change that line. There the phone's insets stand in, and `env()` again once they are gone.
+   */
+  const measure = (): void => {
+    let found = false;
+    for (const { style } of (doc?.body?.children ?? []) as Iterable<HTMLElement>) {
+      for (const side of SIDES) {
+        const name = `padding-${side}`;
+        const value = style.getPropertyValue(name);
+        if (!value.startsWith("env(safe-area-inset-")) continue;
+        style.setProperty(name, `var(--phone-sim-safe-${side},${value})`, style.getPropertyPriority(name));
+        found = measures = true;
+      }
+    }
+    if (found) resized();
+  };
+  const added = new MutationObserver(measure);
 
   /** The document at hand goes, or is no longer ours. */
   const leave = (): void => {
@@ -122,6 +159,8 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
     state = "ready";
     const here = (page = doc.defaultView as Window & typeof globalThis);
     mirror();
+    measure();
+    if (doc.body) added.observe(doc.body, { childList: true });
     peek();
     const stop = onPage?.(here);
     // It may have destroyed the bridge.
@@ -174,6 +213,8 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
   const take = (next: Document): void => {
     inside.abort();
     inside = new AbortController();
+    added.disconnect();
+    measures = false;
     doc = next;
     const win = next.defaultView as Window;
     const here = { signal: inside.signal };
@@ -322,8 +363,7 @@ export function connectPage(iframe: HTMLIFrameElement, frame: HTMLElement, optio
       if (signal.aborted) return;
       life.abort();
       inside.abort();
-      watch.disconnect();
-      drawn.disconnect();
+      for (const one of [watch, drawn, added]) one.disconnect();
       rest();
       release();
       mirror();
