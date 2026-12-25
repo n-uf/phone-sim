@@ -337,12 +337,18 @@ import { PIECES } from "./pieces.mjs";
 
   @media (max-width: 600px) {
     .dp-side {
-      width: 92px;
+      grid-template-columns: 100%;
+      width: 108px;
       font-size: 13px;
     }
 
     .dp-side p {
       font-size: 13.5px;
+    }
+
+    /* As wide as the column, which is 9.75 em of it. */
+    .dp-side [data-phone-sim-control~="switch"] {
+      font-size: 11px;
     }
   }
 
