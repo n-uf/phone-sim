@@ -2880,6 +2880,39 @@ for (const engine of list("ENGINES", "chromium")) {
       await pause(900);
       const again = await page.evaluate(() => [getComputedStyle(document.querySelector(".tpl-window")).visibility, getComputedStyle(document.querySelector(".tpl-hand")).visibility]);
       say("and back in the window", again.join() === "visible,hidden" && errors.length === 0, [again, errors]);
+
+      // The choice goes while the phone is shown.
+      const sees = () => page.evaluate(() => [getComputedStyle(document.querySelector(".tpl-window")).visibility, document.querySelector('[name="seen-on"]:checked').value, document.querySelector(".seen").getClientRects().length].join());
+      await pick("A phone");
+      await pause(600);
+      const chosen = await sees();
+      await page.setViewportSize({ width: 940, height: 800 });
+      await pause(900);
+      say("a window that gets too small for the phone shows the template by itself again", chosen === "hidden,hand,1" && (await sees()) === "visible,desk,0", [chosen, await sees()]);
+      await context.close();
+    }
+
+    {
+      // The template by itself, in a window. Its app comes late, and the page is scrolled before that.
+      const { context, page, errors, pause } = await visit({ width: 1280, height: 560, ...(PACE > 1 && { reducedMotion: "reduce" }) });
+      await page.route("**/examples/app-landing-page/app/", async (route) => { await new Promise((done) => setTimeout(done, 1500)); await route.continue(); });
+      await page.goto(`${SITE}/examples/app-landing-page/`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => document.querySelector("#phone").hasAttribute("data-phone-sim"));
+      await page.evaluate(() => scrollTo({ top: 2 * innerHeight, behavior: "instant" }));
+      await page.waitForFunction((colour) => document.documentElement.style.getPropertyValue("--app-color") === colour, TEAS.sencha, { timeout: 20000 }).catch(() => {});
+      const late = await page.evaluate(() => { const { document: d, location: l } = document.querySelector("#app").contentWindow; return [l.pathname, d.body.innerText.includes("7:00")].join(); });
+      say("an app that comes after the page was scrolled opens the screen that is asked for then", late === "/examples/app-landing-page/app/,true", late);
+
+      // What an app may say by mistake.
+      await page.evaluate(() => { const app = document.querySelector("#app").contentWindow; for (const said of ["null", "{ level: '60%' }", "{ level: 0.5 }", "'red'"]) app.eval(`parent.postMessage({ app: ${said} }, location.origin)`); });
+      await pause(1500);
+      const line = await page.evaluate(() => document.querySelector("#tide path").getAttribute("d"));
+      say("and one that says something odd does the page no harm", errors.length === 0 && !/NaN|undefined/.test(line), [errors, line.slice(0, 60)]);
+
+      await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+      await pause(300);
+      const [head, wave] = await page.evaluate(() => [document.querySelector("header").getBoundingClientRect().bottom, document.querySelector(".edge").getBoundingClientRect().top]);
+      say("in a low window the head goes before the end comes, and lies on nothing of it", head <= wave + 1, [head, wave]);
       await context.close();
     }
 
@@ -2897,18 +2930,35 @@ for (const engine of list("ENGINES", "chromium")) {
       await pause(500);
       // The card leaves the page's edge at both sides, and in Firefox some px more for a scrollbar.
       say("on a phone a tap opens the app over the whole screen, and Back closes it", /^false,3[45]\d,\/examples\/app-landing-page\/$/.test(first) && full === "true,390,/examples/app-landing-page/" && (await open()) === first && errors.length === 0, [first, full, await open(), errors]);
+
+      /** What can't be reached, and who says that it is a dialog. */
+      const shut = () => page.evaluate(() => [...[...document.querySelectorAll("[inert]")].map((el) => el.className || el.localName), document.querySelector('[role="dialog"]')?.className ?? "none", document.activeElement.className || document.activeElement.localName].join());
+      const card = await shut();
+      await page.locator("button.open").tap();
+      await pause(700);
+      const over = await shut();
+      // Its own step in the history, as a router takes one, and then Close: it closes at once, and the page stays.
+      await page.evaluate(() => document.querySelector("#app").contentWindow.history.pushState(null, "", "#a-step-of-its-own"));
+      await page.locator("button.close").tap();
+      await pause(700);
+      const [closed, there] = [await shut(), await open()];
+      await page.locator("button.open").tap();
+      await pause(700);
+      await page.evaluate(() => { const { document: d, KeyboardEvent: Key } = document.querySelector("#app").contentWindow; d.body.dispatchEvent(new Key("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+      await pause(700);
+      say("Close and Escape close it too, also when the app has gone on by itself, and only what is seen can be reached", card === "stand,none,open" && over === "header,words,footer,side,close" && closed === card && there === first && (await open()) === first && errors.length === 0, [card, over, closed, there, await open(), errors]);
       await context.close();
     }
 
-    for (const [width, height] of [[320, 700], [390, 844], [768, 1024], [962, 760], [900, 460]]) {
-      const { context, page } = await visit({ width, height, hasTouch: width < 800 });
+    for (const [width, height] of [[320, 700], [390, 844], [768, 1024], [930, 800], [962, 760], [900, 460]]) {
+      const { context, page, errors } = await visit({ width, height, hasTouch: width < 800 });
       await page.goto(SITE + LANDING);
       await page.waitForSelector(".tpl-under");
       const [over, gaps, seen] = await page.evaluate(() => {
         const at = [...document.querySelectorAll(".line b")].map((one) => one.getBoundingClientRect());
         return [document.documentElement.scrollWidth - innerWidth, at.slice(1).map((one, i) => Math.round(one.left - at[i].right)), document.querySelector(".tpl-window").getBoundingClientRect().height];
       });
-      say(`${width}×${height}: nothing of the landing page's demo reaches out at the side, and its words keep apart`, over <= 0 && gaps.every((gap) => gap > 4) && seen >= 300, [over, gaps, seen]);
+      say(`${width}×${height}: nothing of the landing page's demo reaches out at the side, and its words keep apart`, over <= 0 && gaps.every((gap) => gap > 4) && seen >= 300 && errors.length === 0, [over, gaps, seen, errors]);
       await context.close();
     }
   }

@@ -109,7 +109,7 @@ import { PARTS, TEMPLATE_PATH } from "./parts.mjs";
     display: none;
   }
 
-  @media (min-height: 481px) {
+  @media (min-width: 961px) and (min-height: 481px) {
     :root[data-js]:not([data-framed]) .tpl > .tpl-hand {
       position: absolute;
       inset: -4px 0 -8px;
@@ -249,12 +249,15 @@ import { PARTS, TEMPLATE_PATH } from "./parts.mjs";
     border-color: var(--site-accent);
   }
 
-  /* No phone beside a phone: in a narrow window, a low one, and in the phone of the Mobile view, the template is as on a phone anyway. */
+  /*
+   * No phone beside a phone: in a narrow window, a low one, and in the phone of the Mobile view, the template may be as on a phone
+   * anyway, which it is up to 860 × 430 px of its own. The same as WIDE in parts.mjs.
+   */
   .seen {
     display: none;
   }
 
-  @media (min-width: 861px) and (min-height: 481px) {
+  @media (min-width: 961px) and (min-height: 481px) {
     :root:not([data-framed]) .seen {
       display: block;
     }
