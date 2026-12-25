@@ -1,6 +1,6 @@
 ---
 title: "iPhone Duo website preview: fold your own site"
-description: "Enter your site's address and see it live on a foldable phone the size of iPhone Duo. Fold it, open it, turn it, and watch your layout change."
+description: "An iPhone Duo website preview in your browser: enter your site's address, fold or turn a phone drawn at that size, and watch your layout change."
 h1: "See your website on a foldable phone like iPhone Duo"
 mainKeyword: "iphone duo website preview"
 kind: use-case
@@ -36,7 +36,7 @@ related: [/use-cases/phone-preview-in-docs/, /use-cases/react-device-mockup/]
 
 This iPhone Duo website preview runs in your own browser. It is not a test in Safari. Enter your site's address, then fold the phone, open it or turn it.
 
-A blank phone means that the site refuses to be shown inside another page. For your own site, you can [allow it](#let-your-site-be-shown-here).
+A blank phone or an error in it usually means that the site refuses to be shown inside another page. For your own site, you can [allow it](#let-your-site-be-shown-here).
 
 phone-sim isn't affiliated with Apple. iPhone Duo is Apple's name for its phone, used here only for the size.
 
@@ -48,7 +48,7 @@ On this page your site isn't loaded again when you fold. It gets a new width, an
 
 That makes iPhone Duo responsive design mostly ordinary work. WebKit's advice is to use flexible layouts and media queries, and not to detect the device by its name.
 
-**Half open**, only our own example lies over both halves. Somebody else's site keeps the width of the open phone, but only its left half is drawn, and the right half stays dark. Safari on the real phone keeps one web page across both halves, so don't judge your half-open layout from this.
+**Half open**, which you can only try in a wide window, our own example lies over both halves. Any site you enter is drawn on one half only, and the other half stays dark. It keeps the width of the open phone. So don't judge your half-open layout from this.
 
 ## The page sizes Safari gives
 
@@ -62,7 +62,7 @@ These are the iPhone Duo viewport sizes, in CSS pixels:
 | Open | 951 | 585 | 620 |
 | Open, two windows side by side, each | 385 | 571 | 609 |
 
-They come from [WebKit's notes on Safari 27.1](https://webkit.org/blog/18486/webkit-features-for-safari-27-1/), 23 October 2026. The open sizes are with one tab. Safari 27.3 added Vertical Tabs as an option on iPhone Duo, and WebKit gives no page sizes for that layout.
+They come from [WebKit's notes on Safari 27.1](https://webkit.org/blog/18486/webkit-features-for-safari-27-1/), 23 October 2026. The two sizes for a single open window are with one tab. Safari 27.3 added Vertical Tabs as an option on iPhone Duo, and WebKit gives no page sizes for that layout.
 
 The phone on this page shows the first four, with the heights for a full toolbar. It doesn't shrink the toolbar when you scroll, and it doesn't show two windows.
 
@@ -80,7 +80,7 @@ The phone on this page doesn't set them. Folding it only changes the page's size
 ## Put the foldable phone in your own page
 
 ```sh
-npm install @n-uf/phone-sim
+npm install --save-exact @n-uf/phone-sim
 ```
 
 ```js
@@ -94,7 +94,7 @@ import "@n-uf/phone-sim/element/register";
 </phone-sim>
 ```
 
-`fold` goes from 0, closed, to 180, flat. To let readers fold the phone, add the fold arc:
+`fold` goes from 0, closed, to 180, flat. To let readers fold the phone, add the [fold arc](/docs/controls/):
 
 ```html
 <div id="fold" data-phone-sim-control="fold"></div>
@@ -108,7 +108,7 @@ const phone = document.querySelector("phone-sim");
 foldArc(document.querySelector("#fold"), phone, null, { label: "Fold" });
 ```
 
-The frame draws a phone, not Safari. It has no address bar or tabs, so your page gets more height than in the table. From version 26.12.5 on, the phone's time is at the side of the screen, and the frame keeps your page clear of it. So a page is 382 pixels wide closed and 594 turned, as in Safari. Open, it's 863 pixels wide. For all 951, hide the time with `status-bar="false"`.
+The frame draws a phone, not Safari. For links and safe areas in a framed page, see [your whole site in the phone](/docs/whole-site/). It has no address bar or tabs, so the page's height differs from the table. In most positions your page gets more. From version 26.12.5 on, the phone's time is at the side of the screen, and the frame keeps your page clear of it. So a page is 382 pixels wide closed and 594 turned, as in Safari. Open, it's 863 pixels wide. For all 951, hide the time with `status-bar="false"`.
 
 The package isn't stable yet, so pin an exact version.
 
@@ -133,5 +133,6 @@ The header lets our site frame yours. Put it on a test copy or on public pages, 
 - **Safe areas.** `env(safe-area-inset-*)` is 0 inside a frame.
 - **Safari's own parts.** The bar is a plain shape of ours. Safari fills the strip beside a closed phone's page with the page's background color. Here it may not match.
 - **Being signed in.** Browsers can hold back a site's cookies inside another site's frame, so you may look signed out.
+- **Dialogs and downloads.** The frame blocks a site's alert boxes, its downloads, and links that would replace this whole page.
 
-Use it to see your widths change, then test on a real iPhone Duo before you ship. Without the phone, Apple's Xcode 27.1 or later has an iPhone Duo simulator that runs Safari.
+Use it to see your widths change, then test on a real iPhone Duo before you ship. Without the phone, get Apple's Xcode 27.1 or later on a Mac. In its Device Hub you can create an iPhone Duo simulator and test your site there.
