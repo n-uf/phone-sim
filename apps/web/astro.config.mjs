@@ -6,6 +6,7 @@ import sitemap from "@astrojs/sitemap";
 import svelte from "@astrojs/svelte";
 import vue from "@astrojs/vue";
 import { defineConfig } from "astro/config";
+import { templateInDev } from "./scripts/template.mjs";
 import { clientChosen } from "./src/lib/client-chosen.mjs";
 import { CODE_THEMES } from "./src/lib/code-theme.mjs";
 import { buildLastmod, draftUrls, lastmodSerialize } from "./src/lib/lastmod.mjs";
@@ -38,7 +39,7 @@ export default defineConfig({
     shikiConfig: { themes: CODE_THEMES, defaultColor: false },
   },
   // the sizes the pages state are measured, never typed
-  vite: { plugins: [librarySizes(), partAddress()] },
+  vite: { plugins: [librarySizes(), partAddress(), templateInDev] },
   build: { inlineStylesheets: "always" },
   devToolbar: { enabled: false },
 });
