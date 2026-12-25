@@ -66,7 +66,7 @@ export function chainOf(on: Element, edge: Element, whole: boolean, view: Realm)
     };
     const viewport = page !== null && !root && el === body && page !== body;
     // Not one that only hides what is over its edge, as an SVG does by itself: under a real finger the `touch-action` around it holds there.
-    const container = root || (!viewport && style.display !== "inline" && SCROLLS.test(style.overflowX + style.overflowY));
+    const container = root || (!viewport && (flows("x") || flows("y")));
     const room = (axis: Axis): readonly [number, number] | null => {
       if (out !== "" || viewport || !flows(axis)) return null;
       const r = roomOf(el!, style, axis);
@@ -136,7 +136,7 @@ export function startPan({ el, root }: Box, axes: Readonly<Record<Axis, boolean>
   let kept = false;
 
   /** The browser's own: a page may have put another `scrollTo` on its scroller, as React Native Web does, which takes `x` and `y`. */
-  const scroll = (how: "scrollTo" | "scrollBy", to: ScrollToOptions): void => Reflect.apply(view.Element.prototype[how], el, [{ ...to, behavior: "instant" }]);
+  const scroll = (how: "scrollTo" | "scrollBy", to: ScrollToOptions): void => (view.Element.prototype[how] as (to: ScrollToOptions) => void).call(el, { ...to, behavior: "instant" });
 
   const put = (to: Vec): Vec => {
     scroll("scrollTo", { left: to.x, top: to.y });
@@ -200,7 +200,7 @@ export function startPan({ el, root }: Box, axes: Readonly<Record<Axis, boolean>
   /** Asks the browser where it comes to rest on `axis`, with snapping on for as long as it takes. */
   const rest = (axis: Axis, landing: number): number => {
     const here = at;
-    const where = (v: number): ScrollToOptions => (axis === "x" ? { left: v } : { top: v });
+    const where = (v: number): ScrollToOptions => ({ [axis === "x" ? "left" : "top"]: v });
     snap(true);
     const result = restOf(began[axis], here[axis], landing, (start, by) => {
       scroll("scrollTo", where(start));
