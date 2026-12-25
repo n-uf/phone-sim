@@ -134,6 +134,6 @@ The header lets our site frame yours. Put it on a test copy or on public pages, 
 - **Safe areas.** `env(safe-area-inset-*)` is 0 inside a frame.
 - **Safari's own parts.** The bar is a plain shape of ours. Safari fills the strip beside a closed phone's page with the page's background color. Here it may not match.
 - **Being signed in.** Browsers can hold back a site's cookies inside another site's frame, so you may look signed out.
-- **Dialogs and downloads.** The frame blocks a site's alert boxes, its downloads, and links that would replace this whole page.
+- **Dialogs and downloads.** The frame blocks a site's alert boxes, its downloads, new windows and tabs, and links that would replace this whole page.
 
 Use it to see your widths change, then test on a real iPhone Duo before you ship. Without the phone, get Apple's Xcode 27.1 or later on a Mac. In its Device Hub you can create an iPhone Duo simulator and test your site there.
