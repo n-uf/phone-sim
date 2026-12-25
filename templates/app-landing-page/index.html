@@ -13,51 +13,53 @@
   <body>
     <svg id="tide" aria-hidden="true"><path /></svg>
 
-    <header>
-      <a class="mark" href="#top">
-        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8.5" /><path d="M0 15.500C5 11 10.500 12 16 15.500S27 20 32 15.500V23.500A8.500 8.500 0 0 1 23.500 32H8.500A8.500 8.500 0 0 1 0 23.500Z" /></svg>
-        Teatide
-      </a>
-      <a href="#get">Get the app</a>
-    </header>
+    <div class="page">
+      <header>
+        <a class="mark" href="#top">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8.5" /><path d="M0 15.500C5 11 10.500 12 16 15.500S27 20 32 15.500V23.500A8.500 8.500 0 0 1 23.500 32H8.500A8.500 8.500 0 0 1 0 23.500Z" /></svg>
+          Teatide
+        </a>
+        <a href="#get">Get the app</a>
+      </header>
 
-    <main id="top">
-      <!-- Each part names a screen of the app in `data-app`, by its address there: `#notes`, or `/notes` where the app has paths.
-           The phone goes to it when the part is in the middle of the window. -->
-      <div class="words">
-        <section class="first" data-app="#tea/oolong">
-          <h1>Tea, just before it turns bitter.</h1>
-          <p>Teatide is a timer for six teas. Swipe to yours, drag it up for longer, press start.</p>
-          <!-- Your two addresses. For the stores' own badges, see README.md. -->
-          <div class="stores"><a href="#app-store">App Store</a><a href="#google-play">Google Play</a></div>
-        </section>
-        <section data-app="#tea/butterfly-pea">
-          <h2>Every tea has its own time</h2>
-          <p>Sencha is done in a minute and a half, hibiscus wants six. The water’s temperature is there too.</p>
-        </section>
-        <section data-app="#tea/sencha/420">
-          <h2>Longer? Pull it up.</h2>
-          <p>The higher the tea stands, the longer it draws. Let go where you like it.</p>
-        </section>
-        <section data-app="#notes">
-          <h2>Write down the good ones</h2>
-          <p>One line per cup is enough to make the next one better.</p>
-        </section>
-      </div>
-
-      <div class="side">
-        <div class="stand">
-          <!-- Which phone it is stands in src/phone.js. -->
-          <phone-sim id="phone" surface="light" viewport-fit="cover" fit="scale" overscroll="none" interactive="false">
-            <iframe id="app" title="Teatide, the app itself" src="./app/"></iframe>
-          </phone-sim>
+      <main id="top">
+        <!-- Each part names a screen of the app in `data-app`, by its address there: `#notes`, or `/notes` where the app has paths.
+             The phone goes to it when the part is in the middle of the window. -->
+        <div class="words">
+          <section class="first" data-app="#tea/oolong">
+            <h1>Tea, just before it turns bitter.</h1>
+            <p>Teatide is a timer for six teas. Swipe to yours, drag it up for longer, press start.</p>
+            <!-- Your two addresses. For the stores' own badges, see README.md. -->
+            <div class="stores"><a href="#app-store">App Store</a><a href="#google-play">Google Play</a></div>
+          </section>
+          <section data-app="#tea/butterfly-pea">
+            <h2>Every tea has its own time</h2>
+            <p>Sencha is done in a minute and a half, hibiscus wants six. The water’s temperature is there too.</p>
+          </section>
+          <section data-app="#tea/sencha/420">
+            <h2>Longer? Pull it up.</h2>
+            <p>The higher the tea stands, the longer it draws. Let go where you like it.</p>
+          </section>
+          <section data-app="#notes">
+            <h2>Write down the good ones</h2>
+            <p>One line per cup is enough to make the next one better.</p>
+          </section>
         </div>
-        <p class="live">This is the app itself. Swipe it.</p>
-        <!-- On a real phone the app is a card, and opens over the whole screen. -->
-        <button class="open" type="button" aria-label="Open the app"></button>
-        <button class="close" type="button">Close</button>
-      </div>
-    </main>
+
+        <div class="side">
+          <!-- On a real phone the app is a card, and opens over the whole screen. -->
+          <button class="open" type="button" aria-label="Open the app"></button>
+          <button class="close" type="button">Close</button>
+          <div class="stand">
+            <!-- Which phone it is stands in src/phone.js. -->
+            <phone-sim id="phone" surface="light" viewport-fit="cover" fit="scale" overscroll="none" interactive="false">
+              <iframe id="app" title="Teatide, the app itself" src="./app/"></iframe>
+            </phone-sim>
+          </div>
+          <p class="live">This is the app itself. Swipe it.</p>
+        </div>
+      </main>
+    </div>
 
     <footer id="get">
       <svg class="edge" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50C170 8 370 0 600 36S1000 88 1180 62 1370 26 1440 24V90H0Z" /></svg>
