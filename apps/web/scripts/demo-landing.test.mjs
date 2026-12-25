@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { GET, PARTS, TEMPLATE_PATH } from "../src/components/demos/landing/parts.mjs";
+import { GET, PARTS, TEMPLATE_PATH, WIDE } from "../src/components/demos/landing/parts.mjs";
 import { asExample, moved } from "./template.mjs";
 
 const template = new URL("../../../templates/app-landing-page/", import.meta.url);
@@ -18,7 +18,7 @@ const built = (() => {
 })();
 
 test("each part of the template's text names a screen that the app has", () => {
-  const named = [...page.matchAll(/data-app="([^"]*)"/g)].map(([, address]) => address).filter((address) => address !== "");
+  const named = [...page.matchAll(/data-app="([^"]*)"/g)].map(([, address]) => address);
   const ids = [...teas.matchAll(/id: "([^"]+)"/g)].map(([, id]) => id);
   assert.equal(ids.length, 6);
   assert.equal(named.length, PARTS.length - 1); // the last one is the page's end
@@ -29,10 +29,22 @@ test("each part of the template's text names a screen that the app has", () => {
 });
 
 test("the built app is that of the source", () => {
-  // What one sees of each tea, and of each note: a build that was forgotten has other words or colours.
-  const words = [...teas.matchAll(/(?:name|say|color|water|text|day): "([^"]+)"/g)].map(([, word]) => word);
-  assert.ok(words.length > 30, `${words.length} words`);
+  // What one sees of each tea and of each note, and what a screen reader says: a build that was forgotten has other words or colours.
+  const words = [...teas.matchAll(/(?:name|say|color|on|water|text|day): "([^"]+)"/g)].map(([, word]) => word);
+  for (const file of ["Cup", "Notes"]) words.push(...[...read(`app/src/${file}.tsx`).matchAll(/(?:aria-label|placeholder)="([^"]+)"/g)].map(([, word]) => word));
+  assert.ok(words.length > 40, `${words.length} words`);
   for (const word of words) assert.ok(built.includes(JSON.stringify(word).slice(1, -1)) || built.includes(word.replaceAll("°", "\\xb0")), `npm run app in the template: "${word}" is not in the build`);
+});
+
+test("the licenses of what is in the template go along into what is built from it", () => {
+  assert.equal(read("public/app/LICENSES.txt"), read("app/public/LICENSES.txt"));
+  for (const name of ["react-native-web", "react-dom", "expo", "hyphenate-style-name"]) assert.match(read("public/app/LICENSES.txt"), new RegExp(`^(.*, )?${name}(,|$)`, "m"));
+  assert.match(read("public/OFL.txt"), /SIL OPEN FONT LICENSE Version 1\.1/);
+});
+
+test("the choice between a desktop and a phone is there at the same sizes in the script and in the styles", () => {
+  const styles = readFileSync(new URL("../src/components/demos/landing/LandingDemo.astro", import.meta.url), "utf8");
+  assert.equal(styles.split(`@media ${WIDE} {`).length, 3); // the phone, and the words for it
 });
 
 test("in a folder of this site the app's files are asked for there", () => {

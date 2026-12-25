@@ -4,6 +4,7 @@
 import { attachFinger, type Finger } from "@n-uf/phone-sim/touch";
 import { connectPage } from "@n-uf/phone-sim/bridge";
 import { startDemo } from "../phone/boot";
+import { WIDE } from "./parts.mjs";
 
 type Page = Window & typeof globalThis;
 
@@ -37,6 +38,7 @@ export function startLanding(host: HTMLElement, under: HTMLElement): void {
     const page = shown();
     const part = partsOf(page)[i];
     if (page === null || part === undefined) return;
+    page.document.querySelector<HTMLElement>("[data-app-open] .close")?.click(); // the app lies over the parts
     // Not `scrollIntoView`: that would scroll this page too. A short part lies in the middle, where the template looks for it.
     const { top, height } = part.getBoundingClientRect();
     const room = i > 0 && i < parts.length - 1 ? Math.max(0, (page.innerHeight - height) / 2) : 0;
@@ -53,10 +55,12 @@ export function startLanding(host: HTMLElement, under: HTMLElement): void {
       if (i >= 0 && i !== at) mark(i);
     }, { passive: true });
   };
+  let settled: Document | null = null;
   const settle = (): void => {
     const page = desk.contentWindow as Page | null;
-    if (partsOf(page).length === 0 || page === null) return;
-    page.document.documentElement.style.overflow = "hidden";
+    if (page === null || page.document === settled || partsOf(page).length === 0) return;
+    settled = page.document;
+    settled.documentElement.style.overflow = "hidden";
     follow(page);
     if (at > 0 && !inHand()) go(at, "instant");
   };
@@ -79,20 +83,27 @@ export function startLanding(host: HTMLElement, under: HTMLElement): void {
     });
     hand.src = desk.src;
   };
-  for (const one of under.querySelectorAll<HTMLInputElement>('[name="seen-on"]')) {
-    one.addEventListener("change", () => {
-      host.dataset.view = one.value;
-      if (one.value === "hand" && demo === null) take();
-      else go(at, "instant");
-    });
-  }
+  const views = [...under.querySelectorAll<HTMLInputElement>('[name="seen-on"]')];
+  const see = (view: string): void => {
+    for (const one of views) one.checked = one.value === view;
+    host.dataset.view = view;
+    if (view === "hand" && demo === null) take();
+    else go(at, "instant");
+  };
+  for (const one of views) one.addEventListener("change", () => see(one.value));
+  // A window that gets too small for the choice shows the template by itself again.
+  const wide = matchMedia(WIDE);
+  wide.addEventListener("change", () => {
+    if (!wide.matches && inHand()) see("desk");
+  });
 
   /* ---------- the command beside the heading ---------- */
   const copy = document.querySelector<HTMLButtonElement>("[data-copy-template]");
   let back: ReturnType<typeof setTimeout> | undefined;
   copy?.addEventListener("click", async () => {
     const text = copy.parentElement?.querySelector("code")?.textContent ?? "";
-    const done = await navigator.clipboard.writeText(text).then(() => true, () => false);
+    // There is no clipboard on a page without https.
+    const done = (await navigator.clipboard?.writeText(text).then(() => true, () => false)) ?? false;
     if (!done) return;
     copy.dataset.copied = "";
     copy.setAttribute("aria-label", "Copied");
