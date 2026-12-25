@@ -1,6 +1,6 @@
 // The home page's own pieces: the page to play with, the counter, the light phone and the buttons. The same in the
 // window and in the phone; what is changed in one shows in the other (src/stage/page.ts).
-import { framed, here, setFinish, still } from "../stage/page";
+import { framed, here, pocket, setFinish, staged, still } from "../stage/page";
 
 const root = document.documentElement;
 const $ = <E extends HTMLElement>(selector: string): E => document.querySelector(selector) as E;
@@ -90,6 +90,37 @@ if (!framed) {
     if (pointerType === "mouse") lean((clientX / innerWidth) * 2 - 1, (clientY / innerHeight) * 2 - 1);
   }, { passive: true });
   root.addEventListener("pointerleave", () => lean(0, 0));
+}
+
+/* ---------- by keyboard: what has the focus is in sight ---------- */
+if (!framed) {
+  const [stage, wall] = [$("#stage"), $(".wall")];
+  let byKey = false;
+  addEventListener("keydown", ({ key }) => (byKey = key === "Tab"), { capture: true });
+  addEventListener("pointerdown", () => (byKey = false), { capture: true });
+  // The stage stays where it is while the page goes on over it, and on a narrow page the words go under it. The browser takes
+  // neither for hidden. It scrolls by its own rules first.
+  const show = (): void => void requestAnimationFrame(() => {
+    const it = document.activeElement;
+    if (!byKey || !staged() || it === null || it === document.body) return;
+    const { left, top, width, height } = it.getBoundingClientRect();
+    const over = document.elementFromPoint(left + width / 2, top + height / 2);
+    const behavior = still.matches ? "instant" : "smooth";
+    if (over === null) {
+      // The last phone to choose from, of which only the edge is in the window.
+      it.scrollIntoView({ block: "nearest", inline: "nearest", behavior });
+    } else if (it.contains(over) || over.contains(it)) {
+      return;
+    } else if (stage.contains(it)) {
+      if (over.closest("#site") !== null) here.lookAt({ id: "play", part: 0 }, true);
+    } else if (stage.contains(over)) {
+      const from = pocket.matches ? wall.getBoundingClientRect().bottom : 0;
+      scrollBy({ top: top + height / 2 - (from + innerHeight) / 2, behavior });
+    }
+  });
+  addEventListener("focusin", show);
+  // The page in the phone is a window of its own: when it takes the focus, this one only hears that it lost it.
+  addEventListener("blur", show);
 }
 
 /* ---------- in the phone ---------- */
