@@ -558,27 +558,29 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     (apart ? under : over).append(canvas);
     if (!apart) return;
     over.append(...sheets);
+    for (const sheet of sheets) put(sheet, { width: laid.width, height: laid.height });
     sheets[0].style.color = getComputedStyle(frame).color;
     for (const part of chromeOf(frame)) sheets[0].append(part.cloneNode(true));
   };
 
   /**
    * The status bar of a phone that has it at its side, while the phone is folded: then it is on the half that isn't the
-   * page's, unless the phone was turned to the right. A copy lies there, made anew when the bar says something else.
+   * page's, unless the phone was turned to the right. A copy lies there, made anew with whatever the frame says anew.
    */
   let barCopy: HTMLElement | null = null;
-  let barSays = "";
+  let barFor: typeof laid | null = null;
+  const barOf = (): HTMLElement | null => frame.querySelector<HTMLElement>(":scope > [data-phone-sim-status-bar]");
   const farBar = (): HTMLElement | null => {
-    const bar = laid.rail && laid.part === 1 && laid.quarter !== 1 ? frame.querySelector<HTMLElement>(":scope > [data-phone-sim-status-bar]") : null;
-    const says = bar === null ? "" : `${laid.quarter} ${second === null} ${bar.textContent}`;
-    if (barSays === says) return barCopy;
-    barSays = says;
+    if (barFor === laid) return barCopy;
+    barFor = laid;
     barCopy?.remove();
     barCopy = null;
+    const bar = laid.rail && laid.part === 1 && laid.quarter !== 1 ? barOf() : null;
     if (bar === null) return null;
     const copy = bar.cloneNode(true) as HTMLElement;
     barCopy = copyOf(frame, "chrome");
     barCopy.removeAttribute("data-phone-sim-exploded");
+    put(barCopy, { width: laid.width, height: laid.height });
     // White on the dark glass, as the frame's own stylesheet has it; on a pane with a ground of its own, the ink of its text.
     for (const one of [second, second?.firstElementChild]) {
       if (one == null) continue;
@@ -692,7 +694,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       wall = null;
     }
     // The home bar lies across the hinge then, and goes for as long.
-    frame.toggleAttribute(ACROSS, folds && part === 2 && flat < 0.9);
+    for (const el of [frame, ...sheets]) el.toggleAttribute(ACROSS, folds && part === 2 && flat < 0.9);
     // With the page on the cover the left half lies over the right one, and so does the page over what is there.
     if (part === 0 && wall !== null && wall.el.parentElement === over) under.append(wall.el);
 
@@ -984,6 +986,9 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
     if (id !== "" && known !== undefined && known !== id) return;
     const was = now;
     now = read();
+    // The time is in no attribute.
+    const bar = barOf();
+    if (bar !== null) watch.observe(bar, { childList: true, characterData: true, subtree: true });
     settle();
     if (weight === "light") {
       // The light frame changes by itself first.
@@ -1002,6 +1007,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       // With a finish or without, the page is the same and only the frame's border is another.
       if (now.edge !== laid.edge) lay(true);
       laid = now;
+      takeApart(false);
     }
     measure();
     const held = now.shape !== was.shape || now.fold !== was.fold;
@@ -1131,6 +1137,7 @@ export function attachPhone3D(frame: HTMLElement, options: Phone3DOptions = {}):
       if (goes && weight === "3d") given = { ...given, pose: given.pose ?? { yaw: s.yaw.x, pitch: s.pitch.x } };
       allowTurning();
       if (given.mark !== old) mark();
+      barFor = null; // the other half may have other colours
       if (next.second !== undefined) {
         takeSecond(next.second);
         if (weight === "3d") {

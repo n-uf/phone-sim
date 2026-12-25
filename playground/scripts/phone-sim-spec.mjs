@@ -628,7 +628,7 @@ await scene(
           return { left: r.left, right: r.right };
         };
         const indicators = root.querySelector("[data-phone-sim-indicators]").getBoundingClientRect();
-        const icons = Array.from(root.querySelectorAll("[data-phone-sim-indicators] > svg")).map((svg) => svg.getBoundingClientRect());
+        const icons = Array.from(root.querySelectorAll("[data-phone-sim-indicators] > svg:not([data-phone-sim-icon=ring])")).map((svg) => svg.getBoundingClientRect());
         return {
           frame: root.getBoundingClientRect().width,
           time: box("[data-phone-sim-time]"),

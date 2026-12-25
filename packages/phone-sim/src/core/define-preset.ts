@@ -15,7 +15,7 @@ export interface DevicePresetInput {
   readonly bezelWidth?: number;
   /** Default `2`. */
   readonly insetPadding?: number;
-  /** Default `44`. */
+  /** Default `44`; with a `rail` `72`, and `68` at least. */
   readonly statusBarHeight?: number;
   /** Default: the widest track that leaves room for the cutout, at most 120. */
   readonly trackWidth?: number;
@@ -62,12 +62,17 @@ const checkCutout = (name: string, source: PhoneCutout, width: number, height: n
   return Object.freeze(cutout);
 };
 
-/** What the frame draws there is 48 px wide and, from the middle of the time down to the end of the ring, 58 px high. */
+/** How far the ring reaches in from the edge: its middle is 48 px from it. */
+const RING_REACH = 68;
+/** The status bar's height on such a phone held on its side, where the time and the ring are at the end of the top. */
+const RAIL_BAR_HEIGHT = 72;
+
+/** What the frame draws there reaches from 8 px above the middle of the time to 58 px below it. */
 const checkRail = (name: string, source: PhoneRail | undefined, width: number, height: number): { readonly rail?: PhoneRail } => {
   if (source === undefined) return {};
   const rail = lengths(name, source, "width+ top+");
-  if (rail.width < 48 || rail.width >= width / 2) fail(`the ${name} must be 48 px wide or more, and less than half of the frame.`);
-  if (rail.top + 58 > height) fail(`the ${name} runs past the frame.`);
+  if (rail.width < RING_REACH || rail.width >= width / 2) fail(`the ${name} must be ${RING_REACH} px wide or more, and less than half of the frame.`);
+  if (rail.top < 8 || rail.top + 58 > height) fail(`the ${name} runs past the frame.`);
   return { rail: Object.freeze(rail) };
 };
 
@@ -102,7 +107,8 @@ export function defineDevicePreset(input: DevicePresetInput): DevicePreset {
   const bezelWidth = nonNegative("bezelWidth", input.bezelWidth ?? 1);
   const insetPadding = nonNegative("insetPadding", input.insetPadding ?? 2);
   const cornerRadius = nonNegative("cornerRadius", input.cornerRadius ?? Math.round(Math.min(width, height) / 10));
-  const statusBarHeight = positive("statusBarHeight", input.statusBarHeight ?? 44);
+  const statusBarHeight = positive("statusBarHeight", input.statusBarHeight ?? (input.rail === undefined ? 44 : RAIL_BAR_HEIGHT));
+  if (input.rail !== undefined && statusBarHeight < RING_REACH) fail(`with a rail statusBarHeight must be ${RING_REACH} px or more: the time and the ring are at the top once the phone is turned.`);
   const cutout = checkCutout("cutout", input.cutout ?? { kind: "none" }, width, height);
   const inner = width - 2 * (bezelWidth + insetPadding);
   const trackWidth = nonNegative("trackWidth", input.trackWidth ?? defaultTrackWidth(cutout, inner));

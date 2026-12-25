@@ -256,6 +256,7 @@
 }
 
 [data-phone-sim-status-bar] > [data-phone-sim-indicators] {
+  position: relative;
   box-sizing: border-box;
   flex: none;
   display: flex;
@@ -314,17 +315,24 @@
   color: #fff;
 }
 
-[data-phone-sim-icon="ring"],
-[data-phone-sim-rail] [data-phone-sim-icon] {
-  display: none;
-}
-
-[data-phone-sim-rail] [data-phone-sim-icon="ring"] {
-  display: block;
-}
-
 [data-phone-sim-icon] {
   flex: none;
+}
+
+/* The three icons and the ring are always there, in one place, so that they take turns while nobody sees them. */
+[data-phone-sim-icon="ring"] {
+  position: absolute;
+  top: calc(50% - 20px);
+  left: calc(50% - 20px);
+}
+
+[data-phone-sim-icon="ring"],
+[data-phone-sim-rail] > [data-phone-sim-status-bar] [data-phone-sim-icon] {
+  opacity: 0;
+}
+
+[data-phone-sim-rail] > [data-phone-sim-status-bar] [data-phone-sim-icon="ring"] {
+  opacity: 1;
 }
 
 [data-phone-sim="active"] > [data-phone-sim-home-indicator] {
@@ -340,8 +348,8 @@
   cursor: default;
 }
 
-/* On hardware, and over a page that fills the glass, the bars are above whatever the page raises. */
-:is([data-phone-sim-finish], [data-phone-sim-viewport-fit="cover"]) > :is([data-phone-sim-status-bar], [data-phone-sim-home-indicator]) {
+/* On hardware, over a page that fills the glass, and over a folded phone's plain half, the bars are above whatever the page raises. */
+:is([data-phone-sim-finish], [data-phone-sim-viewport-fit="cover"], [data-phone-sim-rail]) > :is([data-phone-sim-status-bar], [data-phone-sim-home-indicator]) {
   z-index: 2147483645;
 }
 
@@ -499,6 +507,10 @@
   [data-phone-sim-drawn] > [data-phone-sim-status-bar] > * {
     transition: all var(--_swap), color 0s, background-color 0s, box-shadow 0s, opacity var(--_show), visibility var(--_show);
     transition-behavior: allow-discrete;
+  }
+
+  [data-phone-sim-drawn] > [data-phone-sim-status-bar] [data-phone-sim-icon] {
+    transition: opacity var(--_swap);
   }
 
   [data-phone-sim-drawn] > [data-phone-sim-home-indicator] {
