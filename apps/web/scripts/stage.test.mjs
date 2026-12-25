@@ -144,7 +144,8 @@ test("the site is built from the repository's root, so the library is built firs
   assert.deepEqual(forever, ["/_astro/(.*)"]);
   const everywhere = Object.fromEntries(config.headers.find(({ source }) => source === "/(.*)").headers.map(({ key, value }) => [key, value]));
   assert.deepEqual(everywhere, {
-    "Content-Security-Policy": "frame-ancestors 'self'",
+    // No frame of ours goes to a server on the visitor's own computer: such an address has no https. `data:` is a demo of the docs.
+    "Content-Security-Policy": "frame-ancestors 'self'; frame-src 'self' https: data:; object-src 'none'; base-uri 'none'",
     "X-Frame-Options": "SAMEORIGIN",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
