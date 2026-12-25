@@ -4,9 +4,8 @@ description: "A free app landing page template on GitHub. Your app runs live in 
 h1: "An app landing page with your app running in it"
 mainKeyword: "app landing page template github"
 kind: use-case
-published: 2026-12-26
-updated: 2026-12-26
-draft: true
+published: 2026-12-25
+updated: 2026-12-25
 author: n-uf
 takeaways:
   - "The phone on the page holds the app's own web build, so visitors use it instead of looking at screenshots."
