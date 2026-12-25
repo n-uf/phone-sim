@@ -2,6 +2,20 @@
 
 An Astro site: `pnpm web:build` builds it, `pnpm web:test` runs its unit tests.
 
+## Other sites in the phone
+
+On the foldable page a visitor types an address and sees that site in the phone. What it may do there:
+
+- It runs, and can be used: scripts, forms, its own cookies as far as the browser lets a framed site have them.
+- It can't take the visitor away, open a window, show a dialog of the browser's, start a download, or use the camera and the like, and
+  it isn't told where it stands (`src/components/demos/phone/theirs.ts`).
+- Only `https://` addresses of public names get in (`src/components/demos/foldable/address.mjs`), and `frame-src` in `vercel.json` keeps
+  them from leading on to a server without https.
+- One that leads back to this site is taken out. Every page of ours begins with a line that stops it in such a frame, before anything
+  else of ours runs (`src/lib/guard.mjs`): a new page that doesn't use the base layout needs it too.
+- No address comes from a link. A link of ours that shows any site would be one for fake login pages, and the browsers' and mail
+  filters' lists would then name this site. A security review of 2026-12-25 said to leave it out.
+
 ## Its checks in a browser
 
 `scripts/stage-spec.mjs` tries the built site in Chromium, Firefox and WebKit. It comes in parts, and its head says how to run

@@ -1,10 +1,11 @@
 // The foldable page: which addresses it shows, and how its phone is held. The page itself is tried in a browser.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { resolvePhoneGeometry } from "@n-uf/phone-sim";
 import { addressOf, EXAMPLE, EXAMPLE_PATH } from "../src/components/demos/foldable/address.mjs";
 import { boxAt, restAt, wayAt, WAYS } from "../src/components/demos/foldable/ways.mjs";
+import { asExample } from "./template.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const OWN = ["phone-sim.n-uf.com"];
@@ -25,6 +26,28 @@ test("what isn't a site's address is said to be none, and nothing of it is shown
     assert.ok(error, typed);
     assert.equal(url, undefined, typed);
   }
+});
+
+test("a name that only leads to a computer nearby, or that is made to fool somebody, is no site's", () => {
+  const long = `${"a".repeat(63)}.`;
+  for (const typed of ["printer.local", "router.home.arpa", "metadata.google.internal", "app.lan", "localhost.localdomain", "your-bank.com,evil.com", 'a"b.com', "a'b.com", "-a.com", "a-.com", `${"a".repeat(64)}.com`, `${long.repeat(4)}com`, `your-site.com/${"a".repeat(2000)}`, "your-site.com."]) assert.ok(addressOf(typed, OWN).error, typed);
+  for (const typed of ["local.your-site.com", "my_draft.your-site.com", "home.your-site.com", "1.your-site.com", `${long.repeat(3)}com`]) assert.ok(addressOf(typed, OWN).url, typed);
+});
+
+test("a name in other letters, and signs that turn or hide a text, are shown as what they are", () => {
+  for (const [typed, host, url] of [
+    ["https://\u0430pple.com/\u202etest", "xn--pple-43d.com", "https://xn--pple-43d.com/%E2%80%AEtest"],
+    ["https://your-bank.com\u2044evil.com/", "your-bank.xn--comevil-3d7c.com", "https://your-bank.xn--comevil-3d7c.com/"],
+  ]) assert.deepEqual(addressOf(typed, OWN), { url, host }, typed);
+});
+
+test("every page of ours first looks whether it stands in the frame of another site", () => {
+  for (const page of ["../src/layouts/Base.astro", "../src/pages/examples/media-demo.astro", "../src/pages/examples/seven-walks.astro"]) {
+    const html = read(page).slice(read(page).indexOf("<head>"));
+    assert.ok(html.includes("set:html={GUARD}") && html.search(/<script|<ThemeBoot|<StageBoot/) === html.indexOf("<script is:inline set:html={GUARD} />"), page);
+  }
+  assert.match(asExample("<head><script src=x></script>"), /^<head>\s*<script>try\{if\(frameElement/);
+  for (const folder of ["../src/pages/", "../src/pages/examples/"]) for (const name of readdirSync(new URL(folder, import.meta.url))) if (name.endsWith(".astro")) assert.match(read(`${folder}${name}`), /GUARD|layouts\/|<Base/, name);
 });
 
 test("our own address, and none, is the example: this site never stands in itself", () => {

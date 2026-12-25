@@ -2677,7 +2677,7 @@ for (const engine of list("ENGINES", "chromium")) {
   /* ---------- the foldable page: a site in the phone at Safari's sizes, folded by hand, and other people's sites ---------- */
   if (PARTS.includes("foldable")) {
     const FOLDABLE = "/use-cases/foldable-phone/";
-    const ALONE = "allow-scripts allow-same-origin allow-forms allow-popups";
+    const ALONE = "allow-scripts allow-same-origin allow-forms";
     /**
      * The page with what every check of it needs. `solid`: its phone has the 3D body. Without a graphics card it goes from one
      * way to the next at once, since each would take half a minute; that it comes to rest from a drag is tried with its motion.
@@ -2690,9 +2690,11 @@ for (const engine of list("ENGINES", "chromium")) {
       await page.route("https://walks.test/**", (route) => {
         asked += 1;
         const page = (body) => route.fulfill({ contentType: "text/html", body: `<!doctype html><title>Another</title>${body}` });
-        if (!route.request().url().endsWith("/home")) return page("<body style='height:3000px'>another site");
+        // Back to this site, or to another server on this computer.
+        const to = { "/home": SITE + FOLDABLE, "/example": `${SITE}/examples/seven-walks/`, "/near": `${BARE}/docs/` }[new URL(route.request().url()).pathname];
+        if (to === undefined) return page("<body style='height:3000px'>another site");
         // Playwright's WebKit can't be sent on, and Chromium keeps a page of the web from going to this computer by itself.
-        return engine === "webkit" ? page(`<script>location.replace(${JSON.stringify(SITE + FOLDABLE)})</script>`) : route.fulfill({ status: 302, headers: { location: SITE + FOLDABLE } });
+        return engine === "webkit" ? page(`<script>location.replace(${JSON.stringify(to)})</script>`) : route.fulfill({ status: 302, headers: { location: to } });
       });
       const rest = async () => { await pause(1500); await quiet(); };
       const start = async () => {
@@ -2777,15 +2779,47 @@ for (const engine of list("ENGINES", "chromium")) {
       const away = await other().evaluate(() => { try { top.location.href = "https://walks.test/away"; } catch { return "refused"; } return "asked"; });
       await pause(500);
       say("another site can't take the visitor away", new URL(page.url()).pathname === FOLDABLE, [away, page.url()]);
+      // Firefox throws there, and the others open nothing.
+      const alone = await other().evaluate(() => [document.referrer, (() => { try { return String(window.open("https://walks.test/window")); } catch { return "null"; } })(), document.featurePolicy?.allowsFeature("picture-in-picture") ?? false].join());
+      say("nor open a window, and it isn't told where it stands", alone === ",null,false" && context.pages().length === 1, [alone, context.pages().length]);
       // The browser may bring back what was in a frame of the page, before a script runs: theirs is none of the page's.
       await page.reload();
       await start();
       const after = [await page.locator("[data-theirs]").count(), page.frames().some((one) => one.url().includes("walks.test")), await held()];
       say("after a reload our example is there, and no site without its sandbox", after.join() === "0,false,open,180,951,585,Open", after);
-      await enter("walks.test/home");
+      // First thing, a page of ours looks into the browser's storage, and our example for its parts: one that does so in their frame has run there.
+      const ran = [];
+      page.on("console", (message) => { if (message.text().startsWith("ours runs in theirs")) ran.push(message.text()); });
+      await page.addInitScript(() => {
+        for (const [owner, name] of [[Storage.prototype, "getItem"], [Document.prototype, "getElementById"]]) {
+          const was = owner[name];
+          owner[name] = function (...args) {
+            if (window.frameElement?.hasAttribute("sandbox")) console.log(`ours runs in theirs: ${location.pathname}`);
+            return was.apply(this, args);
+          };
+        }
+      });
+      const backs = [];
+      for (const path of ["home", "example"]) {
+        await enter(`walks.test/${path}`);
+        await pause(1500);
+        backs.push(await page.evaluate(() => [document.querySelectorAll("[data-theirs]").length, document.querySelector(".dp-fold").hasAttribute("data-foreign"), document.querySelector("[data-where]").textContent].join()));
+      }
+      say("a site that leads back here shows our example, not this site in itself, and nothing of ours has run there", backs.every((one) => one === "0,false,seven-walks.example") && ran.length === 0, [backs, ran]);
+      await enter("walks.test/near");
       await pause(1500);
-      const back = await page.evaluate(() => [document.querySelectorAll("[data-theirs]").length, document.querySelector(".dp-fold").hasAttribute("data-foreign"), document.querySelector("[data-where]").textContent]);
-      say("a site that leads back here shows our example, not this site in itself", back.join() === "0,false,seven-walks.example", back);
+      say("nor does one lead to another server on this computer", !page.frames().some((one) => one.url().startsWith(BARE)), page.frames().map((one) => one.url()));
+      await enter(`your-bank.com.${"long-".repeat(10)}name.walks.test`);
+      const ends = await page.evaluate(() => {
+        const [name, box] = [document.querySelector("[data-where]"), document.querySelector(".bar span").getBoundingClientRect()];
+        const last = document.createRange();
+        last.setStart(name.firstChild, name.textContent.length - 1);
+        last.setEnd(name.firstChild, name.textContent.length);
+        // It stands where the bar's padding begins, at the right.
+        const { right } = last.getBoundingClientRect();
+        return [name.parentElement.scrollWidth > name.parentElement.clientWidth, Math.round(((box.right - right) / box.width) * 20)].join();
+      });
+      say("of a name that is too long one sees the end, which says whose it is", /^true,[01]$/.test(ends), ends);
       await context.close();
     }
 
