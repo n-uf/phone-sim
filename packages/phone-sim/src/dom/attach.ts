@@ -3,7 +3,7 @@ import type { MouseSwipeThresholds, SwipeAxis } from "../core/types.js";
 import { inComposedSubtree, isConnectedOf, isNode, isSlot, ownerDocumentOf } from "./composed.js";
 import { isElement, isPressExcluded, methodOf, type MouseSwipeExclusions } from "./exclusions.js";
 import { holdSwiping, markSwipeSurface } from "./markers.js";
-import { CLICK_SWALLOW_MS, armClickSwallow, clearClickSwallow, isClaimPending, prepareSwallow, type Claim, type ReleasePlan } from "./swallow.js";
+import { CLICK_SWALLOW_MS, armClickSwallow, clearClickSwallow, isClaimPending, isPrimaryMouse, prepareSwallow, type Claim, type ReleasePlan } from "./swallow.js";
 
 /** Why a swipe went back. */
 export type MouseSwipeCancelReason = "short-drag" | "escape" | "blur" | "leave-viewport" | "buttons-lost" | "pointercancel" | "teardown";
@@ -141,9 +141,6 @@ function withPress<E extends object>(event: E, token: object): E {
 
 /** The press an event belongs to: its binding's, or for an event made by hand, its surface. */
 const pressOf = (event: SwipeEventBase): object => (event as { readonly [PRESS_TOKEN]?: object })[PRESS_TOKEN] ?? event.surface;
-
-/** A plain primary left mouse press: the only kind that starts, ends or interrupts a mouse swipe. */
-const isPrimaryMouse = (event: PointerEvent): boolean => event.pointerType === "mouse" && event.button === 0 && event.isPrimary !== false;
 
 /** Active bindings on each window that need a release snapshot before any sink's last call runs. */
 const activePreps = new WeakMap<Window, Set<(up: PointerEvent) => void>>();

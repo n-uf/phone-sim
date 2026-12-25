@@ -64,5 +64,5 @@ const ICONS: Readonly<Record<"signal" | "wifi" | "battery" | "ring", PhoneIcon>>
   },
 };
 
-/** The status bar's three icons (signal, Wi-Fi, battery), drawn in `currentColor`. */
+/** The status bar's icons, drawn in `currentColor`: signal, Wi-Fi and battery, and the ring that stands for all three at a phone's side. */
 export const PHONE_ICONS: Readonly<Record<"signal" | "wifi" | "battery" | "ring", PhoneIcon>> = Object.freeze(ICONS);

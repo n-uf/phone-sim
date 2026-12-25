@@ -25,6 +25,7 @@ changes.
   your own. The root has `data-phone-sim-rail`, `side` or `top`, while there is one. `PHONE_ICONS` has the `ring`.
 - Half open, `./3d` lays the time on the half that isn't the page's: white on the dark glass, in the colour of its text on a pane
   of yours (`second`).
+- The frame now weighs 16.8 KB, 0.4 KB more than before.
 
 ## 26.12.4 — 2026-12-24
 
