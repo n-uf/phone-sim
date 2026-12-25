@@ -76,6 +76,17 @@ export interface PhoneButton {
   readonly length: number;
 }
 
+/**
+ * A status bar that runs down the right side instead of along the top: the time, and under it one ring for the battery, Wi-Fi
+ * and signal. In CSS px of the display it belongs to.
+ */
+export interface PhoneRail {
+  /** What the page keeps clear of at that side. */
+  readonly width: number;
+  /** From the top to the middle of the time. */
+  readonly top: number;
+}
+
 /** A foldable's outer display, in its own CSS px, with the hinge on its left. */
 export interface PhoneCover {
   readonly width: number;
@@ -87,6 +98,8 @@ export interface PhoneCover {
   readonly hingeRadius?: number;
   /** Default: the preset's, or enough for the cutout. */
   readonly statusBarHeight?: number;
+  /** On its side the display shows no time, and the page keeps clear of the camera's side only. */
+  readonly rail?: PhoneRail;
 }
 
 /** The body around a screen, in the screen's CSS px. */
@@ -131,6 +144,8 @@ export interface DevicePreset {
   readonly statusBarHeight: number;
   /** Width of each of the status bar's two sides (time on the left, indicators on the right). */
   readonly trackWidth: number;
+  /** Omitted: the status bar is along the top. Turned, such a phone has it at the right end of the top. */
+  readonly rail?: PhoneRail;
   readonly cutout: PhoneCutout;
   /** The preset's home indicator, or `null` for none by default. */
   readonly homeIndicator: PhoneHomeIndicator | null;

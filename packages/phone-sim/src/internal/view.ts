@@ -132,6 +132,7 @@ export function resolvePhoneView(options: PhoneSimOptions): PhoneView {
     "data-phone-sim-home": geometry.homeIndicator === null ? "hidden" : "shown",
   };
   if (fold !== null) rootAttrs["data-phone-sim-hinge"] = orientation === "portrait" ? "vertical" : "horizontal";
+  if (geometry.statusBar?.rail) rootAttrs["data-phone-sim-rail"] = geometry.statusBar.rail.along;
   if (band !== null) rootAttrs["data-phone-sim-finish"] = band.finish.id;
   return { geometry, rootAttrs, styleVars: toPhoneStyleVars(geometry), statusBar, cutout: cutoutAttrs(geometry) };
 }

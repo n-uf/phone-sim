@@ -16,7 +16,7 @@ export interface PhoneIcon {
 /** The status bar's clock text. Fixed so server and client render the same markup; pass `time` to change it. */
 export const DEFAULT_PHONE_TIME = "9:41";
 
-const ICONS: Readonly<Record<"signal" | "wifi" | "battery", PhoneIcon>> = {
+const ICONS: Readonly<Record<"signal" | "wifi" | "battery" | "ring", PhoneIcon>> = {
   signal: {
     width: 17,
     height: 11,
@@ -50,7 +50,19 @@ const ICONS: Readonly<Record<"signal" | "wifi" | "battery", PhoneIcon>> = {
       { tag: "path", attrs: { d: "M24 4V8C24.9 7.7 25.4 6.9 25.4 6S24.9 4.3 24 4Z", "fill-opacity": "0.5" } },
     ],
   },
+  // All three in one: the battery as a ring, Wi-Fi in it, the signal as four dots in its gap.
+  ring: {
+    width: 40,
+    height: 40,
+    viewBox: "0 0 40 40",
+    attrs: { fill: "none", stroke: "currentColor", "stroke-linecap": "round" },
+    shapes: [
+      { tag: "path", attrs: { d: "M5.7 28.7A16.8 16.8 0 1 1 34.3 28.7", "stroke-width": "3" } },
+      { tag: "path", attrs: { d: "M13.2 17.7A9.7 9.7 0 0 1 26.8 17.7M15.7 20.8A6.1 6.1 0 0 1 24.3 20.8M20 24.4V24.4", "stroke-width": "2.8" } },
+      { tag: "path", attrs: { d: "M11.2 34.2V34.2M17 36.5V36.5M23 36.5V36.5M28.8 34.2V34.2", "stroke-width": "3.6" } },
+    ],
+  },
 };
 
 /** The status bar's three icons (signal, Wi-Fi, battery), drawn in `currentColor`. */
-export const PHONE_ICONS: Readonly<Record<"signal" | "wifi" | "battery", PhoneIcon>> = Object.freeze(ICONS);
+export const PHONE_ICONS: Readonly<Record<"signal" | "wifi" | "battery" | "ring", PhoneIcon>> = Object.freeze(ICONS);

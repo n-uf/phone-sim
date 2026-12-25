@@ -293,7 +293,7 @@ describe("the fold", () => {
   });
 
   it("the cover has its camera at the top right and small corners at the hinge", () => {
-    expect(at(0).cutout).toEqual({ kind: "punch-hole", edge: "top", width: 36, height: 36, top: 27, left: 398, radius: 18 });
+    expect(at(0).cutout).toEqual({ kind: "punch-hole", edge: "top", width: 36, height: 36, top: 30, left: 400, radius: 18 });
     const inner = (g: ReturnType<typeof at>) => g.corners.map((corner) => corner - g.bezelWidth);
     expect(inner(at(0))).toEqual([9, 56, 56, 9]);
     // Turned to the left, the hinge is at the bottom; the other way, at the top.
@@ -341,6 +341,10 @@ describe("defineDevicePreset: the new parts", () => {
       { body: { ...body, cover: { width: 200, height: 300, cutout: { kind: "punch-hole", width: 30, height: 30, offset: 5, radius: 15, right: 190 } } } },
       { body3d: { depth: -1 } },
       { landscape: { statusBar: true, insets: "none" as "both" } },
+      { rail: { width: 40, top: 40 } },
+      { rail: { width: 150, top: 40 } },
+      { rail: { width: 80, top: 560 } },
+      { body: { ...body, cover: { width: 200, height: 300, rail: { width: 80, top: Number.NaN }, cutout: { kind: "none" } } } },
       { homeIndicator: { width: 100, height: 5, offset: 8, space: -1 } },
     ];
     for (const part of bad) expect(() => defineDevicePreset({ ...base, ...part }), JSON.stringify(part)).toThrow(RangeError);

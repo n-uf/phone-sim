@@ -70,6 +70,7 @@ export function toPhoneStyleVars(geometry: PhoneGeometry): Record<PhoneStyleVar,
       start,
       end,
       corner,
+      time: statusBar.rail?.top,
       // An island that grows between the two sides says so by --phone-sim-island-width.
       gap: end === undefined && cutout !== null ? `var(--phone-sim-island-width, ${px(cutout.width)})` : undefined,
     });

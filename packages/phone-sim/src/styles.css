@@ -282,8 +282,59 @@
   white-space: nowrap;
 }
 
-[data-phone-sim-indicators] > svg {
+/*
+ * Down the side: the time, and under it one ring for the three icons, 48 px from the edge like the camera, on the whole glass. On an
+ * open display held upright the two lie at the right end of the top, side by side.
+ */
+[data-phone-sim-rail] > [data-phone-sim-status-bar] {
+  top: 0;
+  left: calc(100% - 96px);
+  width: 96px;
+  height: 0;
+  padding: 0;
+}
+
+[data-phone-sim="active"][data-phone-sim-rail] > [data-phone-sim-status-bar] > * {
+  position: absolute;
+  left: calc(50% - 24px + var(--_aside, 0px));
+  width: 48px;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+[data-phone-sim-rail] [data-phone-sim-time] {
+  top: calc(var(--_line, var(--phone-sim-status-time)) - 7.5px);
+}
+
+[data-phone-sim-rail] [data-phone-sim-indicators] {
+  top: calc(var(--_line, var(--phone-sim-status-time) + 38px) - 20px);
+}
+
+[data-phone-sim-rail="top"] {
+  --_line: 48px;
+}
+
+[data-phone-sim-rail="top"] [data-phone-sim-time] {
+  --_aside: -45px;
+}
+
+/* Folded, they lie on the glass that is not the page's. */
+[data-phone-sim-rail][data-phone-sim-posture="folded"]:not([data-phone-sim-orientation="landscape-secondary"]) > [data-phone-sim-status-bar] {
+  color: #fff;
+}
+
+[data-phone-sim-icon="ring"],
+[data-phone-sim-rail] [data-phone-sim-icon]:not([data-phone-sim-icon="ring"]) {
+  display: none;
+}
+
+[data-phone-sim-rail] [data-phone-sim-icon="ring"] {
   display: block;
+}
+
+[data-phone-sim-icon] {
   flex: none;
 }
 
@@ -458,6 +509,7 @@
   [data-phone-sim-drawn] > :is([data-phone-sim-status-bar], [data-phone-sim-cutout]),
   [data-phone-sim-drawn] > [data-phone-sim-status-bar] > * {
     transition: all var(--_swap), color 0s, background-color 0s, box-shadow 0s, opacity var(--_show), visibility var(--_show);
+    transition-behavior: allow-discrete;
   }
 
   [data-phone-sim-drawn] > [data-phone-sim-home-indicator] {

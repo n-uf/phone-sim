@@ -1,7 +1,7 @@
 // `defineDevicePreset`: a preset of your own, checked. The built-in ones are plain data that the tests put through it, so
 // a frame that takes none of your own doesn't carry the checks.
 import { defaultTrackWidth, takenBy } from "./presets.js";
-import type { DevicePreset, PhoneBody, PhoneBody3D, PhoneButton, PhoneCover, PhoneCutout, PhoneEdge, PhoneHomeIndicator, PhoneLandscape } from "./types.js";
+import type { DevicePreset, PhoneBody, PhoneBody3D, PhoneButton, PhoneCover, PhoneCutout, PhoneEdge, PhoneHomeIndicator, PhoneLandscape, PhoneRail } from "./types.js";
 
 /** A preset as {@link defineDevicePreset} takes it: the frame's size, the rest optional. */
 export interface DevicePresetInput {
@@ -19,6 +19,8 @@ export interface DevicePresetInput {
   readonly statusBarHeight?: number;
   /** Default: the widest track that leaves room for the cutout, at most 120. */
   readonly trackWidth?: number;
+  /** The status bar down the right side instead of along the top. Default: along the top. */
+  readonly rail?: PhoneRail;
   /** Default `{ kind: "none" }`. */
   readonly cutout?: PhoneCutout;
   /** Default `null`. */
@@ -60,9 +62,18 @@ const checkCutout = (name: string, source: PhoneCutout, width: number, height: n
   return Object.freeze(cutout);
 };
 
+/** What the frame draws there is 48 px wide and, from the middle of the time down to the end of the ring, 58 px high. */
+const checkRail = (name: string, source: PhoneRail | undefined, width: number, height: number): { readonly rail?: PhoneRail } => {
+  if (source === undefined) return {};
+  const rail = lengths(name, source, "width+ top+");
+  if (rail.width < 48 || rail.width >= width / 2) fail(`the ${name} must be 48 px wide or more, and less than half of the frame.`);
+  if (rail.top + 58 > height) fail(`the ${name} runs past the frame.`);
+  return { rail: Object.freeze(rail) };
+};
+
 const checkCover = (source: PhoneCover): PhoneCover => {
   const cover = lengths("cover", source, "width+ height+ cornerRadius? hingeRadius? statusBarHeight+?");
-  return Object.freeze({ ...cover, cutout: checkCutout("cover.cutout", source.cutout, cover.width, cover.height) });
+  return Object.freeze({ ...cover, ...checkRail("cover.rail", source.rail, cover.width, cover.height), cutout: checkCutout("cover.cutout", source.cutout, cover.width, cover.height) });
 };
 
 const checkBody = (source: PhoneBody, screenWidth: number, screenHeight: number): PhoneBody => {
@@ -111,6 +122,7 @@ export function defineDevicePreset(input: DevicePresetInput): DevicePreset {
     insetPadding,
     statusBarHeight,
     trackWidth,
+    ...checkRail("rail", input.rail, width, height),
     cutout,
     homeIndicator: home == null ? null : Object.freeze(lengths("homeIndicator", home, "width+ height+ offset space? coverSpace?")),
     ...(body && { body: checkBody(body, width, height) }),

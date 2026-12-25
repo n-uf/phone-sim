@@ -88,7 +88,7 @@ export function createFrameController(root: HTMLElement): FrameController {
   const markMoved = (): void => {
     const read = (part: string, names: string): string => names.split(" ").map((name) => root.style.getPropertyValue(`--phone-sim-${part}-${name}`)).join("");
     const before = places;
-    places = [read("cutout", "left top width height"), read("status", "height track start end")];
+    places = [read("cutout", "left top width height"), read("status", "height track start end time")];
     if (root.hasAttribute(DRAWN) && places.some((place, i) => place && before[i] && place !== before[i])) mark(MOVED);
   };
 
