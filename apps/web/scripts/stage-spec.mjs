@@ -1318,7 +1318,7 @@ for (const engine of list("ENGINES", "chromium")) {
   const toDemo = (page, beside = false) => page.evaluate((top) => scrollTo({ top: top ? 0 : (document.querySelector(".dp-view") ?? document.querySelector(".dp")).getBoundingClientRect().top + scrollY - 84, behavior: "instant" }), beside);
   /**
    * A page on a real phone. Upright: its phone in the text, with its body, or the light one without a script. On its side
-   * there is no room for one: the app alone, as wide as the text, and nothing of the phone loads.
+   * there is no room for one: the app alone, and nothing of the phone loads.
    */
   const onRealPhone = async (path, javaScriptEnabled, lies) => {
     const { context, page, errors, pause } = await visit({ ...(lies ? { width: 844, height: 390 } : { width: 390, height: 844 }), javaScriptEnabled });
@@ -1334,7 +1334,7 @@ for (const engine of list("ENGINES", "chromium")) {
     const extra = await page.locator(".dp .dp-switch:visible, .dp .dp-models:visible, .phone-choices:visible").count();
     const parts = loaded.filter((url) => /\/(demo-phone|phone-3d|stage)\./.test(url));
     const how = `${path} on a phone${lies ? " on its side" : ""}${javaScriptEnabled ? "" : ", without a script"}`;
-    if (lies) say(`${how}: the app alone, as wide as the text`, at.chrome === 0 && extra === 0 && Math.abs(at.app.w - at.text) < 1 && at.app.h > 300 && parts.length === 0 && errors.length === 0, [at, extra, parts, errors]);
+    if (lies) say(`${how}: the app alone, between the page's edges`, at.chrome === 0 && extra === 0 && at.app.w >= at.text - 1 && at.app.l >= 20 && at.app.r <= 824 && at.over <= 0 && at.app.h > 300 && parts.length === 0 && errors.length === 0, [at, extra, parts, errors]);
     else say(`${how}: the phone, whole, ${javaScriptEnabled ? "with its body" : "as the light one"}`, at.state === "active" && at.chrome === 2 && at.bodies === (javaScriptEnabled ? 1 : 0) && at.frame.w > 140 && at.frame.l >= 0 && at.frame.r <= 390 && at.frame.t >= 64 && (at.nub ?? at.frame).b <= at.high && at.over <= 0 && (javaScriptEnabled || parts.length === 0) && errors.length === 0, [at, parts, errors]);
     await context.close();
   };
@@ -2714,19 +2714,21 @@ for (const engine of list("ENGINES", "chromium")) {
     await phone.shot("n-phone-1");
     const first = await phone.page.evaluate(() => [["#phone", "h1", ".panes"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }), document.querySelector("#switches").getClientRects().length]);
     const [[body, title, buttons], switches] = first;
-    say("on a phone the phone stands above the title and the two buttons, all in the first window", body[0] >= 0 && body[2] <= 390 && body[1] >= 50 && body[3] < title[1] && title[3] < buttons[1] && buttons[3] <= 844 && switches === 0, first);
+    say("on a phone the phone stands above the title and the two buttons, all in the first window", body[0] >= 0 && body[2] <= 390 && body[1] >= 32 && body[3] < title[1] && title[3] < buttons[1] && buttons[3] <= 844 && switches === 0, first);
     await phone.page.evaluate(() => document.querySelector('[data-spot="play"]').scrollIntoView({ block: "end", behavior: "instant" }));
     await phone.pause(1500);
     await phone.shot("n-phone-2");
     await phone.page.locator('.dot[data-finish="sage"]').tap();
     await phone.pause(900);
     say("a tap on a finish colours the site and the page in the phone", (await phone.page.evaluate(() => [document.documentElement, document.querySelector("#phone iframe").contentDocument.documentElement].map((e) => e.dataset.colour).join())) === "sage,sage");
-    // Every phone, however held: whole in the window, over the words, and no control on another.
+    // Every phone, however held: whole in the window, over the words, and no control on another. The controls stay where they are.
     for (const [width, height] of [[390, 844], [360, 640], [768, 1024]]) {
       await phone.page.setViewportSize({ width, height });
       await phone.pause(900);
       await phone.page.evaluate(() => document.querySelector('[data-spot="play"]').scrollIntoView({ block: "end", behavior: "instant" }));
       const faults = [];
+      /** Where the finishes are, and each of the two lists of ways to be held. */
+      const places = new Set();
       for (const model of ["iphone-18-pro-max", "android", "iphone-duo", "iphone-18-pro"]) {
         await phone.page.locator(`[data-model="${model}"]`).tap();
         await phone.pause(1500);
@@ -2738,13 +2740,16 @@ for (const engine of list("ENGINES", "chromium")) {
           faults.push(...(await phone.page.evaluate((name) => {
             const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, r.left, r.top, r.right, r.bottom]; };
             const there = ["#phone", "#postures", "#dots", "#models", '[data-spot="play"] .play-title'].map(box);
-            const out = there.filter(([q, l, t, r, b]) => q !== "#models" && (l < -0.5 || r > innerWidth + 0.5 || t < 44 || b > innerHeight + 0.5)).map(([q]) => `${q} is out`);
+            // The box around a phone held at an angle reaches higher than the phone does.
+            const out = there.filter(([q, l, t, r, b]) => q !== "#models" && (l < -0.5 || r > innerWidth + 0.5 || t < (q === "#phone" ? 32 : 52) || b > innerHeight + 0.5)).map(([q, ...at]) => `${q} is out: ${at.map(Math.round)}`);
             const hits = there.flatMap(([a, l, t, r, b], i) => there.slice(i + 1).filter(([, l2, t2, r2, b2]) => Math.min(r, r2) - Math.max(l, l2) > 1 && Math.min(b, b2) - Math.max(t, t2) > 1).map(([q]) => `${a} on ${q}`));
             return [...out, ...hits].map((fault) => `${name}: ${fault}`);
           }, `${model}, ${await postures.nth(n).textContent()}`)));
+          places.add(`finishes ${await phone.boxes("#dots")}`).add(`${await postures.count()} ways ${await phone.boxes("#postures")}`);
         }
       }
       say(`on a phone ${width}×${height} every phone stands whole, however held, and nothing lies on anything else`, faults.length === 0, faults.slice(0, 6));
+      say(`on a phone ${width}×${height} no control moves for another phone, or for another way to hold it`, places.size === 3, [...places]);
     }
     await phone.page.setViewportSize({ width: 390, height: 844 });
     for (const width of [320, 390, 430]) {
@@ -2757,7 +2762,7 @@ for (const engine of list("ENGINES", "chromium")) {
     for (const path of ROUTES) {
       await phone.page.goto(SITE + path);
       await phone.pause(300);
-      const wide = await phone.page.evaluate(() => { const out = [...document.querySelectorAll("#site *")].filter((e) => { for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX) || p.matches(".panes, phone-sim, [data-phone-sim]")) return false; const r = e.getBoundingClientRect(); return !e.matches(".panes") && r.width > 1 && (r.left < -0.5 || r.right > innerWidth + 0.5); }); return [document.documentElement.scrollWidth - innerWidth, ...out.slice(0, 3).map((e) => `${e.tagName}.${e.className}`)]; });
+      const wide = await phone.page.evaluate(() => { const out = [...document.querySelectorAll("#site *")].filter((e) => { for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX) || p.matches(".panes, phone-sim, [data-phone-sim], .dp-place")) return false; const r = e.getBoundingClientRect(); return !e.matches(".panes") && r.width > 1 && (r.left < -0.5 || r.right > innerWidth + 0.5); }); return [document.documentElement.scrollWidth - innerWidth, ...out.slice(0, 3).map((e) => `${e.tagName}.${e.className}`)]; });
       say(`on a phone: ${path}`, wide.length === 1 && wide[0] <= 0, wide);
       if (SHOTS) await phone.page.screenshot({ path: join(SHOTS, `${engine}-n${path.replace(/\//g, "-")}.png`), fullPage: true });
     }

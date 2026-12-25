@@ -294,8 +294,15 @@
     display: none;
   }
 
+  /*
+   * Around the middle of the phone the page starts with, and there they stay for every other phone and however it is held; a
+   * long list begins under the header.
+   */
   :is(.shelf-bay, .dots-bay) {
-    top: calc(50% + var(--gy, 0px));
+    --_mid: calc(54px + (var(--_zone) - 207px * var(--_0)) / 2);
+
+    top: var(--_mid);
+    translate: 0 max(-50%, 56px - var(--_mid));
   }
 
   #postures {
