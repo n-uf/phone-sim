@@ -26,7 +26,7 @@
   --paper: color-mix(in oklab, var(--app-color) 4%, #fff);
   --pale: color-mix(in oklab, var(--app-color) 24%, #fff);
   --head: 76px;
-  --edge: clamp(20px, 5.5vw, 96px);
+  --edge: max(clamp(20px, 5.5vw, 96px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   /* What a real phone keeps for its camera, and what the frame of phone-sim says when this page stands in one. */
   --safe: max(env(safe-area-inset-top, 0px), var(--phone-sim-safe-top, 0px));
   --glide: cubic-bezier(0.22, 1, 0.36, 1);
@@ -70,10 +70,21 @@ a {
 }
 
 /* ---------- the head ---------- */
+/* Both in one place, so the head stays over the text, and goes with it when the end comes up. */
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.page > * {
+  grid-area: 1 / 1;
+}
+
 header {
-  position: fixed;
+  position: sticky;
   z-index: 3;
-  inset: 0 0 auto;
+  top: 0;
+  align-self: start;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -414,7 +425,7 @@ footer nav a {
       position: absolute;
       z-index: 1;
       top: var(--safe);
-      right: 0;
+      right: env(safe-area-inset-right, 0px);
       display: block;
       padding: 12px 20px;
       font-size: 17px;
@@ -423,7 +434,7 @@ footer nav a {
 
     /* A line of the page's own above the app, so that nothing of the app lies under the button. */
     & .stand {
-      top: calc(var(--safe) + 48px);
+      inset: calc(var(--safe) + 48px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
     }
   }
 }
