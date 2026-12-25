@@ -15,6 +15,8 @@ export const articleSchema = z
     published: z.coerce.date(), // the day the page goes live (UTC); for a draft, the day it is scheduled for
     updated: z.coerce.date(),
     draft: z.boolean().default(false), // true: scheduled; .github/workflows/publish.yml flips it on its `published` day
+    /** A share picture of its own in public/, 1200 × 630, by scripts/render-og.mjs; without one it is the site's. */
+    image: z.string().regex(/^\/og-[a-z0-9-]+\.png$/, "a picture in public/, e.g. /og-foldable-phone.png").optional(),
     author: z.literal("n-uf"),
     takeaways: z.array(z.string().min(1)).min(3).max(5),
     faq: z.array(z.object({ q: z.string().includes("?"), a: z.string().min(40) })).min(3).max(5),

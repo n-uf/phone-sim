@@ -90,6 +90,17 @@ test("the icons and the share image are built files with one version", () => {
   assert.match(readFileSync(file("../public/favicon.svg"), "utf8"), /^<svg /);
 });
 
+test("a share picture has the size that the pages say, and each that an article names is there", () => {
+  const texts = ["blog", "use-cases"].flatMap((dir) => readdirSync(file(`../src/content/${dir}`)).filter((name) => name.endsWith(".md")).map((name) => readFileSync(file(`../src/content/${dir}/${name}`), "utf8")));
+  const named = texts.flatMap((text) => text.match(/^image: (\S+)$/m)?.[1] ?? []);
+  assert.ok(named.includes("/og-foldable-phone.png"));
+  for (const path of ["/og.png", ...named]) {
+    const png = readFileSync(file(`../public${path}`));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630], path);
+    assert.ok(png.length < 300_000, `${path}: ${png.length}`); // some previews leave out larger ones
+  }
+});
+
 test("links to other hosts open in a new tab, this site's do not", () => {
   const out = externalLinks(`<a href="https://x.test/a?b=1&amp;c=2">x</a><a href="/docs/">d</a><a href="${SITE}/docs/">d</a><a href="https://y.test/" target="_top">y</a>`, SITE);
   assert.equal(

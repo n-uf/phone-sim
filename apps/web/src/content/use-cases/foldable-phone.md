@@ -6,6 +6,7 @@ mainKeyword: "iphone duo website preview"
 kind: use-case
 published: 2026-12-25
 updated: 2026-12-25
+image: /og-foldable-phone.png
 author: n-uf
 takeaways:
   - "In Safari, a closed iPhone Duo gives a page 382 CSS pixels of width, and an open one gives 951."

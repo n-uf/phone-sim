@@ -12,7 +12,7 @@ import { day, drafts, loadSite, pathOf, type Article, type Section } from "../li
 import { pageHtml, splitLead } from "../lib/html.mjs";
 import { article, breadcrumbs, faqPage, inlineHtml, organization, webPage, website } from "../lib/jsonld.mjs";
 import { isLive } from "../lib/live.mjs";
-import { SITE } from "../lib/site.mjs";
+import { imageAt, SITE } from "../lib/site.mjs";
 import Base from "./Base.astro";
 
 interface Props {
@@ -29,6 +29,7 @@ const raw = site.liveHtml(entry) ?? entry.rendered?.html ?? "";
 const html = raw.includes("__ASTRO_IMAGE_") ? null : pageHtml(raw, SITE);
 const [lead, rest] = splitLead(html ?? "");
 const demo = section.dir === "use-cases" ? entry.id : null;
+const image = data.image === undefined ? undefined : imageAt(data.image);
 const related = data.related.flatMap((target) => {
   const info = site.info(target);
   return info ? [{ path: target, ...info }] : [];
@@ -37,13 +38,13 @@ const jsonLd = [
   organization,
   website,
   webPage({ path, name: data.title, description: data.description }),
-  article({ path, headline: data.h1, description: data.description, published: data.published, updated: data.updated }),
+  article({ path, headline: data.h1, description: data.description, published: data.published, updated: data.updated, image }),
   breadcrumbs([{ name: "Home", path: "/" }, { name: section.title, path: section.path }, { name: data.h1, path }]),
   faqPage(data.faq),
 ];
 ---
 
-<Base title={data.title} description={data.description} jsonLd={jsonLd} noindex={!isLive(entry)}>
+<Base title={data.title} description={data.description} jsonLd={jsonLd} noindex={!isLive(entry)} image={image}>
   <main id="content" class="wrap page phone-room">
     <article class:list={{ "with-phone": demo === "react-device-mockup" || demo === "phone-preview-in-docs", "with-fold": demo === "foldable-phone" }}>
       <nav class="crumbs" aria-label="Breadcrumb">

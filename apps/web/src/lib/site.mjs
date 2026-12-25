@@ -11,7 +11,9 @@ export const LICENSE_URL = `${REPO}/blob/main/LICENSE`;
 
 /** Added to the addresses of the icons and the share image: raise it when scripts/render-og.mjs draws new ones. */
 export const ASSET_VERSION = "?v=4";
-export const OG_IMAGE = `${SITE}/og.png${ASSET_VERSION}`;
+/** The whole address of a share picture in public/. */
+export const imageAt = (/** @type {string} */ path) => `${SITE}${path}${ASSET_VERSION}`;
+export const OG_IMAGE = imageAt("/og.png");
 
 /** The home page's description, also the package's in structured data and llms.txt. 120 to 155 characters. */
 export const DESCRIPTION =
