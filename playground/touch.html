@@ -283,6 +283,18 @@
         <div data-rows="20"></div>
       </div>
     </template>
+    <template data-scene="pictures" data-title="Pictures">
+      <!-- What is said on the box around it holds on a picture that hides what is over its edge, and not in a box that does. -->
+      <div id="outer" class="scroll-y">
+        <div class="lines" style="display: grid; gap: 12px; touch-action: none">
+          <svg viewBox="0 0 300 44"><rect id="i-drawing" width="300" height="44" /></svg>
+          <canvas id="i-canvas" width="300" height="44" style="overflow: hidden"></canvas>
+          <img id="i-img" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mPk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" style="overflow: hidden" />
+          <div id="i-box" style="overflow: hidden; height: 44px; background: #fbeee0">A box that hides what is over its edge</div>
+        </div>
+        <div data-rows="20"></div>
+      </div>
+    </template>
     <template data-scene="replaced" data-title="Replaced">
       <div id="outer" class="scroll-y">
         <div class="fields">

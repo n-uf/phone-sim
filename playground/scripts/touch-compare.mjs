@@ -479,12 +479,15 @@ const CASES = [
       await d.tap([x, y]);
     },
   },
-  {
-    name: "touch-action on what is in a line",
-    scene: "inline",
+  ...[
+    ["touch-action on what is in a line", "inline", ["canvas", "img", "svg", "shape", "video", "object", "embed", "button", "span", "cell"]],
+    ["touch-action of the box around a picture", "pictures", ["drawing", "canvas", "img", "box"]],
+  ].map(([name, scene, ids]) => ({
+    name,
+    scene,
     async run(d) {
       const moved = {};
-      for (const id of ["canvas", "img", "svg", "shape", "video", "object", "embed", "button", "span", "cell"]) {
+      for (const id of ids) {
         const [x, y, from, hit] = await d.page.evaluate((name) => {
           const el = document.querySelector(`#i-${name}`);
           document.querySelector("#outer").scrollTo(0, 0);
@@ -503,7 +506,7 @@ const CASES = [
     },
     // Each round starts with a scripted scroll, whose `scrollend` is no finger's.
     skip: (e) => e.type === "scrollend",
-  },
+  })),
   ...["touchstart", "touchend", "pointerdown", "mousedown"].map((type) => ({
     name: `tap with ${type} prevented`,
     scene: "list",
