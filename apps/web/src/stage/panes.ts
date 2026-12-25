@@ -1,5 +1,5 @@
-// The buttons of the home page: thick panes of glass with two corners cut off, standing in the room at the phone's own angle,
-// their words afloat in front of them. The buttons are plain ones with a face in CSS (src/styles/home.css); this draws the glass
+// The buttons of the home page: thick panes of glass with two corners cut off, standing in the room and running off towards the
+// phone, their words afloat in front of them. The buttons are plain ones with a face in CSS (src/styles/home.css); this draws the glass
 // on a canvas under them, by a shader that follows each ray to a pane and on through it, so its far edges are seen through it and
 // every edge is smooth at every angle. The first one shines, the others are clear. All of a page's panes are drawn by one WebGL
 // context, and nothing runs while nothing moves.
@@ -35,8 +35,11 @@ const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.m
 
 /** How far the viewer is, half the glass's depth, how far the canvas reaches past the buttons for their light, all in px. */
 const [FAR, DEEP, REACH] = [760, 5, 58];
-/** How it stands at rest: turned like the phone beside the words, and tipped a little back. */
-const [YAW, PITCH] = [-24, 8];
+/**
+ * How it stands at rest: its left edge is near, in line with the words above it, and it runs off towards the phone, seen a
+ * little from below, so its line rises. The same in src/styles/home.css (`--turn`).
+ */
+const [YAW, PITCH] = [24, -13];
 /** A glint passes over a group now and then: after so long at rest, for so long (ms). */
 const [WAITS, PASSES] = [6200, 1700];
 
@@ -65,10 +68,10 @@ out vec4 colour;
 const float FAR = ${FAR}., SOFT = .7;
 
 float cut() { return uHalf.y * .55; }
-// How far a point is from the box and from the two cuts, at the top left and at the bottom right.
+// How far a point is from the box and from the two cuts, at the top right and at the bottom left.
 vec2 sides(vec2 p, vec2 b, float c) {
   vec2 q = abs(p) - b;
-  return vec2(min(max(q.x, q.y), 0.) + length(max(q, 0.)), (abs(p.x + p.y) - b.x - b.y + c) * .70711);
+  return vec2(min(max(q.x, q.y), 0.) + length(max(q, 0.)), (abs(p.y - p.x) - b.x - b.y + c) * .70711);
 }
 // The outline: the corners between them are broken by a hair, as with any glass that one may touch.
 float outline(vec2 p, vec2 b, float c) {
@@ -90,8 +93,9 @@ float lamp(vec3 r) {
   return smoothstep(.05, .95, dot(r, normalize(vec3(-.42 + uLamp.x * .5, -.8 + uLamp.y * .3, .42))));
 }
 float wall(vec3 r) { return pow(max(dot(r, normalize(vec3(.9, .18, .38))), 0.), 3.); }
-// How far round the outline the nearest point is, from 0 to 1: it starts at the cut at the top left and goes with the clock.
+// How far round the outline the nearest point is, from 0 to 1: it starts at the cut at the top right and goes against the clock.
 float round_(vec2 p) {
+  p.x = -p.x;
   vec2 b = uHalf.xy;
   float c = cut(), best = 1e6, at = 0., all = 0.;
   vec2 v[6] = vec2[6](vec2(-b.x + c, -b.y), vec2(b.x, -b.y), vec2(b.x, b.y - c), vec2(b.x - c, b.y), vec2(-b.x, b.y), vec2(-b.x, -b.y + c));
@@ -168,17 +172,17 @@ void main() {
     veil = mix(mix(.62, .97, uLit), mix(hides, .985, uLit), front);
 
     /* what the glass mirrors: the lamp as a slanting band with a narrow one beside it, which slide as it turns; the glint that passes */
-    float slant = p.x + p.y * .62, stands = (uLamp.x * .9 - seen.x * 2.1 - .98) * uHalf.x;
+    float slant = p.x + p.y * .62, stands = (uLamp.x * .9 + seen.x * 2.1 - .98) * uHalf.x;
     float streak = smoothstep(-22., -16., slant - stands) * smoothstep(20., 11., slant - stands) + .55 * smoothstep(24., 26.5, slant - stands) * smoothstep(33., 29.5, slant - stands);
     float glint = exp(-pow((slant - (uGlint * 2.6 - 1.3) * uHalf.x) / 16., 2.));
     vec3 mirrors = white * front * (streak * mix(.13, .26, uLit) * (.45 + .55 * smoothstep(1., -1., at.y)) + glint * mix(.2, .45, uLit)) + white * fresnel * (.22 + above) * mix(.8, 1., front);
 
     /* the near edge: a hairline, brighter towards the lamp, and wider on the cuts, where it thins out towards their ends */
     float fromCut = s.y - s.x, onCut = smoothstep(-1.2, 1.2, fromCut);
-    float along = abs(p.x - p.y - sign(p.x) * (uHalf.x - uHalf.y)) / cut();
+    float along = abs(p.x + p.y - sign(p.x) * (uHalf.x - uHalf.y)) / cut();
     float thick = mix(.95, 2.3 * sqrt(max(1. - along * along, .06)), onCut);
     float line = smoothstep(uPx * .6, -uPx * .6, abs(d + thick * .5) - thick * .5) * front;
-    vec2 out_ = onCut > .5 ? vec2(.7071) * sign(p.x + p.y) : (abs(p.x) - uHalf.x > abs(p.y) - uHalf.y ? vec2(sign(p.x), 0) : vec2(0, sign(p.y)));
+    vec2 out_ = onCut > .5 ? vec2(.7071, -.7071) * sign(p.x - p.y) : (abs(p.x) - uHalf.x > abs(p.y) - uHalf.y ? vec2(sign(p.x), 0) : vec2(0, sign(p.y)));
     float bright = .56 + .34 * dot(out_, normalize(vec2(-.45 - uLamp.x * .5, -.9)));
     bright = mix(bright + .2 * uOn, 1., max(onCut, uLit * .75));
     col += mix(uTint, vec3(1), max(uLit, onCut * .7)) * line * bright * mix(.9, 1., uLit) * (1. - col * .6);
@@ -299,9 +303,10 @@ export function drawPanes(root: HTMLElement, still: MediaQueryList): void {
     for (const [name, of] of COLOURS) gl.uniform3fv(at[name], read(of));
     panes.forEach(({ text, lit, x, y, w, h, on, press, at: [px, py] }, i) => {
       const [turned, sunk] = [on.x, press.x];
+      // Under the pointer it turns most of the way to the viewer, and follows the hand from there.
       const rot = mul(
-        rotX(PITCH - 5 * turned - 6 * look[1].x * (1 - turned) - 6 * py.x * turned - 5 * py.x * sunk),
-        rotY(YAW + 17 * turned + 7 * look[0].x * (1 - turned) + 7 * px.x * turned + 4 * px.x * sunk),
+        rotX(PITCH * (1 - 0.75 * turned) - 6 * look[1].x * (1 - turned) - 6 * py.x * turned - 5 * py.x * sunk),
+        rotY(YAW * (1 - 0.72 * turned) + 7 * look[0].x * (1 - turned) + 7 * px.x * turned + 4 * px.x * sunk),
       );
       const near = 16 * turned - 20 * sunk;
       const [wide, high] = [w + 2 * REACH, h + 2 * REACH];
@@ -318,7 +323,9 @@ export function drawPanes(root: HTMLElement, still: MediaQueryList): void {
       gl.uniform2f(at.uAt, px.x, py.x);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // the words float in front of the glass, and a little more so when it turns to one
-      const O = apply(rot, [0, 0, DEEP + 7 + 7 * turned - 6 * sunk]);
+      const lifts = DEEP + 7 + 7 * turned - 6 * sunk;
+      // Afloat they would be seen beside the middle of the glass: most of that is taken back.
+      const O = apply(rot, [(rot[6] / rot[8]) * lifts * 0.8, (rot[7] / rot[8]) * lifts * 0.8, lifts]);
       const k = 1 - (O[2] + near) / FAR;
       const column = (v: Vec): string => `${v[0] / k},${v[1] / k},0,${-v[2] / FAR / k}`;
       text.style.transform = `matrix3d(${column(apply(rot, [0.5, 0, 0]))},${column(apply(rot, [0, 0.5, 0]))},0,0,1,0,${O[0] / k},${O[1] / k},0,1)`;
