@@ -17,8 +17,9 @@ export function frameFor(url: string, title: string, onOurs: () => void): HTMLIF
   frame.src = url;
   frame.addEventListener("load", () => {
     try {
-      // A page of ours has stopped itself by now (../../../lib/guard.mjs), and is empty. WebKit takes the window away where a site refuses.
-      if (frame.contentWindow?.location.href !== undefined) onOurs();
+      // A page of ours has stopped itself by now, and left a mark (../../../lib/guard.mjs); a file of ours that is no page has our origin. A site
+      // that refuses to be shown here leaves its frame empty, and that stays: a line on the page says why.
+      if (frame.dataset.stopped !== undefined || frame.contentWindow?.location.origin === location.origin) onOurs();
     } catch {
       // It is another site, as it should be.
     }

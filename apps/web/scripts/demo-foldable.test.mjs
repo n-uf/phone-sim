@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { resolvePhoneGeometry } from "@n-uf/phone-sim";
 import { addressOf, EXAMPLE, EXAMPLE_PATH } from "../src/components/demos/foldable/address.mjs";
 import { boxAt, restAt, wayAt, WAYS } from "../src/components/demos/foldable/ways.mjs";
+import { GUARD } from "../src/lib/guard.mjs";
 import { asExample } from "./template.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -46,8 +47,10 @@ test("every page of ours first looks whether it stands in the frame of another s
     const html = read(page).slice(read(page).indexOf("<head>"));
     assert.ok(html.includes("set:html={GUARD}") && html.search(/<script|<ThemeBoot|<StageBoot/) === html.indexOf("<script is:inline set:html={GUARD} />"), page);
   }
-  assert.match(asExample("<head><script src=x></script>"), /^<head>\s*<script>try\{if\(frameElement/);
-  for (const folder of ["../src/pages/", "../src/pages/examples/"]) for (const name of readdirSync(new URL(folder, import.meta.url))) if (name.endsWith(".astro")) assert.match(read(`${folder}${name}`), /GUARD|layouts\/|<Base/, name);
+  const example = asExample('<head><meta charset="utf-8" /><script src=x></script>');
+  assert.ok(example.indexOf(`<script>${GUARD}</script>`) > 0 && example.indexOf("<script>") < example.indexOf("<script src=x>"), example);
+  // Every other page has the base layout.
+  for (const name of readdirSync(new URL("../src/pages/", import.meta.url), { recursive: true })) if (name.endsWith(".astro")) assert.match(read(`../src/pages/${name}`), /GUARD|layouts\/|<Base/, name);
 });
 
 test("our own address, and none, is the example: this site never stands in itself", () => {
