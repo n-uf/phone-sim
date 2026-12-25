@@ -14,7 +14,7 @@ export const FAULTS = [
   ["an app isn't told that the insets went", "an app that measures the safe area", CONNECT, "if (news && measures)", "if (false)"],
   ["an app that had a bridge before isn't known", "an app that measures the safe area", CONNECT, "measures ||= value.startsWith(ours);", ""],
   ["Flutter's viewport isn't told", "an app that measures the safe area", CONNECT, "[here, here.visualViewport]", "[here]"],
-  ["a bridge that is gone still speaks", "an app that measures the safe area", CONNECT, "if (page === here)\n                for", "if (true)\n                for"],
+  ["a bridge that is gone still speaks", "an app that measures the safe area", CONNECT, "if (telling === turn)", "if (true)"],
   ["every page is told", "an app that measures the safe area", CONNECT, "if (news && measures)", "if (news)"],
   ["the empty first document counts", "each document once", CONNECT, 'next.URL === "about:blank"', "false"],
   ["pages only at load", "a page that never comes, and one still at its scripts", CONNECT, 'next.addEventListener("DOMContentLoaded", enter, here);', ""],
