@@ -5,6 +5,7 @@ import type { Phone3D } from "@n-uf/phone-sim/3d";
 import { STAGE } from "../../../lib/home.mjs";
 import type { Control } from "../../../stage/parts";
 import { startDemo } from "../phone/boot";
+import { frameFor } from "../phone/theirs";
 import { addressOf, EXAMPLE, EXAMPLE_PATH } from "./address.mjs";
 import { boxAt, restAt, wayAt, WAYS, type WayId } from "./ways.mjs";
 
@@ -16,9 +17,6 @@ interface Walks {
   pick(i: number): void;
 }
 const walksOf = (frame: HTMLIFrameElement): Walks | undefined => (frame.contentWindow as (Window & { walks?: Walks }) | null)?.walks;
-
-/** A site of somebody else's may run and be used, but it can't take the visitor away: no `allow-top-navigation`. */
-const SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups";
 
 export function startFoldable(host: HTMLElement, ask: HTMLFormElement, ruler: HTMLFormElement): void {
   const $ = <E extends HTMLElement = HTMLElement>(selector: string): E => host.querySelector(selector) as E;
@@ -121,19 +119,8 @@ export function startFoldable(host: HTMLElement, ask: HTMLFormElement, ruler: HT
     host.toggleAttribute("data-foreign", url !== null);
     for (const where of host.querySelectorAll("[data-where]")) where.textContent = name;
     if (url !== null) {
-      const next = document.createElement("iframe");
-      next.setAttribute("sandbox", SANDBOX);
-      next.title = `${name} in the phone`;
+      const next = frameFor(url, `${name} in the phone`, () => theirs === next && show(null, EXAMPLE));
       next.dataset.theirs = "";
-      next.src = url;
-      // One that leads back to this site: it doesn't stand in itself.
-      next.addEventListener("load", () => {
-        try {
-          if (next.contentWindow?.location.origin === location.origin && theirs === next) show(null, EXAMPLE);
-        } catch {
-          // It is another site, as it should be.
-        }
-      });
       ours.after((theirs = next));
     }
     phone?.set({}); // the time on the other half takes its new ink

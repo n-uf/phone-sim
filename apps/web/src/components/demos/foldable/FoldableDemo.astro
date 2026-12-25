@@ -17,14 +17,14 @@ import { WAYS } from "./ways.mjs";
     <div class="dp-place">
       <PhoneSim preset="iphone-duo" finish={DEFAULT_FINISH} surface="light" viewportFit="cover" fit="none" interactive={false} overscroll="none">
         <div class="leaf">
-          <div class="bar"><span data-where>{EXAMPLE}</span></div>
+          <div class="bar"><span><bdi dir="ltr" data-where>{EXAMPLE}</bdi></span></div>
           {/* Another site gets a frame of its own beside this one, from the script. */}
           <div class="window"><iframe data-ours title="Our example in the phone" src={EXAMPLE_PATH} loading="lazy"></iframe></div>
         </div>
       </PhoneSim>
       {/* A picture of the other half, which nobody uses: the page itself is on the first. */}
       <div class="dp-second leaf other" aria-hidden="true" inert>
-        <div class="bar"><span data-where>{EXAMPLE}</span></div>
+        <div class="bar"><span><bdi dir="ltr" data-where>{EXAMPLE}</bdi></span></div>
         <div class="window"><iframe data-twin title="" tabindex="-1"></iframe></div>
       </div>
     </div>
@@ -202,6 +202,8 @@ import { WAYS } from "./ways.mjs";
     font: 520 16px/1.3 var(--site-sans);
     white-space: nowrap;
     overflow: hidden;
+    /* Of an address that is too long one sees the end, which says whose it is: `example.com` of `your-bank.com.example.com`. */
+    direction: rtl;
     text-overflow: ellipsis;
   }
 

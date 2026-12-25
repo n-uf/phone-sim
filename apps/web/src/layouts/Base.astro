@@ -6,6 +6,7 @@ import Stage from "../components/stage/Stage.astro";
 import StageBoot from "../components/StageBoot.astro";
 import ThemeBoot from "../components/ThemeBoot.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
+import { GUARD } from "../lib/guard.mjs";
 import { STAGE } from "../lib/home.mjs";
 import { scriptJson } from "../lib/jsonld.mjs";
 import { roomsCss } from "../lib/rooms.mjs";
@@ -39,6 +40,7 @@ const current = (href: string) => (path === href ? "page" : path.startsWith(href
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script is:inline set:html={GUARD} />
     <ThemeBoot />
     <StageBoot />
     <title>{title}</title>

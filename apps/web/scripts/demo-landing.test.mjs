@@ -55,7 +55,7 @@ test("in a folder of this site the app's files are asked for there", () => {
 
 test("an example isn't found by search, and has a picture when it is shared", () => {
   const html = asExample(page);
-  assert.match(html, /<head>\s*<meta name="robots" content="noindex" \/>/);
+  assert.match(html, /<meta name="robots" content="noindex" \/>/);
   assert.match(html, /property="og:image" content="https:\/\/phone-sim\.n-uf\.com\//);
 });
 

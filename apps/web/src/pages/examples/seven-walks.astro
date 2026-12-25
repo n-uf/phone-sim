@@ -2,6 +2,7 @@
 // The page that stands in the foldable phone of /use-cases/foldable-phone/ until one enters an address: an ordinary responsive
 // page, with looks of its own. Half open it is there twice, once on each half, and `window.walks` keeps the two alike. It stays
 // out of search results, the sitemap and llms.txt.
+import { GUARD } from "../../lib/guard.mjs";
 import { ASSET_VERSION, OG_IMAGE } from "../../lib/site.mjs";
 
 const WALKS = [
@@ -21,6 +22,7 @@ const FIRST = 3;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline set:html={GUARD} />
     <title>Seven walks</title>
     <meta name="description" content="A small responsive page about seven walks, shown inside a foldable phone frame on phone-sim.n-uf.com." />
     <meta name="robots" content="noindex" />

@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import { TEMPLATE_PATH } from "../src/components/demos/landing/parts.mjs";
+import { GUARD } from "../src/lib/guard.mjs";
 import { OG_IMAGE } from "../src/lib/site.mjs";
 
 const web = fileURLToPath(new URL("..", import.meta.url));
@@ -18,9 +19,9 @@ const template = fileURLToPath(new URL("../../../templates/app-landing-page", im
 /** `text` of the app's build, which lies in `folder` now: `/examples/x/` in place of `/`. @param {string} text @param {string} folder */
 export const moved = (text, folder) => text.replaceAll('"/app/', `"${folder}app/`);
 
-/** An example is not to be found by search, and one that is shared has the site's picture. @param {string} html */
+/** An example is not to be found by search, and one that is shared has the site's picture. It is a page of this site, too: see GUARD. @param {string} html */
 export const asExample = (html) =>
-  html.replace("<head>", `<head>\n    <meta name="robots" content="noindex" />${["og:image", "twitter:image"].map((name) => `\n    <meta ${name.startsWith("og") ? "property" : "name"}="${name}" content="${OG_IMAGE}" />`).join("")}`);
+  html.replace("<head>", `<head>\n    <script>${GUARD}</script>\n    <meta name="robots" content="noindex" />${["og:image", "twitter:image"].map((name) => `\n    <meta ${name.startsWith("og") ? "property" : "name"}="${name}" content="${OG_IMAGE}" />`).join("")}`);
 
 /** `astro dev` doesn't look for the page in a folder of public/, as every host does; for astro.config.mjs. */
 export const templateInDev = {

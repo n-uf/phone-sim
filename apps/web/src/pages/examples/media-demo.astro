@@ -5,6 +5,7 @@ import "../../components/demos/phone/demo-phone.css";
 import MediaCard from "../../components/demos/use-cases/MediaCard.astro";
 import StageBoot from "../../components/StageBoot.astro";
 import ThemeBoot from "../../components/ThemeBoot.astro";
+import { GUARD } from "../../lib/guard.mjs";
 import { roomsCss } from "../../lib/rooms.mjs";
 import { ASSET_VERSION, OG_IMAGE } from "../../lib/site.mjs";
 import "../../styles/tokens.css";
@@ -15,6 +16,7 @@ import "../../styles/tokens.css";
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script is:inline set:html={GUARD} />
     <ThemeBoot />
     <StageBoot />
     <title>Responsive demo page</title>
