@@ -48,6 +48,6 @@ test("an example isn't found by search, and has a picture when it is shared", ()
 });
 
 test("the command gets the folder that is there, and the guide says the same", () => {
-  assert.equal(GET, "npx degit n-uf/phone-sim/templates/app-landing-page");
+  assert.equal(GET, "npx degit n-uf/phone-sim/templates/app-landing-page my-landing-page");
   assert.ok(read("README.md").includes(GET));
 });
