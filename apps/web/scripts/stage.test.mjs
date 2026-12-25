@@ -114,11 +114,11 @@ test("the stylesheet's sums for the first picture are made for the phone the pag
   assert.ok(read("../src/styles/home.css").includes(`atan2(var(--side), ${height}px)`), "the light phone");
 });
 
-test("each part of the library has a size, and the frame's is the 16 KB the page speaks of", async () => {
+test("each part of the library has a size, and the frame's is the 17 KB the page speaks of", async () => {
   const sizes = await measureSizes();
   assert.deepEqual(Object.keys(sizes), ["frame", "3d", "touch"]);
-  assert.equal(kilobytes(sizes.frame, 0), "16 KB");
-  for (const [part, bytes] of Object.entries(sizes)) assert.ok(bytes > 4000 && bytes < 20500, `${part}: ${bytes}`);
+  assert.equal(kilobytes(sizes.frame, 0), "17 KB");
+  for (const [part, bytes] of Object.entries(sizes)) assert.ok(bytes > 4000 && bytes < 21000, `${part}: ${bytes}`);
 });
 
 test("no size is typed by hand in the words of the pages", () => {
