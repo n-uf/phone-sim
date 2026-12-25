@@ -217,7 +217,7 @@ export const Cup = forwardRef<CupHandle, Props>(function Cup({ covered, onNotes,
   /** On its side a phone has no room for the time under the name: it stands beside it. */
   const beside = height < 480 && width > height;
   /** Under the notes nothing is to be reached with the keyboard. */
-  const tabIndex = covered ? -1 : 0;
+  const tabIndex = covered ? -1 : undefined;
   // The color sinks down through the clear water.
   const down = surface + (height - surface) * (cup.drawn * 1.5 - 0.25);
   const top = paleOf(color, 0.3 + Math.min(1, cup.drawn * 2.2) * 0.7);
