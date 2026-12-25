@@ -194,7 +194,15 @@
       grid-area: 1 / 1;
     }
 
+    /* Its ground is on the glass, so that the frame's time shows between the two. */
+    & .dp-place > [data-phone-sim-hinge]::after {
+      background: radial-gradient(120% 70% at 90% 100%, var(--strong), transparent 72%), linear-gradient(170deg, var(--wall), var(--deep));
+    }
+
     & .dp-place > [data-phone-sim="active"][data-phone-sim-posture="folded"] ~ .dp-second:not([data-phone-sim-3d]) {
+      --phone-sim-safe-right: 88px;
+
+      background: none;
       display: grid;
       z-index: 1;
       justify-self: end;

@@ -97,7 +97,7 @@
     align-content: start;
     column-gap: 40px;
     box-sizing: border-box;
-    padding: clamp(40px, 9%, 60px) 34px 40px;
+    padding: clamp(40px, 9%, 60px) max(34px, var(--phone-sim-safe-right, 0px)) 40px 34px;
     background: radial-gradient(120% 70% at 90% 100%, var(--strong), transparent 72%), linear-gradient(170deg, var(--wall), var(--deep));
     font: 17px/1.5 var(--site-sans);
   }
