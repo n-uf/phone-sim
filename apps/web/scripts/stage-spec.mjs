@@ -905,7 +905,7 @@ for (const engine of list("ENGINES", "chromium")) {
     if (faults) {
       const { context, page, pause } = await visit();
       const got = (await page.goto(SITE)).headers();
-      say("the headers keep other sites from framing this one", got["content-security-policy"] === "frame-ancestors 'self'" && got["x-frame-options"] === "SAMEORIGIN" && got["x-content-type-options"] === "nosniff" && got["referrer-policy"] === "strict-origin-when-cross-origin", got);
+      say("the headers keep other sites from framing this one", /^frame-ancestors 'self'(;|$)/.test(got["content-security-policy"]) && got["x-frame-options"] === "SAMEORIGIN" && got["x-content-type-options"] === "nosniff" && got["referrer-policy"] === "strict-origin-when-cross-origin", got);
       const look = async (src) => {
         await page.goto(`${STRANGER}/?src=${encodeURIComponent(src)}`);
         await pause(1200);
@@ -2690,6 +2690,8 @@ for (const engine of list("ENGINES", "chromium")) {
       await page.route("https://walks.test/**", (route) => {
         asked += 1;
         const page = (body) => route.fulfill({ contentType: "text/html", body: `<!doctype html><title>Another</title>${body}` });
+        const refuses = { "/deny": { "x-frame-options": "DENY" }, "/none": { "content-security-policy": "frame-ancestors 'none'" } }[new URL(route.request().url()).pathname];
+        if (refuses !== undefined) return route.fulfill({ contentType: "text/html", headers: refuses, body: "not here" });
         // Back to this site, or to another server on this computer.
         const to = { "/home": SITE + FOLDABLE, "/example": `${SITE}/examples/seven-walks/`, "/near": `${BARE}/docs/` }[new URL(route.request().url()).pathname];
         if (to === undefined) return page("<body style='height:3000px'>another site");
@@ -2781,7 +2783,7 @@ for (const engine of list("ENGINES", "chromium")) {
       say("another site can't take the visitor away", new URL(page.url()).pathname === FOLDABLE, [away, page.url()]);
       // Firefox throws there, and the others open nothing.
       const alone = await other().evaluate(() => [document.referrer, (() => { try { return String(window.open("https://walks.test/window")); } catch { return "null"; } })(), document.featurePolicy?.allowsFeature("picture-in-picture") ?? false].join());
-      say("nor open a window, and it isn't told where it stands", alone === ",null,false" && context.pages().length === 1, [alone, context.pages().length]);
+      say("nor open a window, and it gets no referrer", alone === ",null,false" && context.pages().length === 1, [alone, context.pages().length]);
       // The browser may bring back what was in a frame of the page, before a script runs: theirs is none of the page's.
       await page.reload();
       await start();
@@ -2809,6 +2811,14 @@ for (const engine of list("ENGINES", "chromium")) {
       await enter("walks.test/near");
       await pause(1500);
       say("nor does one lead to another server on this computer", !page.frames().some((one) => one.url().startsWith(BARE)), page.frames().map((one) => one.url()));
+      // One that doesn't allow being shown here: its frame stays, empty, under its name, and the line beside the field says why.
+      const refused = [];
+      for (const path of ["deny", "none"]) {
+        await enter(`walks.test/${path}`);
+        await pause(1000);
+        refused.push(await page.evaluate(() => [document.querySelectorAll("[data-theirs]").length, document.querySelector("[data-where]").textContent].join()));
+      }
+      say("a site that refuses to be shown leaves the phone empty, under its own name", refused.every((one) => one === "1,walks.test"), refused);
       await enter(`your-bank.com.${"long-".repeat(10)}name.walks.test`);
       const ends = await page.evaluate(() => {
         const [name, box] = [document.querySelector("[data-where]"), document.querySelector(".bar span").getBoundingClientRect()];
