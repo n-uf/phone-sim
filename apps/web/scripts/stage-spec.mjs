@@ -2769,6 +2769,89 @@ for (const engine of list("ENGINES", "chromium")) {
     say("no errors on a phone", phone.errors.length === 0, phone.errors.slice(0, 5));
     await phone.context.close();
 
+    // A phone on its side: the site alone, and nothing of the stage loads. What one picks there, the phone has when it is upright.
+    {
+      const { context, page, errors, pause, ready, shot } = await visit({ width: 844, height: 390, hasTouch: true, ...(engine !== "firefox" && { isMobile: true }) });
+      const asked = [];
+      page.on("request", (request) => asked.push(request.url()));
+      await page.goto(SITE);
+      await pause(1500);
+      await shot("n-phone-side");
+      const alone = await page.evaluate(() => [...document.querySelectorAll("#stage, #switches")].every((e) => e.getClientRects().length === 0));
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      say("on a phone on its side the site stands alone, and no stage loads", alone && over <= 0 && !asked.some((url) => /\/(stage|switches|phone-3d)\./.test(url)), [alone, over, asked.filter((url) => /\.js/.test(url))]);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await ready();
+      await page.setViewportSize({ width: 844, height: 390 });
+      await pause(400);
+      await page.locator('.play-part .tile[data-finish="sage"]').tap();
+      await pause(500);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await pause(1200);
+      const has = await page.evaluate(() => [document.documentElement.dataset.colour, document.querySelector("#phone").getAttribute("finish"), document.querySelector('.dot[aria-pressed="true"]').dataset.finish, document.querySelector("#phone iframe").contentDocument.documentElement.dataset.colour].join());
+      say("a finish picked there is the phone's when it is upright again", has === "sage,sage,sage,sage" && errors.length === 0, [has, errors]);
+      await context.close();
+    }
+
+    // A finger scrolls the page beside the phone and on it, and turns the phone by its grip. (Only Chromium lets a check be a finger.)
+    if (engine === "chromium") {
+      const { context, page, errors, pause, beat, ready, hold, model } = await visit({ width: 390, height: 844, isMobile: true, hasTouch: true });
+      await page.goto(SITE);
+      await ready();
+      const finger = await context.newCDPSession(page);
+      const drag = async ([x, y], [toX, toY]) => {
+        const send = (type, t) => finger.send("Input.dispatchTouchEvent", { type, touchPoints: t === null ? [] : [{ x: x + (toX - x) * t, y: y + (toY - y) * t }] });
+        await send("touchStart", 0);
+        for (let i = 1; i <= 14; i += 1) { await send("touchMove", i / 14); await beat(16); }
+        await send("touchEnd", null);
+        await pause(900);
+      };
+      const now = () => page.evaluate(() => [Math.round(scrollY), Number(document.querySelector('#stage [data-phone-sim-control="ring"] [role="slider"]').ariaValueNow)]);
+      const from = await now();
+      await drag([80, 560], [80, 300]);
+      const beside = await now();
+      await drag([195, 380], [195, 140]);
+      const on = await now();
+      say("a finger scrolls the page beside the phone and on it", beside[0] > from[0] + 100 && on[0] > beside[0] + 80, [from, beside, on]);
+      await page.evaluate(() => document.querySelector('[data-spot="play"]').scrollIntoView({ block: "end", behavior: "instant" }));
+      await pause(1500);
+      const grip = await page.locator('#stage [data-phone-sim-control="ring"] [role="slider"]').boundingBox();
+      const before = await now();
+      await drag([grip.x + grip.width / 2, grip.y + grip.height / 2], [grip.x + grip.width / 2 + 90, grip.y + grip.height / 2]);
+      const after = await now();
+      say("a finger on the grip turns the phone, and the page stays", Math.abs(after[1] - before[1]) > 20 && after[0] === before[0], [before, after]);
+      // The other half of a foldable is a list of links: a finger reaches them.
+      await model("iphone-duo");
+      await hold("Half open");
+      const reached = await page.evaluate(() => { const a = document.querySelector("#stage .other-half a"); const r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+      say("a finger reaches the links on the other half of the foldable", reached && errors.length === 0, [reached, errors]);
+      await context.close();
+    }
+
+    // The browser takes the drawing of the buttons away: they have their faces in CSS again, and nothing goes on for them.
+    {
+      const { context, page, pause, ready, rests } = await visit({}, (p) =>
+        p.addInitScript(() => {
+          const real = HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+            const made = real.call(this, kind, ...rest);
+            if (kind === "webgl2" && /\/panes\./.test(new Error().stack)) window.glass = made;
+            return made;
+          };
+        }));
+      await page.goto(SITE);
+      await ready();
+      const look = () => page.evaluate(() => [...document.querySelectorAll('[data-spot="hero"] .pane')].map((e) => { const [box, words] = [e, e.querySelector(".pane-text")].map((one) => one.getBoundingClientRect()); return [Math.round(box.width), Math.round(box.height), getComputedStyle(e.querySelector(".pane-text")).transform === "none", Math.round(words.width) > 60]; }));
+      const drawn = await page.evaluate(() => document.querySelectorAll(".panes[data-drawn]").length);
+      await page.evaluate(() => window.glass?.getExtension("WEBGL_lose_context").loseContext());
+      await pause(400);
+      const [left, plain] = [await page.evaluate(() => document.querySelectorAll(".panes[data-drawn], .panes canvas").length), await look()];
+      await pause(7000); // longer than one waits for a glint
+      const still = await rests();
+      say("without their drawing the buttons have their plain faces, at their size, and nothing goes on", drawn > 0 && left === 0 && plain.every(([w, h, flat, wide]) => w > 90 && h > 30 && flat && wide) && still === "true,0,0", [drawn, left, plain, still]);
+      await context.close();
+    }
+
     // The first picture, before any script, has the phone where the script puts it, on a phone too.
     for (const [width, height] of [[390, 844], [360, 640], [768, 1024]]) {
       const places = [];
