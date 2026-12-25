@@ -75,9 +75,11 @@ const FIRST = 3;
         const $ = (id) => document.getElementById(id);
         const buttons = [...document.querySelectorAll("button")];
         const walks = {
+          now: buttons.findIndex((one) => one.getAttribute("aria-pressed") === "true"),
           /** Told by the page around it: called when somebody picks a walk here. */
           onpick: null,
           pick(i) {
+            walks.now = i;
             const [name, say, km] = [buttons[i].querySelector("span").firstChild.textContent.trim(), buttons[i].querySelector("small").textContent, buttons[i].querySelector("i").textContent];
             $("name").textContent = name;
             $("say").textContent = `${km}. ${say}`;

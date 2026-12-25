@@ -17,7 +17,7 @@ const NO_SITE = "That isn't the address of a website.";
  */
 export function addressOf(text, own = []) {
   const typed = text.trim();
-  if (typed === "" || typed === EXAMPLE) return { url: null, host: EXAMPLE };
+  if (typed === "") return { url: null, host: EXAMPLE };
   const scheme = /^([a-z][a-z0-9+.-]*):(?!\d)/i.exec(typed)?.[1].toLowerCase();
   if (scheme === "http") return { error: NOT_HTTPS };
   if (scheme !== undefined && scheme !== "https") return { error: NO_SITE };
@@ -27,7 +27,8 @@ export function addressOf(text, own = []) {
   } catch {
     return { error: NO_SITE };
   }
-  // A name and a password in an address only ever serve to fool somebody. Without a dot it is a computer of one's own.
-  if (url.username !== "" || url.password !== "" || !/^[^.]+(\.[^.]+)+$/.test(url.hostname)) return { error: NO_SITE };
-  return own.includes(url.hostname) ? { url: null, host: EXAMPLE } : { url: url.href, host: url.host };
+  // A name and a password in an address only ever serve to fool somebody. A name without a dot, `localhost` and a number
+  // (`127.1` and `1` are ones too) are computers of one's own.
+  if (url.username !== "" || url.password !== "" || !/^[^.]+(\.[^.]+)*\.(?!localhost$|\d+$)[^.]+$/.test(url.hostname)) return { error: NO_SITE };
+  return [...own, EXAMPLE].includes(url.hostname) ? { url: null, host: EXAMPLE } : { url: url.href, host: url.host };
 }

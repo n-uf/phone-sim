@@ -20,7 +20,7 @@ test("an address is shown as one types it, and always by https", () => {
 });
 
 test("what isn't a site's address is said to be none, and nothing of it is shown", () => {
-  for (const typed of ["http://your-site.com", "javascript:alert(1)", "data:text/html,x", "file:///etc", "localhost", "localhost:3000", "nonsense", "two words", "https://", "https://your-site.com@other.com", "blob:https://your-site.com/x"]) {
+  for (const typed of ["http://your-site.com", "javascript:alert(1)", "data:text/html,x", "file:///etc", "localhost", "localhost:3000", "app.localhost", "127.0.0.1", "127.1:4321", "2130706433", "0x7f000001", "192.168.1.1", "1", "[::1]", "nonsense", "two words", "https://", "https://your-site.com@other.com", "blob:https://your-site.com/x"]) {
     const { error, url } = addressOf(typed, OWN);
     assert.ok(error, typed);
     assert.equal(url, undefined, typed);
@@ -28,7 +28,7 @@ test("what isn't a site's address is said to be none, and nothing of it is shown
 });
 
 test("our own address, and none, is the example: this site never stands in itself", () => {
-  for (const typed of ["", "  ", EXAMPLE, "phone-sim.n-uf.com", "https://phone-sim.n-uf.com/docs/"]) assert.deepEqual(addressOf(typed, OWN), { url: null, host: EXAMPLE }, typed);
+  for (const typed of ["", "  ", EXAMPLE, EXAMPLE.toUpperCase(), `https://${EXAMPLE}/`, "phone-sim.n-uf.com", "PHONE-SIM.n-uf.com:443", "https://phone-sim.n-uf.com/docs/"]) assert.deepEqual(addressOf(typed, OWN), { url: null, host: EXAMPLE }, typed);
 });
 
 test("the four widths are what the library leaves a page, or what Safari gives it under a bar on top", () => {
