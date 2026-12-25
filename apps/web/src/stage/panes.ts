@@ -217,6 +217,8 @@ interface Painter {
 
 /** One context for all the groups of a page. `null`: this browser has none, and the faces in CSS stay. */
 let shared: Painter | null | undefined;
+/** What takes each group that is drawn back to its faces in CSS. */
+const ends: (() => void)[] = [];
 function painter(): Painter | null {
   if (shared !== undefined) return shared;
   shared = null;
@@ -239,7 +241,7 @@ function painter(): Painter | null {
   // A browser under pressure takes the context away: then the faces in CSS are there again.
   gl.canvas.addEventListener("webglcontextlost", () => {
     shared = null;
-    for (const root of document.querySelectorAll<HTMLElement>(".panes[data-drawn]")) delete root.dataset.drawn;
+    for (const end of ends.splice(0)) end();
   });
   shared = { gl, at: Object.fromEntries(NAMES.map((name) => [name, gl.getUniformLocation(program, name)])) as Painter["at"] };
   return shared;
@@ -251,22 +253,30 @@ export function drawPanes(root: HTMLElement, still: MediaQueryList): void {
   if (picture === null || painter() === null) return;
   canvas.setAttribute("aria-hidden", "true");
   root.prepend(canvas);
+  const life = new AbortController();
+  const { signal } = life;
 
   const spring = (): Spring => ({ x: 0, v: 0, to: 0 });
   const panes: Pane[] = [...root.querySelectorAll<HTMLElement>("a, button")].map((button) => ({
     button, text: button.querySelector(".pane-text") as HTMLElement, lit: button.dataset.lit !== undefined,
     x: 0, y: 0, w: 1, h: 1, on: spring(), press: spring(), at: [spring(), spring()],
   }));
-  // The words leave the flow (they are drawn twice as large), so each button keeps the width they gave it.
-  const widths = panes.map(({ button }) => getComputedStyle(button).width);
-  panes.forEach(({ button }, i) => (button.style.width = widths[i]));
   const look = [spring(), spring()] as const;
   const springs = [...look, ...panes.flatMap(({ on, press, at }) => [on, press, ...at])];
 
   /* ---------- where the buttons are ---------- */
   let ratio = 1;
-  const measure = (): void => {
-    const zoom = root.getBoundingClientRect().width / Math.max(1, root.offsetWidth);
+  let fixed = false;
+  /** Whether there is something to draw: a group that isn't on the page at this width has no size. */
+  const measure = (): boolean => {
+    if (root.offsetWidth === 0) return false;
+    // The words leave the flow (they are drawn twice as large), so each button keeps the width they gave it.
+    if (!fixed) {
+      const widths = panes.map(({ button }) => getComputedStyle(button).width);
+      panes.forEach(({ button }, i) => (button.style.width = widths[i]));
+      fixed = true;
+    }
+    const zoom = root.getBoundingClientRect().width / root.offsetWidth;
     ratio = Math.min((devicePixelRatio || 1) * zoom, 3);
     canvas.width = Math.round((root.offsetWidth + 2 * REACH) * ratio);
     canvas.height = Math.round((root.offsetHeight + 2 * REACH) * ratio);
@@ -274,6 +284,7 @@ export function drawPanes(root: HTMLElement, still: MediaQueryList): void {
       const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = pane.button;
       Object.assign(pane, { x: offsetLeft + offsetWidth / 2, y: offsetTop + offsetHeight / 2, w: offsetWidth, h: offsetHeight });
     }
+    return true;
   };
 
   /** The room's colours as they are now: they glide when a finish is picked, and the glass with them. */
@@ -372,7 +383,10 @@ export function drawPanes(root: HTMLElement, still: MediaQueryList): void {
     last = 0;
     rest();
   };
+  /** Whether it is in the window, or nearly. What changes until then is drawn when it comes. */
+  let seen = false;
   const wake = (): void => {
+    if (!seen) return;
     if (still.matches) {
       for (const s of springs) {
         s.x = s.to;
@@ -382,36 +396,41 @@ export function drawPanes(root: HTMLElement, still: MediaQueryList): void {
     } else if (raf === 0) raf = requestAnimationFrame(tick);
   };
 
-  let seen = false;
   let timer = 0;
   const rest = (): void => {
     clearTimeout(timer);
-    if (!seen || still.matches || slow > 34) return;
+    if (!seen || document.hidden || still.matches || slow > 34) return;
     timer = window.setTimeout(() => {
-      if (document.hidden) return rest();
       if (raf === 0) glides = performance.now();
       wake();
     }, WAITS);
   };
-  new IntersectionObserver((entries) => {
+  const stop = (): void => {
+    clearTimeout(timer);
+    cancelAnimationFrame(raf);
+    raf = last = glides = glint = 0;
+  };
+  const sight = new IntersectionObserver((entries) => {
     seen = (entries.at(-1) as IntersectionObserverEntry).isIntersecting;
     if (seen) wake();
-    else clearTimeout(timer);
-  }).observe(root);
+    else stop();
+  }, { rootMargin: "60px" });
+  sight.observe(root);
+  document.addEventListener("visibilitychange", rest, { signal });
 
   // The lamp stands still in the room, so what mirrors it changes while one scrolls by and looks around.
-  addEventListener("scroll", () => seen && !still.matches && wake(), { passive: true });
+  addEventListener("scroll", () => still.matches || wake(), { passive: true, signal });
   addEventListener("pointermove", (event) => {
     if (!seen || event.pointerType === "touch" || still.matches) return;
     const box = root.getBoundingClientRect();
     look[0].to = clamp((event.clientX - box.left - box.width / 2) / (innerWidth / 2), -1, 1);
     look[1].to = clamp((event.clientY - box.top - box.height / 2) / (innerHeight / 2), -1, 1);
     wake();
-  }, { passive: true });
+  }, { passive: true, signal });
   document.documentElement.addEventListener("pointerleave", () => {
     look[0].to = look[1].to = 0;
     wake();
-  });
+  }, { signal });
 
   for (const { button, on, press, at } of panes) {
     const send = (one: Spring, to: number): void => {
@@ -430,33 +449,41 @@ export function drawPanes(root: HTMLElement, still: MediaQueryList): void {
       // It lights up from the side one comes from.
       point(event, on.x < 0.05);
       send(on, 1);
-    });
-    button.addEventListener("pointermove", (event) => point(event, false));
+    }, { signal });
+    button.addEventListener("pointermove", (event) => point(event, false), { signal });
     button.addEventListener("pointerleave", () => {
       press.to = 0;
       send(on, button.matches(":focus-visible") ? 1 : 0);
-    });
+    }, { signal });
     button.addEventListener("focus", () => {
       if (!button.matches(":focus-visible")) return;
       at[0].to = at[1].to = 0;
       send(on, 1);
-    });
+    }, { signal });
     button.addEventListener("blur", () => {
       press.to = 0;
       send(on, 0);
-    });
-    button.addEventListener("pointerdown", () => send(press, 1));
-    for (const type of ["pointerup", "pointercancel"]) button.addEventListener(type, () => send(press, 0));
-    button.addEventListener("dragstart", (event) => event.preventDefault());
+    }, { signal });
+    button.addEventListener("pointerdown", () => send(press, 1), { signal });
+    for (const type of ["pointerup", "pointercancel"]) button.addEventListener(type, () => send(press, 0), { signal });
+    button.addEventListener("dragstart", (event) => event.preventDefault(), { signal });
   }
-  new MutationObserver(() => {
+  const colours = new MutationObserver(() => {
     painting = performance.now() + 700;
     wake();
-  }).observe(document.documentElement, { attributeFilter: ["data-colour"] });
-  new ResizeObserver(() => {
-    measure();
-    paint();
-  }).observe(root);
-  measure();
-  paint();
+  });
+  colours.observe(document.documentElement, { attributeFilter: ["data-colour"] });
+  const sizes = new ResizeObserver(() => measure() && paint());
+  sizes.observe(root);
+  if (measure()) paint();
+
+  ends.push(() => {
+    seen = false;
+    stop();
+    life.abort();
+    for (const one of [sight, colours, sizes]) one.disconnect();
+    canvas.remove();
+    delete root.dataset.drawn;
+    for (const { button, text } of panes) button.style.width = text.style.transform = "";
+  });
 }
