@@ -1,0 +1,495 @@
+---
+// The foldable page's demo: a site in an iframe on the glass of a foldable, where Safari has it, and under the phone the four
+// widths Safari gives a page there, as the control. The bar on the glass is a plain one of ours that takes the room Safari's
+// takes. The phone is the site's (../phone); the address field stands beside the page's heading (./AddressField.astro).
+import PhoneSim from "@n-uf/phone-sim/astro";
+import "@n-uf/phone-sim/styles.css";
+import "../phone/choices.css";
+import "../phone/demo-phone.css";
+import { DEFAULT_FINISH } from "../../../lib/rooms.mjs";
+import { EXAMPLE, EXAMPLE_PATH } from "./address.mjs";
+import { WAYS } from "./ways.mjs";
+---
+
+<div class="dp dp-own dp-fold" data-demo="foldable" data-box="open">
+  <a class="skip-site" href="#past-the-phone">Skip the site in the phone</a>
+  <div class="dp-view">
+    <div class="dp-place">
+      <PhoneSim preset="iphone-duo" finish={DEFAULT_FINISH} surface="light" viewportFit="cover" fit="none" interactive={false} overscroll="none">
+        <div class="glass">
+          <div class="bar"><span data-where>{EXAMPLE}</span></div>
+          <div class="window"><iframe data-site title="Our example in the phone" src={EXAMPLE_PATH} loading="lazy"></iframe></div>
+        </div>
+      </PhoneSim>
+      <div class="dp-second glass other" aria-hidden="true">
+        <div class="bar"><span data-where>{EXAMPLE}</span></div>
+        <div class="window"><iframe data-twin title="" tabindex="-1"></iframe></div>
+      </div>
+    </div>
+  </div>
+  <div class="arc"><div data-phone-sim-control="fold"></div></div>
+</div>
+
+<p class="phone-note">In a higher window a foldable phone stands here, with your site in it.</p>
+
+{/* Where the link above leads. */}
+<div id="past-the-phone" tabindex="-1"></div>
+
+<form class="ruler" data-ruler autocomplete="off">
+  <fieldset>
+    <legend>Page width in Safari on iPhone Duo, in CSS pixels</legend>
+    <div class="scale" aria-hidden="true"><i class="lit"></i><i class="bead"></i></div>
+    {WAYS.map(({ id, width, label }) => <label style={`--w: ${width}`}><input type="radio" name="way" value={id} checked={id === "open"} /><b>{width}</b><span>{label}</span></label>)}
+  </fieldset>
+  <p>Your browser runs the page here, not Safari on iPhone Duo. Test on a real phone before you ship.</p>
+  <p>Only https:// addresses. A server on your own computer, such as localhost, can't be shown. The address stays in your browser.</p>
+</form>
+
+<script>
+  import { startFoldable } from "./foldable-client";
+
+  startFoldable(document.querySelector('[data-demo="foldable"]') as HTMLElement, document.querySelector("[data-ask]") as HTMLFormElement, document.querySelector("[data-ruler]") as HTMLFormElement);
+</script>
+
+<style>
+  /* Open from the start, before a script says so. */
+  .dp-fold {
+    --pw: 993px;
+    --ph: 711px;
+    --edge: 21px;
+    --most-w: 993px;
+    --most-h: 739px;
+    /* Our example's own colours; another site's we can't know. */
+    --paper: #f6f4ec;
+    --pen: #17211c;
+    --phone-sim-bg: var(--paper);
+    --phone-sim-ink: var(--pen);
+  }
+
+  .dp-fold[data-foreign] {
+    --paper: #f7f7f8;
+    --pen: #1c1c1f;
+  }
+
+  @media (max-height: 480px) {
+    .dp-fold {
+      display: none;
+    }
+  }
+
+  :root[data-framed] .dp-fold {
+    display: none;
+  }
+
+  @media (min-height: 481px) {
+    :root:not([data-framed]) .dp-fold {
+      /* Above the text in every window, never beside it. */
+      position: relative;
+      top: auto;
+      display: block;
+      height: auto;
+
+      &::before {
+        content: none;
+      }
+
+      & .dp-view {
+        height: clamp(330px, 100svh - 474px, 660px);
+        margin-top: 14px;
+      }
+
+      & .dp-view::before {
+        content: "";
+        inset: -10% 4% -8%;
+        background: radial-gradient(50% 50% at 50% 50%, var(--site-lamp), transparent);
+        opacity: 0.75;
+      }
+
+      /* No ring stands under this one: it has the room to itself, and lies in its middle. */
+      & .dp-place {
+        --_k: min(0.92, tan(atan2(100cqw - var(--beside-it, 260px), var(--most-w))), tan(atan2(100cqh, var(--most-h) + 24px)));
+
+        top: 50%;
+      }
+
+      /* The light frame's other half, under the pane. */
+      & .dp-place > :global([data-phone-sim-hinge]::after) {
+        background: var(--other, var(--paper));
+      }
+    }
+  }
+
+  /* ---------- the glass: the page where Safari has it, and the bar in the room that Safari's takes ---------- */
+  .glass {
+    --l: 0px;
+    --t: 84px;
+    --w: 951px;
+    --h: 585px;
+    --bar: 0px;
+
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: clip;
+    background: var(--paper);
+    color: var(--pen);
+    text-align: center;
+  }
+
+  .window {
+    position: absolute;
+    left: var(--l);
+    top: var(--t);
+    width: var(--w);
+    height: var(--h);
+  }
+
+  .window iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: var(--paper);
+  }
+
+  .bar {
+    position: absolute;
+    left: var(--l);
+    top: var(--bar);
+    display: grid;
+    place-items: center;
+    width: var(--bar-width, var(--w));
+    height: 84px;
+  }
+
+  .bar span {
+    width: min(56%, 440px);
+    padding: 10px 16px;
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--pen) 7%, transparent);
+    font: 520 16px/1.3 var(--site-sans);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  [data-box="closed"] .glass {
+    --t: 17px;
+    --w: 382px;
+    --h: 580px;
+    --bar: 597px;
+  }
+
+  [data-box="side"] .glass {
+    --l: 84px;
+    --t: 17px;
+    --w: 594px;
+    --h: 368px;
+    --bar: 385px;
+  }
+
+  :is([data-box="upright"], [data-box="laptop"]) .glass {
+    --w: 669px;
+    --h: 867px;
+  }
+
+  :is([data-box="closed"], [data-box="side"]) .bar {
+    align-items: start;
+    height: 81px;
+    padding-top: 12px;
+  }
+
+  :is([data-box="closed"], [data-box="side"]) .bar span {
+    width: 74%;
+    padding-block: 8px;
+  }
+
+  /* Half open our example lies over both halves: the pane is its right one, and the page's the lower one of a laptop. */
+  .dp-fold .other {
+    --l: -476px;
+  }
+
+  [data-box="laptop"] .other {
+    --l: 0px;
+  }
+
+  [data-box="laptop"]:not([data-foreign]) .glass:not(.other) {
+    --t: -392px;
+    --bar: -476px;
+  }
+
+  /* Another site can't be there twice. It keeps the width it has on the open phone, and what is on the dark half isn't drawn. */
+  [data-foreign] {
+    --other: #050506;
+  }
+
+  [data-foreign] .other {
+    background: var(--other);
+    color: #fff;
+  }
+
+  [data-foreign] .other > * {
+    display: none;
+  }
+
+  [data-foreign][data-box="folded"] .bar {
+    --bar-width: 475px;
+  }
+
+  /* Open, Safari's bar is on top, and the time at its end: side by side there, as on the upright phone. */
+  .dp-fold:not([data-box="closed"]) :global([data-phone-sim-rail] > [data-phone-sim-status-bar]) {
+    width: 90px;
+  }
+
+  .dp-fold:not([data-foreign]) :global([data-phone-sim-posture="folded"] > [data-phone-sim-status-bar][data-phone-sim-status-bar]) {
+    color: var(--pen);
+  }
+
+  .arc {
+    --phone-sim-control: var(--site-accent);
+
+    position: absolute;
+    right: 0;
+    top: 50%;
+    display: none;
+    translate: 0 -50%;
+    font-size: 17px;
+  }
+
+  @media (min-height: 481px) and (min-width: 861px) {
+    :root[data-js]:not([data-framed]) .arc {
+      display: block;
+    }
+  }
+
+  /* For the keyboard: another site may have hundreds of links, before what one chooses with. */
+  .skip-site {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    z-index: 3;
+    padding: 8px 14px;
+    border-radius: 8px;
+    background: var(--site-accent);
+    color: var(--site-on-accent);
+  }
+
+  .skip-site:not(:focus) {
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+
+  #past-the-phone {
+    outline: 0;
+    scroll-margin-top: 120px;
+  }
+
+  /* ---------- the ruler ---------- */
+  .ruler {
+    --from: 340;
+    --to: 993;
+    --at: calc((var(--now, 951) - var(--from)) / (var(--to) - var(--from)));
+
+    display: none;
+    margin-top: 22px;
+  }
+
+  @media (min-height: 481px) {
+    :root[data-js]:not([data-framed]) .ruler {
+      display: block;
+    }
+  }
+
+  .ruler fieldset {
+    position: relative;
+    width: min(100%, 860px);
+    min-width: 0;
+    height: 112px;
+    margin: 0 auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .ruler legend {
+    width: 100%;
+    padding: 0;
+    color: var(--site-muted);
+    font-size: 14px;
+    line-height: 1.4;
+    text-align: center;
+  }
+
+  .scale {
+    position: absolute;
+    inset: 26px 0 auto;
+    height: 14px;
+    border-bottom: 1.5px solid var(--site-border);
+    background: repeating-linear-gradient(90deg, var(--site-border) 0 1px, transparent 1px calc(100% / 65.3));
+  }
+
+  .scale i {
+    position: absolute;
+    bottom: -1.5px;
+    left: 0;
+    width: 100%;
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .scale .lit {
+    height: 1.5px;
+    background: var(--site-accent);
+    transform: scaleX(var(--at));
+    transform-origin: 0 50%;
+  }
+
+  .scale .bead {
+    height: 0;
+    transform: translateX(calc(var(--at) * 100%));
+  }
+
+  .scale .bead::before {
+    content: "";
+    position: absolute;
+    left: -6px;
+    bottom: -5px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--site-accent);
+    box-shadow:
+      0 0 0 4px var(--site-accent-soft),
+      0 0 18px var(--site-accent);
+  }
+
+  .ruler label {
+    position: absolute;
+    top: 30px;
+    left: calc((var(--w) - var(--from)) / (var(--to) - var(--from)) * 100%);
+    width: 96px;
+    margin-left: -48px;
+    padding-top: 18px;
+    color: var(--site-copy);
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .ruler input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .ruler b {
+    display: block;
+    font-size: 22px;
+    font-weight: 640;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.2s ease;
+  }
+
+  .ruler span {
+    display: block;
+    font-size: 13.5px;
+    line-height: 1.25;
+    white-space: nowrap;
+    transition: color 0.2s ease;
+  }
+
+  .ruler label:hover :is(b, span),
+  .ruler :checked ~ span {
+    color: var(--site-ink);
+  }
+
+  .ruler :checked ~ b,
+  .ruler label:hover :checked ~ b {
+    color: var(--site-accent);
+  }
+
+  .ruler :focus-visible ~ b {
+    border-radius: 4px;
+    outline: 2px solid var(--site-accent);
+    outline-offset: 2px;
+  }
+
+  .ruler p {
+    max-width: 720px;
+    margin: 6px auto 0;
+    color: var(--site-muted);
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .ruler p + p {
+    margin-top: 2px;
+  }
+
+  /* The row of the way it is held now, in the text's table. */
+  :global(article.with-fold tr) {
+    transition: color 0.2s ease;
+  }
+
+  :global(article.with-fold tr[data-now]) {
+    color: var(--site-accent-ink);
+  }
+
+  @media (max-width: 860px) {
+    :root:not([data-framed]) .dp-fold {
+      --beside-it: 8px;
+
+      & .dp-view {
+        height: min(430px, 100vw, 100svh - 300px);
+        min-height: 260px;
+      }
+    }
+
+    /* Four places at even distances: on their true ones the words would lie on each other. */
+    .ruler fieldset {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0 6px;
+      height: auto;
+    }
+
+    .ruler legend {
+      margin-bottom: 8px;
+    }
+
+    .scale {
+      display: none;
+    }
+
+    .ruler label {
+      position: relative;
+      inset: auto;
+      width: auto;
+      margin: 0;
+      padding: 10px 0 0;
+      border-top: 1.5px solid var(--site-border);
+      transition: border-color 0.2s ease;
+    }
+
+    .ruler label:has(:checked) {
+      border-color: var(--site-accent);
+    }
+
+    .ruler span {
+      font-size: 12.5px;
+    }
+
+    .ruler p {
+      margin-top: 14px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scale i,
+    .ruler :is(b, span, label),
+    :global(article.with-fold tr) {
+      transition: none;
+    }
+  }
+</style>

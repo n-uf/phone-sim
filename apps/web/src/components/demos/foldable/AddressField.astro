@@ -1,0 +1,121 @@
+---
+// The address somebody wants to see in the foldable, beside the page's heading. FoldableDemo.astro has the phone, and the
+// script that listens here.
+---
+
+<form class="ask" data-ask novalidate autocomplete="off">
+  <label for="address">Your site's address</label>
+  <div class="field">
+    <input id="address" name="address" type="text" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="your-site.com" aria-describedby="address-word" />
+    <button type="submit">Show it</button>
+  </div>
+  {/* One place for both, so nothing under them moves. */}
+  <div class="word" id="address-word" aria-live="polite">
+    <p data-word>Blank? Then the site doesn't allow being shown inside another page. <a href="#let-your-site-be-shown-here">Allow it for yours</a>.</p>
+    <p class="wrong" data-wrong></p>
+  </div>
+</form>
+
+<style>
+  /* Without a script, in a low window and in the phone of the Mobile view there is no phone to show it in. */
+  .ask {
+    display: none;
+  }
+
+  @media (min-height: 481px) {
+    :root[data-js]:not([data-framed]) .ask {
+      display: block;
+    }
+  }
+
+  label {
+    display: block;
+    color: var(--site-muted);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .field {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    border-bottom: 1.5px solid var(--site-border);
+    transition: border-color 0.2s ease;
+  }
+
+  .field:hover {
+    border-color: color-mix(in srgb, var(--site-accent) 45%, var(--site-border));
+  }
+
+  .field:has(input:focus-visible) {
+    border-color: var(--site-accent);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 46px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    outline: 0;
+    background: none;
+    color: var(--site-ink);
+    font: 560 22px/1 var(--site-sans);
+    letter-spacing: -0.015em;
+  }
+
+  input::placeholder {
+    color: color-mix(in srgb, var(--site-muted) 72%, transparent);
+    opacity: 1;
+  }
+
+  button {
+    padding: 8px 0;
+    border: 0;
+    background: none;
+    color: var(--site-accent-ink);
+    font: 620 17px/1 var(--site-sans);
+    cursor: pointer;
+    transition: color 0.2s ease;
+  }
+
+  button:hover {
+    color: var(--site-ink);
+  }
+
+  .word {
+    display: grid;
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .word p {
+    grid-area: 1 / 1;
+    margin: 0;
+    color: var(--site-copy);
+    transition:
+      opacity 0.2s ease,
+      visibility 0.2s;
+  }
+
+  .word .wrong {
+    color: var(--site-accent-ink);
+    font-weight: 600;
+  }
+
+  .ask:not([data-mistaken]) .wrong,
+  .ask[data-mistaken] [data-word] {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .field,
+    button,
+    .word p {
+      transition: none;
+    }
+  }
+</style>
