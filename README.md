@@ -4,6 +4,14 @@ A CSS phone frame for live web pages, in 2D or 3D, and a mouse that works as a f
 island / notch / punch-hole cutouts and a home indicator; portrait and landscape; plain CSS you theme with custom
 properties. One package, zero dependencies, for vanilla DOM, a light-DOM custom element, React, Vue, Svelte and Astro.
 
+> [!CAUTION]
+> ## Not yet stable
+>
+> **phone-sim is young and still changing. Its API, CSS custom properties and device presets are not final.**
+>
+> Version numbers are dates (YY.M.R), not semantic versions, so any release may break things. Pin an exact version and
+> read the [CHANGELOG](https://github.com/n-uf/phone-sim/blob/main/packages/phone-sim/CHANGELOG.md) before you upgrade.
+
 [![A live web page in a phone](https://phone-sim.n-uf.com/og.png)](https://phone-sim.n-uf.com)
 
 Try it at [phone-sim.n-uf.com](https://phone-sim.n-uf.com), or read the [docs](https://phone-sim.n-uf.com/docs/).
