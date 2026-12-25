@@ -219,6 +219,13 @@ interface Painter {
 let shared: Painter | null | undefined;
 /** What takes each group that is drawn back to its faces in CSS. */
 const ends: (() => void)[] = [];
+/** And all of them, for good. */
+const giveUp = (): void => {
+  shared = null;
+  for (const end of ends.splice(0)) end();
+};
+/** Without a graphics card a picture can take half a second, and holds up the whole page: so many in a row are enough (ms). */
+const [LONG, ENOUGH] = [100, 4];
 function painter(): Painter | null {
   if (shared !== undefined) return shared;
   shared = null;
@@ -239,10 +246,7 @@ function painter(): Painter | null {
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   // A browser under pressure takes the context away: then the faces in CSS are there again.
-  gl.canvas.addEventListener("webglcontextlost", () => {
-    shared = null;
-    for (const end of ends.splice(0)) end();
-  });
+  gl.canvas.addEventListener("webglcontextlost", giveUp);
   shared = { gl, at: Object.fromEntries(NAMES.map((name) => [name, gl.getUniformLocation(program, name)])) as Painter["at"] };
   return shared;
 }
@@ -354,8 +358,12 @@ export function drawPanes(root: HTMLElement, still: MediaQueryList): void {
   let glides = 0;
   /** How long a picture takes here: a machine that draws slowly gets no glint of its own accord. */
   let slow = 0;
+  /** How many in a row took far too long. */
+  let late = 0;
   const tick = (now: number): void => {
     const gap = last === 0 ? 1000 / 60 : now - last;
+    late = gap > LONG ? late + 1 : 0;
+    if (late === ENOUGH) return giveUp();
     let dt = Math.min(gap / 1000, 0.05);
     slow = slow * 0.8 + gap * 0.2;
     last = now;
