@@ -3,6 +3,19 @@
 Versions are calendar versions, `YY.M.R`: the two-digit year, the month of the release, and a counter that starts at
 `0` each month.
 
+## 26.12.6 — 2026-12-25
+
+**A web build of an app made with Expo or Flutter works in the phone as it is.** Put it in an iframe, connect it with `./bridge`, and it
+keeps clear of the clock, the camera and the home bar without a line of yours. Both measure the safe area on an element of their
+own under `<body>`; there the phone's insets stand in, and the app hears a `resize` when they change. Nothing else in the page is
+rewritten: what a style sheet says stays the page's to write, as the guide shows.
+
+- Fixed: with `./touch`, a list of React Native Web scrolls. Such a list has a `scrollTo` of its own, which hid the browser's.
+  `./keyboard` had the same fault where it brings a field into sight.
+- Fixed: `touch-action` holds on what only hides its overflow, as under a real finger. An SVG does that by itself, so in an app with
+  a drawing under the finger, a drag that the app had kept for itself was taken from it as a scroll.
+- `./bridge` weighs 2.4 KB, 0.3 KB more than before.
+
 ## 26.12.5 — 2026-12-25
 
 **The `iphone-duo` has its time at the side, and a page gets another layout there.** On the real phone the time runs down the right
