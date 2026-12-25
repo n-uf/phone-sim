@@ -268,7 +268,6 @@ h2 {
   opacity: 1;
 }
 
-.panes[data-drawn] .pane:is(::before, ::after),
 .panes[data-drawn] .pane::before,
 .panes[data-drawn] .pane::after {
   opacity: 0;
@@ -841,6 +840,8 @@ h2 {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: calc(100svh - 100px - var(--edge-bottom)) auto;
+      /* The keyboard goes from one to the next as they stand here, where the browser knows how. */
+      reading-flow: grid-order;
     }
 
     & h1 {

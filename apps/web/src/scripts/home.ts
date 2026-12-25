@@ -1,6 +1,6 @@
 // The home page's own pieces: the page to play with, the counter, the light phone and the buttons. The same in the
 // window and in the phone; what is changed in one shows in the other (src/stage/page.ts).
-import { framed, here, pocket, setFinish, staged, still } from "../stage/page";
+import { framed, here, pocket, setFinish, staged, still, wide } from "../stage/page";
 
 const root = document.documentElement;
 const $ = <E extends HTMLElement>(selector: string): E => document.querySelector(selector) as E;
@@ -85,7 +85,9 @@ if (!framed) {
 /* ---------- the light on the wall leans a little to where the pointer is ---------- */
 if (!framed) {
   const wall = $(".wall");
-  const lean = (x: number, y: number): void => void (wall.style.translate = still.matches ? "" : `${(x * 26).toFixed(1)}px ${(y * 18).toFixed(1)}px`);
+  // Beside the words only: on a narrow page the wall ends at the window's edges, and covers what goes under it.
+  const lean = (x: number, y: number): void => void (wall.style.translate = still.matches || !wide.matches ? "" : `${(x * 26).toFixed(1)}px ${(y * 18).toFixed(1)}px`);
+  wide.addEventListener("change", () => lean(0, 0));
   addEventListener("pointermove", ({ clientX, clientY, pointerType }) => {
     if (pointerType === "mouse") lean((clientX / innerWidth) * 2 - 1, (clientY / innerHeight) * 2 - 1);
   }, { passive: true });

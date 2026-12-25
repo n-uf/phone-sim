@@ -82,15 +82,16 @@ export const wordsIn = (/** @type {number} */ height) => clamp(height * 0.285, 1
  * @param {{ width: number, height: number }} stage
  * @param {{ width: number, height: number }} phone
  * @param {string} [held]
+ * @param {{ top: number, bottom: number }} [edges] what the window's own edges take: a camera, a home bar
  * @returns {Place}
  */
-export function planPocket(stage, phone, held = "") {
+export function planPocket(stage, phone, held = "", { top, bottom } = { top: 0, bottom: 0 }) {
   const [wide, tall] = LOOKS[held] ?? LOOK;
-  const zone = stage.height - HEAD - GRIP - wordsIn(stage.height);
+  const zone = stage.height - top - HEAD - GRIP - wordsIn(stage.height) - bottom;
   const k = clamp(Math.min((stage.width - 2 * SIDE) / (phone.width * wide), zone / (phone.height * tall + RING)), 0.2, 0.94);
   const edge = stage.width / 2 - 4;
   // The phone and its ring together in the middle of what there is.
-  return { gx: 0, gy: HEAD + (zone - RING * k) / 2 - stage.height / 2, k, shelf: -edge, fold: -edge, tilt: edge, dots: edge };
+  return { gx: 0, gy: top + HEAD + (zone - RING * k) / 2 - stage.height / 2, k, shelf: -edge, fold: -edge, tilt: edge, dots: edge };
 }
 
 /** Every number of two places mixed. @param {Place} a @param {Place} b @param {number} t @returns {Place} */

@@ -108,12 +108,17 @@ export function createStage(switches: Switches): Stage {
     ring.set({ disabled: fixed });
     rest();
   };
+  /** Only a foldable has a fold to change, and seven ways to be held. */
+  const foldable = (): void => {
+    foldBay.inert = preset !== FOLDABLE;
+    stage.toggleAttribute("data-foldable", preset === FOLDABLE);
+  };
   const choose = (id: DevicePresetId): void => {
     const another = (id === FOLDABLE) !== (preset === FOLDABLE);
     preset = id;
     frame.setAttribute("preset", id);
     markPhone(id);
-    foldBay.inert = id !== FOLDABLE;
+    foldable();
     if (another) {
       picker.set({ items: items() });
       before = like(before);
@@ -437,7 +442,10 @@ export function createStage(switches: Switches): Stage {
   const placeIn = (view: 0 | 1): Place => {
     const size = resolvePhoneGeometry(preset, { finish: "burgundy", orientation: (frame.getAttribute("orientation") ?? "portrait") as "portrait", fold: Number(frame.getAttribute("fold") ?? 180) });
     const room = { width: stage.clientWidth, height: stage.clientHeight };
-    if (pocket.matches) return planPocket(room, size, hold);
+    if (pocket.matches) {
+      const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(stage);
+      return planPocket(room, size, hold, { top: parseFloat(scrollPaddingTop) || 0, bottom: parseFloat(scrollPaddingBottom) || 0 });
+    }
     if (view === 1 || isHome) return plan(view, room, size, hold);
     // A reading page has no phone beside it: it comes from a little below, and goes there again.
     const there = plan(1, room, size, hold);
@@ -665,9 +673,16 @@ export function createStage(switches: Switches): Stage {
   here.told.count = (n) => inside?.page.count?.(n);
   if (root.dataset.colour !== undefined) here.finish(root.dataset.colour);
   paint(root.dataset.colour ?? "burgundy");
+  // A finish picked on the page itself, where a low window has no stage: the phone has it when it comes back.
+  new MutationObserver(() => {
+    const { colour } = root.dataset;
+    if (colour === undefined || colour === frame.getAttribute("finish")) return;
+    inside?.page.finish(colour);
+    paint(colour);
+  }).observe(root, { attributeFilter: ["data-colour"] });
   frame.setAttribute("preset", preset);
   markPhone(preset);
-  foldBay.inert = preset !== FOLDABLE;
+  foldable();
   root.dataset.depth = weight;
   root.dataset.view = want === 1 ? "mobile" : "desktop";
   switches.depth.set({ value: weight });

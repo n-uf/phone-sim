@@ -3,13 +3,13 @@
 //   data-framed       in the phone, which gives its iframe a name: the site alone, without the stage;
 //   data-play         in the phone beside the words of the home page: only the page to play with;
 //   data-view=mobile  the reader was in the Mobile view when this page was left or loaded again: the history entry says so,
-//                     and no address does;
+//                     and no address does; only in a window that has room for that view;
 //   data-arriving     the reader left the phone for this page and goes on where they were (src/scripts/site.ts);
 //   data-colour       the finish picked last in this tab.
-import { FRAME_NAME, KEYS, PLAY_NAME } from "../lib/marks.mjs";
+import { FRAME_NAME, KEYS, PLAY_NAME, WIDE } from "../lib/marks.mjs";
 ---
 
-<script is:inline define:vars={{ FRAME_NAME, PLAY_NAME, KEYS }}>
+<script is:inline define:vars={{ FRAME_NAME, PLAY_NAME, KEYS, WIDE }}>
   (() => {
     const { dataset } = document.documentElement;
     // Another site may give its frame any name; only a page of this one is believed.
@@ -24,7 +24,7 @@ import { FRAME_NAME, KEYS, PLAY_NAME } from "../lib/marks.mjs";
     if (framed) {
       dataset.framed = "";
       if (window.name === PLAY_NAME && dataset.page === "home") dataset.play = "";
-    } else if (history.state?.view === "mobile") dataset.view = "mobile";
+    } else if (history.state?.view === "mobile" && matchMedia(WIDE).matches) dataset.view = "mobile";
     try {
       const colour = sessionStorage.getItem(KEYS.colour);
       if (colour) dataset.colour = colour;
