@@ -293,6 +293,14 @@ export async function alone({ engine, browser, open: openPage, check: report, wa
       await wait(300);
       const left = await swipes();
       check(`swipe${query}: a drag down is the finger's`, left.length === 0 && (same || (await top(d)) > 70), { left, top: await top(d) });
+      // React Native Web puts a `scrollTo` of its own on its scrollers, which takes `x` and `y`: it isn't the browser's.
+      await d.page.evaluate(() => { const list = document.querySelector("#list"); list.scrollTop = 0; list.scrollTo = (to) => { list.scrollTop = to?.y ?? 0; }; });
+      await d.drag(p, [10, -100]);
+      await wait(300);
+      const theirs = await top(d);
+      await d.page.evaluate(() => delete document.querySelector("#list").scrollTo);
+      await swipes();
+      check(`swipe${query}: a scroller with a scrollTo of its own is scrolled all the same`, same || theirs > 70, theirs);
       // One long jump: the swipe still has the first word.
       await d.page.evaluate(() => (document.querySelector("#list").scrollTop = 0));
       await wait(100);

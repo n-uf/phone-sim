@@ -135,8 +135,11 @@ export function startPan({ el, root }: Box, axes: Readonly<Record<Axis, boolean>
   let owed = false;
   let kept = false;
 
+  /** The browser's own: a page may have put another `scrollTo` on its scroller, as React Native Web does, which takes `x` and `y`. */
+  const scroll = (how: "scrollTo" | "scrollBy", to: ScrollToOptions): void => Reflect.apply(view.Element.prototype[how], el, [{ ...to, behavior: "instant" }]);
+
   const put = (to: Vec): Vec => {
-    el.scrollTo({ left: to.x, top: to.y, behavior: "instant" });
+    scroll("scrollTo", { left: to.x, top: to.y });
     const now = read();
     if (now.x !== at.x || now.y !== at.y) owed = true;
     at = now;
@@ -200,12 +203,12 @@ export function startPan({ el, root }: Box, axes: Readonly<Record<Axis, boolean>
     const where = (v: number): ScrollToOptions => (axis === "x" ? { left: v } : { top: v });
     snap(true);
     const result = restOf(began[axis], here[axis], landing, (start, by) => {
-      el.scrollTo({ ...where(start), behavior: "instant" });
-      if (by !== 0) el.scrollBy({ ...where(by), behavior: "instant" });
+      scroll("scrollTo", where(start));
+      if (by !== 0) scroll("scrollBy", where(by));
       return read()[axis];
     });
     snap(false);
-    el.scrollTo({ left: here.x, top: here.y, behavior: "instant" });
+    scroll("scrollTo", { left: here.x, top: here.y });
     at = read();
     return result;
   };
