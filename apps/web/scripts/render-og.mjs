@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Draws the site's icons and its share image into apps/web/public, in a local headless Chromium:
+// Draws the site's icons and its share images into apps/web/public, in a local headless Chromium:
 //   favicon.svg, favicon-48.png, favicon-96.png, favicon-192.png, favicon.ico (16, 32 and 48), apple-touch-icon.png
-//   (180) and og.png (1200x630).
+//   (180), og.png and the og-*.png of single pages (1200x630).
 //
-//   pnpm web:build && node apps/web/scripts/render-og.mjs [icons | share]
+//   pnpm web:build && node apps/web/scripts/render-og.mjs [icons | share | og-foldable-phone.png]
 //
-// The icons are plain geometry. The share image is the built home page's own phone, in 3D on its ring with the page to play
-// with on the glass, beside a few words: so it needs the build, and a machine that draws WebGL2. No logo and no product
-// photo. After a change, raise ASSET_VERSION in src/lib/site.mjs so browsers and share previews fetch the new files. It needs
+// The icons are plain geometry. A share image is a built page's own phone, in 3D with a live page on the glass, beside a few
+// words: so it needs the build, and a machine that draws WebGL2. An article names its own in its front matter (`image`). No
+// logo and no product photo. After a change of one that is there already, raise ASSET_VERSION in src/lib/site.mjs so browsers and share previews fetch the new files. It needs
 // the Chromium playwright-core finds in ~/Library/Caches/ms-playwright (or PHONE_SIM_SPEC_CHROMIUM); playwright-core is the
 // playground's.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -67,13 +67,9 @@ function ico(images) {
   return Buffer.concat([header, ...images.map(({ png }) => png)]);
 }
 
-/* ---------- the share image: the home page without its words and controls, its phone larger and at the right ---------- */
+/* ---------- the share images: a page without its words and controls, its phone larger and at the right ---------- */
 const [WIDTH, HEIGHT] = [1200, 630];
-const SHARE_CSS = `
-  #site, #switches, .notice, .bay, [data-phone-sim-control="ring"] { display: none !important; }
-  #stage { --_x: 334px !important; }
-  #stage .wall { --_x: 334px !important; }
-  #place { left: 934px !important; top: 0 !important; height: ${HEIGHT}px !important; scale: 0.535 !important; translate: 0 -44px !important; transition: none !important; }
+const WORDS_CSS = `
   .share { position: fixed; left: 68px; top: 60px; z-index: 5; display: flex; flex-direction: column; width: 640px; height: 508px; color: var(--tint); font-family: var(--site-sans); }
   .share .name { display: flex; align-items: center; gap: 14px; font-size: 34px; font-weight: 650; letter-spacing: -0.01em; }
   .share .name svg { width: 48px; height: 48px; margin-left: -9px; }
@@ -81,10 +77,45 @@ const SHARE_CSS = `
   .share p { margin: 26px 0 0; color: var(--soft); font-size: 26px; line-height: 1.42; }
   .share p b { display: block; margin-top: 4px; color: var(--tint); font-weight: 600; }
 `;
-const SHARE_WORDS = `<div class="name">${mark(2.2, "currentColor")}phone-sim</div><h1>CSS phone frame for your live web page</h1><p>In 2D or 3D, for HTML, React, Vue, Svelte and Astro<b>phone-sim.n-uf.com</b></p>`;
+const words = (title, line) => `<div class="name">${mark(2.2, "currentColor")}phone-sim</div><h1>${title}</h1><p>${line}<b>phone-sim.n-uf.com</b></p>`;
+/** Of each picture: the page, its words, what of it goes and where the rest stands, and what has to be there first. */
+const SHARES = {
+  "og.png": {
+    path: "/",
+    words: words("CSS phone frame for your live web page", "In 2D or 3D, for HTML, React, Vue, Svelte and Astro"),
+    css: `
+      #site, #switches, .notice, .bay, [data-phone-sim-control="ring"] { display: none !important; }
+      #stage { --_x: 334px !important; }
+      #stage .wall { --_x: 334px !important; }
+      #place { left: 934px !important; top: 0 !important; height: ${HEIGHT}px !important; scale: 0.535 !important; translate: 0 -44px !important; transition: none !important; }
+    `,
+    async before(page) {
+      await page.waitForSelector("#phone iframe[data-here]", { state: "attached" });
+      await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "3d");
+    },
+  },
+  "og-foldable-phone.png": {
+    path: "/use-cases/foldable-phone/",
+    words: words("See your website on a foldable phone", "At the page sizes of iPhone Duo,<br>live in your browser"),
+    css: `
+      #switches, #stage, .site-head, .site-foot, .skip, .dp-fold > :not(.dp-view), article > :not(.dp-fold) { display: none !important; }
+      body::before { background: radial-gradient(64% 92% at 72% 46%, var(--lit), color-mix(in oklab, var(--lit) 45%, var(--wall)) 42%, var(--wall) 68%, var(--deep)) !important; }
+      .dp-fold { position: fixed !important; inset: 0 !important; }
+      .dp-fold .dp-view { height: ${HEIGHT}px !important; margin: 0 !important; }
+      .dp-fold .dp-view::before { content: none !important; }
+      .dp-fold .dp-place { left: 852px !important; top: 306px !important; scale: 0.64 !important; transition: none !important; }
+      .share { width: 470px; }
+      .share h1 { font-size: 62px !important; }
+    `,
+    async before(page) {
+      await page.waitForFunction(() => document.querySelector(".dp-fold [data-phone-sim]").dataset.phoneSimWeight === "3d" && document.querySelector("[data-twin]").contentWindow?.walks !== undefined);
+      await page.evaluate(() => document.querySelector(".dp-fold [data-phone-sim]").setAttribute("fold", "124"));
+    },
+  },
+};
 
-async function drawShare(browser) {
-  if (!existsSync(join(dist, "index.html"))) throw new Error("the share image shows the built home page: run `pnpm web:build` first");
+async function drawShare(browser, { path: at, words, css, before }) {
+  if (!existsSync(join(dist, "index.html"))) throw new Error("the share images show built pages: run `pnpm web:build` first");
   const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
   const server = createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url, "http://x").pathname);
@@ -96,16 +127,15 @@ async function drawShare(browser) {
   try {
     // Higher than the picture: the stage is only there from a certain height on.
     const page = await browser.newPage({ viewport: { width: WIDTH, height: 800 }, colorScheme: "dark" });
-    await page.goto(`http://127.0.0.1:${server.address().port}/`);
-    await page.waitForSelector("#phone iframe[data-here]", { state: "attached" });
-    await page.waitForFunction(() => document.querySelector("#phone").dataset.phoneSimWeight === "3d");
-    await page.addStyleTag({ content: SHARE_CSS });
-    await page.evaluate((words) => {
+    await page.goto(`http://127.0.0.1:${server.address().port}${at}`);
+    await before(page);
+    await page.addStyleTag({ content: WORDS_CSS + css });
+    await page.evaluate((html) => {
       const box = document.createElement("div");
       box.className = "share";
-      box.innerHTML = words;
+      box.innerHTML = html;
       document.body.append(box);
-    }, SHARE_WORDS);
+    }, words);
     await page.waitForTimeout(3000); // the phone has turned to its place
     const picture = await page.screenshot({ clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT } });
     // 256 colours, mixed where the light falls off: a third of the size, and nobody sees it.
@@ -119,7 +149,7 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: findChromium(), args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
 try {
   const files = {};
-  if (only !== "share") {
+  if (only === undefined || only === "icons") {
     const page = await browser.newPage();
     const draw = async (html, width, height, omitBackground = false) => {
       await page.setViewportSize({ width, height });
@@ -138,7 +168,7 @@ try {
     // a home screen shows this one as a filled square
     files["apple-touch-icon.png"] = await draw(`<style>*{margin:0}body{display:grid;place-items:center;height:180px;background:radial-gradient(circle at 34% 22%,${lit},${wall} 78%)}svg{width:124px}</style>${mark(2.2, tint)}`, 180, 180);
   }
-  if (only !== "icons") files["og.png"] = await drawShare(browser);
+  for (const [name, share] of Object.entries(SHARES)) if ([undefined, "share", name].includes(only)) files[name] = await drawShare(browser, share);
   for (const [name, data] of Object.entries(files)) {
     writeFileSync(join(out, name), data);
     console.log(`${name}: ${data.length} bytes`);
