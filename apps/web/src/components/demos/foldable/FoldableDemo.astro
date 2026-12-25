@@ -288,7 +288,7 @@ import { WAYS } from "./ways.mjs";
     font-size: 17px;
   }
 
-  @media (min-height: 481px) and (min-width: 921px) {
+  @media (min-height: 481px) and (min-width: 961px) {
     :root[data-js]:not([data-framed]) .arc {
       display: block;
     }
@@ -334,7 +334,8 @@ import { WAYS } from "./ways.mjs";
 
   .ruler fieldset {
     position: relative;
-    width: min(100%, 860px);
+    /* So wide that the words of 594 and 669 keep apart in any system's font. */
+    width: min(100%, 940px);
     min-width: 0;
     height: 112px;
     margin: 0 auto;
@@ -468,7 +469,7 @@ import { WAYS } from "./ways.mjs";
     color: var(--site-accent-ink);
   }
 
-  @media (max-width: 920px) {
+  @media (max-width: 960px) {
     :root:not([data-framed]) .dp-fold {
       --beside-it: 8px;
 
