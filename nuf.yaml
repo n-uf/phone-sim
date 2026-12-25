@@ -177,6 +177,12 @@ checks:
     - web-build
     - get-webkit
     - { name: site-webkit-foldable, run: [sh, -c, 'PACE=2 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=webkit PARTS=foldable xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 7m, proving: true }
+  site-webkit-landing:
+    - webkit-libs
+    - install
+    - web-build
+    - get-webkit
+    - { name: site-webkit-landing, run: [sh, -c, 'PACE=2 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=webkit PARTS=landing xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 7m, proving: true }
 
   site-chromium-home:
     - install
@@ -226,6 +232,10 @@ checks:
     - install
     - web-build
     - { name: site-chromium-foldable, run: [sh, -c, "PACE=2 ENGINES=chromium PARTS=foldable node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
+  site-chromium-landing:
+    - install
+    - web-build
+    - { name: site-chromium-landing, run: [sh, -c, "PACE=2 ENGINES=chromium PARTS=landing node apps/web/scripts/stage-spec.mjs"], timeout: 12m, proving: true }
   site-chromium-apps-1:
     - install
     - web-build
@@ -336,6 +346,11 @@ checks:
     - web-build
     - get-firefox
     - { name: site-firefox-foldable, run: [sh, -c, 'PACE=2 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=foldable xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
+  site-firefox-landing:
+    - install
+    - web-build
+    - get-firefox
+    - { name: site-firefox-landing, run: [sh, -c, 'PACE=2 PLAYWRIGHT_BROWSERS_PATH="$HOME/pw" ENGINES=firefox PARTS=landing xvfb-run -a -s "-screen 0 2560x1440x24" node apps/web/scripts/stage-spec.mjs'], timeout: 11m, proving: true }
   site-firefox-room-1:
     - install
     - web-build

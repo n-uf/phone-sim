@@ -8,7 +8,7 @@
 //   PW       a Playwright package (default: the playground's playwright-core, which finds its own Chromium)
 //   ENGINES  chromium, firefox, webkit; a list (default: chromium)
 //   PARTS    which parts to run, a list (default: all): home, phones, torch, feel, routes, faults, slow, demos, docs,
-//            guides, tools, samples, apps, foldable, plain, pocket (a real phone), room, contrast, pictures (only with SHOTS), load; for
+//            guides, tools, samples, apps, foldable, landing, plain, pocket (a real phone), room, contrast, pictures (only with SHOTS), load; for
 //            a machine that has a time limit, slow, demos, tools and apps come in pieces too: slow-1, slow-2, demos-1, demos-2, tools-1, tools-2,
 //            apps-1, apps-2, apps-3. Which of them a change needs: ../README.md
 //   PACE     how much longer to wait everywhere (default: 1), for a machine that draws slowly
@@ -30,7 +30,7 @@ const dist = resolve(process.env.DIST ?? join(app, "dist"));
 const pw = process.env.PW ? createRequire(import.meta.url)(process.env.PW) : createRequire(resolve(app, "../../playground/package.json"))("playwright-core");
 const list = (name, all) => (process.env[name] ?? all).split(",").filter(Boolean);
 const PIECES = { slow: 2, demos: 2, tools: 2, apps: 3 };
-const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,slow,demos,docs,guides,tools,samples,apps,foldable,plain,pocket,room,contrast,pictures,load").flatMap((part) => (part in PIECES ? Array.from({ length: PIECES[part] }, (_, i) => `${part}-${i + 1}`) : part));
+const PARTS = list("PARTS", "home,phones,torch,feel,routes,faults,slow,demos,docs,guides,tools,samples,apps,foldable,landing,plain,pocket,room,contrast,pictures,load").flatMap((part) => (part in PIECES ? Array.from({ length: PIECES[part] }, (_, i) => `${part}-${i + 1}`) : part));
 const PACE = Number(process.env.PACE ?? 1);
 const [NTH, SHARES] = (process.env.SHARE ?? (process.env.HALF ? `${process.env.HALF}/2` : "1/1")).split("/").map(Number);
 /** What of a list is this run's to try. One of rows, each `row` long, begins one further in each, so that no run gets a column. */
@@ -2815,6 +2815,98 @@ for (const engine of list("ENGINES", "chromium")) {
       await page.goto(SITE + FOLDABLE);
       const there = await page.evaluate(() => [".dp-fold", ".ruler", "[data-ask]", ".phone-note"].map((q) => document.querySelector(q).getClientRects().length > 0));
       say("in a low window a line stands in place of the foldable", there.join() === "false,false,false,true", there);
+      await context.close();
+    }
+  }
+
+  /* ---------- the landing page: the template in its window and in the phone, with its app running ---------- */
+  if (PARTS.includes("landing")) {
+    const LANDING = "/use-cases/app-landing-page/";
+    const TEAS = { oolong: "#d07c14", hibiscus: "#c0123f", pea: "#2f3fc0", sencha: "#86a01c" };
+    /** The page, and the template in it once its app has told its colour. Where a machine draws in software, nothing glides. */
+    const land = async (options = {}) => {
+      const got = await visit({ ...(PACE > 1 && { reducedMotion: "reduce" }), ...options });
+      const { page, pause } = got;
+      const colour = (which) => page.evaluate((q) => document.querySelector(q)?.contentWindow?.document.documentElement?.style.getPropertyValue("--app-color") ?? "", which);
+      /** Until the template in that frame has the colour of this tea, or 20 s have gone. */
+      const drinks = async (which, tea) => { for (let i = 0; i < 80 && (await colour(which)) !== TEAS[tea]; i += 1) await pause(250); return (await colour(which)) === TEAS[tea]; };
+      const pick = async (word) => { await page.locator(".tpl-under label").filter({ hasText: word }).click(); await pause(600); };
+      /** What the app says, in the template of that frame. */
+      const app = (which) => page.evaluate((q) => document.querySelector(q)?.contentWindow?.document.querySelector("#app")?.contentWindow?.document.body.innerText.replace(/\s+/g, " ") ?? "", which);
+      await page.goto(SITE + LANDING);
+      return { ...got, colour, drinks, pick, app };
+    };
+
+    {
+      const { context, page, errors, pause, drinks, pick, app, colour, shot } = await land();
+      say("the template is there, and has the colour of its app", await drinks("[data-desk]", "oolong"), await colour("[data-desk]"));
+      const boxes = () => page.evaluate(() => [...document.querySelectorAll(".tpl-under :is(label, legend), .get :is(button, code)")].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height].map((v) => Math.round(v * 2) / 2).join(); }).join(" "));
+      const [before, from] = [await boxes(), await page.evaluate(() => scrollY)];
+      await pick("Swipe");
+      const swipe = await drinks("[data-desk]", "pea");
+      await pick("Drag");
+      const drag = (await drinks("[data-desk]", "sencha")) && (await app("[data-desk]")).includes("7:00");
+      await pick("Type");
+      await pause(900);
+      const type = (await app("[data-desk]")).includes("How was it?") || (await page.evaluate(() => document.querySelector("[data-desk]").contentWindow.document.querySelector("#app").contentWindow.document.querySelector("input")?.placeholder)) === "How was it?";
+      await pick("The end");
+      await pause(900);
+      const end = await page.evaluate(() => { const { document: d, innerHeight: high } = document.querySelector("[data-desk]").contentWindow; const { top, bottom } = d.querySelector("footer").getBoundingClientRect(); return [top < high / 2, Math.round(bottom - high)]; });
+      say("the line goes to each part, and each opens its screen of the app", swipe && drag && type && end[0] && Math.abs(end[1]) < 2, [swipe, drag, type, end]);
+      say("nothing on this page moves by that, nor the controls themselves", (await boxes()) === before && (await page.evaluate(() => scrollY)) === from, [before, await boxes()]);
+      await shot("landing-end");
+
+      await pick("Start");
+      await drinks("[data-desk]", "oolong");
+      await pause(900);
+      // A drag across the glass of the phone in the template, with the mouse.
+      const inside = await (await page.$("[data-desk]")).contentFrame();
+      const glass = await inside.locator("#app").boundingBox();
+      const y = glass.y + glass.height * 0.5;
+      await page.mouse.move(glass.x + glass.width * 0.8, y);
+      await page.mouse.down();
+      for (let i = 1; i <= 10; i += 1) await page.mouse.move(glass.x + glass.width * (0.8 - i * 0.06), y);
+      await page.mouse.up();
+      say("a swipe with the mouse goes to the next tea, and the page takes its colour", await drinks("[data-desk]", "hibiscus"), await colour("[data-desk]"));
+
+      await pick("A phone");
+      const taken = await drinks("[data-hand]", "oolong");
+      await pause(1200);
+      const hand = await page.evaluate(() => { const w = document.querySelector("[data-hand]").contentWindow; const d = w.document; return [getComputedStyle(document.querySelector(".tpl-window")).visibility, w.innerWidth, d.querySelector("#phone").getAttribute("active"), Math.round(d.querySelector("header").getBoundingClientRect().top) >= 50, d.documentElement.scrollWidth - w.innerWidth]; });
+      say("in the phone it is as on a phone: no phone in it, and clear of the clock", taken && hand[0] === "hidden" && hand[1] > 380 && hand[1] < 410 && hand[2] === "false" && hand[3] && hand[4] <= 0, [taken, hand]);
+      await shot("landing-phone");
+      await pick("A desktop");
+      await pause(900);
+      const again = await page.evaluate(() => [getComputedStyle(document.querySelector(".tpl-window")).visibility, getComputedStyle(document.querySelector(".tpl-hand")).visibility]);
+      say("and back in the window", again.join() === "visible,hidden" && errors.length === 0, [again, errors]);
+      await context.close();
+    }
+
+    {
+      // The template by itself, on a real phone.
+      const { context, page, errors, pause } = await visit({ width: 390, height: 844, hasTouch: true, ...(engine !== "firefox" && { isMobile: true }) });
+      await page.goto(`${SITE}/examples/app-landing-page/`);
+      await page.waitForFunction(() => document.documentElement.style.getPropertyValue("--app-color") !== "");
+      const open = () => page.evaluate(() => [document.documentElement.hasAttribute("data-app-open"), Math.round(document.querySelector("#app").getBoundingClientRect().width), location.pathname].join());
+      const first = await open();
+      await page.locator("button.open").tap();
+      await pause(700);
+      const full = await open();
+      await page.goBack();
+      await pause(500);
+      say("on a phone a tap opens the app over the whole screen, and Back closes it", first === "false,350,/examples/app-landing-page/" && full === "true,390,/examples/app-landing-page/" && (await open()) === first && errors.length === 0, [first, full, await open(), errors]);
+      await context.close();
+    }
+
+    for (const [width, height] of [[320, 700], [390, 844], [768, 1024], [962, 760], [900, 460]]) {
+      const { context, page } = await visit({ width, height, hasTouch: width < 800 });
+      await page.goto(SITE + LANDING);
+      await page.waitForSelector(".tpl-under");
+      const [over, gaps, seen] = await page.evaluate(() => {
+        const at = [...document.querySelectorAll(".line b")].map((one) => one.getBoundingClientRect());
+        return [document.documentElement.scrollWidth - innerWidth, at.slice(1).map((one, i) => Math.round(one.left - at[i].right)), document.querySelector(".tpl-window").getBoundingClientRect().height];
+      });
+      say(`${width}×${height}: nothing of the landing page's demo reaches out at the side, and its words keep apart`, over <= 0 && gaps.every((gap) => gap > 4) && seen >= 300, [over, gaps, seen]);
       await context.close();
     }
   }

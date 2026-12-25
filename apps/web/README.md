@@ -24,11 +24,12 @@ texts for people have changed needs none.
 |---|---|---|
 | `apps/web/scripts/stage-spec.mjs`, `nuf.yaml` | by hand | the parts whose checks or sets have changed |
 | `apps/web/scripts/samples.mjs` | samples | it builds the code of the docs pages |
+| `templates/**`, `apps/web/scripts/template.mjs`, `apps/web/src/components/demos/landing/**` | landing | the template, and the page that shows it |
 | `apps/web/scripts/**`, `apps/web/README.md`, `apps/web/public/**`, `apps/web/src/lib/{jsonld,schema,lastmod,llms}.mjs`, `apps/web/src/pages/*.txt.ts` | none | the unit tests and the build cover it |
 | `*.md`, `.github/**`, `playground/**`, `packages/phone-sim/{test,type-fixtures,scripts}/**`, `packages/phone-sim/*.md` | none | it isn't part of the site |
 | `apps/web/src/docs/**`, `apps/web/src/pages/docs/**`, `apps/web/src/lib/site.mjs` | docs, guides, samples, routes, home | the texts and the menu of the docs |
 | `apps/web/src/components/demos/foldable/**`, `apps/web/src/pages/examples/seven-walks.astro` | foldable | one page's demo |
-| `apps/web/src/content/**`, `apps/web/src/pages/use-cases/**`, `apps/web/src/pages/blog/**` | demos, foldable, routes | the articles |
+| `apps/web/src/content/**`, `apps/web/src/pages/use-cases/**`, `apps/web/src/pages/blog/**` | demos, foldable, landing, routes | the articles |
 | `apps/web/src/components/demos/{controls,keyboard,whole-site,flash}/**` | guides, tools, samples, apps-3 | one page's demo |
 | `apps/web/src/components/demos/{phones,mouse-swipe,five-frameworks}/**` | docs, apps | one page's demo |
 | `apps/web/src/components/demos/use-cases/**` | demos | an article's demo |
