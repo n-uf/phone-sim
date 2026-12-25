@@ -1,10 +1,13 @@
 ---
 // One article (a blog post or a use case). The FAQ on the page and in the JSON-LD come from the same front-matter
 // array. A use case with a live demo has it after the first paragraph, or beside the text where there is room
-// (../components/demos/phone). The foldable is too wide to stand beside anything: it has the page's width, above the text.
+// (../components/demos/phone). The foldable and the landing page are too wide to stand beside anything: they have the page's
+// width, above the text.
 import { render } from "astro:content";
 import AddressField from "../components/demos/foldable/AddressField.astro";
 import FoldableDemo from "../components/demos/foldable/FoldableDemo.astro";
+import GetTemplate from "../components/demos/landing/GetTemplate.astro";
+import LandingDemo from "../components/demos/landing/LandingDemo.astro";
 import DocsPreviewDemo from "../components/demos/use-cases/DocsPreviewDemo.astro";
 import ReactMockupDemo from "../components/demos/use-cases/ReactMockupDemo";
 import Named from "../components/Named.astro";
@@ -46,7 +49,7 @@ const jsonLd = [
 
 <Base title={data.title} description={data.description} jsonLd={jsonLd} noindex={!isLive(entry)} image={image}>
   <main id="content" class="wrap page phone-room">
-    <article class:list={{ "with-phone": demo === "react-device-mockup" || demo === "phone-preview-in-docs", "with-fold": demo === "foldable-phone" }}>
+    <article class:list={{ "with-phone": demo === "react-device-mockup" || demo === "phone-preview-in-docs", "with-wide": demo === "foldable-phone" || demo === "app-landing-page", "with-fold": demo === "foldable-phone" }}>
       <nav class="crumbs" aria-label="Breadcrumb">
         <a href="/">Home</a> / <a href={section.path}>{section.title}</a> / <span aria-current="page">{data.h1}</span>
       </nav>
@@ -58,8 +61,10 @@ const jsonLd = [
           {lead !== "" && <div class="prose lead" set:html={lead} />}
         </div>
         {demo === "foldable-phone" && <AddressField />}
+        {demo === "app-landing-page" && <GetTemplate />}
       </div>
       {demo === "foldable-phone" && <FoldableDemo />}
+      {demo === "app-landing-page" && <LandingDemo />}
       {demo === "react-device-mockup" && <div class="beside"><ReactMockupDemo client:visible /></div>}
       {demo === "phone-preview-in-docs" && <div class="beside"><DocsPreviewDemo /></div>}
       <aside class="takeaways prose" aria-labelledby="takeaways">
@@ -90,43 +95,43 @@ const jsonLd = [
     margin-inline: auto;
   }
 
-  /* The question on the left, where one answers it on the right, and the phone under both. The text has its own width. */
-  .with-fold {
+  /* What it is on the left, what one does about it on the right, and the demo under both. The text has its own width. */
+  .with-wide {
     max-width: 1200px;
   }
 
-  .with-fold > :global(:not(.crumbs, .opening, .dp-fold, .ruler)) {
+  .with-wide > :global(:not(.crumbs, .opening, .dp-fold, .ruler, .tpl, .tpl-under)) {
     max-width: 720px;
     margin-inline: auto;
   }
 
   @media (min-width: 961px) and (min-height: 481px) {
-    .with-fold .crumbs {
+    .with-wide .crumbs {
       margin-bottom: 12px;
     }
 
-    .with-fold .opening {
+    .with-wide .opening {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 56px;
       align-items: end;
     }
 
-    .with-fold .title {
+    .with-wide .title {
       margin-bottom: 8px;
       font-size: clamp(30px, 2.8vw, 40px);
     }
 
-    .with-fold .date {
+    .with-wide .date {
       margin-bottom: 6px;
     }
 
-    .with-fold .lead {
+    .with-wide .lead {
       margin: 0;
       font-size: 16px;
     }
 
-    .with-fold .lead :global(p) {
+    .with-wide .lead :global(p) {
       margin: 0;
     }
   }

@@ -7,3 +7,4 @@ dist/
 .astro/
 playground/test-results/
 .svelte-kit/
+apps/web/public/examples/

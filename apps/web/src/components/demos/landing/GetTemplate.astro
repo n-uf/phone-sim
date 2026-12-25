@@ -1,0 +1,96 @@
+---
+// How one gets the template, beside the page's heading. LandingDemo.astro has the template itself, and the script for both.
+import { GET } from "./parts.mjs";
+---
+
+<div class="get">
+  <p class="what" id="get-it">Get the template</p>
+  <div class="field">
+    <code tabindex="0" role="group" aria-labelledby="get-it">{GET}</code>
+    {/* Both words lie in one place, so nothing beside them moves. */}
+    <button type="button" data-copy-template><span>Copy</span><span class="done" aria-hidden="true">Copied</span></button>
+  </div>
+  <p>Free, with an MIT license. <a href="https://github.com/n-uf/phone-sim/tree/main/templates/app-landing-page" target="_blank" rel="noopener">See it on GitHub</a>, or <a href="/examples/app-landing-page/index.html" target="_blank">open it full size</a>.</p>
+</div>
+
+<style>
+  .get {
+    min-width: 0;
+  }
+
+  p {
+    margin: 8px 0 0;
+    color: var(--site-copy);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .what {
+    margin: 0;
+    color: var(--site-muted);
+    line-height: 1.4;
+  }
+
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: 46px;
+    border-bottom: 1.5px solid color-mix(in oklab, var(--site-muted) 66%, var(--site-bg));
+  }
+
+  code {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    color: var(--site-ink);
+    font: 500 15px/2 var(--site-mono);
+    white-space: nowrap;
+  }
+
+  code:focus-visible {
+    outline: 2px solid var(--site-accent);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+
+  button {
+    display: none;
+    padding: 8px 0;
+    border: 0;
+    background: none;
+    color: var(--site-accent-ink);
+    font: 620 17px/1 var(--site-sans);
+    cursor: pointer;
+  }
+
+  :root[data-js] button {
+    display: grid;
+  }
+
+  button:hover {
+    color: var(--site-ink);
+  }
+
+  button span {
+    grid-area: 1 / 1;
+    text-align: right;
+    transition: opacity 0.2s ease;
+  }
+
+  .done,
+  [data-copied] span:first-child {
+    opacity: 0;
+  }
+
+  [data-copied] .done {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button span {
+      transition: none;
+    }
+  }
+</style>

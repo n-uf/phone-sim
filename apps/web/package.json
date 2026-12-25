@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build && node scripts/check-links.mjs --host phone-sim.n-uf.com",
+    "dev": "node scripts/template.mjs && astro dev",
+    "build": "node scripts/template.mjs && astro build && node scripts/check-links.mjs --host phone-sim.n-uf.com",
     "preview": "astro preview",
     "test": "node --test scripts/*.test.mjs"
   },

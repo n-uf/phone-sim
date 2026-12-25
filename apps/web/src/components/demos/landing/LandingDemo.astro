@@ -1,0 +1,299 @@
+---
+// The demo of the landing page: the template itself (templates/app-landing-page, built by scripts/template.mjs), live, in a
+// window as on a desktop, or in the site's phone as on a real one. Under it a line that goes to its parts.
+import PhoneSim from "@n-uf/phone-sim/astro";
+import "@n-uf/phone-sim/styles.css";
+import "../phone/demo-phone.css";
+import { DEFAULT_FINISH } from "../../../lib/rooms.mjs";
+import { PARTS, TEMPLATE_PATH } from "./parts.mjs";
+---
+
+<div class="tpl" data-demo="landing" data-view="desk">
+  <div class="tpl-window"><iframe data-desk title="The template, with the app running in it" src={`${TEMPLATE_PATH}index.html`} loading="lazy"></iframe></div>
+  <div class="dp dp-own tpl-hand">
+    <div class="dp-view">
+      <div class="dp-place">
+        <PhoneSim preset="iphone-18-pro" finish={DEFAULT_FINISH} surface="light" viewportFit="cover" fit="none" interactive={false} overscroll="none">
+          <iframe data-hand title="The template, as on a phone"></iframe>
+        </PhoneSim>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="tpl-under" data-under>
+  <form class="line" data-parts autocomplete="off">
+    <fieldset>
+      <legend>Parts of the template</legend>
+      <i class="lit" aria-hidden="true"></i>
+      {PARTS.map((name, i) => <label><input type="radio" name="part" value={i} checked={i === 0} /><b>{name}</b></label>)}
+    </fieldset>
+  </form>
+  <form class="seen" autocomplete="off">
+    <fieldset>
+      <legend>Seen on</legend>
+      <label><input type="radio" name="seen-on" value="desk" checked /><b>A desktop</b></label>
+      <label><input type="radio" name="seen-on" value="hand" /><b>A phone</b></label>
+    </fieldset>
+  </form>
+</div>
+
+<script>
+  import { startLanding } from "./landing-client";
+
+  startLanding(document.querySelector('[data-demo="landing"]') as HTMLElement, document.querySelector("[data-under]") as HTMLElement);
+</script>
+
+<style>
+  .tpl {
+    --glide: cubic-bezier(0.22, 1, 0.36, 1);
+
+    position: relative;
+    height: clamp(440px, 100svh - 440px, 780px);
+    margin-top: 26px;
+  }
+
+  /* The light that falls on the page behind it. */
+  .tpl::before {
+    content: "";
+    position: absolute;
+    inset: -6% 2% -10%;
+    background: radial-gradient(50% 50% at 50% 50%, var(--site-lamp), transparent);
+    pointer-events: none;
+  }
+
+  .tpl-window {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    border-radius: 18px;
+    /* What the template shows before it is there. */
+    background: #fefaf6;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--metal) 26%, transparent),
+      0 30px 80px -30px color-mix(in srgb, var(--metal) 60%, transparent);
+  }
+
+  .tpl-window iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  /* Both stand in the same place, and the one that isn't shown can't be reached either. */
+  .tpl-window,
+  .tpl > .tpl-hand {
+    transition:
+      opacity 0.35s ease,
+      scale 0.55s var(--glide),
+      visibility 0s;
+  }
+
+  .tpl[data-view="desk"] > .tpl-hand,
+  .tpl[data-view="hand"] > .tpl-window {
+    visibility: hidden;
+    opacity: 0;
+    transition-delay: 0s, 0s, 0.35s;
+  }
+
+  .tpl[data-view="desk"] > .tpl-hand {
+    scale: 0.9;
+  }
+
+  .tpl[data-view="hand"] > .tpl-window {
+    scale: 0.94;
+  }
+
+  .tpl > .tpl-hand {
+    display: none;
+  }
+
+  @media (min-height: 481px) {
+    :root[data-js]:not([data-framed]) .tpl > .tpl-hand {
+      position: absolute;
+      inset: -4px 0 -8px;
+      display: block;
+      height: auto;
+
+      &::before,
+      & .dp-view::before {
+        content: none;
+      }
+
+      & .dp-view {
+        height: 100%;
+      }
+
+      /* No ring stands under this one: it has the room to itself, and lies in its middle. */
+      & .dp-place {
+        --_k: min(0.92, tan(atan2(100cqw, var(--most-w))), tan(atan2(100cqh, var(--most-h) + 24px)));
+
+        top: 50%;
+      }
+    }
+  }
+
+  .tpl-hand iframe {
+    display: block;
+    flex: 1;
+    width: 100%;
+    border: 0;
+    background: #fefaf6;
+  }
+
+  /* ---------- the lines under it ---------- */
+  .tpl-under {
+    display: none;
+    margin-top: 26px;
+  }
+
+  :root[data-js] .tpl-under {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 72px;
+  }
+
+  fieldset {
+    position: relative;
+    display: grid;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .line fieldset {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .seen fieldset {
+    grid-template-columns: repeat(2, 118px);
+  }
+
+  legend {
+    position: absolute;
+    padding: 0;
+    color: var(--site-muted);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  label {
+    margin-top: 28px;
+    padding: 12px 8px 0 0;
+    border-top: 1.5px solid var(--site-border);
+    color: var(--site-copy);
+    cursor: pointer;
+  }
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  b {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    transition: color 0.2s ease;
+  }
+
+  label:hover b {
+    color: var(--site-ink);
+  }
+
+  :checked ~ b,
+  label:hover :checked ~ b {
+    color: var(--site-accent);
+  }
+
+  :focus-visible ~ b {
+    border-radius: 4px;
+    outline: 2px solid var(--site-accent);
+    outline-offset: 3px;
+  }
+
+  .lit {
+    position: absolute;
+    top: 28px;
+    left: 0;
+    width: 20%;
+    height: 1.5px;
+    background: var(--site-accent);
+    translate: calc(var(--at, 0) * 100%);
+    transition: translate 0.55s var(--glide, ease);
+  }
+
+  .lit::after {
+    content: "";
+    position: absolute;
+    top: -5px;
+    left: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--site-accent);
+    box-shadow:
+      0 0 0 4px var(--site-accent-soft),
+      0 0 18px var(--site-accent);
+  }
+
+  .seen label {
+    transition: border-color 0.2s ease;
+  }
+
+  .seen label:has(:checked) {
+    border-color: var(--site-accent);
+  }
+
+  /* No phone beside a phone: in a narrow window, a low one, and in the phone of the Mobile view, the template is as on a phone anyway. */
+  .seen {
+    display: none;
+  }
+
+  @media (min-width: 861px) and (min-height: 481px) {
+    :root:not([data-framed]) .seen {
+      display: block;
+    }
+  }
+
+  @media (max-width: 960px) {
+    .tpl {
+      height: min(640px, 165vw, 100svh - 110px);
+      min-height: 420px;
+    }
+
+    :root[data-js] .tpl-under {
+      gap: 32px;
+    }
+
+    b {
+      font-size: 15px;
+    }
+  }
+
+  @media (max-width: 860px) {
+    :root[data-js] .tpl-under {
+      display: block;
+    }
+  }
+
+  @media (max-width: 420px) {
+    b {
+      font-size: 13.5px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tpl-window,
+    .tpl > .tpl-hand,
+    .lit,
+    .seen label,
+    b {
+      transition: none;
+    }
+  }
+</style>
