@@ -38,16 +38,13 @@ function roomOf(el: Element, style: CSSStyleDeclaration, axis: Axis): readonly [
 const holdsFixed = (style: CSSStyleDeclaration): boolean =>
   [style.transform, style.translate, style.rotate, style.scale, style.filter, style.perspective].some((v) => v && v !== "none") || /paint|layout|strict|content/.test(style.contain);
 
-/** A picture: one box, also in a line, and never a scroll container, though browsers give an SVG `overflow: hidden`. */
-const isPicture = (el: Element): boolean => /^(canvas|img|svg)$/.test(el.localName);
-
 /**
- * Whether `touch-action` applies to `el`: to every box but a table's rows and columns and what is in a line. A picture
- * counts there too. So would a video, an object and an embed by the letter of the standard, but under a real finger
- * Chromium scrolls from them, and the finger does as it does.
+ * Whether `touch-action` applies to `el`: to every box but a table's rows and columns and what is in a line. A canvas, an
+ * image and an SVG count there too. So would a video, an object and an embed by the letter of the standard, but under a
+ * real finger Chromium scrolls from them, and the finger does as it does.
  */
 const takesTouchAction = (el: Element, { display }: CSSStyleDeclaration): boolean =>
-  display === "inline" ? isPicture(el) : !/^table-(row|col|header|footer)/.test(display);
+  display === "inline" ? /^(canvas|img|svg)$/.test(el.localName) : !/^table-(row|col|header|footer)/.test(display);
 
 /** What a press on `on` may scroll, from the pressed element out to `edge`; with `whole`, the page itself comes last. */
 export function chainOf(on: Element, edge: Element, whole: boolean, view: Realm): { readonly boxes: Box[]; readonly steps: Step[] } {
@@ -68,8 +65,8 @@ export function chainOf(on: Element, edge: Element, whole: boolean, view: Realm)
       return SCROLLS.test(overflow) || (root && overflow === "visible");
     };
     const viewport = page !== null && !root && el === body && page !== body;
-    // One axis tells for both: next to a scrolling one, `visible` and `clip` compute to `auto` and `hidden`.
-    const container = root || (!viewport && style.display !== "inline" && !isPicture(el) && !/visible|clip/.test(style.overflowX));
+    // Not one that only hides what is over its edge, as an SVG does by itself: under a real finger the `touch-action` around it holds there.
+    const container = root || (!viewport && style.display !== "inline" && SCROLLS.test(style.overflowX + style.overflowY));
     const room = (axis: Axis): readonly [number, number] | null => {
       if (out !== "" || viewport || !flows(axis)) return null;
       const r = roomOf(el!, style, axis);

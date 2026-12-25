@@ -481,7 +481,7 @@ const CASES = [
   },
   ...[
     ["touch-action on what is in a line", "inline", ["canvas", "img", "svg", "shape", "video", "object", "embed", "button", "span", "cell"]],
-    ["touch-action of the box around a picture", "pictures", ["drawing", "canvas", "img", "box"]],
+    ["touch-action of the box around one that hides what is over its edge", "pictures", ["drawing", "canvas", "img", "box"]],
   ].map(([name, scene, ids]) => ({
     name,
     scene,
