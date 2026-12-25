@@ -232,9 +232,8 @@ const CHECKS = {
     const page = await open();
     // As Expo's code and Flutter's do it: a hidden element under the body, read when its padding has changed and at `resize`.
     const app = `<!doctype html><style>p { padding-top: env(safe-area-inset-top) }</style><p>text</p><div id="within"><b></b></div><script>
-      window.sizes = { window: 0, visual: 0 };
-      addEventListener("resize", () => (sizes.window += 1));
-      visualViewport.addEventListener("resize", () => (sizes.visual += 1));
+      window.sizes = 0;
+      addEventListener("resize", () => (sizes += 1));
       window.measure = (name, important, into = document.body) => {
         const el = document.createElement("div");
         el.style.cssText = "position: fixed; visibility: hidden; transition: padding 0.05s";
@@ -256,18 +255,21 @@ const CHECKS = {
       await pause(page, 300);
       return page.frames().at(-1);
     };
-    /** What the app believes, what the frame says, and how often the app heard of a new size since it was last asked. */
+    /**
+     * What the app believes, what the frame says, and how often the window told of a new size since it was last asked. Not the
+     * visual viewport, on which Flutter's code listens: Firefox and WebKit tell of its first size too.
+     */
     const seen = (frame) =>
       frame.evaluate(() => {
         const css = getComputedStyle(document.documentElement);
         const says = ["top", "right", "bottom", "left"].map((side) => parseFloat(css.getPropertyValue(`--phone-sim-safe-${side}`)) || 0).join();
-        const { window: w, visual } = window.sizes;
-        window.sizes = { window: 0, visual: 0 };
-        return { says, expo: window.expo, flutter: window.flutter, heard: `${w} ${visual}` };
+        const heard = window.sizes;
+        window.sizes = 0;
+        return { says, expo: window.expo, flutter: window.flutter, heard };
       });
     const frame = await load(app);
     const first = await seen(frame);
-    ok("one that was there with the page has the phone's insets, and heard of it once", first.says.startsWith("62,0,") && first.expo === first.says && first.heard === "1 1", first);
+    ok("one that was there with the page has the phone's insets, and heard of it once", first.says.startsWith("62,0,") && first.expo === first.says && first.heard === 1, first);
     await frame.evaluate(() => {
       window.last = window.measure("flutter", "important");
       window.measure("inner", "", document.querySelector("#within"));
@@ -275,7 +277,7 @@ const CHECKS = {
     await pause(page, 300);
     const second = await seen(frame);
     const kept = await frame.evaluate(() => [window.last.style.getPropertyPriority("padding-top"), window.inner, getComputedStyle(document.querySelector("p")).paddingTop]);
-    ok("one that comes later too, as important as it was", second.flutter === second.says && second.heard === "1 1" && kept[0] === "important", [second, kept]);
+    ok("one that comes later too, as important as it was", second.flutter === second.says && second.heard === 1 && kept[0] === "important", [second, kept]);
     ok("an element further in and the page's own styles are left alone", kept[1] === "0,0,0,0" && kept[2] === "0px", kept);
     // The same size, and no insets any more: the frame goes, and the page is just a page.
     await page.evaluate(() => {
@@ -285,10 +287,11 @@ const CHECKS = {
     });
     await pause(page, 400);
     const off = await seen(frame);
-    ok("without the frame env() holds again, and the app hears of that", off.says === "0,0,0,0" && off.expo === off.says && off.flutter === off.says && !off.heard.startsWith("0"), off);
+    ok("without the frame env() holds again, and the app hears of that", off.says === "0,0,0,0" && off.expo === off.says && off.flutter === off.says && off.heard > 0, off);
     await page.evaluate(() => window.lab.phone.setAttribute("active", "true"));
     const plain = await load(app.replace('measure("expo", "");', ""));
-    ok("a page that measures nothing hears nothing", (await seen(plain)).heard === "0 0", await seen(plain));
+    const last = await seen(plain);
+    ok("a page that measures nothing hears nothing", last.heard === 0, last);
     await done(page);
   },
 
