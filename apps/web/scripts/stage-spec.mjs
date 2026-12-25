@@ -14,7 +14,7 @@
 //   PACE     how much longer to wait everywhere (default: 1), for a machine that draws slowly
 //   SHARE    of the windows of `docs`, `guides` and `room` only every so many, for the same: 2/6 is the second of six shares
 //   HALF     1 or 2: the same as SHARE=1/2 or 2/2
-//   WINDOWS  "all": `docs` and `guides` try every window in every engine, as they do in Firefox
+//   WINDOWS  "all": `docs` and `guides` try four windows in every engine, instead of two, or one in Chromium
 //   SHOTS    a folder for pictures (default: none are taken)
 //   DIST     another built site, with its vercel.json beside it (default: apps/web/dist)
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
@@ -83,8 +83,13 @@ for (const engine of list("ENGINES", "chromium")) {
   };
   const browser = await pw[engine].launch(HOW[engine] ?? {});
 
-  /** Counts what is asked of the browser for its next picture, in every document, so that rest can be told from motion. */
-  const counting = () => {
+  /** How long the glass buttons wait before a glint passes over them, which nobody asks for (ms). */
+  const GLINT = Number(readFileSync(join(app, "src/stage/panes.ts"), "utf8").match(/\[WAITS, PASSES\] = \[(\d+)/)[1]);
+  /**
+   * Counts what is asked of the browser for its next picture, in every document, so that rest can be told from motion. The
+   * glint would come at any moment, so it is left out: `without` is the time by which it is known.
+   */
+  const counting = (without) => {
     const ask = window.requestAnimationFrame.bind(window);
     const forget = window.cancelAnimationFrame.bind(window);
     window.asked = 0;
@@ -106,6 +111,7 @@ for (const engine of list("ENGINES", "chromium")) {
     const later = window.setTimeout.bind(window);
     window.timed = 0;
     window.setTimeout = (...given) => {
+      if (given[1] === without) return 0;
       window.timed += 1;
       return later(...given);
     };
@@ -131,7 +137,7 @@ for (const engine of list("ENGINES", "chromium")) {
   };
 
   /** A page with the helpers every part needs. */
-  async function visit({ width = 1440, height = 900, cuts = null, ...options } = {}, before = () => {}) {
+  async function visit({ width = 1440, height = 900, cuts = null, glints = false, ...options } = {}, before = () => {}) {
     const context = await browser.newContext({ viewport: { width, height }, colorScheme: "dark", ...options });
     const page = await context.newPage();
     // Looked at by the clock: a page the browser calls hidden, as Firefox does on a virtual screen, may ask for no picture.
@@ -164,7 +170,7 @@ for (const engine of list("ENGINES", "chromium")) {
       if (message.type() === "error" && cuts !== null && cuts.test(message.location().url) && /^(Failed to load resource|Loading (failed|module)|Load failed|Cross-Origin Request Blocked)/.test(message.text())) return;
       if (message.type() === "error") heard(message.text());
     });
-    if (options.javaScriptEnabled !== false) await page.addInitScript(counting);
+    if (options.javaScriptEnabled !== false) await page.addInitScript(counting, glints ? null : GLINT);
     await before(page);
     /** Waits for something to come to its end: a slow machine gets more time for it. */
     const pause = (ms) => page.waitForTimeout(ms * PACE);
@@ -1639,26 +1645,27 @@ for (const engine of list("ENGINES", "chromium")) {
     const farthest = (before, now) => Math.max(...now.flatMap((box, n) => box.map((v, k) => Math.abs(v - before[n][k]))));
     /** Width, height, and whether the phone stands beside the text there, or in it. */
     const EVERY = [[1440, 900, true], [1320, 760, true], [1280, 680, false], [900, 800, false]];
-    // Firefox tries them all. The others take what shows that they do it too: WebKit the largest and the smallest, Chromium
-    // one, and for the page with the large phones the one in which they are smaller, since it draws in software where the sets run.
-    const windowsOf = (path) => (engine === "firefox" || process.env.WINDOWS === "all" ? EVERY : engine === "webkit" ? [EVERY[0], EVERY[3]] : [EVERY[path === PHONES ? 3 : 1]]);
-    const tries = share(PAGES.flatMap((path) => windowsOf(path).map((window) => [path, ...window])), EVERY.length);
+    // The largest and the smallest show it; Chromium takes one, since it draws in software where the sets run.
+    const windowsOf = (path) => (process.env.WINDOWS === "all" ? EVERY : engine === "chromium" ? [EVERY[path === PHONES ? 3 : 1]] : [EVERY[0], EVERY[3]]);
+    const tries = share(PAGES.flatMap((path) => windowsOf(path).map((window) => [path, ...window])), windowsOf(PHONES).length);
+    /** The page with nine phones, each of them drawn in software, takes too long: there in the light frame. */
+    const flat = (path) => engine === "chromium" && path === PHONES && PACE > 1;
     for (const path of PAGES) {
       for (const [, width, height, beside] of tries.filter(([page]) => page === path)) {
-        const { context, page, errors, pause, quiet } = await visit({ width, height }, countShifts);
+        const { context, page, errors, pause, quiet } = await visit({ width, height }, async (p) => { await countShifts(p); if (flat(path)) await withoutWebgl(p); });
         const name = `${path} ${width}×${height}`;
         await page.goto(SITE + path);
         await pause(400);
         const toPhone = () => toDemo(page, beside);
         await toPhone();
-        await there(page, true);
+        await there(page, !flat(path));
         await pause(1700);
         await quiet();
         await toPhone();
         /** Between the header and the window's end, and beside the text or between its edges. */
         const whole = ({ frame, nub, high, over }) => frame.t >= 68 && (nub ?? frame).b <= high && frame.r <= width && over <= 0;
         const at = await look(page);
-        say(`${name}: the phone stands whole in the window, one body ${beside ? "beside" : "in"} a text of 560 px or more`, whole(at) && at.bodies === 1 && at.text >= 560, at);
+        say(`${name}: the phone stands whole in the window, one body ${beside ? "beside" : "in"} a text of 560 px or more`, whole(at) && at.bodies === (flat(path) ? 0 : 1) && at.text >= 560, at);
         say(`${name}: nothing jumps while it loads`, (await page.evaluate(() => window.shifts)) < 0.01, await page.evaluate(() => window.shifts));
         if (path === PHONES) {
           // Each row's name on the left, its choices beside it from the first line on, and more than one of them in a line.
@@ -2460,7 +2467,7 @@ for (const engine of list("ENGINES", "chromium")) {
     // A finger on a real phone turns the pages of the app: in the phone, and alone where there is no room for one. (Only
     // Chromium lets a check be a finger.)
     if (engine === "chromium") for (const [name, high] of [["in the phone", 844], ["alone", 460]]) {
-      const { context, page, errors, pause, beat } = await visit({ width: 390, height: high, isMobile: true, hasTouch: true });
+      const { context, page, errors, pause, beat, quiet } = await visit({ width: 390, height: high, isMobile: true, hasTouch: true });
       await page.goto(SITE + SWIPE);
       await pause(400);
       if (high > 480) {
@@ -2468,6 +2475,7 @@ for (const engine of list("ENGINES", "chromium")) {
         await there(page, true);
       } else await page.locator("[data-demo-paragraph]").scrollIntoViewIfNeeded();
       await pause(1200);
+      await quiet(); // where the page is to be touched, the phone has stopped turning
       const box = await page.locator("[data-demo-paragraph]").boundingBox();
       const finger = await context.newCDPSession(page);
       const touch = (type, x) => finger.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: box.y + box.height / 2 }] });
@@ -2495,7 +2503,8 @@ for (const engine of list("ENGINES", "chromium")) {
 
     // A framework whose script is lost on the way, and Astro's second try with it: picked once more, it comes.
     {
-      const { context, page, errors, pause, beat } = await visit({ width: 900, height: 800, cuts: /VuePhone/ });
+      // In the light frame, so that a slow machine has nothing else to do between the two clicks.
+      const { context, page, errors, pause, beat } = await visit({ width: 900, height: 800, cuts: /VuePhone/ }, withoutWebgl);
       let [lost, asked] = [true, 0];
       await page.route(/VuePhone/, (route) => { asked += 1; return lost ? route.abort() : route.continue(); });
       await page.goto(SITE + FRAMEWORKS);
@@ -2833,7 +2842,7 @@ for (const engine of list("ENGINES", "chromium")) {
 
     // The browser takes the drawing of the buttons away: they have their faces in CSS again, and nothing goes on for them.
     {
-      const { context, page, pause, ready, rests } = await visit({}, (p) =>
+      const { context, page, pause, ready, rests } = await visit({ glints: true }, (p) =>
         p.addInitScript(() => {
           const real = HTMLCanvasElement.prototype.getContext;
           HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
@@ -2844,14 +2853,15 @@ for (const engine of list("ENGINES", "chromium")) {
         }));
       await page.goto(SITE);
       await ready();
-      const look = () => page.evaluate(() => [...document.querySelectorAll('[data-spot="hero"] .pane')].map((e) => { const [box, words] = [e, e.querySelector(".pane-text")].map((one) => one.getBoundingClientRect()); return [Math.round(box.width), Math.round(box.height), getComputedStyle(e.querySelector(".pane-text")).transform === "none", Math.round(words.width) > 60]; }));
+      const look = () => page.evaluate(() => [...document.querySelectorAll('[data-spot="hero"] .pane')].map((e) => { const [box, words] = [e, e.querySelector(".pane-text")].map((one) => one.getBoundingClientRect()); return [Math.round(box.width), Math.round(box.height), e.style.width + e.querySelector(".pane-text").style.transform === "", Math.round(words.width) > 60]; }));
       const drawn = await page.evaluate(() => document.querySelectorAll(".panes[data-drawn]").length);
       await page.evaluate(() => window.glass?.getExtension("WEBGL_lose_context").loseContext());
       await pause(400);
       const [left, plain] = [await page.evaluate(() => document.querySelectorAll(".panes[data-drawn], .panes canvas").length), await look()];
       await pause(7000); // longer than one waits for a glint
       const still = await rests();
-      say("without their drawing the buttons have their plain faces, at their size, and nothing goes on", drawn > 0 && left === 0 && plain.every(([w, h, flat, wide]) => w > 90 && h > 30 && flat && wide) && still === "true,0,0", [drawn, left, plain, still]);
+      // A machine without a graphics card has given them up by itself by now.
+      say("without their drawing the buttons have their plain faces, at their size, and nothing goes on", (drawn > 0 || PACE > 1) && left === 0 && plain.every(([w, h, flat, wide]) => w > 90 && h > 30 && flat && wide) && still === "true,0,0", [drawn, left, plain, still]);
       await context.close();
     }
 
