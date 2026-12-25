@@ -44,7 +44,7 @@ import { PIECES } from "./pieces.mjs";
   </div>
 </div>
 
-<p class="phone-note">In a wide window a phone stands here, and you can try each control on it.</p>
+<p class="phone-note">In a higher window a phone stands here, and you can try each control on it.</p>
 
 <form class="phone-choices pieces" data-choices autocomplete="off">
   <fieldset>
@@ -73,17 +73,19 @@ import { PIECES } from "./pieces.mjs";
     margin-bottom: 18px;
   }
 
-  /* The code is worth reading on a small screen too, where no phone stands. */
+  /* The code is worth reading in a low window too, where no phone stands. */
   .pieces {
     display: grid;
     gap: 4px;
   }
 
-  @media (max-width: 600px), (max-height: 480px) {
+  @media (max-height: 480px) {
     .beside {
       display: none;
     }
+  }
 
+  @media (max-width: 600px) {
     .pieces fieldset {
       padding-left: 0;
     }
@@ -320,7 +322,7 @@ import { PIECES } from "./pieces.mjs";
   }
 
   /* In the text the control stands beside the phone too: it needs more height than width. */
-  @media (min-width: 601px) and (min-height: 481px) {
+  @media (min-height: 481px) {
     :root:not([data-framed]) .dp {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -330,6 +332,17 @@ import { PIECES } from "./pieces.mjs";
     :root:not([data-framed]) .dp-side {
       display: grid;
       margin: 0;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .dp-side {
+      width: 92px;
+      font-size: 13px;
+    }
+
+    .dp-side p {
+      font-size: 13.5px;
     }
   }
 

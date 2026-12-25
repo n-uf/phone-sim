@@ -18,6 +18,7 @@ const id = still ? undefined : "mark";
     <p class="play-title">{PLAY.title}</p>
     <p class="in-phone">{PLAY.text}</p>
     {!still && <p class="on-phone">{PLAY.textOnPhone}</p>}
+    {!still && <p class="in-pocket">{PLAY.textBelowPhone}</p>}
   </header>
   <div class="card tiles" role="group" aria-label={PLAY.finishes}>
     {PHONE_FINISHES.map(({ id, label, metal, back }) => (

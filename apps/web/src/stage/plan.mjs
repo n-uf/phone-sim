@@ -70,5 +70,28 @@ export function plan(view, stage, phone, held = "") {
   return { gx: view === 1 ? 0 : 0.21 * stage.width, gy: low / 2 - (46 + 78 * k), k, shelf: -reach - beside, fold: -reach - 68, tilt: reach + 68, dots: reach + beside };
 }
 
+/** On a narrow page: what the header takes above the phone, and the controls at each side. */
+const [HEAD, SIDE] = [54, 62];
+/** Under the phone its ring, in the frame's own px, and the ring's grip in the page's. */
+const [RING, GRIP] = [207, 46];
+/** How much of its height the words have, below all that. */
+export const wordsIn = (/** @type {number} */ height) => clamp(height * 0.285, 186, 290);
+
+/**
+ * Where the phone stands on a narrow page: above the words, between the postures at the left and the finishes at the right.
+ * @param {{ width: number, height: number }} stage
+ * @param {{ width: number, height: number }} phone
+ * @param {string} [held]
+ * @returns {Place}
+ */
+export function planPocket(stage, phone, held = "") {
+  const [wide, tall] = LOOKS[held] ?? LOOK;
+  const zone = stage.height - HEAD - GRIP - wordsIn(stage.height);
+  const k = clamp(Math.min((stage.width - 2 * SIDE) / (phone.width * wide), zone / (phone.height * tall + RING)), 0.2, 0.94);
+  const edge = stage.width / 2 - 4;
+  // The phone and its ring together in the middle of what there is.
+  return { gx: 0, gy: HEAD + (zone - RING * k) / 2 - stage.height / 2, k, shelf: -edge, fold: -edge, tilt: edge, dots: edge };
+}
+
 /** Every number of two places mixed. @param {Place} a @param {Place} b @param {number} t @returns {Place} */
 export const between = (a, b, t) => /** @type {Place} */ (Object.fromEntries(Object.keys(a).map((name) => [name, mix(a[/** @type {keyof Place} */ (name)], b[/** @type {keyof Place} */ (name)], t)])));

@@ -2,7 +2,7 @@
 // which bring the stage. The saved theme is applied before the first paint by components/ThemeBoot.astro.
 import { KEYS } from "../lib/marks.mjs";
 import { fade } from "../stage/fade";
-import { framed, here, isDark, isHome, wide, type Spot } from "../stage/page";
+import { framed, here, isDark, isHome, pocket, staged, wide, type Spot } from "../stage/page";
 
 const THEME = "phone-sim-theme";
 const root = document.documentElement;
@@ -93,10 +93,10 @@ if (!framed) {
     setTimeout(done, 1500);
   });
   const start = (): void => {
-    if (!wide.matches) return;
-    wide.removeEventListener("change", start);
+    if (!staged()) return;
+    for (const room of [wide, pocket]) room.removeEventListener("change", start);
     void painted.then(() => import("../stage/switches")).then(({ startSwitches }) => startSwitches(isHome || root.dataset.view === "mobile"));
   };
-  wide.addEventListener("change", start);
+  for (const room of [wide, pocket]) room.addEventListener("change", start);
   start();
 }

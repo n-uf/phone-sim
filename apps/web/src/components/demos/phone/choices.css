@@ -10,7 +10,7 @@
   margin: 0 0 52px;
 }
 
-@media (min-width: 601px) and (min-height: 481px) {
+@media (min-height: 481px) {
   :root[data-js]:not([data-framed]) .phone-choices {
     display: grid;
     gap: 4px;
@@ -60,7 +60,7 @@
   line-height: 1.5;
 }
 
-@media (min-width: 601px) and (min-height: 481px) {
+@media (min-height: 481px) {
   :root:not([data-framed]) .phone-note {
     display: none;
   }

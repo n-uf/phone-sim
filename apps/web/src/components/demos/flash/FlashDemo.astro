@@ -1,6 +1,6 @@
 ---
-// The 3D page's demo: the phone from every side, and its flash. There is nothing to see of it without the 3D body, so it
-// stands beside the text or not at all. The phone around it is the site's (../phone).
+// The 3D page's demo: the phone from every side, and its flash. There is nothing to see of it without the 3D body, so without
+// that it isn't there at all. The phone around it is the site's (../phone).
 import PhoneSim from "@n-uf/phone-sim/astro";
 import "@n-uf/phone-sim/styles.css";
 import "../phone/choices.css";
@@ -26,7 +26,7 @@ import { FLASHES, POSES, START, setSnippet } from "./logic.mjs";
   </div>
 </div>
 
-<p class="phone-note not-3d">In a wide window a 3D phone stands beside this text, to turn and to light.</p>
+<p class="phone-note not-3d">In a higher window a 3D phone stands here, to turn and to light.</p>
 
 <p class="phone-note no-3d" data-no-3d hidden>No 3D phone stands here: this browser doesn't offer WebGL2, or the phone didn't load. So there is nothing to turn or to light.</p>
 
@@ -55,7 +55,7 @@ import { FLASHES, POSES, START, setSnippet } from "./logic.mjs";
     --lines: 1;
   }
 
-  /* Beside the text, where the phone has its body (../phone/demo-phone.css). */
+  /* Where the phone has its body (../phone/demo-phone.css). */
   .beside.only-3d,
   :root .phone-choices.only-3d.only-3d {
     display: none;
@@ -69,23 +69,25 @@ import { FLASHES, POSES, START, setSnippet } from "./logic.mjs";
     display: none;
   }
 
+  @media (min-height: 481px) {
+    :root[data-js]:not([data-framed], #_) .not-3d {
+      display: none;
+    }
+
+    :root[data-js]:not([data-framed]) .beside.only-3d {
+      display: block;
+    }
+
+    :root[data-js]:not([data-framed]) .phone-choices.only-3d {
+      display: grid;
+    }
+  }
+
   @media (min-height: 600px) {
     @container phone-room (min-width: 1015px) {
-      :root[data-js]:not([data-framed], #_) .not-3d {
-        display: none;
-      }
-
-      :root[data-js]:not([data-framed]) .beside.only-3d {
-        display: block;
-      }
-
       /* From the side one edge comes near, and reaches further up and down. */
       :root:not([data-framed]) .dp .dp-place {
         --_k: min(0.84, tan(atan2(100cqw, var(--most-w) + 90px)), tan(atan2(100cqh, var(--most-h) + 294px)));
-      }
-
-      :root[data-js]:not([data-framed]) .phone-choices.only-3d {
-        display: grid;
       }
     }
   }

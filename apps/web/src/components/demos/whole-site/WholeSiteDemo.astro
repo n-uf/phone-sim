@@ -30,7 +30,7 @@ import { PLACES } from "./logic.mjs";
   </div>
 </div>
 
-<p class="phone-note">In a wide window a phone stands here, with this site in it.</p>
+<p class="phone-note">In a higher window a phone stands here, with this site in it.</p>
 
 {/* Where the link above leads, without a script too, when there is nothing to choose. */}
 <div id="past-the-phone" tabindex="-1"></div>
@@ -64,8 +64,8 @@ import { PLACES } from "./logic.mjs";
     --lines: 9;
   }
 
-  /* On a small screen this site would stand in itself. */
-  @media (max-width: 600px), (max-height: 480px) {
+  /* Without the phone this site would stand in itself. */
+  @media (max-height: 480px) {
     .beside {
       display: none;
     }

@@ -34,7 +34,8 @@
   display: none;
 }
 
-@media (min-width: 860px) and (min-height: 640px) {
+/* Both stages: beside the words from `WIDE` on, and above them on a narrow page (`POCKET`), the home page's only. */
+@media (min-width: 860px) and (min-height: 640px), (max-width: 859.98px) and (min-height: 480px) {
   /* `clip`, not `hidden`: a hidden box can still be scrolled by whatever in it is brought into view. */
   :root:not([data-framed]) #stage {
     position: fixed;
@@ -49,6 +50,88 @@
     -webkit-user-select: none;
   }
 
+  #place {
+    position: absolute;
+    left: calc(50% + var(--_x));
+    top: 0;
+    display: grid;
+    place-content: center;
+    width: 0;
+    height: 100%;
+    scale: var(--_k);
+    translate: 0 var(--_y);
+  }
+
+  /* ---------- the glass ---------- */
+  .glass {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    overflow: clip;
+  }
+
+  /* The wallpaper, which hides the page while the phone takes another shape: the same as the page's own. */
+  .glass,
+  .still {
+    background:
+      radial-gradient(120% 60% at 18% 0%, var(--strong), transparent 70%),
+      radial-gradient(90% 50% at 100% 100%, color-mix(in oklab, var(--strong) 70%, var(--vivid)), transparent 75%), linear-gradient(170deg, var(--wall), var(--deep));
+  }
+
+  .still {
+    --edge-top: var(--phone-sim-safe-top, 0px);
+    --edge-right: var(--phone-sim-safe-right, 0px);
+    --edge-bottom: var(--phone-sim-safe-bottom, 0px);
+    --edge-left: var(--phone-sim-safe-left, 0px);
+
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    pointer-events: none;
+  }
+}
+
+/*
+ * Above the words: the wall reaches down to where they begin and fades there, so they go under it as they rise; under that
+ * the stage is clear, and lets the hand through. The first picture's sums are those of `planPocket` in plan.mjs.
+ */
+@media (max-width: 859.98px) and (min-height: 480px) {
+  :root[data-page="reading"] #stage {
+    display: none;
+  }
+
+  :root:not([data-framed]) #stage {
+    bottom: auto;
+    z-index: 2;
+    height: 100svh;
+    pointer-events: none;
+  }
+
+  #stage > * {
+    --_foot: clamp(186px, 28.5cqh, 290px);
+    --_zone: calc(100cqh - 100px - var(--_foot));
+    --_0: clamp(0.2, min(tan(atan2(100cqw - 124px, 451px)), tan(atan2(var(--_zone), 1113px))), 0.94);
+    --_k: var(--k, var(--_0));
+    --_x: var(--gx, 0px);
+    --_y: var(--gy, calc(54px + (var(--_zone) - 207px * var(--_0)) / 2 - 50cqh));
+  }
+
+  .wall {
+    position: absolute;
+    inset: 0 0 calc(var(--_foot) - 12px);
+    background: var(--pocket-wall);
+    mask-image: linear-gradient(#000 calc(100% - 34px), transparent);
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 34px), transparent);
+    pointer-events: auto;
+  }
+
+  :is(#phone, .bay, #place > [data-phone-sim-control]) {
+    pointer-events: auto;
+  }
+}
+
+@media (min-width: 860px) and (min-height: 640px) {
   /* On a reading page the phone waits, unseen, for the Mobile view. */
   :root[data-page="reading"]:not([data-view="mobile"], [data-moving]) #stage {
     visibility: hidden;
@@ -116,47 +199,6 @@
     :root[data-view="mobile"] #stage > * {
       --_low: 76px;
     }
-  }
-
-  #place {
-    position: absolute;
-    left: calc(50% + var(--_x));
-    top: 0;
-    display: grid;
-    place-content: center;
-    width: 0;
-    height: 100%;
-    scale: var(--_k);
-    translate: 0 var(--_y);
-  }
-
-  /* ---------- the glass ---------- */
-  .glass {
-    position: relative;
-    flex: 1;
-    width: 100%;
-    height: 100%;
-    overflow: clip;
-  }
-
-  /* The wallpaper, which hides the page while the phone takes another shape: the same as the page's own. */
-  .glass,
-  .still {
-    background:
-      radial-gradient(120% 60% at 18% 0%, var(--strong), transparent 70%),
-      radial-gradient(90% 50% at 100% 100%, color-mix(in oklab, var(--strong) 70%, var(--vivid)), transparent 75%), linear-gradient(170deg, var(--wall), var(--deep));
-  }
-
-  .still {
-    --edge-top: var(--phone-sim-safe-top, 0px);
-    --edge-right: var(--phone-sim-safe-right, 0px);
-    --edge-bottom: var(--phone-sim-safe-bottom, 0px);
-    --edge-left: var(--phone-sim-safe-left, 0px);
-
-    position: absolute;
-    inset: 0;
-    overflow: clip;
-    pointer-events: none;
   }
 }
 

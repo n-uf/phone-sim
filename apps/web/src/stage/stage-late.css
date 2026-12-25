@@ -4,12 +4,12 @@
  * are in src/components/stage/stage.css, which also says what the custom properties are.
  */
 
-/* It speaks of the phone, which a small window doesn't have. */
+/* It speaks of the phone, which a low window doesn't have. */
 .notice {
   display: none;
 }
 
-@media (min-width: 860px) and (min-height: 640px) {
+@media (min-width: 860px) and (min-height: 640px), (max-width: 859.98px) and (min-height: 480px) {
   :root:not([data-framed]) {
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
     --phone-sim-control: var(--vivid);
@@ -284,6 +284,102 @@
   :root[data-page="reading"]:not([data-view="mobile"]) #view {
     --phone-sim-control: var(--site-accent);
     --phone-sim-control-ink: var(--site-ink);
+  }
+}
+
+/* ---------- above the words, on a narrow page: the same controls, smaller, at the window's edges ---------- */
+@media (max-width: 859.98px) and (min-height: 480px) {
+  /* The phone is there already: there is no other view to go to. */
+  #switches {
+    display: none;
+  }
+
+  :is(.shelf-bay, .dots-bay) {
+    top: calc(50% + var(--gy, 0px));
+  }
+
+  #postures {
+    --phone-sim-control-count: 4;
+
+    font-size: 12px;
+  }
+
+  /* A foldable has seven ways to be held. */
+  #stage:has(> #place > [preset="iphone-duo"]) #postures {
+    --phone-sim-control-count: 7;
+
+    font-size: clamp(8.6px, 1.24cqh, 12px);
+  }
+
+  /* The words keep a size one can read, however small the models are. */
+  #postures > [role="radio"] > :last-child {
+    font-size: 11px;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  #stage[data-ready] :is(.fold-bay, .tilt-bay) {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .dots-bay {
+    gap: 0;
+  }
+
+  .dot {
+    width: 34px;
+    height: clamp(28px, 4.6cqh, 36px);
+    padding: 0 5px;
+    display: grid;
+    place-items: center;
+    border-radius: 18px;
+    box-shadow: none;
+  }
+
+  .dot i {
+    width: 22px;
+    height: 22px;
+    outline: 2px solid transparent;
+    outline-offset: 2.5px;
+    transition: outline-color 0.2s ease;
+  }
+
+  .dot[aria-pressed="true"] {
+    box-shadow: none;
+  }
+
+  .dot[aria-pressed="true"] i {
+    outline-color: var(--tint);
+  }
+
+  #dot-name {
+    display: none;
+  }
+
+  /* The phones by name, in the part that is about them. */
+  .models-bay {
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    left: 0;
+    max-width: 100%;
+    padding: 0 12px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+    translate: 0;
+  }
+
+  .models-bay::-webkit-scrollbar {
+    display: none;
+  }
+
+  #stage[data-ready]:not([data-part="play"]) .models-bay {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .notice {
+    top: 60px;
+    right: 20px;
   }
 }
 
