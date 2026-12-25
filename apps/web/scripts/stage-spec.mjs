@@ -192,7 +192,7 @@ for (const engine of list("ENGINES", "chromium")) {
      */
     const quiet = async () => {
       const owed = () => page.evaluate(() => window.owed.size + (document.querySelector("#phone iframe")?.contentWindow?.owed?.size ?? 0));
-      for (let i = 0; i < 40; i += 1) if ((await busy(250)).every((n) => n === 0) && (await owed()) === 0) return true;
+      for (let i = 0; i < 40 * PACE; i += 1) if ((await busy(250)).every((n) => n === 0) && (await owed()) === 0) return true;
       say("the page comes to rest", false, [new URL(page.url()).pathname, await busy(250), await owed()]);
       return false;
     };
