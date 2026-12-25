@@ -71,6 +71,17 @@ for (const panes of $$(".panes")) {
   }, { rootMargin: "200px" }).observe(panes);
 }
 
+/* ---------- whether words are under the header, for the veil there ---------- */
+if (!framed) {
+  const under = new Set<Element>();
+  // The top eighth of the window: the header, and a little more, so that the veil is there in time.
+  const band = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) under[isIntersecting ? "add" : "delete"](target);
+    root.toggleAttribute("data-under", under.size > 0);
+  }, { rootMargin: "0px 0px -87% 0px" });
+  for (const words of $$(".story .scene .col")) band.observe(words);
+}
+
 /* ---------- the light on the wall leans a little to where the pointer is ---------- */
 if (!framed) {
   const wall = $(".wall");
