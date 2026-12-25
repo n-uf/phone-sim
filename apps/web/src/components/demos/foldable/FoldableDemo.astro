@@ -30,7 +30,7 @@ import { WAYS } from "./ways.mjs";
   <div class="arc"><div data-phone-sim-control="fold"></div></div>
 </div>
 
-<p class="phone-note">In a higher window a foldable phone stands here, with your site in it.</p>
+<p class="phone-note">In a taller window, a foldable phone stands here with your site in it.</p>
 
 {/* Where the link above leads. */}
 <div id="past-the-phone" tabindex="-1"></div>
@@ -42,7 +42,7 @@ import { WAYS } from "./ways.mjs";
     {WAYS.map(({ id, width, label }) => <label style={`--w: ${width}`}><input type="radio" name="way" value={id} checked={id === "open"} /><b>{width}</b><span>{label}</span></label>)}
   </fieldset>
   <p>Your browser runs the page here, not Safari on iPhone Duo. Test on a real phone before you ship.</p>
-  <p>Only https:// addresses. A server on your own computer, such as localhost, can't be shown. The address stays in your browser.</p>
+  <p>Only https:// addresses. A server on your own computer, such as localhost, can't be shown. We don't receive the address: your browser loads the site itself.</p>
 </form>
 
 <script>
