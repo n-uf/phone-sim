@@ -29,7 +29,7 @@ sources:
   - { title: "Expo: publish websites", url: "https://docs.expo.dev/guides/publishing-websites/", checked: 2026-12-25 }
   - { title: "Expo CLI: hosting with sub-paths", url: "https://docs.expo.dev/more/expo-cli/", checked: 2026-12-25 }
   - { title: "Expo: safe-area-context", url: "https://docs.expo.dev/versions/latest/sdk/safe-area-context/", checked: 2026-12-25 }
-  - { title: "React Native for Web: React Native compatibility", url: "https://necolas.github.io/react-native-web/docs/react-native-compatibility/", checked: 2026-12-25 }
+  - { title: "React Native for Web: React Native compatibility", url: "https://reactnativeweb.dev/docs/react-native-compatibility/", checked: 2026-12-25 }
   - { title: "Flutter: build and release a web app", url: "https://docs.flutter.dev/deployment/web/", checked: 2026-12-25 }
   - { title: "Flutter: web viewport-fit=cover support", url: "https://docs.flutter.dev/release/breaking-changes/viewport-fit-cover-safe-area", checked: 2026-12-25 }
   - { title: "Kotlin: supported platforms", url: "https://kotlinlang.org/docs/multiplatform/supported-platforms.html", checked: 2026-12-25 }
