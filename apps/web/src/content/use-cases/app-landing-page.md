@@ -6,6 +6,7 @@ mainKeyword: "app landing page template github"
 kind: use-case
 published: 2026-12-25
 updated: 2026-12-25
+image: /og-app-landing-page.png
 author: n-uf
 takeaways:
   - "The template is a landing page with a live phone on it, holding your app's web build in place of screenshots."

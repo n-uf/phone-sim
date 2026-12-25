@@ -112,11 +112,31 @@ const SHARES = {
       await page.evaluate(() => document.querySelector(".dp-fold [data-phone-sim]").setAttribute("fold", "124"));
     },
   },
+  // The template itself, in its own letters, with a tea in the colour nearest to this site's across the whole picture.
+  "og-app-landing-page.png": {
+    path: "/examples/app-landing-page/",
+    words: words("An app landing page with your app running in it", "A free template: Expo, Flutter,<br>or any web build"),
+    css: `
+      header, .words > *, .live, footer { display: none !important; }
+      :root { --tint: var(--ink); --soft: var(--ink); --site-sans: "Bricolage"; }
+      main { display: block !important; height: 1600px; }
+      .side { position: fixed !important; inset: 0 0 auto auto; width: 560px; height: ${HEIGHT}px !important; }
+      .stand { margin: 24px 0 14px !important; }
+      .share { width: 610px; }
+      .share h1 { max-width: none; font-size: 72px !important; font-weight: 600; line-height: 0.98; letter-spacing: -0.03em; }
+    `,
+    async before(page) {
+      await page.waitForFunction(() => document.documentElement.style.getPropertyValue("--app-color") !== "" && document.querySelector("#phone").dataset.phoneSimWeight === "3d");
+      await page.evaluate(() => document.querySelector("#app").contentWindow.location.replace(new URL("#tea/hibiscus", document.querySelector("#app").src)));
+      await page.waitForFunction(() => document.documentElement.style.getPropertyValue("--app-color") === "#c0123f");
+      await page.waitForTimeout(2500); // The tea is still: Chromium 145 loses it if the phone gets another size while it moves.
+    },
+  },
 };
 
 async function drawShare(browser, { path: at, words, css, before }) {
   if (!existsSync(join(dist, "index.html"))) throw new Error("the share images show built pages: run `pnpm web:build` first");
-  const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
+  const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
   const server = createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url, "http://x").pathname);
     const file = join(dist, path.endsWith("/") ? `${path}index.html` : path);
@@ -135,6 +155,7 @@ async function drawShare(browser, { path: at, words, css, before }) {
       box.className = "share";
       box.innerHTML = html;
       document.body.append(box);
+      dispatchEvent(new Event("resize")); // for what the page has drawn around the phone, which stands elsewhere now
     }, words);
     await page.waitForTimeout(3000); // the phone has turned to its place
     const picture = await page.screenshot({ clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT } });
