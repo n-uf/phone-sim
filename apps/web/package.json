@@ -26,7 +26,7 @@
     "vue": "3.5.48"
   },
   "devDependencies": {
-    "phone-sim-released": "npm:@n-uf/phone-sim@26.12.4",
+    "phone-sim-released": "npm:@n-uf/phone-sim@26.12.5",
     "vite": "8.4.5"
   }
 }
