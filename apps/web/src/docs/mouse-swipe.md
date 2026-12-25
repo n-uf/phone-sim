@@ -97,7 +97,7 @@ A sink hears a swipe's moves and its end only if it heard its start.
 
 ## Use it with @n-uf/motion
 
-`pagedSwipeOn` from `@n-uf/motion` turns pages under a finger. `motionSwipeSink` sends it mouse swipes too:
+`pagedSwipeOn` from [`@n-uf/motion`](https://motion.n-uf.com) turns pages under a finger. `motionSwipeSink` sends it mouse swipes too:
 
 ```tsx
 import { motionSwipeSink } from "@n-uf/phone-sim/motion";

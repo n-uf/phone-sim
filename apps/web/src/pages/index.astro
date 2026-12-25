@@ -17,6 +17,10 @@ import "../styles/home.css";
 // loading here also validates all content on every build
 await loadSite();
 const outside = (href: string) => (href.startsWith("/") ? {} : { target: "_blank", rel: "noopener" });
+/** Where a part's share of all of them begins, and how large it is. */
+const weights = SIZES.rows.map(({ part }) => sizes[part]);
+const sum = (upTo: number) => weights.slice(0, upTo).reduce((all, one) => all + one, 0);
+const share = (i: number) => `--from: ${(sum(i) / sum(weights.length)).toFixed(4)}; --part: ${(weights[i] / sum(weights.length)).toFixed(4)}`;
 const facts = [[kilobytes(sizes.frame, 0), HERO.facts.size], HERO.facts.dependencies, HERO.facts.body];
 ---
 
@@ -57,7 +61,7 @@ const facts = [[kilobytes(sizes.frame, 0), HERO.facts.size], HERO.facts.dependen
             <p>{SIZES.text}</p>
             <table class="sizes">
               <tbody>
-                {SIZES.rows.map(({ part, label, note }, i) => <tr><th scope="row">{label}<small>{note}</small></th><td>{i > 0 && "+ "}{kilobytes(sizes[part])}</td></tr>)}
+                {SIZES.rows.map(({ part, label, note }, i) => <tr><th scope="row">{label}<small>{note}</small><i class="share" style={share(i)} /></th><td>{i > 0 && "+ "}{kilobytes(sizes[part])}</td></tr>)}
               </tbody>
             </table>
             <div class="panes is-small"><Pane id="turn" lit><span class="turn-words"><span>{SIZES.turn.side}</span><span aria-hidden="true">{SIZES.turn.upright}</span></span></Pane></div>

@@ -14,6 +14,8 @@ interface Pane {
   readonly button: HTMLElement;
   readonly text: HTMLElement;
   readonly lit: boolean;
+  /** The arrow's middle, from the button's, and which: 0 none, 1 on, 2 out. */
+  readonly go: Vec;
   /** The box in the group, by its middle. */
   x: number;
   y: number;
@@ -56,6 +58,7 @@ uniform mat3 uTurn;
 uniform vec3 uHalf;
 uniform float uNear, uPx, uLit, uOn, uPress, uGlint;
 uniform vec2 uAt, uLamp;
+uniform vec3 uGo;
 uniform vec3 uTint, uVivid, uStrong, uDeep, uMetal;
 in vec2 vAt;
 out vec4 colour;
@@ -87,6 +90,19 @@ float tube(vec3 r) {
   return exp(-pow((a + .3) / .075, 2.)) + .45 * exp(-pow((a + .52) / .035, 2.));
 }
 float wall(vec3 r) { return pow(max(dot(r, normalize(vec3(.9, .18, .38))), 0.), 3.); }
+
+float segment(vec2 p, vec2 a, vec2 b) {
+  vec2 v = b - a;
+  return length(p - a - v * clamp(dot(p - a, v) / dot(v, v), 0., 1.));
+}
+// The arrow after the words: its head goes on the way it points, and its end stays where it is.
+float arrow(vec2 p) {
+  vec2 q = p - uGo.xy;
+  if (uGo.z > 1.5) q = mat2(.7071, .7071, -.7071, .7071) * q;
+  float on = 3.6 * uOn, tip = 6.6 + on;
+  float d = segment(q, vec2(-6.8, 0), vec2(tip, 0));
+  return min(d, segment(vec2(q.x, abs(q.y)), vec2(tip, 0), vec2(tip - 4.8, 4.8))) - .9;
+}
 
 void main() {
   vec3 eye = transpose(uTurn) * vec3(0, 0, FAR - uNear), ray = transpose(uTurn) * normalize(vec3(vAt, -FAR));
@@ -130,6 +146,7 @@ void main() {
     vec3 wakes = mix(uStrong, uVivid, .1 + .3 * smoothstep(-1., 1., at.x)) * (.74 + .2 * at.x * .5);
     vec3 dark = mix(off, wakes, smoothstep(0., 1., uOn) * clamp(from + uOn * .5, 0., 1.));
     vec3 face = mix(vec3(.012, .008, .01), mix(dark, shines, uLit), screen);
+    if (uGo.z > .5) face = mix(face, mix(uTint, uDeep, uLit), smoothstep(uPx * .55, -uPx * .55, arrow(p.xy)));
     // what the glass mirrors: the lamp as a slanting streak, which slides as it turns, and the glint that passes
     float slant = p.x + p.y * .62, stands = (uLamp.x * .9 - seen.x * 2.25 - .92) * uHalf.x;
     // with sharp edges, as a window's: a broad band and a narrow one beside it
@@ -153,7 +170,7 @@ void main() {
   colour = vec4(min(all, vec3(alpha)) , alpha);
 }`;
 
-const NAMES = ["uSize", "uTurn", "uHalf", "uNear", "uPx", "uLit", "uOn", "uPress", "uGlint", "uAt", "uLamp", "uTint", "uVivid", "uStrong", "uDeep", "uMetal"] as const;
+const NAMES = ["uSize", "uTurn", "uHalf", "uNear", "uPx", "uLit", "uOn", "uPress", "uGlint", "uAt", "uLamp", "uGo", "uTint", "uVivid", "uStrong", "uDeep", "uMetal"] as const;
 interface Painter {
   readonly gl: WebGL2RenderingContext;
   readonly at: Readonly<Record<(typeof NAMES)[number], WebGLUniformLocation | null>>;
@@ -196,10 +213,18 @@ export function drawPanes(root: HTMLElement, still: MediaQueryList): void {
   root.prepend(canvas);
 
   const spring = (): Spring => ({ x: 0, v: 0, to: 0 });
-  const panes: Pane[] = [...root.querySelectorAll<HTMLElement>("a, button")].map((button) => ({
-    button, text: button.querySelector(".pane-text") as HTMLElement, lit: button.dataset.lit !== undefined,
-    x: 0, y: 0, w: 1, h: 1, on: spring(), press: spring(), at: [spring(), spring()],
-  }));
+  const panes: Pane[] = [...root.querySelectorAll<HTMLElement>("a, button")].map((button) => {
+    const text = button.querySelector(".pane-text") as HTMLElement;
+    // The arrow's box, 16 px wide, is the last of the words.
+    const go = text.querySelector<SVGElement>(".pane-go")?.dataset.go;
+    return {
+      button, text, lit: button.dataset.lit !== undefined, go: go === undefined ? [0, 0, 0] : [text.offsetWidth / 2 - 8, 1, go === "out" ? 2 : 1],
+      x: 0, y: 0, w: 1, h: 1, on: spring(), press: spring(), at: [spring(), spring()],
+    };
+  });
+  // The words leave the flow (they are drawn twice as large), so each button keeps the width they gave it.
+  const widths = panes.map(({ button }) => getComputedStyle(button).width);
+  panes.forEach(({ button }, i) => (button.style.width = widths[i]));
   const look = [spring(), spring()] as const;
   const springs = [...look, ...panes.flatMap(({ on, press, at }) => [on, press, ...at])];
 
@@ -242,7 +267,7 @@ export function drawPanes(root: HTMLElement, still: MediaQueryList): void {
     gl.uniform1f(at.uPx, 1 / ratio);
     gl.uniform2f(at.uLamp, look[0].x * 0.42 + scrollY / 1400, look[1].x * 0.4);
     for (const [name, of] of [["uTint", "--tint"], ["uVivid", "--vivid"], ["uStrong", "--strong"], ["uDeep", "--deep"], ["uMetal", "--metal"]] as const) gl.uniform3fv(at[name], read(of));
-    panes.forEach(({ text, lit, x, y, w, h, on, press, at: [px, py] }, i) => {
+    panes.forEach(({ text, lit, go, x, y, w, h, on, press, at: [px, py] }, i) => {
       const [turned, sunk] = [on.x, press.x];
       const rot = mul(
         rotX(PITCH * (1 - turned) - 5 * look[1].x * (1 - turned) - 7 * py.x * turned - 5 * py.x * sunk),
@@ -260,12 +285,13 @@ export function drawPanes(root: HTMLElement, still: MediaQueryList): void {
       gl.uniform1f(at.uPress, clamp(sunk, 0, 1));
       gl.uniform1f(at.uGlint, glint * 1.5 - 0.25 - 0.22 * i);
       gl.uniform2f(at.uAt, px.x, py.x);
+      gl.uniform3fv(at.uGo, go);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // the words lie on the glass
       const O = apply(rot, [0, 0, DEEP]);
       const k = 1 - (O[2] + near) / FAR;
       const column = (v: Vec): string => `${v[0] / k},${v[1] / k},0,${-v[2] / FAR / k}`;
-      text.style.transform = `matrix3d(${column(apply(rot, [1, 0, 0]))},${column(apply(rot, [0, 1, 0]))},0,0,1,0,${O[0] / k},${O[1] / k},0,1)`;
+      text.style.transform = `matrix3d(${column(apply(rot, [0.5, 0, 0]))},${column(apply(rot, [0, 0.5, 0]))},0,0,1,0,${O[0] / k},${O[1] / k},0,1)`;
     });
     picture.clearRect(0, 0, canvas.width, canvas.height);
     picture.drawImage(sheet, 0, 0, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);

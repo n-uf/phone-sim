@@ -48,6 +48,8 @@ const jsonLd = [
   }
 
   .row-link {
+    --middle: 44px;
+
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     gap: 4px 56px;
@@ -68,6 +70,8 @@ const jsonLd = [
 
   @media (max-width: 760px) {
     .row-link {
+      --middle: 36px;
+
       grid-template-columns: minmax(0, 1fr);
       gap: 8px;
       padding-block: 22px 26px;

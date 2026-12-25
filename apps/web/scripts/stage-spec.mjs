@@ -221,7 +221,7 @@ for (const engine of list("ENGINES", "chromium")) {
         const css = w.getComputedStyle(d.documentElement);
         const edge = (name) => parseFloat(css.getPropertyValue(`--phone-sim-safe-${name}`));
         return {
-          path: w.location.pathname, spot: w.sitePage.spot().id, y: Math.round(w.scrollY), count: d.querySelector("#count span")?.textContent, width: w.innerWidth,
+          path: w.location.pathname, spot: w.sitePage.spot().id, y: Math.round(w.scrollY), count: d.querySelector("#count .n")?.textContent, width: w.innerWidth,
           over: d.documentElement.scrollWidth - w.innerWidth, same: w.stillHere === true, top: edge("top"), left: edge("left"),
           weight: document.querySelector("#phone").dataset.phoneSimWeight,
           held: document.querySelector('#postures [aria-checked="true"]')?.textContent ?? null,

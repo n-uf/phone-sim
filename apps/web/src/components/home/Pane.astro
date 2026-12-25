@@ -13,4 +13,4 @@ const { href, lit = false, go, ...rest } = Astro.props;
 const Tag = href === undefined ? "button" : "a";
 ---
 
-<Tag class="pane" {...href === undefined ? { type: "button" } : { href }} data-lit={lit ? "" : undefined} {...rest}><span class="pane-text"><slot />{go && <svg class:list={["pane-go", go === "out" && "is-out"]} viewBox="0 0 16 12" aria-hidden="true">{go === "out" ? <><path class="stem" d="M2.6 10.4 11.6 1.4" /><path class="head" d="M4.9 1.2h6.9v6.9" /></> : <><path class="stem" d="M1 6h13.4" /><path class="head" d="M9.8 1.2 14.6 6 9.8 10.8" /></>}</svg>}</span></Tag>
+<Tag class="pane" {...href === undefined ? { type: "button" } : { href }} data-lit={lit ? "" : undefined} {...rest}><span class="pane-text"><slot />{go && <svg class="pane-go" data-go={go} viewBox="0 0 16 12" aria-hidden="true"><path d={go === "out" ? "M3.4 10.6 12.8 1.2M5.9 1.2h6.9v6.9" : "M1.2 6h13.4M9.8 1.2 14.6 6 9.8 10.8"} /></svg>}</span></Tag>
