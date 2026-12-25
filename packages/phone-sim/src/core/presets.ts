@@ -1,5 +1,5 @@
 // The built-in presets as plain data. The tests put each through `defineDevicePreset` and expect it back unchanged.
-import type { DevicePreset, DevicePresetId, PhoneBody, PhoneButton, PhoneCutout, PhoneEdge, PhoneHomeIndicator, PhoneLandscape } from "./types.js";
+import type { DevicePreset, DevicePresetId, PhoneBody, PhoneButton, PhoneCutout, PhoneEdge, PhoneHomeIndicator, PhoneLandscape, PhoneRail } from "./types.js";
 
 /** The home indicator drawn when one is asked for on a preset that has none by default. */
 export const DEFAULT_HOME_INDICATOR: PhoneHomeIndicator = Object.freeze({ width: 134, height: 5, offset: 8 });
@@ -44,8 +44,10 @@ const phone = (
   homeIndicator: PhoneHomeIndicator | null,
   body: PhoneBody | number,
   landscape: PhoneLandscape = { statusBar: false, insets: "both" },
+  rail?: PhoneRail,
 ): DevicePreset =>
   frozen({
+    ...(rail && { rail }),
     id,
     label: `${label}, ${width} × ${height}`,
     width,
@@ -91,7 +93,7 @@ export const DEVICE_PRESETS: Readonly<Record<DevicePresetId, DevicePreset>> = Ob
   "iphone-duo": phone(
     "iphone-duo",
     "Foldable phone",
-    [951, 669, 58, 0, 38, 150],
+    [951, 669, 58, 0, 72, 150],
     NO_CUTOUT,
     home(140),
     {
@@ -99,9 +101,10 @@ export const DEVICE_PRESETS: Readonly<Record<DevicePresetId, DevicePreset>> = Ob
       height: 711,
       cornerRadius: 79,
       buttons: [button("volume-up", "top", 723, 68), button("volume-down", "top", 801, 70), button("side", "right", 199, 114)],
-      cover: { width: 466, height: 678, cornerRadius: 56, hingeRadius: 9, statusBarHeight: 72, cutout: { ...cutout("punch-hole", 36, 36, 27, 18), right: 32 } as PhoneCutout },
+      cover: { width: 466, height: 678, cornerRadius: 56, hingeRadius: 9, rail: { width: 84, top: 93 }, cutout: { ...cutout("punch-hole", 36, 36, 30, 18), right: 30 } as PhoneCutout },
     },
     { statusBar: true, insets: "both" },
+    { width: 88, top: 42 },
   ),
 });
 

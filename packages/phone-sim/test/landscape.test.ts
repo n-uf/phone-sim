@@ -57,7 +57,8 @@ describe("landscape", () => {
 
   it("keeps the bar's icons clear of the corners and of the cutout", () => {
     for (const id of DEVICE_PRESET_IDS) {
-      const { cornerRadius } = DEVICE_PRESETS[id];
+      const { cornerRadius, rail } = DEVICE_PRESETS[id];
+      if (rail !== undefined) continue; // its time has a place of its own: rail.test.ts
       for (const orientation of SIDES) {
         const g = resolvePhoneGeometry(id, { orientation, statusBar: true });
         for (const side of [g.statusBar?.start ?? 0, g.statusBar?.end ?? 0]) {
@@ -125,6 +126,6 @@ describe("landscape", () => {
     expect(at({})).toEqual(["133px", "11px", "calc(50% + -61px)", "calc(0% + 11px)"]);
     expect(at({ orientation: "landscape" })).toEqual(["11px", "133px", "calc(0% + 11px)", "calc(50% + -61px)"]);
     expect(at({ orientation: "landscape-secondary" })).toEqual(["795px", "133px", "calc(100% + -47px)", "calc(50% + -61px)"]);
-    expect(at({ fold: 0 }, "iphone-duo")).toEqual(["396px", "27px", "calc(100% + -68px)", "calc(0% + 27px)"]);
+    expect(at({ fold: 0 }, "iphone-duo")).toEqual(["398px", "30px", "calc(100% + -66px)", "calc(0% + 30px)"]);
   });
 });

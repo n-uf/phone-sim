@@ -8,7 +8,7 @@ export const PHONE_STYLE_VAR_NAMES: readonly PhoneStyleVar[] = Object.freeze(
   (
     "width height radius bezel inset fold glass " +
     "safe-top safe-right safe-bottom safe-left pad-top pad-right pad-bottom pad-left beside-top beside-right beside-bottom " +
-    "status-height status-track status-padding-bottom status-padding-top status-start status-end status-corner status-gap " +
+    "status-height status-track status-padding-bottom status-padding-top status-start status-end status-corner status-gap status-time " +
     "cutout-x cutout-y cutout-width cutout-height cutout-radius cutout-left cutout-top " +
     "home-width home-height home-offset metal back shine metal-width curve body slice"
   )

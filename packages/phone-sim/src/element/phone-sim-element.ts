@@ -10,7 +10,7 @@ import { HOME_INDICATOR_ATTRS, STATUS_BAR_ATTRS, SYSTEM_LAYER_ATTRS, resolvePhon
 const Base: typeof HTMLElement = typeof HTMLElement === "undefined" ? (class {} as unknown as typeof HTMLElement) : HTMLElement;
 
 /** Every attribute a view can put on the root, to clear those a new one drops. */
-const ROOT_ATTRS = ["", "-preset", "-orientation", "-surface", "-fit", "-viewport-fit", "-weight", "-posture", "-status", "-home", "-hinge", "-finish"].map((name) => `data-phone-sim${name}`);
+const ROOT_ATTRS = ["", "-preset", "-orientation", "-surface", "-fit", "-viewport-fit", "-weight", "-posture", "-status", "-home", "-hinge", "-rail", "-finish"].map((name) => `data-phone-sim${name}`);
 const UPGRADED = ["active", "preset", "orientation", "fold", "fit", "surface", "finish", "viewportFit", "time", "statusBar", "homeIndicator", "interactive", "sink", "axis", "thresholds", "exclusions", "overscroll"] as const;
 
 /** `"false"` is false, any other value true, no attribute the default. */
