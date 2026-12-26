@@ -37,7 +37,10 @@ function laws(decide: Decide, commit: Commit): Array<[string, fc.Property<never>
       "hold-browser: decidePx reached after holdToSelectMs",
       fc.property(thresholdsArb, angleArb, fc.double({ min: 1, max: 20, noNaN: true }), fc.integer({ min: 0, max: 5000 }), axisArb, (t, a, k, extra, axis) => {
         const r = k * t.decidePx;
-        return decide({ dx: r * Math.cos(a), dy: r * Math.sin(a), heldMs: t.holdToSelectMs + extra, axis }, t) === "browser";
+        const v = { dx: r * Math.cos(a), dy: r * Math.sin(a) };
+        // The rounding of cos and sin can leave a press a hair short of decidePx: that one still waits.
+        if (Math.hypot(v.dx, v.dy) < t.decidePx) return true;
+        return decide({ ...v, heldMs: t.holdToSelectMs + extra, axis }, t) === "browser";
       }),
     ],
     [
